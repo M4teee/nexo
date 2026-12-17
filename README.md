@@ -16,7 +16,7 @@ Nexo runs locally, makes no network calls, and depends only on Python and Git. E
 
 Requirements: Python 3.11+, Git 2.31+ (for project commands), macOS or Linux.
 
-Nexo is not on PyPI yet. Install it from a clone:
+Nexo is not on PyPI yet. Its distribution name is `nexo-kit`; the command and the Python package are both `nexo`. Install it from a clone:
 
 ```sh
 python3 -m venv .venv
@@ -25,7 +25,13 @@ python -m pip install .
 nexo --version
 ```
 
-If you only want the vault template, download `nexo-vault-template.zip` from a GitHub release, extract it, and open the folder in Obsidian. Updates require the CLI.
+If you only want the vault template, build the ZIP from the clone without installing anything (Python 3.11+):
+
+```sh
+PYTHONPATH=src python -m nexo template archive nexo-vault-template.zip
+```
+
+Extract it and open the folder in Obsidian. The ZIP includes Nexo's state, so the vault can later be updated with the CLI. Once GitHub releases are published, each one will include this ZIP.
 
 ## Vault
 
