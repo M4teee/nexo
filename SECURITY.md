@@ -17,6 +17,8 @@ Nexo runs locally, makes no network requests, and has no runtime dependencies. I
 - **Command injection through Git.** Git runs without a shell, revisions are resolved with `--end-of-options`, and options starting with `-` are rejected.
 - **Workers escaping a task contract.** `nexo project scope` checks every changed path (committed, staged, unstaged, untracked, hidden by index flags, and selected ignored paths), Git configuration, `info/exclude`, hooks, replace refs and grafts, symlinks, and embedded repositories, and refuses contracts stored inside the checkout it inspects. It inspects one checkout at the moment it runs; re-run it right before merging.
 
+- **Running untrusted vault code.** `nexo run` executes a vault extension only for the vault named in the user's own configuration file, and only from a regular file inside it. Other Nexo commands never execute vault content. An extension runs with the user's full permissions; review it as you would any script.
+
 It does not defend against a malicious local user with write access to the vault or repository, a compromised Python interpreter or Git binary, or data loss from failing disks. Keep backups.
 
 ## Privacy scanner

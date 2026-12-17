@@ -15,4 +15,6 @@ First public version.
 - Project commands: profiles, context packs, Git-worktree-aware checks, task contracts with scope checking, decision records, and vault wrap-ups.
 - Provider-independent agent skills for task contracts, review, and wrap-ups (`nexo agent install`).
 - `nexo privacy scan` for credentials, sensitive files, and personal paths, including inside archives.
+- `nexo vault adopt` puts an existing vault with its own folder layout under Nexo management without touching its notes.
+- `nexo run` executes commands of an optional vault extension, trusted only for the vault named in `~/.config/nexo/config.toml`.
 - `nexo doctor` and JSON output with stable exit codes for every command.

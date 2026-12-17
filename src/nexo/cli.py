@@ -54,6 +54,10 @@ def build_parser():
         sub = vault_commands.add_parser(name, help=help_text)
         sub.add_argument("path", type=Path)
         _json_flag(sub)
+    adopt = vault_commands.add_parser("adopt", help="manage an existing vault with its own layout (writes only .nexo/)")
+    adopt.add_argument("path", type=Path)
+    adopt.add_argument("--extension", help="vault-relative .py file that `nexo run` loads")
+    _json_flag(adopt)
     note = vault_commands.add_parser("note", help="create an inbox, knowledge, or reference note")
     note.add_argument("path", type=Path)
     note.add_argument("kind", choices=("inbox", "knowledge", "reference"))
@@ -115,6 +119,9 @@ def build_parser():
     install = agent_commands.add_parser("install", help="add AGENTS.md (if absent) and .nexo/skills/ to a directory")
     install.add_argument("target", type=Path)
     _json_flag(install)
+
+    run = commands.add_parser("run", help="run a command of the configured vault's extension")
+    run.add_argument("arguments", nargs=argparse.REMAINDER, metavar="COMMAND [ARGS...]")
 
     doctor = commands.add_parser("doctor", help="report runtime support and optional vault health")
     doctor.add_argument("--vault", type=Path)
@@ -196,6 +203,9 @@ def _run(args):
             from .transaction import recover_unfinished, vault_lock
             with vault_lock(args.path):
                 return {"recovered": recover_unfinished(args.path)}
+        if action == "adopt":
+            from .vault import adopt_vault
+            return adopt_vault(args.path, args.extension)
         if action == "note":
             from .notes import create_note
             return create_note(args.path, args.kind, args.title, args.body, args.source)
@@ -260,12 +270,25 @@ def _run(args):
     raise AssertionError("unhandled command")  # pragma: no cover - argparse enforces choices
 
 
+def _run_extension(arguments):
+    """Hand the arguments to the vault extension untouched; it owns its output."""
+    from .extensions import run_extension
+
+    try:
+        return run_extension(arguments)
+    except NexoError as exc:
+        print("nexo: {}".format(exc), file=sys.stderr)
+        return exc.exit_code
+
+
 def _show_warning(message, category, filename, lineno, file=None, line=None):
     print("nexo: warning: {}".format(message), file=sys.stderr)
 
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else list(argv)
+    if argv[:1] == ["run"] and argv[1:2] not in (["-h"], ["--help"]):
+        return _run_extension(argv[1:])
     _Parser.json_requested = "--json" in argv
     warnings.showwarning = _show_warning
     try:

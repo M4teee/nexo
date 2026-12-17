@@ -8,7 +8,7 @@ from pathlib import Path
 
 from .errors import ValidationError
 from .transaction import atomic_write_new, recover_unfinished, vault_lock
-from .vault import validate_vault
+from .vault import require_standard_layout
 
 NOTE_FOLDERS = {"inbox": "10-Inbox", "knowledge": "30-Knowledge", "reference": "40-References"}
 MAX_SLUG_LENGTH = 100
@@ -49,6 +49,6 @@ def create_note(root, kind, title, body="", source=None):
     root = Path(root)
     with vault_lock(root):
         recover_unfinished(root)
-        validate_vault(root)
+        require_standard_layout(root, "nexo vault note")
         atomic_write_new(root, relative, content.encode("utf-8"))
     return {"path": relative, "title": title, "kind": kind}

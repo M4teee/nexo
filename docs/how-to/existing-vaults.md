@@ -1,0 +1,75 @@
+# Existing vaults
+
+Use this when you already have an Obsidian vault and want Nexo to manage it without reshaping it.
+
+## Adopt the vault
+
+Put the vault under version control first (`git init`, commit), so every later change is reviewable. Then:
+
+```sh
+nexo vault adopt ~/Notes
+nexo vault audit ~/Notes
+```
+
+`adopt` writes only `.nexo/config.toml` and `.nexo/manifest.json`. Add these lines to the vault's `.gitignore`, since they are local runtime state:
+
+```gitignore
+.nexo/lock
+.nexo/transactions/
+```
+
+Commit `.nexo/config.toml` and `.nexo/manifest.json` with the vault.
+
+## Add personal commands
+
+Workflows that only make sense for your vault, such as a folder convention, a backup schedule, or an import script, go in an extension: a Python file inside the vault.
+
+```python
+# System/nexo/extension.py
+import argparse
+
+def main(context, argv):
+    parser = argparse.ArgumentParser(prog="nexo run")
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("hello")
+    args = parser.parse_args(argv)
+    if args.command == "hello":
+        print("Vault:", context.vault, "settings:", context.settings)
+    return 0
+```
+
+Declare it when adopting, or edit `.nexo/config.toml` later:
+
+```sh
+nexo vault adopt ~/Notes --extension System/nexo/extension.py
+```
+
+```toml
+# .nexo/config.toml
+schema_version = 1
+product_version = "0.1.0"
+layout = "custom"
+extension = "System/nexo/extension.py"
+```
+
+Then name the vault in your user configuration, `~/.config/nexo/config.toml`. Values that differ between machines belong in its `[extension]` table, not in the vault:
+
+```toml
+vault = "~/Notes"
+
+[extension]
+projects = "~/code"
+```
+
+```sh
+nexo run hello
+```
+
+`nexo run` executes the extension only for the vault named there. Keep the extension's own tests next to it and run them with `python -m unittest discover -s System/nexo/tests`.
+
+## What changes for an adopted vault
+
+- `audit` checks Nexo state, unfinished transactions, and `.nexo-new` files, not the template folders or indexes.
+- `note` and `index` refuse to run: their folders belong to the template.
+- `update` never adds template files; it only records the new product version.
+- `context` includes `AGENTS.md` and `Home.md` when the vault has them.

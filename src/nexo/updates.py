@@ -17,6 +17,7 @@ import re
 from pathlib import Path
 
 from . import __version__
+from .config import is_custom
 from .errors import ConflictError, ValidationError
 from .manifest import MANIFEST_PATH, PRODUCT_OWNERSHIP, base_path, digest, encode_manifest, load_manifest
 from .paths import checked_target, safe_relative
@@ -82,6 +83,9 @@ def _plan(root, template):
     version_changed = current_version != __version__
     entries = manifest["files"]
     actions, conflicts = [], []
+    if is_custom(info["config"]):
+        # A custom-layout vault owns its structure: only the version moves.
+        template = {}
     for relative, upstream in template.items():
         record = entries.get(relative)
         current = _read(root, relative)
@@ -193,7 +197,7 @@ def apply_update(root, dry_run=False):
                 conflict["artifact_stale"] = True
         if version_changed:
             manifest["product_version"] = __version__
-            changes[CONFIG_PATH] = config_bytes()
+            changes[CONFIG_PATH] = config_bytes(validate_vault(root)["config"])
         transaction = None
         if changes:
             changes[MANIFEST_PATH] = encode_manifest(manifest)

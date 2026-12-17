@@ -4,6 +4,11 @@ import tomllib
 from pathlib import Path
 
 from .errors import ValidationError
+from .paths import safe_relative
+
+# "standard" vaults follow the packaged template; "custom" vaults keep the
+# user's own folder structure and only use Nexo state, audit, and extensions.
+LAYOUTS = ("standard", "custom")
 
 _LINE_BREAKS = "\r\n\x85\u2028\u2029"
 
@@ -25,6 +30,19 @@ def validate_vault_config(data):
         errors.append("unsupported vault schema_version {}".format(data["schema_version"]))
     if type(data.get("product_version")) is not str:
         errors.append("product_version must be a string")
+    if data.get("layout", "standard") not in LAYOUTS:
+        errors.append("layout must be one of: " + ", ".join(LAYOUTS))
+    if "extension" in data:
+        extension = data["extension"]
+        if data.get("layout") != "custom":
+            errors.append("extension requires layout = \"custom\"")
+        elif type(extension) is not str or not extension.endswith(".py"):
+            errors.append("extension must be a vault-relative path to a .py file")
+        else:
+            try:
+                safe_relative(extension)
+            except ValidationError as exc:
+                errors.append("extension: {}".format(exc))
     if errors:
         raise ValidationError("Invalid vault configuration: " + "; ".join(errors))
     return data
@@ -48,3 +66,7 @@ def load_project_config(path):
 
 def load_vault_config(path):
     return validate_vault_config(load_toml(path))
+
+
+def is_custom(config):
+    return config.get("layout", "standard") == "custom"

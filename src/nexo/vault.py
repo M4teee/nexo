@@ -4,7 +4,9 @@ from importlib import resources
 from pathlib import Path
 
 from . import __version__
-from .config import load_vault_config
+import json
+
+from .config import is_custom, load_vault_config
 from .errors import ConflictError, ValidationError
 from .manifest import MANIFEST_PATH, PRODUCT_OWNERSHIP, base_path, digest, encode_manifest, load_manifest, make_entry
 from .paths import checked_target
@@ -43,8 +45,14 @@ def ownership_for(relative):
     return "managed"
 
 
-def config_bytes():
-    return 'schema_version = 1\nproduct_version = "{}"\n'.format(__version__).encode("utf-8")
+def config_bytes(config=None):
+    """Render .nexo/config.toml, keeping the layout keys of ``config``."""
+    text = 'schema_version = 1\nproduct_version = "{}"\n'.format(__version__)
+    if config and is_custom(config):
+        text += 'layout = "custom"\n'
+        if "extension" in config:
+            text += "extension = {}\n".format(json.dumps(config["extension"], ensure_ascii=False))
+    return text.encode("utf-8")
 
 
 def initial_files(template=None):
@@ -74,7 +82,7 @@ def validate_vault(root):
     manifest = load_manifest(root)
     if config["product_version"] != manifest["product_version"]:
         raise ValidationError("Vault config and manifest product versions do not match.")
-    if "Home.md" not in manifest["files"]:
+    if not is_custom(config) and "Home.md" not in manifest["files"]:
         raise ValidationError("Vault manifest does not register Home.md.")
     for relative, record in manifest["files"].items():
         if record["ownership"] not in PRODUCT_OWNERSHIP:
@@ -86,6 +94,40 @@ def validate_vault(root):
         if not base.is_file() or digest(base.read_bytes()) != record.get("base_sha256"):
             raise ValidationError("Managed base version is missing or corrupted: {}".format(relative))
     return {"config": config, "manifest": manifest}
+
+
+def require_standard_layout(root, operation):
+    """Refuse template-specific operations on a vault with its own layout."""
+    if is_custom(validate_vault(root)["config"]):
+        raise ValidationError("`{}` needs the standard Nexo layout; this vault uses layout = \"custom\".".format(operation))
+
+
+def adopt_vault(destination, extension=None):
+    """Put an existing vault under Nexo management without touching its notes.
+
+    Only ``.nexo/config.toml`` and an empty manifest are written. The vault
+    keeps its own folders; template operations stay disabled for it.
+    """
+    root = Path(destination).expanduser().absolute()
+    if root.is_symlink() or not root.is_dir():
+        raise ValidationError("Vault to adopt must be an existing directory, not a symlink: {}".format(root))
+    config = {"schema_version": 1, "product_version": __version__, "layout": "custom"}
+    if extension is not None:
+        config["extension"] = str(extension).replace("\\", "/")
+    from .config import validate_vault_config
+    validate_vault_config(config)
+    has_state = (root / ".nexo").exists()
+    with vault_lock(root, create=not has_state):
+        recover_unfinished(root)
+        if (root / MANIFEST_PATH).is_file() or (root / CONFIG_PATH).is_file():
+            info = validate_vault(root)
+            if info["config"].get("layout") != "custom" or info["config"].get("extension") != config.get("extension"):
+                raise ConflictError("Vault is already managed by Nexo with a different configuration; edit .nexo/config.toml instead.")
+            return {"status": "already_adopted", "path": str(root)}
+        files = {CONFIG_PATH: config_bytes(config), MANIFEST_PATH: encode_manifest({"schema_version": 1, "product_version": __version__, "files": {}})}
+        expected = {relative: {"exists": False, "sha256": None, "mode": None} for relative in files}
+        transaction = apply_transaction(root, files, "adopt", validator=lambda: validate_vault(root), expected=expected)
+    return {"status": "adopted", "path": str(root), "layout": "custom", "extension": config.get("extension"), "transaction": transaction}
 
 
 def _visible_entries(root):

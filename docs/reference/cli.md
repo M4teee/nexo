@@ -15,6 +15,7 @@ All commands are noninteractive. Paths may be absolute or relative to the curren
 | Command | Effect |
 |---|---|
 | `nexo init PATH` | Create a vault in a new or empty directory. Re-running on a vault validates it and changes nothing. Refuses a non-empty directory. |
+| `nexo vault adopt PATH [--extension FILE]` | Manage an existing directory with its own layout: write `.nexo/config.toml` (`layout = "custom"`, optional vault-relative `extension`) and an empty manifest, nothing else. Re-running with the same options changes nothing; different options or a standard vault exit 3. |
 | `nexo vault audit PATH` | Read-only report. Errors: broken Nexo state, unfinished transactions, missing required folders, symlinked notes. Warnings: edited or deleted product files, stale indexes, unresolved `.nexo-new` files. |
 | `nexo vault note PATH KIND TITLE [--body TEXT] [--source TEXT]` | Create `10-Inbox/`, `30-Knowledge/`, or `40-References/<slug>.md` (`KIND` is `inbox`, `knowledge`, or `reference`). References require `--source`. Never overwrites. |
 | `nexo vault index PATH` | Rebuild `00-System/Indexes/Knowledge.md` and `References.md` from notes in `30-Knowledge/` and `40-References/` (recursively; `README.md` and dot-files skipped). |
@@ -24,6 +25,16 @@ All commands are noninteractive. Paths may be absolute or relative to the curren
 | `nexo vault rollback PATH TRANSACTION_ID` | Revert an `update` or `resolve` transaction if none of its files changed since. Only the 10 newest updates keep the data needed to revert them. |
 | `nexo vault migrate PATH [--apply]` | Plan or apply a forward-only migration of Nexo's state schema. |
 | `nexo vault recover PATH` | Roll back an interrupted transaction (also done automatically by every mutating command). See [Managed updates](../how-to/updates.md) when it exits with 4. |
+
+Adopted (`layout = "custom"`) vaults skip the folder and index checks of `audit`; `note` and `index` exit 2 on them, and `update` only moves the recorded product version.
+
+## Extension
+
+| Command | Effect |
+|---|---|
+| `nexo run [COMMAND [ARGS...]]` | Load the `extension` declared by the vault named in the user configuration and call its `main(context, argv)` with the remaining arguments untouched. The extension owns its output and its exit code. Exit 2 if the configuration is missing or invalid, the vault declares no extension, or the extension is a symlink, outside the vault, or has no `main`. |
+
+The user configuration is `$NEXO_CONFIG`, else `$XDG_CONFIG_HOME/nexo/config.toml`, else `~/.config/nexo/config.toml`. It must set `vault`; its optional `[extension]` table is passed as `context.settings`. `context.vault` is the vault's absolute path. Bytecode is not written into the vault.
 
 ## Projects
 

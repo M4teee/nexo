@@ -66,6 +66,26 @@ nexo vault resolve Notes Home.md   # after merging Home.md.nexo-new into Home.md
 
 See [Managed updates](docs/how-to/updates.md).
 
+### Existing vaults
+
+A vault you already have keeps its own folders. `nexo vault adopt` only writes `.nexo/`:
+
+```sh
+nexo vault adopt ~/Notes --extension System/nexo/extension.py
+nexo vault audit ~/Notes
+```
+
+An adopted vault (`layout = "custom"`) gets Nexo's state, lock, audit, context, and transactions, but not the template commands: `note` and `index` refuse it, and `update` never adds template files. Personal workflows go in an optional *extension*, a Python file inside the vault that defines `main(context, argv)`. Name the vault in `~/.config/nexo/config.toml` (or `$XDG_CONFIG_HOME/nexo/config.toml`, or the file in `$NEXO_CONFIG`):
+
+```toml
+vault = "~/Notes"
+
+[extension]            # passed to the extension as context.settings
+projects = "~/code"
+```
+
+Then `nexo run COMMAND [ARGS...]` calls the extension with the arguments untouched. Nexo runs only the extension of the vault named in this file. See [Existing vaults](docs/how-to/existing-vaults.md).
+
 ## Projects
 
 ```sh
@@ -87,7 +107,7 @@ nexo template archive vault.zip
 
 With `--json`, every command prints a single JSON object. Exit codes are 0 (success), 1 (a check found problems), 2 (invalid input), 3 (conflict or vault locked), and 4 (recovery needed). The [CLI reference](docs/reference/cli.md) lists every command and option.
 
-Nexo has no global configuration and reads no environment variables.
+The only user configuration is the optional file above; it is read only by `nexo run`.
 
 ## Limitations
 
@@ -107,6 +127,7 @@ The suite needs Git and uses only temporary, synthetic vaults and repositories. 
 
 - [CLI reference](docs/reference/cli.md)
 - [Managed updates](docs/how-to/updates.md)
+- [Existing vaults](docs/how-to/existing-vaults.md)
 - [Projects and task contracts](docs/how-to/projects.md)
 - [Architecture](docs/architecture.md)
 - [Security](SECURITY.md)

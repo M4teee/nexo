@@ -5,7 +5,8 @@ Nexo is a Python package (`src/nexo/`) with no runtime dependencies. The vault t
 Nexo touches three kinds of location:
 
 - **This repository**: code, template, skills, tests, and documentation. It never contains user data.
-- **Vaults**: directories created by `nexo init` or extracted from the template ZIP. Notes belong to the user; Nexo keeps its state in `.nexo/`.
+- **Vaults**: directories created by `nexo init`, extracted from the template ZIP, or adopted with `nexo vault adopt`. Notes belong to the user; Nexo keeps its state in `.nexo/`.
+- **User configuration** (optional): `~/.config/nexo/config.toml` names the one vault whose extension `nexo run` may execute, plus machine-specific settings for it.
 - **Projects**: Git repositories. Nexo reads their Git state and, on request, creates new files (a profile, a decision record, agent skills). It never writes locks or journals into them, and they work without Nexo.
 
 ## Modules
@@ -16,6 +17,7 @@ Nexo touches three kinds of location:
 | `errors.py` | Error classes and their exit codes |
 | `paths.py` | Relative-path validation and symlink-free containment |
 | `config.py` | TOML loading and schema validation |
+| `extensions.py` | User configuration and the trusted vault extension runner (`nexo run`) |
 | `transaction.py` | Vault lock, journaled transactions, recovery, rollback, exclusive file creation |
 | `manifest.py` | Manifest format and hashing |
 | `vault.py` | Template loading, initialization, validation |
@@ -36,6 +38,12 @@ Nexo touches three kinds of location:
 Everything else belongs to the user. `.nexo/base/<path>` keeps the template version each managed file was last synchronized with. An update compares the current file, the base, and the new template to decide whether to replace the file, merge its managed block, or leave the new version beside it as `<name>.nexo-new`. Deleted template files stay deleted.
 
 `validate_vault` checks only Nexo's state: config, manifest, base hashes, and that the managed files that exist are regular files inside the vault.
+
+## Layouts and extensions
+
+A vault's `.nexo/config.toml` has `layout = "standard"` (the default, the packaged template) or `layout = "custom"` (an adopted vault that keeps its own structure). Custom vaults have an empty manifest: Nexo owns no file in them, so `update` never adds template files, `note` and `index` refuse to run, and `audit` checks only Nexo state, transactions, and conflicts. `config_bytes` keeps the layout keys when an update rewrites the config.
+
+A custom vault may declare `extension`, a vault-relative `.py` file. `nexo run` imports it with `importlib` and calls `main(context, argv)` with the vault path and the `[extension]` settings from the user configuration. Loading an extension executes code, so the trust rule is fixed: Nexo loads only the extension of the vault named in the user's configuration file, and only from a regular, symlink-free path inside that vault. A vault found on disk, cloned, or passed on the command line is never executed. `nexo run` holds no vault lock; an extension that writes several files must provide its own safety. This keeps personal and platform-specific workflows (backups, schedulers, document tools) out of the public package while the vault stays the single source of data.
 
 ## Transactions
 

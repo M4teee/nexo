@@ -8,7 +8,7 @@ from .errors import ValidationError
 from .manifest import MANIFEST_PATH, base_path, digest, encode_manifest, load_manifest
 from .paths import checked_target
 from .transaction import _file_state, apply_transaction, recover_unfinished, vault_lock
-from .vault import INDEX_FOLDERS, template_files, validate_vault
+from .vault import INDEX_FOLDERS, require_standard_layout, template_files, validate_vault
 
 MAX_NOTE_METADATA_BYTES = 16 * 1024
 INDEX_KINDS = {"Knowledge": "00-System/Indexes/Knowledge.md", "References": "00-System/Indexes/References.md"}
@@ -84,7 +84,7 @@ def rebuild_indexes(root):
     root = Path(root)
     with vault_lock(root):
         recover_unfinished(root)
-        validate_vault(root)
+        require_standard_layout(root, "nexo vault index")
         manifest = load_manifest(root)
         template = template_files()
         changes, expected, count = {}, {MANIFEST_PATH: _file_state(root, MANIFEST_PATH)}, 0

@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 
+from .config import is_custom
 from .errors import ValidationError
 from .indexes import INDEX_KINDS, render_index
 from .manifest import PRODUCT_OWNERSHIP, digest
@@ -49,7 +50,8 @@ def audit_vault(root):
     if not root.is_dir():
         raise ValidationError("Vault directory does not exist: {}".format(root))
     try:
-        manifest = validate_vault(root)["manifest"]
+        info = validate_vault(root)
+        manifest = info["manifest"]
     except ValidationError as exc:
         return {"ok": False, "findings": [_finding("error", ".nexo", str(exc))]}
     findings = []
@@ -63,7 +65,8 @@ def audit_vault(root):
             findings.append(_finding("warning", relative, "Product file was deleted; updates will leave it deleted."))
         elif entry["ownership"] == "managed" and digest(path.read_bytes()) != entry["base_sha256"]:
             findings.append(_finding("warning", relative, "Product file has local edits; updates will offer a .nexo-new copy instead of replacing it."))
-    for name in REQUIRED_FOLDERS:
+    custom = is_custom(info["config"])
+    for name in () if custom else REQUIRED_FOLDERS:
         try:
             folder = checked_target(root, name)
         except ValidationError as exc:
@@ -71,7 +74,7 @@ def audit_vault(root):
             continue
         if not folder.is_dir():
             findings.append(_finding("error", name, "Required folder is missing."))
-    for kind, relative in INDEX_KINDS.items():
+    for kind, relative in () if custom else INDEX_KINDS.items():
         try:
             expected_index = render_index(root, kind)
         except ValidationError as exc:
