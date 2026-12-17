@@ -6,7 +6,7 @@ Only the latest release receives fixes while Nexo is in alpha (0.x).
 
 ## Reporting a vulnerability
 
-Please report vulnerabilities privately through GitHub's **Report a vulnerability** button on the repository's Security tab, not in a public issue. Include the Nexo version, platform, and steps to reproduce with synthetic data. Do not send real notes or credentials.
+Report vulnerabilities privately with the **Report a vulnerability** button on the repository's Security tab, not in a public issue. Include the Nexo version, platform, and steps to reproduce with synthetic data. Do not send real notes or credentials.
 
 ## Threat model
 
@@ -22,13 +22,3 @@ It does not defend against a malicious local user with write access to the vault
 ## Privacy scanner
 
 `nexo privacy scan` looks for likely credentials (private keys, GitHub, OpenAI-style, AWS, Slack, and Google tokens, credentials in URLs, credential assignments), sensitive file names and directories, `.env` files, personal absolute paths, symlinks, and machine metadata, including inside ZIP and tar archives with size limits. In a Git working tree it scans only files Git would publish. It reports a path and a rule name, never the matched value. It is a heuristic: it can miss secrets and report false positives, and it does not inspect Git history. Review diffs and history before publishing.
-
-## Distribution rules
-
-Release artifacts contain only source code, synthetic tests, generic documentation, and the clean vault template. Before a release:
-
-```sh
-python -m nexo privacy scan . --json
-git status --short
-git diff --check
-```

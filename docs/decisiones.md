@@ -42,17 +42,17 @@ Una entrada por decisión, la más reciente arriba. Estado: propuesta · aceptad
 - **Decisión:** Windows no soportado; los comandos que escriben en una bóveda fallan con un error claro sin `fcntl`. El lock espera como máximo 10 s y luego informa conflicto.
 - **Consecuencias:** Windows puede reconsiderarse con CI nativo y un diseño de recuperación propio.
 
-## D-1 · Nombre del proyecto: Nexo (2026-12-14) — aceptada
-- **Contexto:** «Nexus» choca con un plugin de Obsidian homónimo (agentes de IA, MCP y CLI `nexus`) y con otros ocho plugins que contienen la palabra.
-- **Alternativas:** The Nexus (mismo choque), Notewright, Gnomon, Skein, Rhizome.
-- **Decisión:** Nexo, elegido por el usuario. Sin coincidencias en el directorio de plugins y temas de Obsidian (2026-12-14). La vista 3D (plugin `nexo`) conserva el mismo nombre.
-- **Consecuencias:** `nexo` está ocupado en PyPI y npm; el nombre del paquete queda pendiente (`nexo-kit` y `nexo-vault` estaban libres).
+## D-5 · Alcance inicial y distribución (2026-12-17) — aceptada
+- **Contexto:** una primera versión confiable requiere limitar la superficie y mantener el producto independiente de herramientas externas.
+- **Alternativas:** implementar estudio, backups y automatización en el núcleo (más dependencias y estados) o diferirlos con interfaces claras.
+- **Decisión:** priorizar proyectos y skills portables; diferir Study, backup, scheduling y orquestación. No incluir plugins/temas de Obsidian, RAG, vectores ni visualización 3D. Nexo no depende de ninguna herramienta de orquestación.
+- **Consecuencias:** el ZIP de plantilla no equivale a un release; licencia y nombre en D-11.
 
-## D-2 · Núcleo determinista en monorepo modular (2026-12-17) — aceptada
-- **Contexto:** la distribución debe poder instalarse y generar bóvedas limpias, sin depender del repositorio de datos ni de un proveedor de agentes.
-- **Alternativas:** scripts sueltos (fáciles de empezar, difíciles de instalar y probar), servicio/IDE propio (duplica el entorno de ejecución), paquete Python con plantilla incluida (un solo núcleo verificable y distribución híbrida).
-- **Decisión:** paquete modular `src/nexo/`, Python >=3.11, `argparse`, `tomllib`, biblioteca estándar en runtime, setuptools solo para build, y plantilla incluida como package data. `unittest` evita dependencias de prueba.
-- **Consecuencias:** nombre de distribución y licencia resueltos en D-11.
+## D-4 · Identidad de proyecto por Git common dir (2026-12-17) — aceptada
+- **Contexto:** los worktrees deben compartir perfil e identidad del proyecto sin inspeccionar el checkout canónico en lugar del activo.
+- **Alternativas:** identificar por cwd/top-level (duplica perfiles en worktrees) o por Git common dir para identidad y cwd actual para estado/diff.
+- **Decisión:** buscar el perfil en el checkout activo y, si no está, en el checkout principal; hacer checks y diffs siempre sobre el worktree activo.
+- **Consecuencias:** fuera de un repositorio Git los comandos de proyecto fallan con un error de entrada.
 
 ## D-3 · Bóveda separada y actualizaciones recuperables (2026-12-17) — aceptada
 - **Contexto:** actualizar varios archivos de una bóveda no es transaccional con reemplazos aislados y los archivos pueden contener ediciones del usuario.
@@ -60,14 +60,14 @@ Una entrada por decisión, la más reciente arriba. Estado: propuesta · aceptad
 - **Decisión:** toda inicialización, actualización, resolución, migración y reconstrucción de índices usa una operación bloqueada con journal y recuperación; los cambios locales generan conflicto `.nexo-new` (se cierra con `nexo vault resolve`), y los archivos de usuario se preservan. Si la recuperación encuentra un archivo modificado por otro programa, lo conserva y se detiene.
 - **Consecuencias:** la recuperación puede requerir `nexo vault recover`; la garantía es recuperación tras fallo, no una operación atómica del filesystem entre muchas rutas.
 
-## D-4 · Identidad de proyecto por Git common dir (2026-12-17) — aceptada
-- **Contexto:** los worktrees deben compartir perfil e identidad del proyecto sin inspeccionar el checkout canónico en lugar del activo.
-- **Alternativas:** identificar por cwd/top-level (duplica perfiles en worktrees) o por Git common dir para identidad y cwd actual para estado/diff.
-- **Decisión:** buscar el perfil en el checkout activo y, si no está, en el checkout principal; hacer checks y diffs siempre sobre el worktree activo.
-- **Consecuencias:** fuera de Git se requiere un perfil explícito o una raíz de proyecto detectable.
+## D-2 · Núcleo determinista en monorepo modular (2026-12-17) — aceptada
+- **Contexto:** la distribución debe poder instalarse y generar bóvedas limpias, sin depender del repositorio de datos ni de un proveedor de agentes.
+- **Alternativas:** scripts sueltos (fáciles de empezar, difíciles de instalar y probar), servicio/IDE propio (duplica el entorno de ejecución), paquete Python con plantilla incluida (un solo núcleo verificable y distribución híbrida).
+- **Decisión:** paquete modular `src/nexo/`, Python >=3.11, `argparse`, `tomllib`, biblioteca estándar en runtime, setuptools solo para build, y plantilla incluida como package data. `unittest` evita dependencias de prueba.
+- **Consecuencias:** nombre de distribución y licencia resueltos en D-11.
 
-## D-5 · Alcance inicial y distribución (2026-12-17) — aceptada
-- **Contexto:** una primera versión confiable requiere limitar la superficie y conservar el producto independiente de Orca.
-- **Alternativas:** implementar estudio, backups y automatización en el núcleo (más dependencias y estados) o diferirlos con interfaces claras.
-- **Decisión:** priorizar proyectos y skills portables; diferir Study, backup, scheduling y orquestación. No incluir plugins/temas de Obsidian, RAG, vectores ni visualización 3D. Orca queda en una guía opcional comprobada contra la CLI local.
-- **Consecuencias:** el ZIP de plantilla no equivale a un release; licencia y nombre en D-11.
+## D-1 · Nombre del proyecto: Nexo (2026-12-14) — aceptada
+- **Contexto:** «Nexus» choca con un plugin de Obsidian homónimo (agentes de IA, MCP y CLI `nexus`) y con otros ocho plugins que contienen la palabra.
+- **Alternativas:** The Nexus (mismo choque), Notewright, Gnomon, Skein, Rhizome.
+- **Decisión:** Nexo, elegido por el usuario. Sin coincidencias en el directorio de plugins y temas de Obsidian (2026-12-14). La vista 3D (plugin `nexo`) conserva el mismo nombre.
+- **Consecuencias:** `nexo` está ocupado en PyPI y npm; el nombre del paquete queda pendiente (`nexo-kit` y `nexo-vault` estaban libres).

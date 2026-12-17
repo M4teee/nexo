@@ -1,66 +1,66 @@
 # Architecture
 
-Nexo is a deterministic CLI plus a vault template. It owns structure, safety checks, and context; agents, editors, and orchestration tools stay outside it. Nothing in the core depends on a specific AI provider, on Orca, or on network access.
+Nexo is a Python package (`src/nexo/`) with no runtime dependencies. The vault template and the agent skills are package data. The CLI never calls a network service or an AI provider.
 
-## Boundaries
+Nexo touches three kinds of location:
 
-- **Product repository** (this one): code, vault template, agent skills, tests, and documentation. It never contains user data.
-- **Vault:** a directory created by `nexo init` or extracted from the template ZIP. User notes live there; Nexo state lives in `.nexo/`.
-- **Projects:** independent Git repositories. Nexo reads their Git state and may create new files on request (a profile, a decision note, installed skills), but never writes locks, journals, or other state into them, and they stay usable without Nexo.
+- **This repository**: code, template, skills, tests, and documentation. It never contains user data.
+- **Vaults**: directories created by `nexo init` or extracted from the template ZIP. Notes belong to the user; Nexo keeps its state in `.nexo/`.
+- **Projects**: Git repositories. Nexo reads their Git state and, on request, creates new files (a profile, a decision record, agent skills). It never writes locks or journals into them, and they work without Nexo.
 
-## Modules (`src/nexo/`)
+## Modules
 
 | Module | Responsibility |
 |---|---|
-| `cli.py` | Argument parsing, JSON/human output, exit codes. |
-| `errors.py` | Error classes and their exit codes. |
-| `paths.py` | Relative-path validation and symlink-free containment. |
-| `config.py` | TOML loading and schema validation. |
-| `transaction.py` | Vault lock, journaled multi-file transactions, recovery, rollback, exclusive file creation. |
-| `manifest.py` | Manifest format and hashing. |
-| `vault.py` | Packaged template, initialization, integrity validation. |
-| `notes.py`, `indexes.py`, `context.py`, `audit.py` | Note capture, generated indexes, context packs, consistency report. |
-| `updates.py`, `migrations.py` | Product updates, conflict resolution, state schema migrations. |
-| `projects.py`, `contracts.py` | Git discovery, project profiles and context, task contracts, scope checks. |
-| `persistence.py`, `agents.py` | Task wrap-ups, project decisions, installation of agent instructions. |
-| `privacy.py`, `archives.py` | Privacy scanner, template ZIP build and extraction. |
+| `cli.py` | Argument parsing, output, exit codes |
+| `errors.py` | Error classes and their exit codes |
+| `paths.py` | Relative-path validation and symlink-free containment |
+| `config.py` | TOML loading and schema validation |
+| `transaction.py` | Vault lock, journaled transactions, recovery, rollback, exclusive file creation |
+| `manifest.py` | Manifest format and hashing |
+| `vault.py` | Template loading, initialization, validation |
+| `notes.py`, `indexes.py`, `context.py`, `audit.py` | Notes, generated indexes, context packs, audit |
+| `updates.py`, `migrations.py` | Template updates, conflict resolution, state migrations |
+| `projects.py`, `contracts.py` | Git discovery, project profiles, task contracts, scope checks |
+| `persistence.py`, `agents.py` | Wrap-ups, decision records, agent instructions |
+| `privacy.py`, `archives.py` | Privacy scanner, template ZIP |
 
-Package data: `data/vault-template/` (the single source of the template, also used to build the ZIP), `data/agent-skills/`, and `data/project-AGENTS.md`.
+## Vault ownership
 
-## Vault ownership model
+`.nexo/manifest.json` lists only the files Nexo installed, each with an ownership:
 
-`.nexo/manifest.json` lists only product-owned paths:
-
-- `managed`: replaced by updates while unmodified;
-- `mixed`: only the block between `<!-- nexo:begin managed -->` and `<!-- nexo:end managed -->` is product-owned (`AGENTS.md`);
+- `managed`: replaced by updates as long as the user has not edited it;
+- `mixed`: only the block between `<!-- nexo:begin managed -->` and `<!-- nexo:end managed -->` belongs to Nexo (`AGENTS.md`);
 - `generated`: rebuilt by Nexo (`00-System/Indexes/*.md`).
 
-Every other file belongs to the user. For each product-owned file, `.nexo/base/<path>` holds the product version it was last synchronized with; comparing the current file, the base, and the new template decides whether an update can replace, merge, or must leave a `.nexo-new` copy. Users may edit or delete product files; deletions are respected by later updates.
+Everything else belongs to the user. `.nexo/base/<path>` keeps the template version each managed file was last synchronized with. An update compares the current file, the base, and the new template to decide whether to replace the file, merge its managed block, or leave the new version beside it as `<name>.nexo-new`. Deleted template files stay deleted.
 
-`validate_vault` checks Nexo's own state (config, manifest, base hashes, and that product paths present are regular files inside the vault). It does not require user notes or product files to exist.
+`validate_vault` checks only Nexo's state: config, manifest, base hashes, and that the managed files that exist are regular files inside the vault.
 
 ## Transactions
 
-Every multi-file vault change (`init`, `index`, `update`, `resolve`, `migrate`, `rollback`) runs as a transaction:
+Every change to several vault files (`init`, `index`, `update`, `resolve`, `migrate`, `rollback`) is a transaction:
 
-1. take the exclusive vault lock (`flock` on `.nexo/lock`, bounded wait, released by the OS if the process dies);
-2. recover any interrupted transaction;
-3. record before-images and staged outputs in `.nexo/transactions/<id>/`, fsync them, write the journal (`prepared`), then mark it `applying`;
-4. verify each target still matches the plan and move staged files into place, config and manifest last;
-5. validate the vault and mark the journal `committed`.
+1. Take the vault lock (`flock` on `.nexo/lock`, waiting at most 10 seconds). The OS releases it if the process dies.
+2. Roll back any interrupted transaction.
+3. Write before-images and staged outputs to `.nexo/transactions/<id>/`, fsync them, and write the journal in state `prepared`, then `applying`.
+4. Check that each target still matches the plan and move the staged files into place, config and manifest last.
+5. Validate the vault and mark the journal `committed`.
 
-On an exception, including Ctrl-C, the transaction is rolled back immediately; after a crash, the next Nexo command (or `nexo vault recover`) rolls it back. A crash between recording a transaction and touching the first file leaves a `prepared` journal, which recovery reports instead of guessing; the [updates guide](how-to/updates.md) explains how to clear it. Rollback moves each output into a private restore slot and publishes the before-image with an exclusive hard link, so a file changed by another program in the meantime is never overwritten: a file the transaction had not written yet is left in place, and a file it had written but that was then replaced is kept in the transaction directory and reported. Multi-file plans (updates, resolutions) snapshot every file before planning and refuse to write any file that changed since. Displaced objects are kept rather than deleted, because another process could still write through an open descriptor. Recovery needs descriptor-relative operations, `O_NOFOLLOW`, atomic rename, and hard links on the vault's filesystem; when they are unavailable it stops instead of falling back to an unsafe replace.
+Any exception, including Ctrl-C, rolls the transaction back immediately. After a crash, the next Nexo command (or `nexo vault recover`) rolls it back. A crash between writing the journal and touching the first file leaves a `prepared` journal; recovery reports it rather than guess, and the [updates guide](how-to/updates.md) explains how to clear it.
 
-The ten most recent committed updates keep their before-images for `nexo vault rollback`; older terminal journals are pruned. Prepared, applying, unreadable, and unknown journals are never pruned automatically.
+Rollback never overwrites a file that another program changed in the meantime. Each Nexo output is moved into a private restore slot and the before-image is published with an exclusive hard link. A file the transaction had not written yet is left in place; a file it wrote that was then replaced is kept in the transaction directory and reported. Displaced files are never deleted, because another process might still hold them open. Updates and resolutions also record the state of every file before planning and refuse to write any file that changed since.
 
-Single new files (notes, wrap-ups) are created with an exclusive hard-link publish under the vault lock and need no journal.
+Recovery needs descriptor-relative operations, `O_NOFOLLOW`, atomic rename, and hard links. Where they are missing it stops instead of falling back to an unsafe replace. This is why Windows is not supported.
+
+The ten most recent committed updates keep their before-images for `nexo vault rollback`; older finished journals are pruned. `prepared`, `applying`, unreadable, and unknown journals are never pruned.
+
+New single files (notes, wrap-ups) are published with an exclusive hard link under the vault lock and need no journal.
 
 ## Projects and scope checks
 
-`discover_project` asks Git for the active checkout, its Git directory, and the common directory shared by all worktrees. Linked worktrees (including those of bare repositories) are detected by comparing the Git directory with the common directory. The project profile is read from the active checkout, falling back to the main checkout so worktrees share it.
+`discover_project` asks Git for the active checkout, its Git directory, and the common directory shared by all worktrees; a linked worktree is one whose Git directory differs from the common directory. The project profile is read from the active checkout, or from the main checkout if the active one has none.
 
-A task contract records a full base commit id, path rules, and hashes of local Git configuration, `info/exclude`, and hooks. `check_scope` unions four sources of change: commits since the base, the index, the working tree, and untracked files, plus ignored files under forbidden or explicitly checked paths. All revisions are resolved with `rev-parse --verify --end-of-options` before use, so user input is never parsed as a Git option. A contract stored inside the checked checkout is itself a violation.
+A task contract records a full base commit id, path rules, and hashes of the local Git configuration, `info/exclude`, and hooks. `check_scope` collects changes from four sources (commits since the base, the index, the working tree, and untracked files), plus files hidden by index flags, ignored Git metadata files, and ignored files under forbidden paths. Symlinks are checked in the working tree, the index, and `HEAD`. Git runs with replace objects disabled, and revisions are resolved with `rev-parse --verify --end-of-options`, so user input is never read as an option. A contract stored inside the checkout it governs is itself a violation, because the worker could edit it.
 
-## Distribution and quality gates
-
-The template ZIP attached to releases is built from the packaged template with `nexo template archive` and is byte-for-byte reproducible. CI runs the test suite on Linux and macOS with Python 3.11–3.13, the privacy scan, and a wheel build and install. Design decisions are recorded in [decisiones.md](decisiones.md).
+Design decisions are recorded, in Spanish, in [decisiones.md](decisiones.md).
