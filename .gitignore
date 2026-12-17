@@ -1,0 +1,17 @@
+# Local development files
+.DS_Store
+.env
+.env.*
+!.env.example
+.agents/local/
+__pycache__/
+*.pyc
+.venv/
+node_modules/
+dist/
+build/
+
+# Python tooling
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
