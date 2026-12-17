@@ -65,7 +65,7 @@ projects = "/data/code"
 nexo run hello
 ```
 
-`nexo run` executes the extension only for the vault named there. Keep the extension's own tests next to it and run them with `python -m unittest discover -s System/nexo/tests`.
+`nexo run` executes the extension only for the vault named there. Keep the extension's own tests next to it and run them with `python -m unittest discover -s System/nexo/tests`. The [extension guide](../guides/extensions.md) describes the full contract, the trust model and a tested example.
 
 ## What changes for an adopted vault
 
