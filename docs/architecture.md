@@ -6,7 +6,7 @@ Nexo touches three kinds of location:
 
 - **This repository**: code, template, skills, tests, and documentation. It never contains user data.
 - **Vaults**: directories created by `nexo init`, extracted from the template ZIP, or adopted with `nexo vault adopt`. Notes belong to the user; Nexo keeps its state in `.nexo/`.
-- **User configuration** (optional): `~/.config/nexo/config.toml` names the one vault whose extension `nexo run` may execute, plus machine-specific settings for it.
+- **User configuration** (optional): `$HOME/.config/nexo/config.toml` names the one vault whose extension `nexo run` may execute, plus machine-specific settings for it.
 - **Projects**: Git repositories. Nexo reads their Git state and, on request, creates new files (a profile, a decision record, agent skills). It never writes locks or journals into them, and they work without Nexo.
 
 ## Modules

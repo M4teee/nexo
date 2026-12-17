@@ -7,8 +7,8 @@ Use this when you already have an Obsidian vault and want Nexo to manage it with
 Put the vault under version control first (`git init`, commit), so every later change is reviewable. Then:
 
 ```sh
-nexo vault adopt ~/Notes
-nexo vault audit ~/Notes
+nexo vault adopt /data/Notes
+nexo vault audit /data/Notes
 ```
 
 `adopt` writes only `.nexo/config.toml` and `.nexo/manifest.json`. Add these lines to the vault's `.gitignore`, since they are local runtime state:
@@ -41,7 +41,7 @@ def main(context, argv):
 Declare it when adopting, or edit `.nexo/config.toml` later:
 
 ```sh
-nexo vault adopt ~/Notes --extension System/nexo/extension.py
+nexo vault adopt /data/Notes --extension System/nexo/extension.py
 ```
 
 ```toml
@@ -52,13 +52,13 @@ layout = "custom"
 extension = "System/nexo/extension.py"
 ```
 
-Then name the vault in your user configuration, `~/.config/nexo/config.toml`. Values that differ between machines belong in its `[extension]` table, not in the vault:
+Then name the vault in your user configuration, `$HOME/.config/nexo/config.toml`. Values that differ between machines belong in its `[extension]` table, not in the vault:
 
 ```toml
-vault = "~/Notes"
+vault = "/data/Notes"   # absolute, or starting with ~
 
 [extension]
-projects = "~/code"
+projects = "/data/code"
 ```
 
 ```sh

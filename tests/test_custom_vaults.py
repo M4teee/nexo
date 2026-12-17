@@ -133,6 +133,7 @@ class UserConfigAndExtensionTests(unittest.TestCase):
         payload = json.loads(result.stdout)
         self.assertEqual(payload, {"vault": str(self.root), "settings": {"projects": "~/code"}, "argv": ["status", "--json", "-x"]})
         self.assertEqual(self.run_cli("run", "fail").returncode, 3)
+        self.assertEqual(json.loads(self.run_cli("run", "--help").stdout)["argv"], ["--help"])
         self.assertEqual(list(self.root.rglob("__pycache__")), [])
 
     def test_run_requires_a_declared_regular_extension(self):

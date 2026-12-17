@@ -32,9 +32,9 @@ Adopted (`layout = "custom"`) vaults skip the folder and index checks of `audit`
 
 | Command | Effect |
 |---|---|
-| `nexo run [COMMAND [ARGS...]]` | Load the `extension` declared by the vault named in the user configuration and call its `main(context, argv)` with the remaining arguments untouched. The extension owns its output and its exit code. Exit 2 if the configuration is missing or invalid, the vault declares no extension, or the extension is a symlink, outside the vault, or has no `main`. |
+| `nexo run [COMMAND [ARGS...]]` | Load the `extension` declared by the vault named in the user configuration and call its `main(context, argv)` with the remaining arguments untouched, `--help` included. The extension owns its output and its exit code. Exit 2 if the configuration is missing or invalid, the vault declares no extension, or the extension is a symlink, outside the vault, or has no `main`. |
 
-The user configuration is `$NEXO_CONFIG`, else `$XDG_CONFIG_HOME/nexo/config.toml`, else `~/.config/nexo/config.toml`. It must set `vault`; its optional `[extension]` table is passed as `context.settings`. `context.vault` is the vault's absolute path. Bytecode is not written into the vault.
+The user configuration is `$NEXO_CONFIG`, else `$XDG_CONFIG_HOME/nexo/config.toml`, else `$HOME/.config/nexo/config.toml`. It must set `vault`; its optional `[extension]` table is passed as `context.settings`. `context.vault` is the vault's absolute path. Bytecode is not written into the vault.
 
 ## Projects
 

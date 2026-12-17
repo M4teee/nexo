@@ -71,17 +71,17 @@ See [Managed updates](docs/how-to/updates.md).
 A vault you already have keeps its own folders. `nexo vault adopt` only writes `.nexo/`:
 
 ```sh
-nexo vault adopt ~/Notes --extension System/nexo/extension.py
-nexo vault audit ~/Notes
+nexo vault adopt /data/Notes --extension System/nexo/extension.py
+nexo vault audit /data/Notes
 ```
 
-An adopted vault (`layout = "custom"`) gets Nexo's state, lock, audit, context, and transactions, but not the template commands: `note` and `index` refuse it, and `update` never adds template files. Personal workflows go in an optional *extension*, a Python file inside the vault that defines `main(context, argv)`. Name the vault in `~/.config/nexo/config.toml` (or `$XDG_CONFIG_HOME/nexo/config.toml`, or the file in `$NEXO_CONFIG`):
+An adopted vault (`layout = "custom"`) gets Nexo's state, lock, audit, context, and transactions, but not the template commands: `note` and `index` refuse it, and `update` never adds template files. Personal workflows go in an optional *extension*, a Python file inside the vault that defines `main(context, argv)`. Name the vault in `$HOME/.config/nexo/config.toml` (or `$XDG_CONFIG_HOME/nexo/config.toml`, or the file in `$NEXO_CONFIG`):
 
 ```toml
-vault = "~/Notes"
+vault = "/data/Notes"   # absolute, or starting with ~
 
 [extension]            # passed to the extension as context.settings
-projects = "~/code"
+projects = "/data/code"
 ```
 
 Then `nexo run COMMAND [ARGS...]` calls the extension with the arguments untouched. Nexo runs only the extension of the vault named in this file. See [Existing vaults](docs/how-to/existing-vaults.md).

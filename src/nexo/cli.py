@@ -287,7 +287,7 @@ def _show_warning(message, category, filename, lineno, file=None, line=None):
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else list(argv)
-    if argv[:1] == ["run"] and argv[1:2] not in (["-h"], ["--help"]):
+    if argv[:1] == ["run"]:  # everything after `run`, --help included, belongs to the extension
         return _run_extension(argv[1:])
     _Parser.json_requested = "--json" in argv
     warnings.showwarning = _show_warning
