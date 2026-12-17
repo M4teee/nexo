@@ -17,7 +17,8 @@ Versión 0.1.0 lista para publicar en GitHub, pendiente de autorización del usu
 
 ## Verificación
 
-- Ver el informe final de la sesión 2026-12-17: suite completa, scan de privacidad, build e instalación del wheel en entorno limpio y clon nuevo. CI no se ejecutó (sin remoto).
+- 2026-12-17, macOS, Python 3.13, desde un clon nuevo: 145 tests OK; cada uno de los 9 commits pasa su propia suite; `nexo privacy scan .` sin hallazgos; `git diff --check` contra el árbol vacío limpio; wheel y sdist construidos, instalados en un venv limpio y probados (init, note, index, audit, update, contract, scope); el sdist pasa la suite (1 skip: no incluye `downloads/`).
+- No verificado: Linux, Python 3.11 y 3.12, y la CI (no hay remoto).
 
 ## Pendiente del usuario
 
