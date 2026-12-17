@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="96" height="96" role="img" aria-label="Nexo">
+  <!-- The Nexo mark: nine rotated squares, as drawn in the Nexo interface (ciudad/v2.0-obsidian/src/plantilla.js). -->
+  <g fill="#eeeeee">
+    <rect x="10" y="1" width="4" height="4" transform="rotate(45 12 3)"/>
+    <rect x="5" y="6" width="4" height="4" transform="rotate(45 7 8)"/>
+    <rect x="15" y="6" width="4" height="4" transform="rotate(45 17 8)"/>
+    <rect x="0" y="11" width="4" height="4" transform="rotate(45 2 13)"/>
+    <rect x="10" y="11" width="4" height="4" transform="rotate(45 12 13)"/>
+    <rect x="20" y="11" width="4" height="4" transform="rotate(45 22 13)"/>
+    <rect x="5" y="16" width="4" height="4" transform="rotate(45 7 18)"/>
+    <rect x="15" y="16" width="4" height="4" transform="rotate(45 17 18)"/>
+    <rect x="10" y="21" width="3" height="3" transform="rotate(45 11.5 22.5)"/>
+  </g>
+</svg>

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="size" content="1200x690">
+<meta name="output" content="diagrams/extension.png">
+<title>How nexo run trusts an extension</title>
+<link rel="stylesheet" href="../brand.css">
+<style>
+body { width: 1200px; height: 690px; overflow: hidden; background: #161616; position: relative; }
+.frame { position: absolute; inset: 14px; --bg: transparent; border: 0; }
+.head { position: absolute; left: 44px; top: 34px; right: 44px; display: flex; align-items: baseline; gap: 16px; }
+.head .mk { width: 15px; height: 15px; align-self: center; }
+.head .fig { font: 500 11px var(--f-mono); letter-spacing: .16em; color: var(--text-3); }
+.head .title { font: 600 23px var(--f-brand); letter-spacing: -.015em; color: #f2f2f2; }
+.head .note { margin-left: auto; font: 500 10.5px var(--f-mono); letter-spacing: .14em; color: var(--text-3); text-transform: uppercase; }
+.n { position: absolute; padding: 13px 16px 12px; background: var(--panel-2); border: 1px solid var(--line-2); }
+.n.core { background: var(--panel); border-color: #6a6a6a; }
+.n.opt { background: rgba(17,17,17,.55); border: 1px dashed var(--line-2); }
+.n.ext { background: transparent; border: 1px dashed var(--line); }
+.n.ext .t { color: var(--text-2); }
+.n.ok { box-shadow: inset 3px 0 0 var(--ok); }
+.n.bad { box-shadow: inset 3px 0 0 var(--bad); }
+.n.warn { box-shadow: inset 3px 0 0 var(--amber); }
+.n.actor { background: transparent; border: 1px solid var(--line); text-align: center; }
+.k { font: 500 10px var(--f-mono); letter-spacing: .16em; color: var(--text-3); text-transform: uppercase; margin-bottom: 6px; }
+.k b { font-weight: 500; color: var(--amber-t); }
+.k i { font-style: normal; color: var(--ok); }
+.k u { text-decoration: none; color: var(--bad); }
+.t { font: 600 17px/1.2 var(--f-brand); color: #f2f2f2; letter-spacing: -.01em; }
+.s { margin-top: 7px; font: 400 12px/1.55 var(--f-mono); color: var(--text-2); }
+.s code, .t code { font: inherit; color: var(--text); }
+.t code { font: 500 16px var(--f-mono); }
+.el { position: absolute; transform: translate(-50%, -50%); padding: 2px 7px; background: #161616;
+      font: 500 10px var(--f-mono); letter-spacing: .14em; color: var(--text-3); text-transform: uppercase; white-space: nowrap; }
+.grp { position: absolute; border: 1px dashed var(--line); }
+.grp > .gl { position: absolute; left: 12px; top: -8px; padding: 0 7px; background: #161616;
+             font: 500 10px var(--f-mono); letter-spacing: .16em; color: var(--text-3); text-transform: uppercase; }
+.row { position: absolute; display: flex; align-items: center; gap: 14px; padding: 0 16px; background: var(--panel-2); border: 1px solid var(--line); }
+.row code { font: 500 13px var(--f-mono); color: var(--text); min-width: 170px; }
+.row span { font: 400 12.5px var(--f-mono); color: var(--text-2); }
+.row.warn { box-shadow: inset 3px 0 0 var(--amber); }
+.badge { position: absolute; right: 14px; top: 12px; font: 500 9.5px var(--f-mono); letter-spacing: .16em; padding: 3px 7px; border: 1px solid; }
+.badge.ok { color: var(--ok); border-color: rgba(70,209,96,.45); }
+.badge.mine { color: var(--amber-t); border-color: rgba(234,217,162,.4); }
+svg.wires { position: absolute; left: 0; top: 0; }
+</style>
+</head>
+<body>
+<div class="frame brk"></div>
+<div class="head"><svg viewBox="0 0 24 24" class="mk"><g fill="#eeeeee"><rect x="10" y="1" width="4" height="4" transform="rotate(45 12 3)"/><rect x="5" y="6" width="4" height="4" transform="rotate(45 7 8)"/><rect x="15" y="6" width="4" height="4" transform="rotate(45 17 8)"/><rect x="0" y="11" width="4" height="4" transform="rotate(45 2 13)"/><rect x="10" y="11" width="4" height="4" transform="rotate(45 12 13)"/><rect x="20" y="11" width="4" height="4" transform="rotate(45 22 13)"/><rect x="5" y="16" width="4" height="4" transform="rotate(45 7 18)"/><rect x="15" y="16" width="4" height="4" transform="rotate(45 17 18)"/><rect x="10" y="21" width="3" height="3" transform="rotate(45 11.5 22.5)"/></g></svg><span class="fig">FIG. 05</span><span class="title">How nexo run trusts an extension</span><span class="note">trust is explicit</span></div>
+<div class="n core" style="left:80px;top:120px;width:192px;height:170px"><div class="k">1</div><div class="t"><code>nexo run</code></div><div class="s">ARGS are passed<br>through untouched</div></div>
+<div class="n" style="left:292px;top:120px;width:192px;height:170px"><div class="k">2</div><div class="t">User config</div><div class="s">first that exists:<br>$NEXO_CONFIG<br>$XDG_CONFIG_HOME/…<br>$HOME/.config/…</div></div>
+<div class="n" style="left:504px;top:120px;width:192px;height:170px"><div class="k">3</div><div class="t">Named vault</div><div class="s">its .nexo/config.toml<br>declares extension =<br>"path/to/file.py"</div></div>
+<div class="n" style="left:716px;top:120px;width:192px;height:170px"><div class="k">4</div><div class="t">Path checks</div><div class="s">regular .py file,<br>inside the vault,<br>no symlinks</div></div>
+<div class="n ok" style="left:928px;top:120px;width:192px;height:170px"><div class="k">5</div><div class="t">Call <code>main()</code></div><div class="s">main(context, argv)<br>imported without<br>bytecode in the vault</div></div>
+<div class="n bad" style="left:292px;top:366px;width:192px;height:120px"><div class="k"><u>refused</u></div><div class="t">exit 2</div><div class="s">no config, or<br>no vault = …</div></div>
+<div class="n bad" style="left:504px;top:366px;width:192px;height:120px"><div class="k"><u>refused</u></div><div class="t">exit 2</div><div class="s">not adopted, or<br>no extension</div></div>
+<div class="n bad" style="left:716px;top:366px;width:192px;height:120px"><div class="k"><u>refused</u></div><div class="t">exit 2</div><div class="s">symlink, outside<br>the vault, no main</div></div>
+<div class="n" style="left:928px;top:366px;width:192px;height:120px"><div class="k">result</div><div class="t">Exit code</div><div class="s">the extension prints<br>its own output;<br>non-int return → 0</div></div>
+<div class="n ext" style="left:80px;top:530px;width:1040px;height:112px"><div class="k">ExtensionContext</div><div class="t"><code>context.vault</code> · <code>context.settings</code> · <code>context.config_path</code></div><div class="s">absolute vault path · the [extension] table of the user config · the config file that named the vault.<br>A vault found on disk, cloned or passed as an argument is never executed. nexo run holds no vault lock.</div></div>
+<svg class="wires" width="1200" height="690"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 1 L9 5 L0 9 z" fill="#b0b0b0"/></marker></defs><g fill="none" stroke="#8c8c8c" stroke-width="1.4"><path d="M272.0 205.0 L282.0 205.0 L282.0 205.0 L292.0 205.0" marker-end="url(#arrow)"/><path d="M484.0 205.0 L494.0 205.0 L494.0 205.0 L504.0 205.0" marker-end="url(#arrow)"/><path d="M696.0 205.0 L706.0 205.0 L706.0 205.0 L716.0 205.0" marker-end="url(#arrow)"/><path d="M908.0 205.0 L918.0 205.0 L918.0 205.0 L928.0 205.0" marker-end="url(#arrow)"/><path d="M388.0 290.0 L388.0 328.0 L388.0 328.0 L388.0 366.0" stroke-dasharray="5 4" marker-end="url(#arrow)"/><path d="M600.0 290.0 L600.0 328.0 L600.0 328.0 L600.0 366.0" stroke-dasharray="5 4" marker-end="url(#arrow)"/><path d="M812.0 290.0 L812.0 328.0 L812.0 328.0 L812.0 366.0" stroke-dasharray="5 4" marker-end="url(#arrow)"/><path d="M1024.0 290.0 L1024.0 328.0 L1024.0 328.0 L1024.0 366.0" marker-end="url(#arrow)"/></g></svg>
+</body>
+</html>

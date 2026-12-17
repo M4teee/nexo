@@ -1,0 +1,51 @@
+/* Nexo documentation brand sheet.
+   Tokens copied from the Nexo city interface (visual-identity, ciudad/v2.0-obsidian/src/estilos.css):
+   near-black graphite surfaces, white marks, registration corners, IBM Plex Mono for labels and Inter Tight for the
+   wordmark. Fonts are not committed; render.sh links them into ./fonts (see README.md). */
+@font-face { font-family: "Inter Tight"; src: url("fonts/InterTight.ttf"); font-weight: 100 900; }
+@font-face { font-family: "IBM Plex Mono"; src: url("fonts/IBMPlexMono-Regular.ttf"); font-weight: 400; }
+@font-face { font-family: "IBM Plex Mono"; src: url("fonts/IBMPlexMono-Medium.ttf"); font-weight: 500; }
+@font-face { font-family: "IBM Plex Mono"; src: url("fonts/IBMPlexMono-SemiBold.ttf"); font-weight: 600; }
+
+:root {
+  --win: #1c1c1c;
+  --panel: #111111;
+  --panel-2: #191919;
+  --chip: #222222;
+  --line: #2f2f2f;
+  --line-2: #4a4a4a;
+  --text: #eeeeee;
+  --text-2: #b0b0b0;
+  --text-3: #8c8c8c;
+  --brk: #e9e9e9;
+  --ok: #46d160;
+  --bad: #ff4433;
+  --amber: #f3a530;
+  --amber-t: #ead9a2;
+  --f-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --f-brand: "Inter Tight", "Helvetica Neue", Arial, sans-serif;
+}
+
+/* Every page is authored at 1x and rendered at 2x. */
+html { zoom: 2; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--win); color: var(--text); font: 13px/1.45 var(--f-mono); -webkit-font-smoothing: antialiased; }
+
+/* Registration corners: eight short strokes, as in the interface panels. */
+.brk {
+  --c: var(--brk); --l: 9px; --t: 1.5px; --bg: var(--panel);
+  background:
+    linear-gradient(var(--c), var(--c)) left top / var(--l) var(--t) no-repeat,
+    linear-gradient(var(--c), var(--c)) left top / var(--t) var(--l) no-repeat,
+    linear-gradient(var(--c), var(--c)) right top / var(--l) var(--t) no-repeat,
+    linear-gradient(var(--c), var(--c)) right top / var(--t) var(--l) no-repeat,
+    linear-gradient(var(--c), var(--c)) left bottom / var(--l) var(--t) no-repeat,
+    linear-gradient(var(--c), var(--c)) left bottom / var(--t) var(--l) no-repeat,
+    linear-gradient(var(--c), var(--c)) right bottom / var(--l) var(--t) no-repeat,
+    linear-gradient(var(--c), var(--c)) right bottom / var(--t) var(--l) no-repeat,
+    var(--bg);
+  border: 1px solid var(--line);
+}
+.label { font: 500 10.5px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--text-3); }
+.mark { display: inline-block; }
+.wordmark { font: 600 17px var(--f-brand); letter-spacing: -.01em; }

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="size" content="1200x800">
+<meta name="output" content="diagrams/ecosystem.png">
+<title>How Nexo fits together</title>
+<link rel="stylesheet" href="../brand.css">
+<style>
+body { width: 1200px; height: 800px; overflow: hidden; background: #161616; position: relative; }
+.frame { position: absolute; inset: 14px; --bg: transparent; border: 0; }
+.head { position: absolute; left: 44px; top: 34px; right: 44px; display: flex; align-items: baseline; gap: 16px; }
+.head .mk { width: 15px; height: 15px; align-self: center; }
+.head .fig { font: 500 11px var(--f-mono); letter-spacing: .16em; color: var(--text-3); }
+.head .title { font: 600 23px var(--f-brand); letter-spacing: -.015em; color: #f2f2f2; }
+.head .note { margin-left: auto; font: 500 10.5px var(--f-mono); letter-spacing: .14em; color: var(--text-3); text-transform: uppercase; }
+.n { position: absolute; padding: 13px 16px 12px; background: var(--panel-2); border: 1px solid var(--line-2); }
+.n.core { background: var(--panel); border-color: #6a6a6a; }
+.n.opt { background: rgba(17,17,17,.55); border: 1px dashed var(--line-2); }
+.n.ext { background: transparent; border: 1px dashed var(--line); }
+.n.ext .t { color: var(--text-2); }
+.n.ok { box-shadow: inset 3px 0 0 var(--ok); }
+.n.bad { box-shadow: inset 3px 0 0 var(--bad); }
+.n.warn { box-shadow: inset 3px 0 0 var(--amber); }
+.n.actor { background: transparent; border: 1px solid var(--line); text-align: center; }
+.k { font: 500 10px var(--f-mono); letter-spacing: .16em; color: var(--text-3); text-transform: uppercase; margin-bottom: 6px; }
+.k b { font-weight: 500; color: var(--amber-t); }
+.k i { font-style: normal; color: var(--ok); }
+.k u { text-decoration: none; color: var(--bad); }
+.t { font: 600 17px/1.2 var(--f-brand); color: #f2f2f2; letter-spacing: -.01em; }
+.s { margin-top: 7px; font: 400 12px/1.55 var(--f-mono); color: var(--text-2); }
+.s code, .t code { font: inherit; color: var(--text); }
+.t code { font: 500 16px var(--f-mono); }
+.el { position: absolute; transform: translate(-50%, -50%); padding: 2px 7px; background: #161616;
+      font: 500 10px var(--f-mono); letter-spacing: .14em; color: var(--text-3); text-transform: uppercase; white-space: nowrap; }
+.grp { position: absolute; border: 1px dashed var(--line); }
+.grp > .gl { position: absolute; left: 12px; top: -8px; padding: 0 7px; background: #161616;
+             font: 500 10px var(--f-mono); letter-spacing: .16em; color: var(--text-3); text-transform: uppercase; }
+.row { position: absolute; display: flex; align-items: center; gap: 14px; padding: 0 16px; background: var(--panel-2); border: 1px solid var(--line); }
+.row code { font: 500 13px var(--f-mono); color: var(--text); min-width: 170px; }
+.row span { font: 400 12.5px var(--f-mono); color: var(--text-2); }
+.row.warn { box-shadow: inset 3px 0 0 var(--amber); }
+.badge { position: absolute; right: 14px; top: 12px; font: 500 9.5px var(--f-mono); letter-spacing: .16em; padding: 3px 7px; border: 1px solid; }
+.badge.ok { color: var(--ok); border-color: rgba(70,209,96,.45); }
+.badge.mine { color: var(--amber-t); border-color: rgba(234,217,162,.4); }
+svg.wires { position: absolute; left: 0; top: 0; }
+</style>
+</head>
+<body>
+<div class="frame brk"></div>
+<div class="head"><svg viewBox="0 0 24 24" class="mk"><g fill="#eeeeee"><rect x="10" y="1" width="4" height="4" transform="rotate(45 12 3)"/><rect x="5" y="6" width="4" height="4" transform="rotate(45 7 8)"/><rect x="15" y="6" width="4" height="4" transform="rotate(45 17 8)"/><rect x="0" y="11" width="4" height="4" transform="rotate(45 2 13)"/><rect x="10" y="11" width="4" height="4" transform="rotate(45 12 13)"/><rect x="20" y="11" width="4" height="4" transform="rotate(45 22 13)"/><rect x="5" y="16" width="4" height="4" transform="rotate(45 7 18)"/><rect x="15" y="16" width="4" height="4" transform="rotate(45 17 18)"/><rect x="10" y="21" width="3" height="3" transform="rotate(45 11.5 22.5)"/></g></svg><span class="fig">FIG. 01</span><span class="title">How Nexo fits together</span><span class="note">local · no network</span></div>
+<div class="n actor" style="left:80px;top:112px;width:320px;height:78px"><div class="t">You</div><div class="s">terminal or scripts</div></div>
+<div class="n actor" style="left:440px;top:112px;width:320px;height:78px"><div class="t">AI agents</div><div class="s">any provider, read AGENTS.md</div></div>
+<div class="n actor" style="left:800px;top:112px;width:320px;height:78px"><div class="t">Automation</div><div class="s">CI jobs · --json · exit codes</div></div>
+<div class="n core" style="left:80px;top:262px;width:1040px;height:110px"><div class="k">core · nexo-kit 0.1.0</div><div class="t"><code>nexo</code> command-line tool</div><div class="s">init · vault · project · agent · run · doctor · privacy · template<br>Python standard library only · deterministic · one JSON object per command with --json</div></div>
+<div class="n" style="left:80px;top:450px;width:330px;height:156px"><div class="k">data</div><div class="t">Obsidian vault</div><div class="s">your notes, owned by you<br>.nexo/ config · manifest · base<br>lock · transaction journals<br>AGENTS.md · Home.md · indexes</div></div>
+<div class="n" style="left:435px;top:450px;width:330px;height:156px"><div class="k">data</div><div class="t">Git projects</div><div class="s">.nexo-project.toml (optional)<br>task contracts · scope checks<br>decision records<br>AGENTS.md + .nexo/skills/</div></div>
+<div class="n opt" style="left:790px;top:450px;width:330px;height:156px"><div class="k"><b>optional</b> · nexo run</div><div class="t">Vault extension</div><div class="s">one .py file in an adopted vault<br>your personal commands<br>loaded only for the vault named<br>in your user configuration</div></div>
+<div class="n ext" style="left:80px;top:668px;width:685px;height:92px"><div class="k"><b>companions</b> · not part of nexo-kit</div><div class="t">Obsidian · Nexo City plugin</div><div class="s">separate apps read the same Markdown files; Nexo does not depend on them</div></div>
+<svg class="wires" width="1200" height="800"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 1 L9 5 L0 9 z" fill="#b0b0b0"/></marker></defs><g fill="none" stroke="#8c8c8c" stroke-width="1.4"><path d="M240.0 190.0 L240.0 226.0 L240.0 226.0 L240.0 262.0" marker-end="url(#arrow)"/><path d="M600.0 190.0 L600.0 226.0 L600.0 226.0 L600.0 262.0" marker-end="url(#arrow)"/><path d="M960.0 190.0 L960.0 226.0 L960.0 226.0 L960.0 262.0" marker-end="url(#arrow)"/><path d="M245.0 372.0 L245.0 411.0 L245.0 411.0 L245.0 450.0" marker-end="url(#arrow)"/><path d="M600.0 372.0 L600.0 411.0 L600.0 411.0 L600.0 450.0" marker-end="url(#arrow)"/><path d="M955.0 372.0 L955.0 411.0 L955.0 411.0 L955.0 450.0" stroke-dasharray="5 4" marker-end="url(#arrow)"/><path d="M245.0 606.0 L245.0 637.0 L245.0 637.0 L245.0 668.0" stroke-dasharray="5 4" marker-end="url(#arrow)"/></g></svg>
+<div class="el" style="left:245px;top:391px">transactions</div>
+<div class="el" style="left:600px;top:391px">reads git</div>
+<div class="el" style="left:955px;top:391px">nexo run</div>
+<div class="el" style="left:245px;top:621px">same files</div>
+</body>
+</html>

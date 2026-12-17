@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="size" content="1200x640">
+<meta name="output" content="diagrams/transaction.png">
+<title>A vault transaction</title>
+<link rel="stylesheet" href="../brand.css">
+<style>
+body { width: 1200px; height: 640px; overflow: hidden; background: #161616; position: relative; }
+.frame { position: absolute; inset: 14px; --bg: transparent; border: 0; }
+.head { position: absolute; left: 44px; top: 34px; right: 44px; display: flex; align-items: baseline; gap: 16px; }
+.head .mk { width: 15px; height: 15px; align-self: center; }
+.head .fig { font: 500 11px var(--f-mono); letter-spacing: .16em; color: var(--text-3); }
+.head .title { font: 600 23px var(--f-brand); letter-spacing: -.015em; color: #f2f2f2; }
+.head .note { margin-left: auto; font: 500 10.5px var(--f-mono); letter-spacing: .14em; color: var(--text-3); text-transform: uppercase; }
+.n { position: absolute; padding: 13px 16px 12px; background: var(--panel-2); border: 1px solid var(--line-2); }
+.n.core { background: var(--panel); border-color: #6a6a6a; }
+.n.opt { background: rgba(17,17,17,.55); border: 1px dashed var(--line-2); }
+.n.ext { background: transparent; border: 1px dashed var(--line); }
+.n.ext .t { color: var(--text-2); }
+.n.ok { box-shadow: inset 3px 0 0 var(--ok); }
+.n.bad { box-shadow: inset 3px 0 0 var(--bad); }
+.n.warn { box-shadow: inset 3px 0 0 var(--amber); }
+.n.actor { background: transparent; border: 1px solid var(--line); text-align: center; }
+.k { font: 500 10px var(--f-mono); letter-spacing: .16em; color: var(--text-3); text-transform: uppercase; margin-bottom: 6px; }
+.k b { font-weight: 500; color: var(--amber-t); }
+.k i { font-style: normal; color: var(--ok); }
+.k u { text-decoration: none; color: var(--bad); }
+.t { font: 600 17px/1.2 var(--f-brand); color: #f2f2f2; letter-spacing: -.01em; }
+.s { margin-top: 7px; font: 400 12px/1.55 var(--f-mono); color: var(--text-2); }
+.s code, .t code { font: inherit; color: var(--text); }
+.t code { font: 500 16px var(--f-mono); }
+.el { position: absolute; transform: translate(-50%, -50%); padding: 2px 7px; background: #161616;
+      font: 500 10px var(--f-mono); letter-spacing: .14em; color: var(--text-3); text-transform: uppercase; white-space: nowrap; }
+.grp { position: absolute; border: 1px dashed var(--line); }
+.grp > .gl { position: absolute; left: 12px; top: -8px; padding: 0 7px; background: #161616;
+             font: 500 10px var(--f-mono); letter-spacing: .16em; color: var(--text-3); text-transform: uppercase; }
+.row { position: absolute; display: flex; align-items: center; gap: 14px; padding: 0 16px; background: var(--panel-2); border: 1px solid var(--line); }
+.row code { font: 500 13px var(--f-mono); color: var(--text); min-width: 170px; }
+.row span { font: 400 12.5px var(--f-mono); color: var(--text-2); }
+.row.warn { box-shadow: inset 3px 0 0 var(--amber); }
+.badge { position: absolute; right: 14px; top: 12px; font: 500 9.5px var(--f-mono); letter-spacing: .16em; padding: 3px 7px; border: 1px solid; }
+.badge.ok { color: var(--ok); border-color: rgba(70,209,96,.45); }
+.badge.mine { color: var(--amber-t); border-color: rgba(234,217,162,.4); }
+svg.wires { position: absolute; left: 0; top: 0; }
+</style>
+</head>
+<body>
+<div class="frame brk"></div>
+<div class="head"><svg viewBox="0 0 24 24" class="mk"><g fill="#eeeeee"><rect x="10" y="1" width="4" height="4" transform="rotate(45 12 3)"/><rect x="5" y="6" width="4" height="4" transform="rotate(45 7 8)"/><rect x="15" y="6" width="4" height="4" transform="rotate(45 17 8)"/><rect x="0" y="11" width="4" height="4" transform="rotate(45 2 13)"/><rect x="10" y="11" width="4" height="4" transform="rotate(45 12 13)"/><rect x="20" y="11" width="4" height="4" transform="rotate(45 22 13)"/><rect x="5" y="16" width="4" height="4" transform="rotate(45 7 18)"/><rect x="15" y="16" width="4" height="4" transform="rotate(45 17 18)"/><rect x="10" y="21" width="3" height="3" transform="rotate(45 11.5 22.5)"/></g></svg><span class="fig">FIG. 03</span><span class="title">A vault transaction</span><span class="note">init · index · update · resolve · migrate · rollback</span></div>
+<div class="n core" style="left:80px;top:120px;width:230px;height:110px"><div class="k">1</div><div class="t">Lock</div><div class="s">flock .nexo/lock<br>wait at most 10 s</div></div>
+<div class="n" style="left:350px;top:120px;width:230px;height:110px"><div class="k">2</div><div class="t">Recover</div><div class="s">roll back any<br>interrupted transaction</div></div>
+<div class="n" style="left:620px;top:120px;width:230px;height:110px"><div class="k">3</div><div class="t">Stage</div><div class="s">before-images and new<br>files, fsynced</div></div>
+<div class="n" style="left:890px;top:120px;width:230px;height:110px"><div class="k">4</div><div class="t">Journal</div><div class="s">state prepared,<br>then applying</div></div>
+<div class="n" style="left:890px;top:300px;width:230px;height:110px"><div class="k">5</div><div class="t">Apply</div><div class="s">check targets still match<br>config + manifest last</div></div>
+<div class="n" style="left:620px;top:300px;width:230px;height:110px"><div class="k">6</div><div class="t">Validate</div><div class="s">the vault state<br>is consistent</div></div>
+<div class="n ok" style="left:350px;top:300px;width:230px;height:110px"><div class="k">7 · <i>done</i></div><div class="t">Committed</div><div class="s">journal marked<br>committed</div></div>
+<div class="n bad" style="left:890px;top:480px;width:230px;height:110px"><div class="k"><u>failure</u></div><div class="t">Error · Ctrl-C · crash</div><div class="s">at any step after<br>the journal exists</div></div>
+<div class="n" style="left:620px;top:480px;width:230px;height:110px"><div class="t">Roll back</div><div class="s">restore before-images;<br>files changed by others<br>are kept, not deleted</div></div>
+<div class="n" style="left:350px;top:480px;width:230px;height:110px"><div class="t">Vault as before</div><div class="s">immediately, or by the<br>next command or<br>nexo vault recover</div></div>
+<div class="n ext" style="left:80px;top:300px;width:230px;height:290px"><div class="t">Guarantees</div><div class="s">One writer at a time.<br><br>Nothing is overwritten<br>that changed since<br>the plan.<br><br>The 10 newest updates<br>keep data for<br>nexo vault rollback.</div></div>
+<svg class="wires" width="1200" height="640"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 1 L9 5 L0 9 z" fill="#b0b0b0"/></marker></defs><g fill="none" stroke="#8c8c8c" stroke-width="1.4"><path d="M310.0 175.0 L330.0 175.0 L330.0 175.0 L350.0 175.0" marker-end="url(#arrow)"/><path d="M580.0 175.0 L600.0 175.0 L600.0 175.0 L620.0 175.0" marker-end="url(#arrow)"/><path d="M850.0 175.0 L870.0 175.0 L870.0 175.0 L890.0 175.0" marker-end="url(#arrow)"/><path d="M1005.0 230.0 L1005.0 265.0 L1005.0 265.0 L1005.0 300.0" marker-end="url(#arrow)"/><path d="M890.0 355.0 L870.0 355.0 L870.0 355.0 L850.0 355.0" marker-end="url(#arrow)"/><path d="M620.0 355.0 L600.0 355.0 L600.0 355.0 L580.0 355.0" marker-end="url(#arrow)"/><path d="M1005.0 410.0 L1005.0 445.0 L1005.0 445.0 L1005.0 480.0" stroke-dasharray="5 4" marker-end="url(#arrow)"/><path d="M890.0 535.0 L870.0 535.0 L870.0 535.0 L850.0 535.0" stroke-dasharray="5 4" marker-end="url(#arrow)"/><path d="M620.0 535.0 L600.0 535.0 L600.0 535.0 L580.0 535.0" stroke-dasharray="5 4" marker-end="url(#arrow)"/></g></svg>
+</body>
+</html>

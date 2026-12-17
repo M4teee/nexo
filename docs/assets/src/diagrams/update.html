@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="size" content="1200x780">
+<meta name="output" content="diagrams/update.png">
+<title>Managed updates</title>
+<link rel="stylesheet" href="../brand.css">
+<style>
+body { width: 1200px; height: 780px; overflow: hidden; background: #161616; position: relative; }
+.frame { position: absolute; inset: 14px; --bg: transparent; border: 0; }
+.head { position: absolute; left: 44px; top: 34px; right: 44px; display: flex; align-items: baseline; gap: 16px; }
+.head .mk { width: 15px; height: 15px; align-self: center; }
+.head .fig { font: 500 11px var(--f-mono); letter-spacing: .16em; color: var(--text-3); }
+.head .title { font: 600 23px var(--f-brand); letter-spacing: -.015em; color: #f2f2f2; }
+.head .note { margin-left: auto; font: 500 10.5px var(--f-mono); letter-spacing: .14em; color: var(--text-3); text-transform: uppercase; }
+.n { position: absolute; padding: 13px 16px 12px; background: var(--panel-2); border: 1px solid var(--line-2); }
+.n.core { background: var(--panel); border-color: #6a6a6a; }
+.n.opt { background: rgba(17,17,17,.55); border: 1px dashed var(--line-2); }
+.n.ext { background: transparent; border: 1px dashed var(--line); }
+.n.ext .t { color: var(--text-2); }
+.n.ok { box-shadow: inset 3px 0 0 var(--ok); }
+.n.bad { box-shadow: inset 3px 0 0 var(--bad); }
+.n.warn { box-shadow: inset 3px 0 0 var(--amber); }
+.n.actor { background: transparent; border: 1px solid var(--line); text-align: center; }
+.k { font: 500 10px var(--f-mono); letter-spacing: .16em; color: var(--text-3); text-transform: uppercase; margin-bottom: 6px; }
+.k b { font-weight: 500; color: var(--amber-t); }
+.k i { font-style: normal; color: var(--ok); }
+.k u { text-decoration: none; color: var(--bad); }
+.t { font: 600 17px/1.2 var(--f-brand); color: #f2f2f2; letter-spacing: -.01em; }
+.s { margin-top: 7px; font: 400 12px/1.55 var(--f-mono); color: var(--text-2); }
+.s code, .t code { font: inherit; color: var(--text); }
+.t code { font: 500 16px var(--f-mono); }
+.el { position: absolute; transform: translate(-50%, -50%); padding: 2px 7px; background: #161616;
+      font: 500 10px var(--f-mono); letter-spacing: .14em; color: var(--text-3); text-transform: uppercase; white-space: nowrap; }
+.grp { position: absolute; border: 1px dashed var(--line); }
+.grp > .gl { position: absolute; left: 12px; top: -8px; padding: 0 7px; background: #161616;
+             font: 500 10px var(--f-mono); letter-spacing: .16em; color: var(--text-3); text-transform: uppercase; }
+.row { position: absolute; display: flex; align-items: center; gap: 14px; padding: 0 16px; background: var(--panel-2); border: 1px solid var(--line); }
+.row code { font: 500 13px var(--f-mono); color: var(--text); min-width: 170px; }
+.row span { font: 400 12.5px var(--f-mono); color: var(--text-2); }
+.row.warn { box-shadow: inset 3px 0 0 var(--amber); }
+.badge { position: absolute; right: 14px; top: 12px; font: 500 9.5px var(--f-mono); letter-spacing: .16em; padding: 3px 7px; border: 1px solid; }
+.badge.ok { color: var(--ok); border-color: rgba(70,209,96,.45); }
+.badge.mine { color: var(--amber-t); border-color: rgba(234,217,162,.4); }
+svg.wires { position: absolute; left: 0; top: 0; }
+</style>
+</head>
+<body>
+<div class="frame brk"></div>
+<div class="head"><svg viewBox="0 0 24 24" class="mk"><g fill="#eeeeee"><rect x="10" y="1" width="4" height="4" transform="rotate(45 12 3)"/><rect x="5" y="6" width="4" height="4" transform="rotate(45 7 8)"/><rect x="15" y="6" width="4" height="4" transform="rotate(45 17 8)"/><rect x="0" y="11" width="4" height="4" transform="rotate(45 2 13)"/><rect x="10" y="11" width="4" height="4" transform="rotate(45 12 13)"/><rect x="20" y="11" width="4" height="4" transform="rotate(45 22 13)"/><rect x="5" y="16" width="4" height="4" transform="rotate(45 7 18)"/><rect x="15" y="16" width="4" height="4" transform="rotate(45 17 18)"/><rect x="10" y="21" width="3" height="3" transform="rotate(45 11.5 22.5)"/></g></svg><span class="fig">FIG. 04</span><span class="title">Managed updates</span><span class="note">nexo vault update</span></div>
+<div class="grp" style="left:704px;top:104px;width:432px;height:396px"><span class="gl">plan entries</span></div>
+<div class="n" style="left:80px;top:120px;width:240px;height:110px"><div class="k">input</div><div class="t">Your file</div><div class="s">as it is now in the vault</div></div>
+<div class="n" style="left:80px;top:250px;width:240px;height:110px"><div class="k">input</div><div class="t">Base version</div><div class="s">.nexo/base/&lt;path&gt;: what Nexo<br>last installed</div></div>
+<div class="n" style="left:80px;top:380px;width:240px;height:110px"><div class="k">input</div><div class="t">New template</div><div class="s">shipped with the<br>installed Nexo</div></div>
+<div class="n core" style="left:390px;top:245px;width:250px;height:120px"><div class="k">nexo vault update</div><div class="t">Plan</div><div class="s">read-only by default<br>--apply: one transaction</div></div>
+<div class="row " style="left:720px;top:120px;width:400px;height:46px"><code>replace</code><span>unedited: replaced</span></div>
+<div class="row " style="left:720px;top:174px;width:400px;height:46px"><code>merge_managed_block</code><span>Nexo block of AGENTS.md</span></div>
+<div class="row " style="left:720px;top:228px;width:400px;height:46px"><code>regenerate</code><span>indexes are rebuilt</span></div>
+<div class="row " style="left:720px;top:282px;width:400px;height:46px"><code>add</code><span>new product file</span></div>
+<div class="row " style="left:720px;top:336px;width:400px;height:46px"><code>keep_deleted</code><span>you deleted it; stays so</span></div>
+<div class="row " style="left:720px;top:390px;width:400px;height:46px"><code>release</code><span>not shipped; now yours</span></div>
+<div class="row warn" style="left:720px;top:444px;width:400px;height:46px"><code>conflict</code><span>edited: writes .nexo-new</span></div>
+<div class="n warn" style="left:720px;top:560px;width:400px;height:150px"><div class="k">conflict</div><div class="t"><code>Home.md.nexo-new</code></div><div class="s">beside your untouched file;<br>merge what you want, then resolve.<br>exit code 1 while conflicts remain</div></div>
+<div class="n" style="left:390px;top:560px;width:250px;height:150px"><div class="t">Resolve</div><div class="s">nexo vault resolve PATH FILE<br>keep yours (default) or<br>--take-upstream</div></div>
+<div class="n" style="left:80px;top:560px;width:240px;height:150px"><div class="t">Undo</div><div class="s">nexo vault rollback PATH ID<br>if no file changed since;<br>latest transaction first</div></div>
+<svg class="wires" width="1200" height="780"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 1 L9 5 L0 9 z" fill="#b0b0b0"/></marker></defs><g fill="none" stroke="#8c8c8c" stroke-width="1.4"><path d="M320.0 175.0 L355.0 175.0 L355.0 305.0 L390.0 305.0" marker-end="url(#arrow)"/><path d="M320.0 305.0 L355.0 305.0 L355.0 305.0 L390.0 305.0" marker-end="url(#arrow)"/><path d="M320.0 435.0 L355.0 435.0 L355.0 305.0 L390.0 305.0" marker-end="url(#arrow)"/><path d="M640.0 305.0 L672.0 305.0 L672.0 300.0 L704.0 300.0" marker-end="url(#arrow)"/><path d="M920.0 500.0 L920.0 530.0 L920.0 530.0 L920.0 560.0" marker-end="url(#arrow)"/><path d="M720.0 635.0 L680.0 635.0 L680.0 635.0 L640.0 635.0" marker-end="url(#arrow)"/><path d="M390.0 635.0 L355.0 635.0 L355.0 635.0 L320.0 635.0" stroke-dasharray="5 4" marker-end="url(#arrow)"/></g></svg>
+</body>
+</html>

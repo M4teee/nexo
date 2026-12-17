@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="size" content="1280x400">
+<meta name="output" content="banner/nexo-banner.png">
+<link rel="stylesheet" href="brand.css">
+<style>
+  body { width: 1280px; height: 400px; overflow: hidden; background: #161616; }
+  .frame { position: absolute; inset: 0; overflow: hidden; }
+  .city {
+    position: absolute; right: -40px; top: 0; width: 1060px; height: 400px;
+    background: url("city/banner-backdrop.jpg") 62% 70% / cover no-repeat;
+    -webkit-mask-image: linear-gradient(90deg, transparent 8%, rgba(0,0,0,.18) 30%, #000 58%);
+            mask-image: linear-gradient(90deg, transparent 8%, rgba(0,0,0,.18) 30%, #000 58%);
+    filter: contrast(1.06);
+  }
+  .vignette { position: absolute; inset: 0; background:
+    radial-gradient(120% 90% at 72% 62%, transparent 45%, rgba(10,10,10,.55) 100%),
+    linear-gradient(180deg, rgba(14,14,14,.0) 55%, rgba(14,14,14,.65) 100%); }
+  .corners { position: absolute; inset: 22px; --bg: transparent; border: 0; }
+  .identity { position: absolute; left: 76px; top: 108px; }
+  .lockup { display: flex; align-items: center; gap: 26px; }
+  .lockup svg { width: 74px; height: 74px; }
+  .lockup .name { font: 600 104px/1 var(--f-brand); letter-spacing: -.035em; color: #f2f2f2; }
+  .tagline { margin-top: 26px; font: 400 21px/1.35 var(--f-brand); color: var(--text-2); letter-spacing: -.005em; max-width: 470px; }
+  .rule { margin-top: 26px; width: 34px; border-top: 1.5px solid var(--brk); }
+  .facets { margin-top: 14px; font: 500 11px var(--f-mono); letter-spacing: .2em; color: var(--text-3); }
+  .status { position: absolute; right: 52px; top: 46px; display: flex; align-items: center; gap: 10px;
+    font: 500 11px var(--f-mono); letter-spacing: .14em; color: var(--amber-t); padding: 7px 12px; --bg: rgba(14,14,14,.72); }
+  .status i { width: 6px; height: 6px; background: var(--amber-t); display: inline-block; }
+</style>
+</head>
+<body>
+<div class="frame">
+  <div class="city"></div>
+  <div class="vignette"></div>
+  <div class="corners brk"></div>
+  <div class="status brk"><i></i>0.1.0 · ALPHA · MIT</div>
+  <div class="identity">
+    <div class="lockup">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="#eeeeee"><rect x="10" y="1" width="4" height="4" transform="rotate(45 12 3)"/><rect x="5" y="6" width="4" height="4" transform="rotate(45 7 8)"/><rect x="15" y="6" width="4" height="4" transform="rotate(45 17 8)"/><rect x="0" y="11" width="4" height="4" transform="rotate(45 2 13)"/><rect x="10" y="11" width="4" height="4" transform="rotate(45 12 13)"/><rect x="20" y="11" width="4" height="4" transform="rotate(45 22 13)"/><rect x="5" y="16" width="4" height="4" transform="rotate(45 7 18)"/><rect x="15" y="16" width="4" height="4" transform="rotate(45 17 18)"/><rect x="10" y="21" width="3" height="3" transform="rotate(45 11.5 22.5)"/></g></svg>
+      <span class="name">Nexo</span>
+    </div>
+    <div class="tagline">A local-first CLI for Obsidian vaults and Git projects shared with AI agents.</div>
+    <div class="rule"></div>
+    <div class="facets">VAULTS · PROJECTS · AGENTS</div>
+  </div>
+</div>
+</body>
+</html>
