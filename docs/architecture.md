@@ -2,14 +2,23 @@
 
 Nexo is a Python package (`src/nexo/`) with no runtime dependencies. The vault template and the agent skills are package data. The CLI never calls a network service or an AI provider.
 
-Nexo touches three kinds of location:
+<p align="center">
+  <img src="assets/diagrams/ecosystem.png" alt="Diagram: you, agents and automation call the nexo CLI, which manages vaults, reads Git projects and runs an optional vault extension; Obsidian and the city plugin read the same files." width="100%">
+</p>
+
+Nexo touches these kinds of location:
 
 - **This repository**: code, template, skills, tests, and documentation. It never contains user data.
 - **Vaults**: directories created by `nexo init`, extracted from the template ZIP, or adopted with `nexo vault adopt`. Notes belong to the user; Nexo keeps its state in `.nexo/`.
 - **User configuration** (optional): `$HOME/.config/nexo/config.toml` names the one vault whose extension `nexo run` may execute, plus machine-specific settings for it.
 - **Projects**: Git repositories. Nexo reads their Git state and, on request, creates new files (a profile, a decision record, agent skills). It never writes locks or journals into them, and they work without Nexo.
+- **Companions** (optional): Obsidian and the [Nexo City](city.md) plugin read the same vault files. The package contains no code for them and does not depend on them.
 
 ## Modules
+
+<p align="center">
+  <img src="assets/diagrams/modules.png" alt="Diagram: cli.py dispatches to the vault, updates, projects, agents, privacy and extensions modules, which share the transaction, manifest, config and paths foundation." width="100%">
+</p>
 
 | Module | Responsibility |
 |---|---|
@@ -37,15 +46,27 @@ Nexo touches three kinds of location:
 
 Everything else belongs to the user. `.nexo/base/<path>` keeps the template version each managed file was last synchronized with. An update compares the current file, the base, and the new template to decide whether to replace the file, merge its managed block, or leave the new version beside it as `<name>.nexo-new`. Deleted template files stay deleted.
 
+<p align="center">
+  <img src="assets/diagrams/update.png" alt="Diagram: an update compares your file, its base and the new template, and plans replace, merge, regenerate, add, keep deleted, release or conflict entries; conflicts become .nexo-new files that you resolve or roll back." width="100%">
+</p>
+
 `validate_vault` checks only Nexo's state: config, manifest, base hashes, and that the managed files that exist are regular files inside the vault.
 
 ## Layouts and extensions
 
 A vault's `.nexo/config.toml` has `layout = "standard"` (the default, the packaged template) or `layout = "custom"` (an adopted vault that keeps its own structure). Custom vaults have an empty manifest: Nexo owns no file in them, so `update` never adds template files, `note` and `index` refuse to run, and `audit` checks only Nexo state, transactions, and conflicts. `config_bytes` keeps the layout keys when an update rewrites the config.
 
+<p align="center">
+  <img src="assets/diagrams/extension.png" alt="Diagram: nexo run reads the user configuration, opens the named vault, checks the declared extension path, and calls main(context, argv); each failed check exits with code 2." width="100%">
+</p>
+
 A custom vault may declare `extension`, a vault-relative `.py` file. `nexo run` imports it with `importlib` and calls `main(context, argv)` with the vault path and the `[extension]` settings from the user configuration. Loading an extension executes code, so the trust rule is fixed: Nexo loads only the extension of the vault named in the user's configuration file, and only from a regular, symlink-free path inside that vault. A vault found on disk, cloned, or passed on the command line is never executed. `nexo run` holds no vault lock; an extension that writes several files must provide its own safety. This keeps personal and platform-specific workflows (backups, schedulers, document tools) out of the public package while the vault stays the single source of data.
 
 ## Transactions
+
+<p align="center">
+  <img src="assets/diagrams/transaction.png" alt="Diagram: a transaction locks, recovers, stages, journals, applies, validates and commits; any failure rolls back to the previous vault state." width="100%">
+</p>
 
 Every change to several vault files (`init`, `index`, `update`, `resolve`, `migrate`, `rollback`) is a transaction:
 
@@ -66,6 +87,10 @@ The ten most recent committed updates keep their before-images for `nexo vault r
 New single files (notes, wrap-ups) are published with an exclusive hard link under the vault lock and need no journal.
 
 ## Projects and scope checks
+
+<p align="center">
+  <img src="assets/diagrams/contract.png" alt="Diagram: worktree, contract, work, scope check, review, then merge and record; scope violations go back to the worker." width="100%">
+</p>
 
 `discover_project` asks Git for the active checkout, its Git directory, and the common directory shared by all worktrees; a linked worktree is one whose Git directory differs from the common directory. The project profile is read from the active checkout, or from the main checkout if the active one has none.
 

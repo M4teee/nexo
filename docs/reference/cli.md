@@ -1,5 +1,11 @@
 # CLI reference
 
+## Contents
+
+- [Global behavior](#global-behavior) · [Synopsis](#synopsis) · [Vault](#vault) · [Extension](#extension) · [Projects](#projects) · [Contract format](#contract-format) · [Other commands](#other-commands) · [Output examples](#output-examples)
+
+## Global behavior
+
 All commands are noninteractive. Paths may be absolute or relative to the current directory. With `--json`, a command prints exactly one JSON object on stdout (errors included, with `ok: false`, `error`, and `exit_code`); without it, results are printed as indented JSON or Markdown and errors go to stderr.
 
 | Exit code | Meaning |
@@ -9,6 +15,47 @@ All commands are noninteractive. Paths may be absolute or relative to the curren
 | 2 | Invalid arguments, invalid input, a path that is not what the command needs, or an unexpected internal error (reported with `internal error` in the message). |
 | 3 | Conflict: Nexo refused to overwrite something, or another Nexo process holds the vault lock (waits up to 10 s). |
 | 4 | An interrupted transaction needs recovery, or recovery stopped to protect data. |
+
+## Synopsis
+
+The exact usage lines printed by `--help` in 0.1.0. Every command also accepts `-h`/`--help`, and every command except `nexo run` accepts `--json`.
+
+```text
+nexo [-h] [--version] COMMAND ...
+
+nexo init PATH
+nexo vault adopt [--extension EXTENSION] PATH
+nexo vault audit PATH
+nexo vault note [--body BODY] [--source SOURCE] PATH {inbox,knowledge,reference} TITLE
+nexo vault index PATH
+nexo vault context PATH
+nexo vault update [--apply] PATH
+nexo vault resolve [--take-upstream] PATH FILE
+nexo vault rollback PATH TRANSACTION_ID
+nexo vault migrate [--apply] PATH
+nexo vault recover PATH
+
+nexo run [COMMAND [ARGS ...]]
+
+nexo project init --name NAME [--path PATH]
+nexo project check [--path PATH]
+nexo project context [--base BASE] [--path PATH]
+nexo project contract --output OUTPUT --objective OBJECTIVE [--path PATH]
+nexo project scope [--path PATH] CONTRACT
+nexo project review-context [--path PATH] CONTRACT
+nexo project decision --title TITLE --context CONTEXT --decision DECISION [--path PATH]
+nexo project wrapup --task TASK --objective OBJECTIVE --completed TEXT --tests TEXT --results TEXT
+                    --decisions TEXT --open-issues TEXT --risks TEXT --lessons TEXT
+                    --integration-updates TEXT [--files PATH] --next-action NEXT_ACTION VAULT
+
+nexo agent install TARGET
+nexo doctor [--vault VAULT]
+nexo privacy scan [--denylist DENYLIST] PATH
+nexo template archive [--force] OUTPUT
+nexo template extract ARCHIVE DESTINATION
+```
+
+In `wrapup`, every option except `--task`, `--objective` and `--next-action` is repeatable; all are required except `--files`.
 
 ## Vault
 
@@ -83,3 +130,108 @@ Path rules: `src` matches `src` and everything below it; `src/` matches only pat
 | `nexo privacy scan PATH [--denylist FILE]` | Scan a directory, file, or archive. In a Git working tree, only files Git would publish are scanned. Findings name a path and a rule, never the matched value. `FILE` lists relative paths that must not be published, one per line. |
 | `nexo template archive OUTPUT [--force]` | Write the reproducible template ZIP. |
 | `nexo template extract ARCHIVE DESTINATION` | Extract a template ZIP into a new directory and verify it is a valid vault. |
+
+## Output examples
+
+Real output from Nexo 0.1.0; ids, dates and paths differ on every machine. The [getting-started tutorial](../getting-started.md) shows these commands in context.
+
+`nexo init Notes`
+
+```json
+{"files": 12, "path": "/…/Notes", "status": "initialized", "transaction": "c0c3d2d20a5c411f9c7700788826142c"}
+```
+
+`nexo vault note Notes inbox "Call the dentist"`
+
+```json
+{"kind": "inbox", "path": "10-Inbox/call-the-dentist.md", "title": "Call the dentist"}
+```
+
+`nexo vault index Notes`
+
+```json
+{"indexes": ["Knowledge", "References"], "notes": 2, "transaction": "6b94a7a697a64f9f87f7aa186c9d4dc0"}
+```
+
+`nexo vault audit Notes` with an edited product file
+
+```json
+{"findings": [{"message": "Product file has local edits; updates will offer a .nexo-new copy instead of replacing it.", "path": "00-System/README.md", "severity": "warning"}], "ok": true}
+```
+
+`nexo vault update Notes --apply` on an older vault with one edited file (exit code 1)
+
+```json
+{"actions": [{"action": "regenerate", "path": "00-System/Indexes/Knowledge.md"}, {"action": "regenerate", "path": "00-System/Indexes/References.md"}, {"action": "replace", "path": "Home.md"}], "conflicts": [{"artifact": "00-System/README.md.nexo-new", "path": "00-System/README.md", "reason": "local_edits"}], "current_version": "0.0.9", "dry_run": false, "ok": false, "target_version": "0.1.0", "transaction": "a7c3224ce8aa44fb95e24cb106957875", "version_changed": true}
+```
+
+`nexo vault resolve Notes 00-System/README.md`
+
+```json
+{"artifact_removed": true, "path": "00-System/README.md", "resolution": "local", "transaction": "02234aa528fe44aabf3ede04b9adc074"}
+```
+
+`nexo vault rollback Notes 02234aa528fe44aabf3ede04b9adc074`
+
+```json
+{"rollback_transaction": "2e6b08cc70c645dc84495dfd978075f8", "status": "reverted", "transaction": "02234aa528fe44aabf3ede04b9adc074"}
+```
+
+`nexo vault migrate Notes`
+
+```json
+{"actions": [], "dry_run": true, "from_schema": 1, "status": "current", "to_schema": 1}
+```
+
+`nexo vault recover Notes`
+
+```json
+{"recovered": []}
+```
+
+`nexo vault adopt Existing --extension tools/nexo_ext.py`
+
+```json
+{"extension": "tools/nexo_ext.py", "layout": "custom", "path": "/…/Existing", "status": "adopted", "transaction": "125a3e7b30f647d1b5ed8f02889140cb"}
+```
+
+`nexo project init --name demo`
+
+```json
+{"active_root": "/…/demo", "profile": "/…/demo/.nexo-project.toml", "status": "initialized"}
+```
+
+`nexo project check`
+
+```json
+{"active_root": "/…/demo", "canonical_root": "/…/demo", "is_worktree": false, "name": "demo", "ok": true, "profile": "/…/demo/.nexo-project.toml", "status": ["## main"]}
+```
+
+`nexo project scope ../contracts/greeting.json` with no violations
+
+```json
+{"active_worktree": "/…/demo", "base_revision": "fa19c1efcc56742c627655ebd9f6ad13861442fa", "changed_paths": ["src/app.py"], "ignored_paths": [], "ok": true, "repository": "/…/demo/.git", "violations": []}
+```
+
+`nexo privacy scan leak --denylist deny.txt` (exit code 1)
+
+```json
+{"findings": [{"kind": "local_denylist", "path": "a.md"}, {"kind": "personal_absolute_path", "path": "b.md"}], "ok": false, "scanned": 2}
+```
+
+`nexo template archive t.zip` and `nexo template extract t.zip X`
+
+```json
+{"bytes": 7408, "files": 26, "path": "/…/t.zip"}
+{"files": 26, "path": "/…/X"}
+```
+
+An error with `--json` (exit code 2)
+
+```json
+{"error": "Vault directory does not exist: /nonexistent", "exit_code": 2, "ok": false}
+```
+
+### Privacy rule names
+
+`private_key`, `github_token`, `openai_style_key`, `aws_access_key`, `slack_token`, `google_api_key`, `url_credentials`, `credential_assignment`, `personal_absolute_path`, `sensitive_path`, `machine_metadata`, `symlink`, `local_denylist`, `too_large_to_scan`, `unreadable`, and for archives `archive_too_deep`, `archive_unsafe_path`, `archive_too_many_files`, `archive_special_file`, `archive_too_large`, `unreadable_archive`.
