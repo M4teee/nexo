@@ -1,0 +1,102 @@
+# Features
+
+Every feature below is implemented in Nexo 0.1.0 and covered by the test suite unless its status says otherwise.
+
+| Status | Meaning |
+|---|---|
+| **Available** | Implemented, tested, and documented. |
+| **Optional** | Implemented; you opt in by configuring it. |
+| **Limited** | Implemented with known, documented limits. |
+| **Companion** | A separate program, not part of the `nexo-kit` package. |
+| **Not included** | Deliberately outside the core; see the [roadmap](roadmap.md). |
+
+## Vaults
+
+| Feature | Status | Commands |
+|---|---|---|
+| Clean vault template with numbered folders, `Home.md`, `AGENTS.md` and a note template | Available | `nexo init` |
+| Reproducible template ZIP, validated on extraction | Available | `nexo template archive`, `nexo template extract` |
+| Adopting an existing vault without moving any file | Available | `nexo vault adopt` |
+| Notes with front matter for inbox, knowledge and references (references require a source) | Available, standard vaults | `nexo vault note` |
+| Generated Knowledge and References indexes | Available, standard vaults | `nexo vault index` |
+| Read-only audit of Nexo state, folders, indexes and conflicts | Available | `nexo vault audit`, `nexo doctor --vault` |
+| Bounded context pack for agents | Available | `nexo vault context` |
+
+### Ownership
+
+Nexo owns only the files it installed, each with an ownership kind recorded in `.nexo/manifest.json`:
+
+- **managed**: replaced by updates unless you edited it;
+- **mixed**: only the block between `<!-- nexo:begin managed -->` and `<!-- nexo:end managed -->` is Nexo's (`AGENTS.md`);
+- **generated**: rebuilt by Nexo (the indexes).
+
+Everything else is yours. Adopted vaults own nothing: their manifest is empty.
+
+## Safe changes
+
+<p align="center">
+  <img src="assets/diagrams/update.png" alt="Diagram: an update compares your file, the base version and the new template, plans actions such as replace, merge, regenerate, add, keep deleted, release or conflict, writes conflicts as .nexo-new files, and lets you resolve or roll back." width="100%">
+</p>
+
+| Feature | Status | Commands |
+|---|---|---|
+| Three-way template updates that never overwrite edits | Available | `nexo vault update [--apply]` |
+| Conflicts written beside your file as `<name>.nexo-new` | Available | `nexo vault resolve [--take-upstream]` |
+| Undo of updates and resolutions | Available (10 newest updates) | `nexo vault rollback` |
+| Locked, journaled transactions with before-images | Available | all multi-file vault writes |
+| Automatic rollback of interrupted transactions | Available | every mutating command; `nexo vault recover` |
+| Forward-only migrations of Nexo's state format | Available (schema 1 is current; older pre-release state is upgraded) | `nexo vault migrate [--apply]` |
+
+## Projects and agents
+
+| Feature | Status | Commands |
+|---|---|---|
+| Optional project profile and Git-worktree-aware discovery | Available | `nexo project init`, `nexo project check` |
+| Project context pack, with a diff summary since a revision | Available | `nexo project context [--base REV]` |
+| Task contracts with base commit, path rules, shared-file ownership | Available | `nexo project contract` |
+| Scope checks across commits, index, working tree, untracked, hidden and ignored files, Git config and hooks | Available | `nexo project scope` |
+| Review bundle for an independent reviewer | Available | `nexo project review-context` |
+| Decision records in the project | Available | `nexo project decision` |
+| Task wrap-ups stored in a vault | Available | `nexo project wrapup` |
+| Portable `AGENTS.md` and skills (`nexo-task-contract`, `nexo-review`, `nexo-wrapup`) | Available | `nexo agent install` |
+
+See [AI agents](guides/agents.md).
+
+## Privacy
+
+| Feature | Status | Commands |
+|---|---|---|
+| Scan for private keys, common API tokens, credentials in URLs and assignments, sensitive files, `.env` files, personal absolute paths, symlinks and machine metadata | Limited: heuristic | `nexo privacy scan` |
+| Scanning inside ZIP, wheel and tar archives, nested two levels | Limited: size caps | `nexo privacy scan` |
+| Only files Git would publish when run inside a working tree | Available | `nexo privacy scan` |
+| Project-specific deny list of paths | Available | `nexo privacy scan --denylist FILE` |
+
+Findings name a path and a rule (for example `github_token`, `personal_absolute_path`, `local_denylist`), never the matched value. The scanner does not inspect Git history, and a clean result does not prove that nothing private remains.
+
+## Extensions
+
+| Feature | Status | Commands |
+|---|---|---|
+| Personal commands from a Python file inside an adopted vault | Optional | `nexo run COMMAND …` |
+| Machine-specific settings passed to the extension | Optional | `[extension]` in the user configuration |
+
+Trust is explicit: only the vault named in your configuration file can run code. See [Extensions](guides/extensions.md).
+
+## Automation
+
+| Feature | Status |
+|---|---|
+| `--json` on every command: exactly one JSON object on stdout, errors included (`ok: false`, `error`, `exit_code`) | Available |
+| Stable exit codes: 0 success, 1 problems found, 2 invalid input, 3 conflict or lock held, 4 recovery needed | Available |
+| No network access, no AI provider, no runtime dependency | Available |
+| Runtime check | Available: `nexo doctor` |
+
+## Outside the core
+
+| Feature | Status | Where it can live |
+|---|---|---|
+| Full-text search | Not included | Obsidian search, `grep`/`rg`, or an extension command |
+| Backups and restores | Not included | your backup tool, optionally wrapped in an extension ([guide](guides/backup-and-recovery.md)) |
+| Scheduled tasks | Not included | your system scheduler calling `nexo` or `nexo run` |
+| 3D visualization of a vault | Companion | [Nexo City](city.md), a separate Obsidian plugin |
+| Windows | Not supported | see [roadmap](roadmap.md) |

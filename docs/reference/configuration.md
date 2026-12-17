@@ -1,0 +1,107 @@
+# Configuration reference
+
+Nexo reads three TOML files. All are validated strictly; an invalid file makes the command exit with code 2 and a message naming the problem.
+
+| File | Location | Written by | Read by |
+|---|---|---|---|
+| [Vault configuration](#vault-configuration) | `<vault>/.nexo/config.toml` | `nexo init`, `nexo vault adopt`, updates | every vault command |
+| [User configuration](#user-configuration) | see lookup order below | you | `nexo run` only |
+| [Project profile](#project-profile) | `<checkout>/.nexo-project.toml` | `nexo project init` | project commands |
+
+Nexo uses no environment variables except `NEXO_CONFIG` and `XDG_CONFIG_HOME` (for the user configuration) and the standard `HOME`.
+
+## Vault configuration
+
+`.nexo/config.toml` identifies a directory as a Nexo vault.
+
+```toml
+schema_version = 1
+product_version = "0.1.0"
+layout = "custom"                 # optional; "standard" when absent
+extension = "tools/nexo_ext.py"   # optional; only with layout = "custom"
+```
+
+| Key | Type | Required | Meaning |
+|---|---|---|---|
+| `schema_version` | integer | yes | Format of Nexo's state. Must be `1` in this release; `nexo vault migrate` moves it forward. |
+| `product_version` | string | yes | Nexo version whose template the vault was last synchronized with. Must equal `product_version` in `manifest.json`. Updates change it; downgrades are refused. |
+| `layout` | `"standard"` or `"custom"` | no | `standard`: the packaged template (default). `custom`: an adopted vault that keeps its own structure. |
+| `extension` | string | no | Vault-relative path to a `.py` file that `nexo run` may load. Requires `layout = "custom"`. Absolute paths, `..`, and symlinks are rejected. |
+
+Do not edit `manifest.json` or `.nexo/base/` by hand: they record which files Nexo owns and the version it installed.
+
+### Other files in `.nexo/`
+
+| Path | Commit it? | Content |
+|---|---|---|
+| `config.toml` | yes | the configuration above |
+| `manifest.json` | yes | owned files, their ownership (`managed`, `mixed`, `generated`) and base hashes |
+| `base/` | yes | the template version of each owned file, used for three-way updates |
+| `lock` | no | the lock file used with `flock` |
+| `transactions/` | no | journals, before-images and staged files of recent transactions |
+
+## User configuration
+
+Optional. It names the **one** vault whose extension `nexo run` may execute, and holds machine-specific settings for that extension. No other command reads it.
+
+Lookup order (the first that is set wins; the file must exist):
+
+1. `$NEXO_CONFIG`
+2. `$XDG_CONFIG_HOME/nexo/config.toml`
+3. `$HOME/.config/nexo/config.toml`
+
+```toml
+vault = "/data/Notes"          # absolute, or starting with ~
+
+[extension]                   # optional; passed to the extension as context.settings
+projects = "/data/code"
+backup_dir = "/backups/notes"
+```
+
+| Key | Type | Required | Meaning |
+|---|---|---|---|
+| `vault` | string | yes | Path of the trusted vault. `~` is expanded. It must be an existing directory, not a symlink, and a valid Nexo vault. |
+| `[extension]` | table | no | Any keys and values; Nexo passes them through unchanged. |
+
+Other top-level keys are ignored. Errors and their messages:
+
+| Situation | Message (exit code 2) |
+|---|---|
+| no file at the resolved path | `No user configuration at <path>; create it with vault = "/path/to/vault".` |
+| `vault` missing or empty | `User configuration <path> must set vault to a path.` |
+| `extension` is not a table | `User configuration [extension] must be a table.` |
+| the vault path is not a directory | `Configured vault must be an existing directory, not a symlink: <path>` |
+| the vault declares no extension | `The configured vault declares no extension in .nexo/config.toml.` |
+| the extension has no `main` | `Vault extension must define main(context, argv).` |
+
+## Project profile
+
+Optional. `.nexo-project.toml` gives a repository a display name for context packs and checks. Without it, project commands use the directory name.
+
+```toml
+schema_version = 1
+name = "demo"
+```
+
+| Key | Type | Required | Meaning |
+|---|---|---|---|
+| `schema_version` | integer | yes | Must be `1`. |
+| `name` | string | yes | Non-empty, single line, at most 200 characters. |
+
+A linked worktree without its own profile uses the one in the main checkout. The file must be a regular file, not a symlink. Commit it with the project.
+
+## Task contracts
+
+Contracts are JSON files you create with `nexo project contract` and then edit. Their format and path rules are in the [CLI reference](cli.md#contract-format).
+
+## Limits
+
+| Limit | Value |
+|---|---|
+| Vault lock wait | 10 seconds, then exit code 3 |
+| Context pack | 32 KiB per included file |
+| Front matter read for indexes | first 16 KiB of each note |
+| Note file name (slug) | 100 characters |
+| Template ZIP extraction | 2000 files, 20 MiB uncompressed |
+| Privacy scan | files up to 10 MiB; archives up to 5000 members and 50 MiB, nested two levels |
+| Rollback history | the 10 most recent committed updates |
