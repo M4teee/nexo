@@ -18,6 +18,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
@@ -26,12 +28,14 @@ jobs:
       - name: Privacy scan
         run: PYTHONPATH=src python -m nexo privacy scan .
       - name: Whitespace check
-        run: git diff --check $(git hash-object -t tree /dev/null) HEAD
+        run: git diff --check "$(git hash-object -t tree /dev/null)" HEAD
 
   package:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -39,11 +43,24 @@ jobs:
         run: |
           python -m pip install build
           python -m build
-      - name: Install and smoke test
+      - name: Check wheel contents
+        run: |
+          python -m zipfile -l dist/*.whl
+          if python -m zipfile -l dist/*.whl | grep -q 'tests/'; then
+            echo "tests must not be shipped in the wheel" >&2
+            exit 1
+          fi
+      - name: Install wheel and run the sdist tests against it
         run: |
           python -m venv /tmp/venv
           /tmp/venv/bin/python -m pip install dist/*.whl
-          cd /tmp
+          mkdir /tmp/sdist
+          tar -xzf dist/*.tar.gz -C /tmp/sdist
+          cd /tmp/sdist/nexo_kit-*
+          /tmp/venv/bin/python -m unittest discover -s tests
+      - name: Smoke test
+        working-directory: /tmp
+        run: |
           /tmp/venv/bin/nexo doctor --json
           /tmp/venv/bin/nexo init /tmp/vault --json
           /tmp/venv/bin/nexo vault audit /tmp/vault --json
