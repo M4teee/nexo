@@ -1,0 +1,308 @@
+"""Noninteractive command line for agents and humans.
+
+Exit codes: 0 success; 1 a check completed and found problems; 2 invalid
+input or state; 3 conflict (Nexo refused to overwrite, or the lock is held);
+4 recovery is required or failed.
+"""
+
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+import warnings
+from pathlib import Path
+
+from . import __version__
+from .errors import NexoError
+
+CHECK_FAILED = 1
+USAGE_ERROR = 2
+
+
+class _Parser(argparse.ArgumentParser):
+    json_requested = False
+
+    def error(self, message):
+        if _Parser.json_requested:
+            _emit({"ok": False, "error": "{}: {}".format(self.prog, message), "exit_code": USAGE_ERROR}, True)
+            raise SystemExit(USAGE_ERROR)
+        super().error(message)
+
+
+def _json_flag(parser):
+    parser.add_argument("--json", action="store_true", help="emit one JSON object on stdout")
+
+
+def _path_flag(parser):
+    parser.add_argument("--path", type=Path, default=Path("."), help="project checkout (default: current directory)")
+
+
+def build_parser():
+    parser = _Parser(prog="nexo", description="Deterministic tools for Obsidian vaults and Git projects.")
+    parser.add_argument("--version", action="version", version="nexo {}".format(__version__))
+    commands = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
+
+    init = commands.add_parser("init", help="initialize a clean vault in a new or empty directory")
+    init.add_argument("path", type=Path)
+    _json_flag(init)
+
+    vault = commands.add_parser("vault", help="work with an initialized vault")
+    vault_commands = vault.add_subparsers(dest="vault_command", required=True, metavar="ACTION")
+    for name, help_text in (("audit", "report vault consistency problems (read-only)"), ("index", "rebuild the Knowledge and References indexes"), ("context", "print a bounded Markdown context pack"), ("recover", "roll back an interrupted Nexo operation")):
+        sub = vault_commands.add_parser(name, help=help_text)
+        sub.add_argument("path", type=Path)
+        _json_flag(sub)
+    note = vault_commands.add_parser("note", help="create an inbox, knowledge, or reference note")
+    note.add_argument("path", type=Path)
+    note.add_argument("kind", choices=("inbox", "knowledge", "reference"))
+    note.add_argument("title")
+    note.add_argument("--body", default="")
+    note.add_argument("--source", help="source URL or citation (required for reference notes)")
+    _json_flag(note)
+    update = vault_commands.add_parser("update", help="plan a product update; --apply applies it")
+    update.add_argument("path", type=Path)
+    update.add_argument("--apply", action="store_true", help="apply the planned update transactionally")
+    _json_flag(update)
+    resolve = vault_commands.add_parser("resolve", help="mark an update conflict as resolved")
+    resolve.add_argument("path", type=Path)
+    resolve.add_argument("file", help="vault-relative path of the conflicted file")
+    resolve.add_argument("--take-upstream", action="store_true", help="replace the local file with the product version")
+    _json_flag(resolve)
+    migrate = vault_commands.add_parser("migrate", help="plan a state schema migration; --apply applies it")
+    migrate.add_argument("path", type=Path)
+    migrate.add_argument("--apply", action="store_true")
+    _json_flag(migrate)
+    rollback = vault_commands.add_parser("rollback", help="revert an update whose files are unchanged since")
+    rollback.add_argument("path", type=Path)
+    rollback.add_argument("transaction_id")
+    _json_flag(rollback)
+
+    project = commands.add_parser("project", help="work with an independent Git project")
+    project_commands = project.add_subparsers(dest="project_command", required=True, metavar="ACTION")
+    pinit = project_commands.add_parser("init", help="create .nexo-project.toml in the checkout")
+    pinit.add_argument("--name", required=True)
+    pcheck = project_commands.add_parser("check", help="validate the profile and report Git state")
+    pcontext = project_commands.add_parser("context", help="print a bounded project context pack")
+    pcontext.add_argument("--base", help="also summarize changes since this revision")
+    contract = project_commands.add_parser("contract", help="create a task contract for the current HEAD")
+    contract.add_argument("--output", required=True, type=Path, help="new contract file; keep it outside worker checkouts")
+    contract.add_argument("--objective", required=True)
+    scope = project_commands.add_parser("scope", help="check changes against a task contract")
+    scope.add_argument("contract", type=Path)
+    review = project_commands.add_parser("review-context", help="emit contract, scope result, and context for a reviewer")
+    review.add_argument("contract", type=Path)
+    decision = project_commands.add_parser("decision", help="add docs/decisions/<date>-<title>.md")
+    decision.add_argument("--title", required=True)
+    decision.add_argument("--context", required=True)
+    decision.add_argument("--decision", required=True)
+    for sub in (pinit, pcheck, pcontext, contract, scope, review, decision):
+        _path_flag(sub)
+        _json_flag(sub)
+    wrap = project_commands.add_parser("wrapup", help="record a task wrap-up note in a vault")
+    wrap.add_argument("vault", type=Path)
+    wrap.add_argument("--task", required=True)
+    wrap.add_argument("--objective", required=True)
+    for option in ("completed", "tests", "results", "decisions", "open-issues", "risks", "lessons", "integration-updates"):
+        wrap.add_argument("--" + option, action="append", required=True, metavar="TEXT", help="repeatable")
+    wrap.add_argument("--files", action="append", default=[], metavar="PATH", help="repeatable")
+    wrap.add_argument("--next-action", required=True)
+    _json_flag(wrap)
+
+    agent = commands.add_parser("agent", help="install portable agent instructions and skills")
+    agent_commands = agent.add_subparsers(dest="agent_command", required=True, metavar="ACTION")
+    install = agent_commands.add_parser("install", help="add AGENTS.md (if absent) and .nexo/skills/ to a directory")
+    install.add_argument("target", type=Path)
+    _json_flag(install)
+
+    doctor = commands.add_parser("doctor", help="report runtime support and optional vault health")
+    doctor.add_argument("--vault", type=Path)
+    _json_flag(doctor)
+
+    privacy = commands.add_parser("privacy", help="scan files for secrets and personal data")
+    privacy_commands = privacy.add_subparsers(dest="privacy_command", required=True, metavar="ACTION")
+    scan = privacy_commands.add_parser("scan", help="scan a directory, file, or archive; values are never printed")
+    scan.add_argument("path", type=Path)
+    scan.add_argument("--denylist", type=Path, help="file listing relative paths that must not be published")
+    _json_flag(scan)
+
+    template = commands.add_parser("template", help="build or extract the standalone vault template")
+    template_commands = template.add_subparsers(dest="template_command", required=True, metavar="ACTION")
+    archive = template_commands.add_parser("archive", help="build the deterministic template ZIP")
+    archive.add_argument("output", type=Path)
+    archive.add_argument("--force", action="store_true", help="replace an existing archive")
+    _json_flag(archive)
+    extract = template_commands.add_parser("extract", help="extract a template ZIP into a new directory")
+    extract.add_argument("archive", type=Path)
+    extract.add_argument("destination", type=Path)
+    _json_flag(extract)
+    return parser
+
+
+def _emit(result, as_json):
+    if as_json:
+        print(json.dumps(result, ensure_ascii=True, sort_keys=True))
+    elif isinstance(result, str):
+        print(result, end="" if result.endswith("\n") else "\n")
+    else:
+        print(json.dumps(result, ensure_ascii=False, indent=2, sort_keys=True))
+
+
+def _doctor(vault):
+    from .audit import audit_vault
+
+    git_path = shutil.which("git")
+    git_version = None
+    if git_path:
+        result = subprocess.run([git_path, "--version"], capture_output=True, text=True)
+        git_version = result.stdout.strip() or None
+    platform_supported = os.name == "posix" and os.open in os.supports_dir_fd and hasattr(os, "O_NOFOLLOW")
+    result = {
+        "nexo_version": __version__,
+        "python": sys.version.split()[0],
+        "python_supported": sys.version_info >= (3, 11),
+        "platform": sys.platform,
+        "platform_supported": platform_supported,
+        "git": git_version,
+        "network_required": False,
+    }
+    ok = result["python_supported"] and platform_supported
+    if vault is not None:
+        result["vault"] = audit_vault(vault)
+        ok = ok and result["vault"]["ok"]
+    result["ok"] = ok
+    return result
+
+
+def _run(args):
+    command = args.command
+    if command == "init":
+        from .vault import initialize_vault
+        return initialize_vault(args.path)
+    if command == "vault":
+        action = args.vault_command
+        if action == "audit":
+            from .audit import audit_vault
+            return audit_vault(args.path)
+        if action == "index":
+            from .indexes import rebuild_indexes
+            return rebuild_indexes(args.path)
+        if action == "context":
+            from .context import vault_context
+            text = vault_context(args.path)
+            return {"context": text} if args.json else text
+        if action == "recover":
+            from .transaction import recover_unfinished, vault_lock
+            with vault_lock(args.path):
+                return {"recovered": recover_unfinished(args.path)}
+        if action == "note":
+            from .notes import create_note
+            return create_note(args.path, args.kind, args.title, args.body, args.source)
+        if action == "update":
+            from .updates import apply_update
+            return apply_update(args.path, dry_run=not args.apply)
+        if action == "resolve":
+            from .updates import resolve_conflict
+            return resolve_conflict(args.path, args.file, take_upstream=args.take_upstream)
+        if action == "migrate":
+            from .migrations import migrate_vault
+            return migrate_vault(args.path, apply=args.apply)
+        if action == "rollback":
+            from .updates import rollback_update
+            return rollback_update(args.path, args.transaction_id)
+    if command == "project":
+        action = args.project_command
+        if action == "wrapup":
+            from .persistence import write_wrapup
+            fields = {key: getattr(args, key) for key in ("task", "objective", "completed", "files", "tests", "results", "decisions", "open_issues", "risks", "lessons", "next_action", "integration_updates")}
+            return write_wrapup(args.vault, fields)
+        start = args.path
+        if action == "init":
+            from .projects import initialize_project
+            return initialize_project(start, args.name)
+        if action == "check":
+            from .projects import project_check
+            return project_check(start)
+        if action == "context":
+            from .projects import project_context
+            text = project_context(start, args.base, require_profile=False)
+            return {"context": text} if args.json else text
+        if action == "contract":
+            from .contracts import write_contract_template
+            return write_contract_template(start, args.output, args.objective)
+        if action == "scope":
+            from .contracts import check_scope
+            return check_scope(start, args.contract)
+        if action == "review-context":
+            from .contracts import check_scope, load_contract, public_contract
+            from .projects import project_context
+            contract = load_contract(args.contract)
+            scope_result = check_scope(start, contract)
+            context = project_context(start, contract["base_revision"], require_profile=False)
+            return {"ok": scope_result["ok"], "scope": scope_result, "contract": public_contract(contract), "context": context}
+        if action == "decision":
+            from .persistence import record_decision
+            return record_decision(start, args.title, args.context, args.decision)
+    if command == "agent":
+        from .agents import install_agents
+        return install_agents(args.target)
+    if command == "doctor":
+        return _doctor(args.vault)
+    if command == "privacy":
+        from .privacy import scan_tree
+        return scan_tree(args.path, args.denylist)
+    if command == "template":
+        from .archives import build_template_archive, extract_template_archive
+        if args.template_command == "archive":
+            return build_template_archive(args.output, force=args.force)
+        return extract_template_archive(args.archive, args.destination)
+    raise AssertionError("unhandled command")  # pragma: no cover - argparse enforces choices
+
+
+def _show_warning(message, category, filename, lineno, file=None, line=None):
+    print("nexo: warning: {}".format(message), file=sys.stderr)
+
+
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else list(argv)
+    _Parser.json_requested = "--json" in argv
+    warnings.showwarning = _show_warning
+    try:
+        sys.stdout.reconfigure(errors="backslashreplace")
+    except (AttributeError, ValueError):  # pragma: no cover - replaced streams
+        pass
+    args = build_parser().parse_args(argv)
+    as_json = getattr(args, "json", False)
+    try:
+        result = _run(args)
+    except NexoError as exc:
+        error = {"ok": False, "error": str(exc), "exit_code": exc.exit_code}
+        if as_json:
+            _emit(error, True)
+        else:
+            print("nexo: {}".format(exc), file=sys.stderr)
+        return exc.exit_code
+    except OSError as exc:
+        if as_json:
+            _emit({"ok": False, "error": str(exc), "exit_code": USAGE_ERROR}, True)
+        else:
+            print("nexo: {}".format(exc), file=sys.stderr)
+        return USAGE_ERROR
+    except KeyboardInterrupt:
+        return 130
+    except Exception as exc:  # last resort: keep the one-JSON-object contract
+        message = "internal error ({}: {}); please report it".format(type(exc).__name__, exc)
+        if as_json:
+            _emit({"ok": False, "error": message, "exit_code": USAGE_ERROR}, True)
+        else:
+            print("nexo: {}".format(message), file=sys.stderr)
+        return USAGE_ERROR
+    _emit(result, as_json)
+    if isinstance(result, dict) and result.get("ok") is False:
+        return CHECK_FAILED
+    return 0
+
+
+if __name__ == "__main__":  # pragma: no cover
+    raise SystemExit(main())
