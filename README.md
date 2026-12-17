@@ -1,138 +1,161 @@
-# Nexo
+<p align="center">
+  <img src="docs/assets/banner/nexo-banner.png" alt="Nexo: a local-first CLI for Obsidian vaults and Git projects shared with AI agents" width="100%">
+</p>
 
-Nexo is a command-line tool and an Obsidian vault template for people who keep notes and code with the help of AI agents. It does three things:
+<p align="center">
+  <b>0.1.0 alpha</b> · MIT · Python 3.11+ · macOS and Linux · no runtime dependencies · no network calls
+</p>
 
-- creates and maintains a plain Obsidian vault, and applies template updates without overwriting your edits;
-- checks that the work done in a Git worktree stayed within a task contract (allowed paths, base commit) before you merge it;
-- installs `AGENTS.md` instructions and skills for contracts, reviews, and wrap-ups that any agent can read.
+<p align="center">
+  <a href="docs/getting-started.md">Getting started</a> ·
+  <a href="docs/installation.md">Install</a> ·
+  <a href="docs/features.md">Features</a> ·
+  <a href="docs/reference/cli.md">CLI reference</a> ·
+  <a href="docs/architecture.md">Architecture</a> ·
+  <a href="docs/README.md">All documentation</a>
+</p>
 
-Nexo runs locally, makes no network calls, and depends only on Python and Git. Every command works without an agent and can print JSON.
+---
 
-## Status
+**Nexo** is a command-line tool and an Obsidian vault template for people who keep notes and code with the help of AI agents. It gives your vault and your repositories a small set of deterministic, scriptable operations, so that you, your scripts, and any agent work on the same files under the same rules.
 
-0.1.0, alpha. The CLI and the vault format may change before 1.0.
+- **A vault that stays yours.** `nexo init` creates a plain Markdown vault; `nexo vault adopt` manages one you already have without moving a file. Template updates never overwrite your edits: they leave a `.nexo-new` copy beside the file and let you decide.
+- **Safe writes.** Every multi-file change runs as a locked, journaled transaction that rolls back after a crash, a Ctrl-C, or a concurrent edit.
+- **Bounded agent work.** A task contract fixes the base commit and the paths a worker may touch; `nexo project scope` checks the result before you merge.
+- **Portable agent instructions.** `AGENTS.md` and three skills (contracts, reviews, wrap-ups) that any agent can read, from any provider.
 
-## Installation
+## Philosophy
 
-Requirements: Python 3.11+, Git 2.31+ (for project commands), macOS or Linux.
+- **Files are the source of truth.** Notes are Markdown; Nexo's own state is in a visible `.nexo/` folder. There is no database and no service.
+- **Deterministic tools, optional agents.** Every command works without an AI agent, prints JSON with `--json`, and has stable exit codes. Agents call the same commands you do.
+- **Never destroy user data.** Nexo owns only the files it installed and refuses to overwrite anything else.
+- **Small core, personal extensions.** Workflows that only make sense for one vault (backups, imports, schedulers) live in an optional extension inside that vault, not in the package.
 
-Nexo is not on PyPI yet. Its distribution name is `nexo-kit`; the command and the Python package are both `nexo`. Install it from a clone:
+## How it works
+
+<p align="center">
+  <img src="docs/assets/diagrams/ecosystem.png" alt="Diagram: you, AI agents and automation call the nexo CLI, which manages an Obsidian vault through transactions, reads Git projects, and runs an optional vault extension. Obsidian and the Nexo City plugin read the same files." width="100%">
+</p>
+
+The `nexo` CLI is the only component in this repository. It works on three kinds of location: vaults (Obsidian folders with a `.nexo/` state directory), Git projects (which never need Nexo to work), and an optional user configuration that names the one vault whose extension `nexo run` may execute. Obsidian and the companion city plugin are separate programs that read the same Markdown files.
+
+## Features
+
+| Area | What you get | Status |
+|---|---|---|
+| Vault template | Clean folder structure, `AGENTS.md`, `Home.md`, note templates; also a reproducible ZIP | Available |
+| Notes and indexes | `vault note` with traceable references, generated Knowledge and References indexes | Available |
+| Managed updates | Three-way plan, `.nexo-new` conflicts, `resolve`, `rollback` | Available |
+| Transactions | Lock, journal, before-images, automatic recovery | Available |
+| Existing vaults | `vault adopt` keeps your layout; Nexo adds only `.nexo/` | Available |
+| Agent context | Bounded Markdown context packs for a vault or a project | Available |
+| Task contracts | Base commit, path rules, scope checks across commits, index, working tree, Git config and hooks | Available |
+| Agent skills | `nexo-task-contract`, `nexo-review`, `nexo-wrapup`, plus a project `AGENTS.md` | Available |
+| Privacy scan | Heuristic scan for credentials, personal paths and sensitive files, including inside archives | Available (heuristic) |
+| Vault extension | `nexo run` calls your own Python commands, trusted only for the vault in your configuration | Optional |
+| Search, backups, scheduling | Not in the core; can be written as extension commands | Not included |
+| Nexo City | 3D view of a vault inside Obsidian | Separate companion, unpublished |
+
+Details and examples: [Features](docs/features.md).
+
+## Nexo City
+
+The city is a **separate, optional Obsidian plugin**, not part of this package. It renders a vault as a 3D city: each top-level folder is an island, each note a building, and links between notes become viaducts and arcs. The images below are real captures of the plugin running in Obsidian on a demo vault filled with synthetic notes.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/assets/city/city-skyline.jpg" alt="Nexo City: skyline across several islands of the demo vault"></td>
+    <td width="50%"><img src="docs/assets/city/city-workshop.jpg" alt="Nexo City: the workshop island, which represents the vault's own tooling"></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/assets/city/city-map.jpg" alt="Nexo City: top view of all islands connected by viaducts"></td>
+    <td width="50%"><img src="docs/assets/city/city-knowledge.jpg" alt="Nexo City: the knowledge island and its index tower"></td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src="docs/assets/city/city-interface.jpg" alt="Nexo City: the plugin interface inside Obsidian, with island labels, map controls and status bar" width="100%">
+</p>
+
+The plugin reads the vault and never writes notes. It was built for one specific vault layout and is not published. See [Nexo City](docs/city.md) for what it shows, its status, and how these images were captured.
+
+## Install
+
+Nexo is not on PyPI yet. Install it from a clone (distribution `nexo-kit`, command `nexo`):
 
 ```sh
+git clone <repository-url> nexo && cd nexo
 python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install .
-nexo --version
+nexo --version        # nexo 0.1.0
+nexo doctor
 ```
 
-If you only want the vault template, build the ZIP from the clone without installing anything (Python 3.11+):
+Requirements: Python 3.11+, Git 2.31+ for project commands, macOS or Linux. Other options, including a vault-only ZIP that needs no installation, are in [Installation](docs/installation.md).
+
+## Quick start
 
 ```sh
-PYTHONPATH=src python -m nexo template archive nexo-vault-template.zip
-```
-
-Extract it and open the folder in Obsidian. The ZIP includes Nexo's state, so the vault can later be updated with the CLI. Once GitHub releases are published, each one will include this ZIP.
-
-## Vault
-
-```sh
-nexo init Notes
-nexo vault note Notes inbox "Call the dentist"
+nexo init Notes                                            # a new vault; open the folder in Obsidian
 nexo vault note Notes knowledge "Spaced repetition" --body "Review at growing intervals."
 nexo vault note Notes reference "Make It Stick" --source "https://example.org/book"
-nexo vault index Notes      # rebuild the Knowledge and References indexes
-nexo vault audit Notes
+nexo vault index Notes                                     # rebuild the generated indexes
+nexo vault audit Notes                                     # {"findings": [], "ok": true}
+nexo vault context Notes                                   # a context pack for an agent
 ```
 
-| Folder | Contents |
-|---|---|
-| `00-System/` | Conventions, templates, and generated indexes |
-| `10-Inbox/` | Quick captures |
-| `20-Projects/` | Notes about active work (repositories stay separate) |
-| `30-Knowledge/` | Your own synthesized notes |
-| `40-References/` | Notes on external sources, each with a `source` |
-| `50-Resources/`, `90-Archive/` | Supporting and finished material |
-| `.nexo/` | Nexo state: config, manifest, base versions, lock, transaction journals |
-
-Your notes are yours to move, rename, or delete. Nexo only manages the template files it installed, and never replaces one you have edited.
-
-To update a vault to the template of a newer Nexo:
+For a Git project:
 
 ```sh
-nexo vault update Notes            # show the plan
-nexo vault update Notes --apply
-nexo vault resolve Notes Home.md   # after merging Home.md.nexo-new into Home.md
+nexo agent install .                                       # AGENTS.md (if missing) and .nexo/skills/
+nexo project contract --objective "Fix the parser" --output ../contracts/parser.json
+# edit allowed_paths in the contract, let the worker do the task, then:
+nexo project scope ../contracts/parser.json                # exit code 1 on any violation
 ```
 
-See [Managed updates](docs/how-to/updates.md).
+The [getting-started tutorial](docs/getting-started.md) walks through every step with real output.
 
-### Existing vaults
+## Architecture
 
-A vault you already have keeps its own folders. `nexo vault adopt` only writes `.nexo/`:
+<p align="center">
+  <img src="docs/assets/diagrams/transaction.png" alt="Diagram: a vault transaction takes the lock, recovers interrupted work, stages before-images, journals, applies, validates and commits; any failure rolls back to the previous state." width="100%">
+</p>
 
-```sh
-nexo vault adopt /data/Notes --extension System/nexo/extension.py
-nexo vault audit /data/Notes
-```
+Nexo is a single Python package with no runtime dependencies. The CLI dispatches to small modules for vaults, updates, projects, agents, privacy and extensions, all built on one transaction layer and on strict path validation. [Architecture](docs/architecture.md) explains ownership, transactions, recovery and scope checks.
 
-An adopted vault (`layout = "custom"`) gets Nexo's state, lock, audit, context, and transactions, but not the template commands: `note` and `index` refuse it, and `update` never adds template files. Personal workflows go in an optional *extension*, a Python file inside the vault that defines `main(context, argv)`. Name the vault in `$HOME/.config/nexo/config.toml` (or `$XDG_CONFIG_HOME/nexo/config.toml`, or the file in `$NEXO_CONFIG`):
+## Documentation
 
-```toml
-vault = "/data/Notes"   # absolute, or starting with ~
+| Start here | Reference | Guides |
+|---|---|---|
+| [Installation](docs/installation.md) | [CLI reference](docs/reference/cli.md) | [Existing vaults](docs/how-to/existing-vaults.md) |
+| [Getting started](docs/getting-started.md) | [Configuration](docs/reference/configuration.md) | [Extensions](docs/guides/extensions.md) |
+| [Features](docs/features.md) | [Architecture](docs/architecture.md) | [AI agents](docs/guides/agents.md) |
+| [Troubleshooting and FAQ](docs/troubleshooting.md) | [Security](SECURITY.md) | [Projects and task contracts](docs/how-to/projects.md) |
+| [Roadmap](docs/roadmap.md) | [Changelog](CHANGELOG.md) | [Managed updates](docs/how-to/updates.md) |
+| [Nexo City](docs/city.md) | [Contributing](CONTRIBUTING.md) | [Backup and recovery](docs/guides/backup-and-recovery.md) |
 
-[extension]            # passed to the extension as context.settings
-projects = "/data/code"
-```
+## Status
 
-Then `nexo run COMMAND [ARGS...]` calls the extension with the arguments untouched. Nexo runs only the extension of the vault named in this file. See [Existing vaults](docs/how-to/existing-vaults.md).
-
-## Projects
-
-```sh
-nexo project contract --path ../worktrees/parser --objective "Fix the parser" --output ../contracts/parser.json
-# edit allowed_paths, e.g. ["src/parser/", "tests/test_parser.py"]
-nexo project scope ../contracts/parser.json --path ../worktrees/parser
-```
-
-`scope` exits with 1 if anything changed since the base commit outside the contract: commits, staged or unstaged edits, untracked files, and changes to Git configuration or hooks. See [Projects and task contracts](docs/how-to/projects.md).
-
-## Other commands
-
-```sh
-nexo agent install .           # AGENTS.md (if missing) and .nexo/skills/
-nexo privacy scan .            # credentials, personal paths, sensitive files
-nexo doctor --vault Notes
-nexo template archive vault.zip
-```
-
-With `--json`, every command prints a single JSON object. Exit codes are 0 (success), 1 (a check found problems), 2 (invalid input), 3 (conflict or vault locked), and 4 (recovery needed). The [CLI reference](docs/reference/cli.md) lists every command and option.
-
-The only user configuration is the optional file above; it is read only by `nexo run`.
+0.1.0, alpha. The CLI and the vault format may change before 1.0. The package has not been published to PyPI and no GitHub release exists yet; see the [roadmap](docs/roadmap.md).
 
 ## Limitations
 
-- Windows is not supported. Crash recovery relies on POSIX file operations.
+- Windows is not supported: crash recovery relies on POSIX file operations.
 - The privacy scanner is heuristic; a clean result does not prove that nothing private is present.
-- Keep regular backups: transactions protect against interrupted writes, not against disk failure.
+- Transactions protect against interrupted writes, not against disk failure. Keep your own backups ([Backup and recovery](docs/guides/backup-and-recovery.md)).
+- Nexo has no search, scheduler, or backup command of its own; these belong in an optional extension.
+- Adopted vaults keep their own layout, so the template commands `note` and `index` do not apply to them.
 
 ## Tests
 
 ```sh
 PYTHONPATH=src python -m unittest discover -s tests
+PYTHONPATH=src python -m nexo privacy scan .
 ```
 
 The suite needs Git and uses only temporary, synthetic vaults and repositories. [CONTRIBUTING.md](CONTRIBUTING.md) covers the other checks.
 
-## Documentation
-
-- [CLI reference](docs/reference/cli.md)
-- [Managed updates](docs/how-to/updates.md)
-- [Existing vaults](docs/how-to/existing-vaults.md)
-- [Projects and task contracts](docs/how-to/projects.md)
-- [Architecture](docs/architecture.md)
-- [Security](SECURITY.md)
-- [Contributing](CONTRIBUTING.md)
-
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The documentation fonts used to render the images (Inter Tight, IBM Plex Mono) are under the SIL Open Font License and are not distributed here.
