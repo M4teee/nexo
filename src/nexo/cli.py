@@ -74,7 +74,7 @@ def build_parser():
     migrate.add_argument("path", type=Path)
     migrate.add_argument("--apply", action="store_true")
     _json_flag(migrate)
-    rollback = vault_commands.add_parser("rollback", help="revert an update whose files are unchanged since")
+    rollback = vault_commands.add_parser("rollback", help="revert an update or resolution whose files are unchanged since")
     rollback.add_argument("path", type=Path)
     rollback.add_argument("transaction_id")
     _json_flag(rollback)

@@ -1,3 +1,3 @@
 # Archive
 
-Move inactive material here when it should remain available. Archiving is a user decision; Nexo does not archive automatically.
+Inactive material you want to keep. Nexo never archives anything on its own.

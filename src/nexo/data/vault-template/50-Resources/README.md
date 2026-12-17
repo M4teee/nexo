@@ -1,3 +1,3 @@
 # Resources
 
-Keep reusable checklists, workflows, and general reference material here. Prefer links to canonical source notes over copied content.
+Checklists, workflows, and other reusable material. Link to source notes instead of copying them.

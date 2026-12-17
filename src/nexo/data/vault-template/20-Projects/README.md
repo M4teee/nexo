@@ -1,3 +1,3 @@
 # Projects
 
-Project notes summarize active outcomes and link to the independent project repository. The repository remains usable without this vault.
+One note per active project: goals, status, and a link to its repository. The repository does not depend on this vault.

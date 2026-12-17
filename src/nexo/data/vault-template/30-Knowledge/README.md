@@ -1,3 +1,3 @@
 # Knowledge
 
-Store validated concepts, synthesized information, durable learning, and reusable understanding. Link related concepts. Keep original source records in `40-References/`.
+Your own synthesized notes: concepts you understand and want to reuse. Link related notes, and keep notes on the original sources in `40-References/`.

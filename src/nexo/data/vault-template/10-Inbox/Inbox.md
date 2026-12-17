@@ -1,3 +1,3 @@
 # Inbox
 
-Capture without deciding where something belongs. Review and organize items when useful.
+Capture here without deciding where things belong. Sort them later.
