@@ -29,7 +29,7 @@ python -m pip install .
 nexo --version
 ```
 
-To use only the vault template, download [`downloads/nexo-vault-template.zip`](downloads/nexo-vault-template.zip), extract it, and open the folder in Obsidian. Managed updates require the CLI.
+To use only the vault template, download `nexo-vault-template.zip` from a GitHub release, extract it, and open the folder in Obsidian. Managed updates require the CLI.
 
 ## Quick start
 

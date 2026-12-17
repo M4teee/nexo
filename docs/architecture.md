@@ -63,4 +63,4 @@ A task contract records a full base commit id, path rules, and hashes of local G
 
 ## Distribution and quality gates
 
-The template ZIP in `downloads/` is built from the packaged template and verified byte-for-byte by the test suite. CI runs the test suite on Linux and macOS with Python 3.11–3.13, the privacy scan, and a wheel build and install. Design decisions are recorded in [decisiones.md](decisiones.md).
+The template ZIP attached to releases is built from the packaged template with `nexo template archive` and is byte-for-byte reproducible. CI runs the test suite on Linux and macOS with Python 3.11–3.13, the privacy scan, and a wheel build and install. Design decisions are recorded in [decisiones.md](decisiones.md).

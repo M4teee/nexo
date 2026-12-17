@@ -47,4 +47,6 @@ jobs:
           /tmp/venv/bin/nexo doctor --json
           /tmp/venv/bin/nexo init /tmp/vault --json
           /tmp/venv/bin/nexo vault audit /tmp/vault --json
+          /tmp/venv/bin/nexo template archive /tmp/template.zip --json
+          /tmp/venv/bin/nexo template extract /tmp/template.zip /tmp/extracted --json
           /tmp/venv/bin/nexo privacy scan "$GITHUB_WORKSPACE/dist"

@@ -9,7 +9,7 @@ import warnings
 import zipfile
 from pathlib import Path
 
-from nexo.archives import build_template_archive, extract_template_archive, template_archive_bytes
+from nexo.archives import build_template_archive, extract_template_archive
 from nexo.errors import ConflictError, ValidationError
 from nexo.privacy import scan_tree
 
@@ -225,12 +225,6 @@ class ArchiveTests(unittest.TestCase):
                     extract_template_archive(archive, tmp / "out")
                 self.assertFalse((tmp / "out").exists())
             self.assertEqual(sorted(p.name for p in tmp.iterdir()), ["corrupt.zip", "duplicate.zip", "plain.zip"])
-
-    def test_published_template_zip_matches_the_packaged_template(self):
-        published = Path(__file__).resolve().parents[1] / "downloads" / "nexo-vault-template.zip"
-        if not (published.parent.parent / ".git").exists() and not published.exists():
-            self.skipTest("source distribution without downloads/")
-        self.assertEqual(published.read_bytes(), template_archive_bytes(), "rebuild with: nexo template archive downloads/nexo-vault-template.zip --force")
 
     def test_archive_refuses_existing_destination(self):
         with tempfile.TemporaryDirectory() as tmp:
