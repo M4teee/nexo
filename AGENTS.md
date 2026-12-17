@@ -7,10 +7,10 @@ Nexo is a provider-independent CLI and clean Obsidian vault template. Keep user 
 
 ## Before editing
 
-- Read `docs/architecture.md`, `docs/decisiones.md` (design decisions), and `docs/estado.md` (current state).
+- Read `docs/architecture.md`. If `.agents/local/` exists (maintainer notes, not versioned), read its `estado.md` and `decisiones.md` too.
 - Follow `CONTRIBUTING.md`: synthetic temporary fixtures only, standard library only at runtime, Python 3.11+.
 - Preserve unrelated changes. Do not commit, publish, or install globally unless asked.
 
 ## After editing
 
-Report the actual results of the verification command. Update `docs/estado.md` only when implementation or verification status changes, and record design decisions in `docs/decisiones.md`.
+Report the actual results of the verification command. Update `docs/architecture.md` when a change alters the design, and `CHANGELOG.md` for user-visible changes.

@@ -62,5 +62,3 @@ New single files (notes, wrap-ups) are published with an exclusive hard link und
 `discover_project` asks Git for the active checkout, its Git directory, and the common directory shared by all worktrees; a linked worktree is one whose Git directory differs from the common directory. The project profile is read from the active checkout, or from the main checkout if the active one has none.
 
 A task contract records a full base commit id, path rules, and hashes of the local Git configuration, `info/exclude`, and hooks. `check_scope` collects changes from four sources (commits since the base, the index, the working tree, and untracked files), plus files hidden by index flags, ignored Git metadata files, and ignored files under forbidden paths. Symlinks are checked in the working tree, the index, and `HEAD`. Git runs with replace objects disabled, and revisions are resolved with `rev-parse --verify --end-of-options`, so user input is never read as an option. A contract stored inside the checkout it governs is itself a violation, because the worker could edit it.
-
-Design decisions are recorded, in Spanish, in [decisiones.md](decisiones.md).

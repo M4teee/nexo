@@ -28,7 +28,7 @@ CI runs the same commands on Linux and macOS with Python 3.11, 3.12, and 3.13, t
 - Bug fixes come with a regression test. Do not weaken existing tests to make a change pass.
 - Do not commit personal notes, credentials, local machine paths, third-party Obsidian plugins or themes, or assets you do not have rights to.
 - Vault writes go through `nexo.transaction` (multi-file changes) or `atomic_write_new` (new files); never overwrite user files.
-- Record design decisions, including any new runtime dependency, in `docs/decisiones.md`.
+- Explain design changes, including any new runtime dependency, in the pull request and in `docs/architecture.md`.
 - Update `CHANGELOG.md` and the affected documentation in the same change.
 
 ## Releasing
