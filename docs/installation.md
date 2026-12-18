@@ -16,7 +16,7 @@ Nexo has no runtime dependencies and makes no network calls.
 Nexo is not published on PyPI yet. The distribution is called `nexo-kit`; the command and the Python package are both `nexo`.
 
 ```sh
-git clone <repository-url> nexo
+git clone https://github.com/M4teee/nexo.git
 cd nexo
 python3 -m venv .venv
 . .venv/bin/activate

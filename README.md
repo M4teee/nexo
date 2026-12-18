@@ -84,7 +84,7 @@ The plugin reads the vault and never writes notes. It was built for one specific
 Nexo is not on PyPI yet. Install it from a clone (distribution `nexo-kit`, command `nexo`):
 
 ```sh
-git clone <repository-url> nexo && cd nexo
+git clone https://github.com/M4teee/nexo.git && cd nexo
 python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install .

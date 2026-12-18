@@ -7,16 +7,16 @@ Everything listed as *Available* in [Features](features.md) is implemented and c
 What 0.1.0 does **not** have yet:
 
 - a published package (it is installed from a clone);
-- a GitHub release with the template ZIP;
-- a CI run on GitHub (the workflow exists and was validated locally).
+- a GitHub release with the template ZIP.
+
+The repository is public, and CI runs the test suite on GitHub for every push to `main` and every pull request.
 
 ## Next steps
 
 These are release tasks, not new features:
 
-1. Publish the repository and run CI on GitHub.
-2. Create the first GitHub release with the wheel, the source distribution and `nexo-vault-template.zip` ([release steps](../CONTRIBUTING.md#releasing)).
-3. Publish `nexo-kit` on PyPI.
+1. Create the first GitHub release with the wheel, the source distribution and `nexo-vault-template.zip` ([release steps](../CONTRIBUTING.md#releasing)).
+2. Publish `nexo-kit` on PyPI.
 
 No date is promised for any of them.
 
