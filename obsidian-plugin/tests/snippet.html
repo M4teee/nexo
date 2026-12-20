@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nexo CSS snippet · visual check</title>
+<!-- Static preview of src/nexo/data/vault-template/.obsidian/snippets/nexo.css in both dark and light modes.
+     Serve the repository root over HTTP (python3 -m http.server) and open obsidian-plugin/tests/snippet.html. -->
+<link rel="stylesheet" href="../../src/nexo/data/vault-template/.obsidian/snippets/nexo.css">
+<style>
+:root {
+  --font-interface: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-text: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-monospace: ui-monospace, Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: #0a0a0a; font-family: var(--font-interface); -webkit-font-smoothing: antialiased; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); gap: 20px; padding: 20px; }
+.window {
+  display: grid; grid-template-columns: 180px minmax(0, 1fr); min-height: 680px;
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-primary); color: var(--text-normal);
+}
+.sidebar {
+  background: var(--background-secondary); border-right: 1px solid var(--divider-color);
+  padding: 12px 10px; display: flex; flex-direction: column; gap: 4px; font-size: 13px;
+}
+.sidebar-head { font: 500 10px/1.4 var(--font-monospace); letter-spacing: .12em; text-transform: uppercase; color: var(--text-faint); padding: 4px 6px 8px; }
+.nav-item { padding: 5px 8px; border-radius: var(--nav-item-radius); color: var(--text-muted); cursor: default; }
+.nav-item:hover { background: var(--background-modifier-hover); color: var(--text-normal); }
+.nav-item.is-active { background: var(--background-modifier-active-hover); color: var(--text-normal); font-weight: 500; }
+.main { display: flex; flex-direction: column; min-width: 0; }
+.tabs { display: flex; background: var(--background-secondary-alt); border-bottom: 1px solid var(--divider-color); padding: 0 8px; gap: 2px; }
+.tab { padding: 8px 12px; font-size: 12px; color: var(--tab-text-color); border-radius: var(--tab-radius); }
+.tab.is-active { background: var(--tab-background-active); color: var(--tab-text-color-focused-active); border: 1px solid var(--background-modifier-border); border-bottom-color: transparent; margin-bottom: -1px; }
+.markdown-rendered { padding: 24px 28px; font: 14px/1.6 var(--font-text); }
+.inline-title { font-size: var(--inline-title-size); font-weight: var(--inline-title-weight); line-height: var(--inline-title-line-height); margin: 0 0 12px; }
+.metadata { display: grid; grid-template-columns: 110px 1fr; gap: 6px 12px; padding: 10px 12px; margin-bottom: 16px; background: var(--background-primary-alt); border: 1px solid var(--background-modifier-border); font-size: 13px; }
+.metadata-property-key-input { display: block; }
+.markdown-rendered h1 { font-size: var(--h1-size); font-weight: var(--h1-weight); line-height: var(--h1-line-height); margin: 18px 0 8px; }
+.markdown-rendered h2 { font-size: var(--h2-size); font-weight: var(--h2-weight); line-height: var(--h2-line-height); margin: 16px 0 6px; }
+.markdown-rendered h3 { font-size: var(--h3-size); font-weight: var(--h3-weight); line-height: var(--h3-line-height); margin: 14px 0 6px; }
+.markdown-rendered h4 { font-family: var(--h4-font); font-size: var(--h4-size); font-weight: var(--h4-weight); color: var(--h4-color); margin: 14px 0 6px; }
+.markdown-rendered h5 { font-family: var(--h5-font); font-size: var(--h5-size); font-weight: var(--h5-weight); color: var(--h5-color); margin: 12px 0 4px; }
+.markdown-rendered h6 { font-family: var(--h6-font); font-size: var(--h6-size); font-weight: var(--h6-weight); color: var(--h6-color); margin: 10px 0 4px; }
+.markdown-rendered a { color: var(--text-accent); text-decoration-thickness: var(--link-decoration-thickness); text-underline-offset: var(--link-underline-offset); }
+.markdown-rendered a:hover { color: var(--text-accent-hover); }
+.markdown-rendered a.tag {
+  display: inline-block; text-decoration: none; font-size: var(--tag-size);
+  padding: var(--tag-padding-y) var(--tag-padding-x); border-radius: var(--tag-radius);
+  background: var(--tag-background); border: var(--tag-border-width) solid var(--tag-border-color); color: var(--tag-color);
+}
+.markdown-rendered a.tag:hover { background: var(--tag-background-hover); color: var(--tag-color-hover); }
+.markdown-rendered blockquote { margin: 12px 0; padding: 4px 14px; border-left: var(--blockquote-border-thickness) solid var(--blockquote-border-color); color: var(--text-muted); }
+.markdown-rendered pre { background: var(--code-background); padding: 10px 12px; border-radius: var(--code-radius); font: 12.5px/1.5 var(--font-monospace); overflow-x: auto; }
+.markdown-rendered hr { border: 0; border-top: var(--hr-thickness) solid var(--hr-color); margin: 16px 0; }
+.markdown-rendered table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13px; }
+.markdown-rendered th, .markdown-rendered td { text-align: left; padding: 6px 10px; border: var(--table-border-width) solid var(--table-border-color); }
+.markdown-rendered th { background: var(--table-header-background); }
+.callout { padding: 10px 12px; margin: 12px 0; background: var(--background-primary-alt); border-radius: var(--callout-radius); border-left-color: var(--interactive-accent); }
+.callout-title { font: 500 12px/1.3 var(--font-monospace); letter-spacing: .06em; text-transform: uppercase; margin-bottom: 4px; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; }
+.btn { padding: 6px 12px; border-radius: var(--button-radius); font: 12.5px/1.2 var(--font-interface); border: 1px solid var(--background-modifier-border); background: var(--interactive-normal); color: var(--text-normal); cursor: pointer; }
+.btn:hover { background: var(--interactive-hover); }
+.btn-accent { background: var(--interactive-accent); color: var(--text-on-accent); border-color: var(--interactive-accent); }
+.btn-accent:hover { background: var(--interactive-accent-hover); }
+.inp { padding: 5px 8px; border-radius: var(--input-radius); border: 1px solid var(--background-modifier-border); background: var(--background-modifier-form-field); color: var(--text-normal); font: 12.5px var(--font-interface); }
+.inp:focus { outline: none; border-color: var(--background-modifier-border-focus); }
+.status-row { display: flex; gap: 14px; margin-top: 10px; font: 12px var(--font-monospace); }
+.st-ok { color: var(--text-success); }
+.st-warn { color: var(--text-warning); }
+.st-err { color: var(--text-error); }
+</style>
+</head>
+<body>
+<div class="grid" id="grid"></div>
+<script>
+const sample = (mode) => `
+<div class="window theme-${mode}">
+  <aside class="sidebar">
+    <div class="sidebar-head">${mode} theme</div>
+    <div class="nav-item">10-Inbox</div>
+    <div class="nav-item is-active">20-Projects</div>
+    <div class="nav-item">30-Knowledge</div>
+    <div class="nav-item">40-References</div>
+    <div class="nav-item">90-Archive</div>
+  </aside>
+  <div class="main">
+    <div class="tabs">
+      <div class="tab is-active">Architecture.md</div>
+      <div class="tab">Home.md</div>
+    </div>
+    <article class="markdown-rendered">
+      <div class="inline-title">Vault Architecture</div>
+      <div class="metadata">
+        <div class="metadata-property-key"><span class="metadata-property-key-input">type</span></div><div>concept</div>
+        <div class="metadata-property-key"><span class="metadata-property-key-input">status</span></div><div>active</div>
+      </div>
+      <p>Plain Markdown notes with <a href="#">internal links</a>, tags <a class="tag" href="#">#nexo</a> <a class="tag" href="#">#workflow</a>, and crisp neutral contrast.</p>
+      <h1>Primary Heading (H1)</h1>
+      <h2>Section Heading (H2)</h2>
+      <h3>Subsection Heading (H3)</h3>
+      <h4>Detail Label (H4)</h4>
+      <h5>Index Label (H5)</h5>
+      <h6>Caption Label (H6)</h6>
+      <blockquote>“Everything belongs to the user; Nexo keeps its own state in .nexo/.”</blockquote>
+      <div class="callout">
+        <div class="callout-title">Note</div>
+        <div>Disable this snippet anytime in Settings › Appearance › CSS snippets.</div>
+      </div>
+      <pre><code>nexo vault init ./my-vault
+nexo vault index</code></pre>
+      <table>
+        <thead><tr><th>Folder</th><th>Role</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td>20-Projects</td><td>Active work</td><td>In use</td></tr>
+          <tr><td>30-Knowledge</td><td>Reusable notes</td><td>In use</td></tr>
+        </tbody>
+      </table>
+      <hr>
+      <div class="controls">
+        <button class="btn btn-accent">Primary action</button>
+        <button class="btn">Secondary</button>
+        <input class="inp" type="text" value="Filter notes…" aria-label="Filter notes">
+      </div>
+      <div class="status-row">
+        <span class="st-ok">● OK</span>
+        <span class="st-warn">● PENDING</span>
+        <span class="st-err">● BLOCKED</span>
+      </div>
+    </article>
+  </div>
+</div>`;
+document.getElementById("grid").innerHTML = sample("dark") + sample("light");
+</script>
+</body>
+</html>
