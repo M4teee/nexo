@@ -79,7 +79,7 @@ body.theme-light.nexo-explorer .workspace-leaf-content[data-type="file-explorer"
    comes later with the same specificity, so themes that restyle plain buttons do not leak in. The reset must not name
    :hover or :active: with one more pseudo-class it would outrank the components and strip their padding and border on
    hover. Obsidian's own hover rule has the specificity of this reset and comes earlier, so it loses anyway.
-   Hover states never change a button's box (size, padding, border width): only colors, corners and a halo. */
+   Hover states never change a button's box (size, padding, border width) nor round its corners: only colors and a square halo. */
 .nexo-nav button, .nexo-nav button:not(.clickable-icon) {
   --text-color: inherit; font: inherit; color: inherit; background-color: transparent; border: 0; border-radius: 0; box-shadow: none;
   padding: 0; margin: 0; width: auto; height: auto; cursor: pointer; -webkit-app-region: no-drag;
@@ -158,9 +158,9 @@ body.nexo-explorer .workspace-leaf-content[data-type="file-explorer"] .nav-file-
 .nexo-nav button.nexo-nav-close {
   --icon-size: 11px; flex: none; width: 22px; height: 22px; display: grid; place-items: center;
   border: 1px solid var(--nx-line-2); color: var(--nx-text);
-  transition: border-color var(--nx-t), background-color var(--nx-t), color var(--nx-t), border-radius var(--nx-t), box-shadow var(--nx-t);
+  transition: border-color var(--nx-t), background-color var(--nx-t), color var(--nx-t), box-shadow var(--nx-t);
 }
-.nexo-nav button.nexo-nav-close:hover { border-color: var(--nx-mark); background: var(--nx-mark); color: var(--nx-on-mark); border-radius: 50%; box-shadow: 0 0 0 3px var(--nx-halo); }
+.nexo-nav button.nexo-nav-close:hover { border-color: var(--nx-mark); background: var(--nx-mark); color: var(--nx-on-mark); box-shadow: 0 0 0 3px var(--nx-halo); }
 .nexo-nav button.nexo-nav-close:active { background: var(--nx-mark-dim); border-color: var(--nx-mark-dim); }
 .nexo-nav button.nexo-nav-close svg { width: 11px; height: 11px; }
 .nexo-nav button.nexo-nav-focus-name { display: block;
@@ -185,13 +185,13 @@ body.nexo-explorer .workspace-leaf-content[data-type="file-explorer"] .nav-file-
   display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; padding: 5px 10px;
   background: var(--nx-panel-2); border: 1px solid var(--nx-line-2); color: var(--nx-text);
   font: 500 11px/1.2 var(--nx-mono); letter-spacing: .04em;
-  transition: border-color var(--nx-t), background-color var(--nx-t), color var(--nx-t), border-radius var(--nx-t), box-shadow var(--nx-t);
+  transition: border-color var(--nx-t), background-color var(--nx-t), color var(--nx-t), box-shadow var(--nx-t);
 }
-/* outlined: fills with the theme's mark and rounds its corners; primary (already the mark): one tone darker */
-.nexo-nav button.nexo-nav-action:hover { background: var(--nx-mark); border-color: var(--nx-mark); color: var(--nx-on-mark); border-radius: 4px; box-shadow: 0 0 0 3px var(--nx-halo); }
+/* outlined: fills with the theme's mark inside a square halo (corners stay sharp, like the rest of the system); primary (already the mark): one tone darker */
+.nexo-nav button.nexo-nav-action:hover { background: var(--nx-mark); border-color: var(--nx-mark); color: var(--nx-on-mark); box-shadow: 0 0 0 3px var(--nx-halo); }
 .nexo-nav button.nexo-nav-action:active { background: var(--nx-mark-dim); border-color: var(--nx-mark-dim); box-shadow: none; }
 .nexo-nav button.nexo-nav-action.is-primary { background: var(--nx-mark); border-color: var(--nx-mark); color: var(--nx-on-mark); }
-.nexo-nav button.nexo-nav-action.is-primary:hover { background: var(--nx-mark-dim); border-color: var(--nx-mark-dim); border-radius: 4px; }
+.nexo-nav button.nexo-nav-action.is-primary:hover { background: var(--nx-mark-dim); border-color: var(--nx-mark-dim); }
 .nexo-nav button.nexo-nav-action.is-primary:active { background: var(--nx-mark-press); border-color: var(--nx-mark-press); }
 .nexo-nav-action-icon { flex: none; display: grid; place-items: center; --icon-size: 12px; }
 .nexo-nav-action-icon svg { width: 12px; height: 12px; }

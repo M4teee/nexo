@@ -198,14 +198,14 @@ if (WIDTHS.includes(440) && WIDTHS.includes(240) && WIDTHS.includes(150)) {
     const fit = () => !label || !shown(label) || label.scrollWidth <= label.clientWidth + 1;
     const r0 = R(b), fit0 = fit(); b.classList.add("nx-hover"); const r1 = R(b), cs = getComputedStyle(b);
     const fits = !fit0 || fit();   // a label that fits must keep fitting on hover
-    if (Math.abs(r0.width - r1.width) > .5 || Math.abs(r0.height - r1.height) > .5 || !fits || cs.borderTopColor === "rgb(255, 0, 0)")
-      bad.push(`${b.className}: ${Math.round(r0.width)}×${Math.round(r0.height)} → ${Math.round(r1.width)}×${Math.round(r1.height)}${fits ? "" : ", label clipped"}`);
+    if (Math.abs(r0.width - r1.width) > .5 || Math.abs(r0.height - r1.height) > .5 || !fits || cs.borderTopColor === "rgb(255, 0, 0)" || cs.borderTopLeftRadius !== "0px")
+      bad.push(`${b.className}: ${Math.round(r0.width)}×${Math.round(r0.height)} → ${Math.round(r1.width)}×${Math.round(r1.height)}${fits ? "" : ", label clipped"}, radius ${cs.borderTopLeftRadius}`);
     b.classList.remove("nx-hover"); n++;
   }
   sim.remove();
   const clipped = [...document.querySelectorAll(".nexo-nav-action-label")].filter(l => shown(l) && l.scrollWidth > l.clientWidth + 1).map(l => l.textContent + " @" + Math.round(R(l.closest(".nexo-nav")).width) + "px");
   check("No visible action label is clipped, at any panel width", clipped.length === 0, clipped.join(" ;; "));
-  check(`Hover keeps the size of all ${n} buttons and their labels fit`, n > 50 && bad.length === 0, bad.slice(0, 4).join(" ;; "));
+  check(`Hover keeps the size and the sharp corners of all ${n} buttons, and their labels fit`, n > 50 && bad.length === 0, bad.slice(0, 4).join(" ;; "));
 }
 check("No script errors", !(window.__errores || []).length, (window.__errores || []).join(" ;; "));
 
