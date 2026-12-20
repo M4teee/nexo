@@ -9,14 +9,20 @@
 import { crearCamara } from "./camara.js";
 import { NOMBRE_ESTADO, NOMBRE_FORMA, FORMA_RECURSO } from "./arquitectura.js";
 import { CELL } from "./urbanismo.js";
+import { t, tipoHijo, recursoTexto } from "./i18n.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const reduce = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-const EST = { ok: "ACTIVO", bad: "INACTIVO", off: "NO INSTALADA" };
-const CLASE = { foco: "Foco", soporte: "Espacio de soporte", taller: "Taller" };
-const NIVEL_VIA = { troncal: "Megaviaducto · enlaces entre focos", secundaria: "Conexión · enlaces con soporte", servicio: "Servicio · enlaces de documentación", anillo: "Anillo índice", avenida: "Avenida de núcleo" };
+const EST = { get ok() { return t("statusActive"); }, get bad() { return t("statusInactive"); }, get off() { return t("statusNotInstalled"); } };
+const CLASE = { get foco() { return t("classFocus"); }, get soporte() { return t("classSupport"); }, get taller() { return t("classWorkshop"); } };
+const NIVEL_VIA = {
+  get troncal() { return t("roadTrunk"); },
+  get secundaria() { return t("roadSecondary"); },
+  get servicio() { return t("roadService"); },
+  get anillo() { return t("roadRing"); },
+  get avenida() { return t("roadAvenue"); }
+};
 const cap = (s) => s ? s[0].toUpperCase() + s.slice(1) : "";
-const plural = (s) => ({ área: "áreas", materia: "materias", proyecto: "proyectos", componente: "componentes", "base curricular": "bases curriculares" }[s] || s + "s");
 const corto = (s, n = 30) => s.length > n ? s.slice(0, n - 1) + "…" : s;
 const kb = (b) => b >= 1048576 ? (b / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1024)) + " KB";
 
@@ -243,7 +249,7 @@ export function iniciarInteraccion({ raiz, C, escena, anfitrion = {}, previo = n
   }
   on($("#hide"), "click", () => setTarjeta("minimizada")); on($("#cerrar"), "click", () => setTarjeta("cerrada")); on($("#show"), "click", () => setTarjeta("abierta"));
   on($("#details"), "click", () => { const id = anclaHerramientas(); if (id && modelo.get(id)) { seleccionarNodo(id); enfocar(id); } });
-  function setDock(abierto) { $(".dock").classList.toggle("min", !abierto); const b = $("#dock-min"); b.setAttribute("aria-expanded", abierto); b.setAttribute("aria-label", abierto ? "Minimizar panel inferior" : "Mostrar panel inferior"); if (abierto) requestAnimationFrame(barra); }
+  function setDock(abierto) { $(".dock").classList.toggle("min", !abierto); const b = $("#dock-min"); b.setAttribute("aria-expanded", abierto); b.setAttribute("aria-label", abierto ? t("dockHide") : t("dockShow")); if (abierto) requestAnimationFrame(barra); }
   on($("#dock-min"), "click", () => setDock($(".dock").classList.contains("min")));
 
   /* ---------- Descripciones y selección ---------- */
@@ -254,15 +260,15 @@ export function iniciarInteraccion({ raiz, C, escena, anfitrion = {}, previo = n
     if (hit.tipo === "via") return modelo.get(hit.a.nodo) ? hit.a.nodo : null;
     return null;
   }
-  const carpetaDe = (r) => r.split("/").slice(0, -1).join("/") || "(raíz)";
+  const carpetaDe = (r) => r.split("/").slice(0, -1).join("/") || t("rootFolder");
   function describir(hit) {
-    if (hit.tipo === "ambiental") return { t: "Relleno ambiental", s: `No representa archivos: da escala a ${modelo.get(hit.e.isla)?.nombre || "la isla"}` };
+    if (hit.tipo === "ambiental") return { t: t("ambientFill"), s: t("ambientFillDesc", { island: modelo.get(hit.e.isla)?.nombre || t("theIsland") }) };
     if (hit.tipo === "via" && !modelo.get(hit.a.nodo)) return { t: hit.a.nombre, s: `${NIVEL_VIA[hit.a.clase] || ""} · ${hit.a.detalle || ""}` };
     const n = modelo.get(nodoDe(hit)); if (!n) return { t: "—", s: "" };
     if (n.tipo === "isla") return { t: n.nombre, s: `${CLASE[n.clase]} · ${n.datos.carpeta}` };
-    if (n.tipo === "nucleo") return { t: n.nombre, s: `${cap(n.datos.tipoHijo)} · ${NOMBRE_ESTADO[n.datos.estado] || n.datos.estado}` };
-    if (n.tipo === "documento") return { t: n.nombre, s: `${cap(modelo.org.recursos[n.recurso]?.singular || "documento")} · ${carpetaDe(n.id)}` };
-    if (n.tipo === "prompt") return { t: `Skill · ${n.nombre}`, s: corto(n.datos.descripcion, 140) };
+    if (n.tipo === "nucleo") return { t: n.nombre, s: `${cap(tipoHijo(n.datos.tipoHijo, 1))} · ${NOMBRE_ESTADO[n.datos.estado] || n.datos.estado}` };
+    if (n.tipo === "documento") return { t: n.nombre, s: `${cap(recursoTexto(n.recurso, "singular", modelo.org.recursos[n.recurso]?.singular || t("resDoc1")))} · ${carpetaDe(n.id)}` };
+    if (n.tipo === "prompt") return { t: t("skillHover", { name: n.nombre }), s: corto(n.datos.descripcion, 140) };
     if (n.tipo === "relacion") return { t: n.nombre, s: n.datos.detalle };
     return { t: n.nombre, s: "" };
   }
@@ -301,7 +307,7 @@ export function iniciarInteraccion({ raiz, C, escena, anfitrion = {}, previo = n
   /* ---------- Panel contextual: distinto según el tipo ---------- */
   const lk = (id, texto) => { const n = modelo.get(id); return n ? `<button class="lk" data-nodo="${esc(id)}" title="${esc(n.tipo === "documento" ? n.id : n.nombre)}">${esc(corto(texto ?? n.nombre, 34))}</button>` : ""; };
   const sec = (titulo, cuerpo) => cuerpo ? `<section><h3>${esc(titulo)}</h3>${cuerpo}</section>` : "";
-  const lista = (ids, max = 40) => ids.length ? `<div class="lks">${ids.slice(0, max).map(i => lk(i)).join("")}${ids.length > max ? `<span class="nota"> y ${ids.length - max} más</span>` : ""}</div>` : "";
+  const lista = (ids, max = 40) => ids.length ? `<div class="lks">${ids.slice(0, max).map(i => lk(i)).join("")}${ids.length > max ? `<span class="nota">${esc(t("andMore", { n: ids.length - max }))}</span>` : ""}</div>` : "";
   const limpio = (v) => String(v).replace(/\[\[([^\]|]+)(\|[^\]]+)?\]\]/g, (m, a, b) => b ? b.slice(1) : a.split("/").pop());
   const kv = (pares) => `<dl>${pares.filter(([, v]) => v !== undefined && v !== null && v !== "" && !(Array.isArray(v) && !v.length)).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(Array.isArray(v) ? v.map(limpio).join(", ") : limpio(v))}</dd>`).join("")}</dl>`;
   const promptsDe = (id) => modelo.prompts().filter(p => modelo.tocaA(p, id)).map(p => p.id);
@@ -312,51 +318,52 @@ export function iniciarInteraccion({ raiz, C, escena, anfitrion = {}, previo = n
     if (n.tipo === "isla") {
       tipo = `${CLASE[n.clase]}`; ruta = d.ruta || d.carpeta;
       const nucleos = n.hijos.filter(h => modelo.get(h).tipo === "nucleo"), grupos = n.hijos.filter(h => modelo.get(h).tipo === "recurso");
-      cuerpo = `<p>${esc(d.descripcion)}</p>`
-        + kv([["Carpeta", d.carpeta], ["Documentos", contar(n.id)], ["AGENTS.md", d.archivos?.reglas], ["ESTADO.md", d.archivos?.estado]])
-        + sec(`${cap(plural(d.tipoHijo || "núcleo"))} (${nucleos.length})`, lista(nucleos))
-        + sec("Grupos", lista(grupos))
-        + sec("Relaciones (enlaces explícitos)", lista(modelo.relacionesDe(n.id)))
-        + sec("Skills que intervienen", lista(promptsDe(n.id)))
-        + `<p class="doc">Regla: ${esc(d.doc)}</p>`;
+      cuerpo = (d.descripcion ? `<p>${esc(d.descripcion)}</p>` : "")
+        + kv([[t("fieldFolder"), d.carpeta], [t("fieldDocuments"), contar(n.id)], [d.archivos?.reglas?.split("/").pop() || "AGENTS.md", d.archivos?.reglas], [d.archivos?.estado?.split("/").pop() || t("fieldStatus"), d.archivos?.estado]])
+        + sec(`${cap(tipoHijo(d.tipoHijo, nucleos.length))} (${nucleos.length})`, lista(nucleos))
+        + sec(t("secGroups"), lista(grupos))
+        + sec(t("secRelations"), lista(modelo.relacionesDe(n.id)))
+        + sec(t("secSkills"), lista(promptsDe(n.id)))
+        + (d.doc ? `<p class="doc">${esc(t("ruleLabel", { rule: d.doc }))}</p>` : "");
     } else if (n.tipo === "nucleo") {
-      tipo = `${cap(d.tipoHijo)} · ${NOMBRE_ESTADO[d.estado] || d.estado}`; ruta = d.ruta || d.carpeta;
+      tipo = `${cap(tipoHijo(d.tipoHijo, 1))} · ${NOMBRE_ESTADO[d.estado] || d.estado}`; ruta = d.ruta || d.carpeta;
       const e = modelo.enlacesDe(n.id);
       cuerpo = (d.descripcion ? `<p>${esc(d.descripcion)}</p>` : "")
-        + kv([["Documentos", contar(n.id)], ["AGENTS.md", d.archivos?.reglas], ...Object.entries(d.props || {}).filter(([k]) => !["aliases"].includes(k)).map(([k, v]) => [k, v])])
-        + sec("Pertenece a", lista([n.padre]))
-        + sec("Grupos", lista(n.hijos))
-        + sec("Enlaza a", lista(e.salen)) + sec("Lo enlazan", lista(e.entran))
-        + sec("Skills que intervienen", lista(promptsDe(n.id)));
+        + kv([[t("fieldDocuments"), contar(n.id)], [d.archivos?.reglas?.split("/").pop() || "AGENTS.md", d.archivos?.reglas], ...Object.entries(d.props || {}).filter(([k]) => !["aliases"].includes(k)).map(([k, v]) => [k, v])])
+        + sec(t("secBelongsTo"), lista([n.padre]))
+        + sec(t("secGroups"), lista(n.hijos))
+        + sec(t("secLinksTo"), lista(e.salen)) + sec(t("secLinkedBy"), lista(e.entran))
+        + sec(t("secSkills"), lista(promptsDe(n.id)));
     } else if (n.tipo === "recurso") {
-      tipo = `Grupo · ${d.nombre}`;
-      cuerpo = `<p>${esc(d.descripcion)}</p>`
-        + kv([["Vive en", d.vive], ["Se crea con", d.crear], ["Se dibuja como", NOMBRE_FORMA[FORMA_RECURSO[n.recurso]]]])
-        + sec("Pertenece a", lista([n.padre]))
-        + sec(`Documentos (${n.hijos.length})`, lista(n.hijos, 60))
-        + sec("Skills que lo usan", lista(promptsDe(n.id)))
-        + `<p class="doc">Regla: ${esc(d.doc)}</p>`;
+      const rNombre = recursoTexto(n.recurso, "nombre", d.nombre), rDesc = recursoTexto(n.recurso, "descripcion", d.descripcion);
+      tipo = t("groupType", { name: rNombre });
+      cuerpo = (rDesc ? `<p>${esc(rDesc)}</p>` : "")
+        + kv([[t("fieldLivesIn"), d.vive], [t("fieldCreatedWith"), d.crear], [t("fieldDrawnAs"), NOMBRE_FORMA[FORMA_RECURSO[n.recurso]]]])
+        + sec(t("secBelongsTo"), lista([n.padre]))
+        + sec(t("secDocumentsCount", { n: n.hijos.length }), lista(n.hijos, 60))
+        + sec(t("secSkillsUsing"), lista(promptsDe(n.id)))
+        + (d.doc ? `<p class="doc">${esc(t("ruleLabel", { rule: d.doc }))}</p>` : "");
     } else if (n.tipo === "documento") {
       const R = org.recursos[n.recurso] || {}, e = modelo.enlacesDe(n.id);
-      tipo = `${cap(R.singular || "documento")}`; ruta = d.ruta || n.id;
-      cuerpo = kv([["Tamaño", kb(d.tam || 0)], ...Object.entries(d.props || {}).map(([k, v]) => [k, v])])
-        + sec("Pertenece a", lista([n.padre, modelo.get(n.padre)?.padre].filter(Boolean)))
-        + sec(`Enlaza a (${e.salen.length})`, lista(e.salen)) + sec(`Lo enlazan (${e.entran.length})`, lista(e.entran))
-        + sec("Skills que trabajan con este tipo", lista(promptsDe(n.id)));
+      tipo = `${cap(recursoTexto(n.recurso, "singular", R.singular || t("resDoc1")))}`; ruta = d.ruta || n.id;
+      cuerpo = kv([[t("fieldSize"), kb(d.tam || 0)], ...Object.entries(d.props || {}).map(([k, v]) => [k, v])])
+        + sec(t("secBelongsTo"), lista([n.padre, modelo.get(n.padre)?.padre].filter(Boolean)))
+        + sec(t("secLinksToCount", { n: e.salen.length }), lista(e.salen)) + sec(t("secLinkedByCount", { n: e.entran.length }), lista(e.entran))
+        + sec(t("secSkillsType"), lista(promptsDe(n.id)));
     } else if (n.tipo === "relacion") {
-      tipo = `Relación · ${NIVEL_VIA[d.nivel] || d.nivel}`;
-      cuerpo = `<p>${esc(d.detalle)}</p>` + sec("Une", lista([d.de, d.a]))
-        + sec("Ejemplos", `<div class="lks">${d.ejemplos.map(([a, b]) => `${lk(a)}<span class="nota">→</span>${lk(b)}`).join("<br>")}</div>`);
+      tipo = t("relationType", { level: NIVEL_VIA[d.nivel] || d.nivel });
+      cuerpo = `<p>${esc(d.detalle)}</p>` + sec(t("secConnects"), lista([d.de, d.a]))
+        + sec(t("secExamples"), `<div class="lks">${d.ejemplos.map(([a, b]) => `${lk(a)}<span class="nota">→</span>${lk(b)}`).join("<br>")}</div>`);
     } else if (n.tipo === "prompt") {
       const herr = org.agentes.filter(a => a.skills > 0).map(a => a.nombre);
-      tipo = "Skill"; ruta = d.ruta || "";
+      tipo = t("skillType"); ruta = d.ruta || "";
       cuerpo = `<p>${esc(d.descripcion)}</p>`
-        + kv([["Tarea (modelos.json)", d.tarea || "—"], ["Modelo preferido", d.modelo || "—"], ["Enlazada en", herr.join(", ")], ["Recorrido", d.documentado ? "según la descripción de la skill y la tabla de pedidos (no es un dato estructurado)" : "sin correspondencia definida"]])
-        + sec("Recorre", lista(d.destinos));
+        + kv([[t("fieldTask"), d.tarea], [t("fieldModel"), d.modelo], [t("fieldLinkedIn"), herr.join(", ")], [t("fieldRoute"), d.documentado ? t("routeProfile") : t("routeInferred")]])
+        + sec(t("secVisits"), lista(d.destinos));
     }
-    const acciones = abrible(n) ? `<div class="acciones"><button data-acc="abrir" title="Enter · Mayús+Enter en pestaña nueva">Abrir en Obsidian</button>${anfitrion.revelar && n.tipo !== "isla" && !d.externo ? `<button class="sec" data-acc="revelar">Mostrar en el explorador</button>` : ""}</div>` : "";
+    const acciones = abrible(n) ? `<div class="acciones"><button data-acc="abrir" title="${esc(t("openActionTitle"))}">${esc(t("openInObsidian"))}</button>${anfitrion.revelar && n.tipo !== "isla" && !d.externo ? `<button class="sec" data-acc="revelar">${esc(t("revealInExplorer"))}</button>` : ""}</div>` : "";
     const pin = $("#pin");
-    pin.innerHTML = `<div class="pin-hd"><div><span class="pin-tipo">${esc(tipo)}</span><b>${esc(n.nombre)}</b>${ruta ? `<span class="ruta">${esc(ruta)}</span>` : ""}</div><button id="pin-c" aria-label="Encuadrar (tecla C)" title="Encuadrar (C)"><svg viewBox="0 0 12 12"><path d="M1 4V1h3M8 1h3v3M11 8v3H8M4 11H1V8"/></svg></button><button id="pin-m" aria-label="Minimizar panel" aria-expanded="true">–</button><button id="pin-x" aria-label="Quitar selección">×</button></div><div class="pin-body">${acciones}${cuerpo}</div>`;
+    pin.innerHTML = `<div class="pin-hd"><div><span class="pin-tipo">${esc(tipo)}</span><b>${esc(n.nombre)}</b>${ruta ? `<span class="ruta">${esc(ruta)}</span>` : ""}</div><button id="pin-c" aria-label="${esc(t("frameAria"))}" title="${esc(t("frameTitle"))}"><svg viewBox="0 0 12 12"><path d="M1 4V1h3M8 1h3v3M11 8v3H8M4 11H1V8"/></svg></button><button id="pin-m" aria-label="${esc(t("minimizePanel"))}" aria-expanded="true">–</button><button id="pin-x" aria-label="${esc(t("clearSelection"))}">×</button></div><div class="pin-body">${acciones}${cuerpo}</div>`;
     pin.hidden = false; pin.classList.remove("min");
     $("#pin-x").onclick = () => elegir(null);
     $("#pin-c").onclick = () => enfocar(elegido);
@@ -401,7 +408,7 @@ export function iniciarInteraccion({ raiz, C, escena, anfitrion = {}, previo = n
     sel = a; if (abrirTarjeta) setTarjeta("abierta");
     $("#u-chip").innerHTML = `<span class="dot ${a.estado}"></span>${EST[a.estado]}`; $("#u-id").textContent = a.id; $("#show-id").textContent = a.id;
     const total = org.prompts.length || 8, onn = a.skills;
-    $("#u-cuota").innerHTML = a.skills ? `${onn} de ${total} <span class="ticks">${Array.from({ length: total }, (_, i) => `<i class="${i < onn ? "" : "off"}"></i>`).join("")}</span>` : "—";
+    $("#u-cuota").innerHTML = a.skills ? `${esc(t("ofTotal", { n: onn, total }))} <span class="ticks">${Array.from({ length: total }, (_, i) => `<i class="${i < onn ? "" : "off"}"></i>`).join("")}</span>` : "—";
     $("#u-ses").textContent = a.instrucciones; $("#u-ctx").className = "v"; $("#u-ctx").textContent = a.nombre;
     $("#p-txt").textContent = a.detalleSkills.toUpperCase();
     const pr = a.skills ? Math.round(onn / total * 100) : 0, barras = Math.round(pr / 100 * 34);
@@ -414,12 +421,12 @@ export function iniciarInteraccion({ raiz, C, escena, anfitrion = {}, previo = n
   const flecha = `<svg viewBox="0 0 10 10"><path d="M2 8l6-6M3.5 2H8v4.5"/></svg>`;
   function pestaña(nombre) {
     const u = $("#units");
-    if (nombre === "herramientas") u.innerHTML = org.agentes.map(a => `<button class="ucard brk" data-agente="${a.id}" aria-pressed="${tarjeta !== "cerrada" && a.id === sel.id}" title="Abrir la tarjeta de ${esc(a.nombre)}"><span class="chip"><span class="dot ${a.estado}"></span>${a.skills ? a.skills + " SKILLS" : a.estado === "off" ? "SIN INSTALAR" : "ECO"}</span><b>${a.id}</b><span class="go">${flecha}</span></button>`).join("");
-    if (nombre === "focos") u.innerHTML = modelo.todasLasIslas.map(I => `<button class="ucard brk" data-nodo="${I.id}"><span class="chip"><span class="dot ${I.clase === "foco" ? "ok" : "off"}"></span>${contar(I.id)} DOC.</span><b>${esc(I.nombre.toUpperCase())}</b><span class="go">${flecha}</span></button>`).join("");
-    if (nombre === "prompts") u.innerHTML = modelo.prompts().map(p => `<button class="ucard brk" data-nodo="${p.id}"><span class="chip"><span class="dot ${vehiculo.has(p.id) ? "ok" : "off"}"></span>${esc((p.datos.tarea || "sin tarea").toUpperCase())}</span><b>${esc(p.nombre.toUpperCase())}</b><span class="go">${flecha}</span></button>`).join("");
+    if (nombre === "herramientas") u.innerHTML = org.agentes.map(a => `<button class="ucard brk" data-agente="${a.id}" aria-pressed="${tarjeta !== "cerrada" && a.id === sel.id}" title="${esc(t("openToolCard", { name: a.nombre }))}"><span class="chip"><span class="dot ${a.estado}"></span>${esc(a.skills ? t("chipSkills", { n: a.skills }) : a.estado === "off" ? t("statusNotInstalled") : t("statusActive"))}</span><b>${a.id}</b><span class="go">${flecha}</span></button>`).join("");
+    if (nombre === "focos") u.innerHTML = modelo.todasLasIslas.map(I => `<button class="ucard brk" data-nodo="${I.id}"><span class="chip"><span class="dot ${I.clase === "foco" ? "ok" : "off"}"></span>${esc(t("chipDocs", { n: contar(I.id) }))}</span><b>${esc(I.nombre.toUpperCase())}</b><span class="go">${flecha}</span></button>`).join("");
+    if (nombre === "prompts") u.innerHTML = modelo.prompts().map(p => `<button class="ucard brk" data-nodo="${p.id}"><span class="chip"><span class="dot ${vehiculo.has(p.id) ? "ok" : "off"}"></span>${esc((p.datos.tarea || (vehiculo.has(p.id) ? t("skillFlying") : t("skillIdle"))).toUpperCase())}</span><b>${esc(p.nombre.toUpperCase())}</b><span class="go">${flecha}</span></button>`).join("");
     if (nombre === "estadisticas") {
-      const st = escena ? escena.estadisticas() : {}, cuenta = (t) => [...modelo.nodos.values()].filter(n => n.tipo === t).length;
-      const filas = [["Archivos leídos", org.conteo.archivos], ["Documentos", cuenta("documento")], ["Enlaces", org.conteo.enlaces], ["Núcleos", cuenta("nucleo")], ["Islas", urb.islas.length], ["Vías", urb.aristas.length], ["Vehículos", trafico.length], ["Edificios", `${edificios.length}`], ["Llamadas", st.llamadas ?? "—"], ["Generación", `${tiempos.generacionMs} ms`], ["Cuadro", `${msCuadro().toFixed(1)} ms`]];
+      const st = escena ? escena.estadisticas() : {}, cuenta = (t0) => [...modelo.nodos.values()].filter(n => n.tipo === t0).length;
+      const filas = [[t("statFiles"), org.conteo.archivos], [t("statDocs"), cuenta("documento")], [t("statLinks"), org.conteo.enlaces], [t("statTowers"), cuenta("nucleo")], [t("statIslands"), urb.islas.length], [t("statRoads"), urb.aristas.length], [t("statVehicles"), trafico.length], [t("statBuildings"), `${edificios.length}`], [t("statDrawCalls"), st.llamadas ?? "—"], [t("statGeneration"), `${tiempos.generacionMs} ms`], [t("statFrame"), `${msCuadro().toFixed(1)} ms`]];
       u.innerHTML = filas.map(([k, v]) => `<div class="ucard brk stat"><span class="chip">${esc(k.toUpperCase())}</span><b>${esc(v)}</b></div>`).join("");
     }
     u.querySelectorAll("[data-agente]").forEach(c => c.onclick = () => seleccionarAgente(org.agentes.find(a => a.id === c.dataset.agente)));
@@ -439,38 +446,38 @@ export function iniciarInteraccion({ raiz, C, escena, anfitrion = {}, previo = n
     if (s === "focos") { abrirPestaña("focos"); s = "mapa"; }
     marcarSeccion(s);
     if (s === "mapa") { box.hidden = true; return; }
-    const cerrar = `<button id="sec-x" aria-label="Volver al mapa">×</button>`;
+    const cerrar = `<button id="sec-x" aria-label="${esc(t("backToMap"))}">×</button>`;
     if (s === "resumen") {
-      const filas = modelo.todasLasIslas.map(I => { const n = modelo.get(I.id), nuc = n.hijos.filter(h => modelo.get(h).tipo === "nucleo").length; return `<tr><td><button class="lk" data-nodo="${I.id}">${esc(I.nombre)}</button></td><td>${esc(CLASE[I.clase])}</td><td>${esc(I.carpeta)}</td><td>${nuc ? `${nuc} ${esc(plural(I.tipoHijo || "núcleo"))}` : "—"}</td><td>${contar(I.id)}</td></tr>`; }).join("");
+      const filas = modelo.todasLasIslas.map(I => { const n = modelo.get(I.id), nuc = n.hijos.filter(h => modelo.get(h).tipo === "nucleo").length; return `<tr><td><button class="lk" data-nodo="${I.id}">${esc(I.nombre)}</button></td><td>${esc(CLASE[I.clase])}</td><td>${esc(I.carpeta)}</td><td>${nuc ? `${nuc} ${esc(tipoHijo(I.tipoHijo, nuc))}` : "—"}</td><td>${contar(I.id)}</td></tr>`; }).join("");
       const av = org.avisos.length ? `<p class="avisos">${org.avisos.map(esc).join("<br>")}</p>` : "";
-      box.innerHTML = `<header><h2>Resumen · ${esc(org.boveda)}</h2>${cerrar}</header><p>Leído de la bóveda (${esc(anfitrion.estado || org.fecha)}): ${org.conteo.archivos} archivos, ${org.conteo.enlaces} enlaces explícitos, ${org.relaciones.length} relaciones entre islas y ${org.prompts.length} skills. Nada se escribe a mano: la ciudad se recalcula cuando cambia la bóveda.</p>${av}<table><thead><tr><th>Isla</th><th>Clase</th><th>Carpeta</th><th>Núcleos</th><th>Documentos</th></tr></thead><tbody>${filas}</tbody></table>`;
+      box.innerHTML = `<header><h2>${esc(t("overviewTitle", { vault: org.boveda }))}</h2>${cerrar}</header><p>${esc(t("overviewSummary", { status: anfitrion.estado || org.fecha, files: org.conteo.archivos, links: org.conteo.enlaces, relations: org.relaciones.length, skills: org.prompts.length }))}</p>${av}<table><thead><tr><th>${esc(t("colIsland"))}</th><th>${esc(t("colKind"))}</th><th>${esc(t("colFolder"))}</th><th>${esc(t("colTowers"))}</th><th>${esc(t("colDocuments"))}</th></tr></thead><tbody>${filas}</tbody></table>`;
     }
     if (s === "ajustes") {
       const op = (k, titulo, opciones) => `<div class="op"><span>${esc(titulo)}</span><span class="seg" data-aj="${k}">${opciones.map(([v, l]) => `<button data-v="${v}" aria-pressed="${String(ajustes[k]) === String(v)}">${esc(l)}</button>`).join("")}</span></div>`;
-      box.innerHTML = `<header><h2>Ajustes</h2>${cerrar}</header><p>${anfitrion.ajustes?.donde ? esc(anfitrion.ajustes.donde) : "Se guardan en este navegador."}</p>`
-        + op("calidad", "Calidad gráfica", [["alta", "Alta"], ["ahorro", "Ahorro"]])
-        + op("etiquetas", "Etiquetas", [["todas", "Todas"], ["principales", "Solo islas y núcleos"], ["ninguna", "Ninguna"]])
-        + op("trafico", "Tráfico ambiental", [[true, "Visible"], [false, "Oculto"]])
-        + op("movimiento", "Movimiento de cámara", [["suave", "Suave"], ["inmediato", "Inmediato"]])
-        + op("abrirEn", "Abrir documentos", [["pestaña", "En pestaña nueva"], ["actual", "En la pestaña actual"]]);
+      box.innerHTML = `<header><h2>${esc(t("settings"))}</h2>${cerrar}</header><p>${anfitrion.ajustes?.donde ? esc(anfitrion.ajustes.donde) : esc(t("settingsSavedBrowser"))}</p>`
+        + op("calidad", t("optQuality"), [["alta", t("optQualityHigh")], ["ahorro", t("optQualityLow")]])
+        + op("etiquetas", t("optLabels"), [["todas", t("optLabelsAll")], ["principales", t("optLabelsMain")], ["ninguna", t("optLabelsNone")]])
+        + op("trafico", t("optTraffic"), [[true, t("optVisible")], [false, t("optHidden")]])
+        + op("movimiento", t("optMotion"), [["suave", t("optSmooth")], ["inmediato", t("optInstant")]])
+        + op("abrirEn", t("optOpenIn"), [["pestaña", t("optNewTab")], ["actual", t("optCurrentTab")]]);
       box.querySelectorAll(".seg button").forEach(b => b.onclick = () => { const k = b.parentElement.dataset.aj, v = b.dataset.v; ajustes[k] = v === "true" ? true : v === "false" ? false : v; guardarAjustes(); aplicarAjustes(); abrirSeccion("ajustes"); });
     }
     if (s === "ayuda") {
-      box.innerHTML = `<header><h2>Ayuda y controles</h2>${cerrar}</header>
-        <p>Cada isla es una carpeta de primer nivel de la bóveda, cada torre con corona de luz es un núcleo y cada edificio pequeño con corona es un archivo real. Al elegir algo se resaltan su padre, sus hijos y sus enlaces explícitos.</p>
+      box.innerHTML = `<header><h2>${esc(t("helpControls"))}</h2>${cerrar}</header>
+        <p>${esc(t("helpIntro"))}</p>
         <table><tbody>
-        <tr><td>Abrir lo elegido en Obsidian</td><td><kbd>Enter</kbd> · <kbd>Mayús</kbd>+<kbd>Enter</kbd> en pestaña nueva</td></tr>
-        <tr><td>Subir al padre</td><td><kbd>⌫</kbd></td></tr>
-        <tr><td>Girar e inclinar</td><td>Arrastrar · <kbd>Q</kbd> <kbd>E</kbd> · <kbd>Z</kbd> <kbd>X</kbd></td></tr>
-        <tr><td>Desplazar</td><td>Botón derecho o <kbd>Mayús</kbd> + arrastrar · <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></td></tr>
-        <tr><td>Subir y bajar la cámara</td><td><kbd>R</kbd> <kbd>F</kbd></td></tr>
-        <tr><td>Acercar</td><td>Rueda o pellizco, hacia el cursor · <kbd>+</kbd> <kbd>−</kbd></td></tr>
-        <tr><td>Enfocar lo elegido</td><td>Doble clic · <kbd>C</kbd></td></tr>
-        <tr><td>Vista general</td><td><kbd>0</kbd> · botón de encuadre</td></tr>
-        <tr><td>Vista limpia</td><td><kbd>H</kbd></td></tr>
-        <tr><td>Quitar selección</td><td><kbd>Esc</kbd></td></tr>
+        <tr><td>${esc(t("helpOpen"))}</td><td><kbd>Enter</kbd> · <kbd>${esc(t("keyShift"))}</kbd>+<kbd>Enter</kbd> ${esc(t("helpInNewTab"))}</td></tr>
+        <tr><td>${esc(t("helpParent"))}</td><td><kbd>⌫</kbd></td></tr>
+        <tr><td>${esc(t("helpOrbit"))}</td><td>${esc(t("helpDrag"))} · <kbd>Q</kbd> <kbd>E</kbd> · <kbd>Z</kbd> <kbd>X</kbd></td></tr>
+        <tr><td>${esc(t("helpPan"))}</td><td>${esc(t("helpRightClickOr"))} <kbd>${esc(t("keyShift"))}</kbd> + ${esc(t("helpDragLower"))} · <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></td></tr>
+        <tr><td>${esc(t("helpElevate"))}</td><td><kbd>R</kbd> <kbd>F</kbd></td></tr>
+        <tr><td>${esc(t("helpZoom"))}</td><td>${esc(t("helpWheelPinch"))} · <kbd>+</kbd> <kbd>−</kbd></td></tr>
+        <tr><td>${esc(t("helpFocus"))}</td><td>${esc(t("helpDoubleClick"))} · <kbd>C</kbd></td></tr>
+        <tr><td>${esc(t("helpOverview"))}</td><td><kbd>0</kbd> · ${esc(t("helpFrameButton"))}</td></tr>
+        <tr><td>${esc(t("helpClean"))}</td><td><kbd>H</kbd></td></tr>
+        <tr><td>${esc(t("helpClear"))}</td><td><kbd>Esc</kbd></td></tr>
         </tbody></table>
-        <p style="margin-top:10px">El teclado funciona con Nexo enfocado (hacé clic en la ciudad). <button class="lk" id="ver-leyenda">Abrir la leyenda</button></p>`;
+        <p style="margin-top:10px">${esc(t("helpKeyboardNote"))} <button class="lk" id="ver-leyenda">${esc(t("openLegend"))}</button></p>`;
       $("#ver-leyenda").onclick = () => { $("#legend").hidden = false; $("#leg").setAttribute("aria-pressed", true); abrirSeccion("mapa"); };
     }
     box.hidden = false;
@@ -479,10 +486,10 @@ export function iniciarInteraccion({ raiz, C, escena, anfitrion = {}, previo = n
   }
   $$("#nav button[data-sec], .rail .ic[data-sec]").forEach(b => on(b, "click", () => abrirSeccion(b.dataset.sec)));
 
-  const reloj = () => { const r = $("#reloj"); if (r) r.textContent = new Date().toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false }); };
+  const reloj = () => { const r = $("#reloj"); if (r) r.textContent = new Date().toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hour12: false }); };
   reloj(); intervalos.push(setInterval(reloj, 30000));
   const estadoSinc = (texto, aviso = false) => { $("#sinc-t").textContent = texto; $("#sinc").classList.toggle("aviso", aviso); };
-  estadoSinc(anfitrion.estado || `${org.boveda.toUpperCase()} · ${org.conteo.archivos} ARCHIVOS`, org.avisos.length > 0);
+  estadoSinc(anfitrion.estado || t("syncStatusFallback", { vault: org.boveda.toUpperCase(), n: org.conteo.archivos }), org.avisos.length > 0);
   if (org.avisos.length) $("#sinc").title = org.avisos.join("\n");
 
   if (!org.agentes.length) { const b = $('#dtabs button[data-tab="herramientas"]'); if (b) b.hidden = true; $$("#dtabs button[data-tab]").forEach(x => x.setAttribute("aria-selected", x.dataset.tab === "focos")); }
@@ -519,7 +526,7 @@ function crearVistaNodo(host, etiquetaEl, oculta, etiqueta, vivo, on) {
   }
   function draw() {
     g.fillStyle = "#050505"; g.fillRect(0, 0, w, h);
-    if (!foco) { g.fillStyle = "#6f6f6f"; g.font = "10px ui-monospace, monospace"; g.textAlign = "center"; g.fillText("SIN UBICACIÓN ASIGNADA", w / 2, h / 2 + 3); return; }
+    if (!foco) { g.fillStyle = "#6f6f6f"; g.font = "10px ui-monospace, monospace"; g.textAlign = "center"; g.fillText(t("noLocationAssigned"), w / 2, h / 2 + 3); return; }
     const alto = Math.min(foco.h, 190), cx = foco.x, cy = foco.base + alto * 0.45, cz = foco.z, R = Math.max(80, alto * 2.3);
     const linea = (a, b) => { const p = proy(a, cx, cy, cz, R), q = proy(b, cx, cy, cz, R); if (p && q) { g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); } };
     g.strokeStyle = "rgba(255,255,255,.1)"; g.lineWidth = 0.6; g.beginPath();

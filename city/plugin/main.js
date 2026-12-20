@@ -1,14 +1,15 @@
 /* Nexo City · Obsidian plugin (entry point). Bundled by scripts/build_city_plugin.py into one main.js.
    Builds the snapshot from Obsidian's API, keeps the memory of places in its own data.json, listens to vault changes and
    mounts the view with the engine (src/). It never writes to the vault's notes: only its own data.json and diagnostics. */
-import { PLANTILLA } from "../src/plantilla.js";
+import { plantilla } from "../src/plantilla.js";
 import { construir, memoriaVacia, renombrarEnMemoria, reconciliar } from "../src/ciudad.js";
 import { adaptar, firma } from "../src/adaptador.js";
 import { PERFIL, combinarPerfil } from "../src/perfil.js";
 import { crearEscena } from "../src/render.js";
 import { iniciarInteraccion } from "../src/interaccion.js";
+import { t, setLanguage, detectLanguage } from "../src/i18n.js";
 
-const { Plugin, ItemView, Notice, PluginSettingTab, Setting, Platform } = require("obsidian");
+const { Plugin, ItemView, Notice, PluginSettingTab, Setting, Platform, moment } = require("obsidian");
 const VISTA = "nexo-city";
 const AJUSTES_POR_DEFECTO = { seguirNotaActiva: true, ui: {}, perfil: null };
 
@@ -28,9 +29,9 @@ class VistaNexo extends ItemView {
     p.datos.memoria = C.memoria; p.guardarLuego();
     this.firma = C.firma;
     const cont = this.contentEl; cont.empty();
-    const raiz = cont.createDiv({ cls: "nexo" }); raiz.tabIndex = 0; raiz.innerHTML = PLANTILLA;
+    const raiz = cont.createDiv({ cls: "nexo" }); raiz.tabIndex = 0; raiz.innerHTML = plantilla();
     try { this.escena = crearEscena(raiz.querySelector("#map"), C.urb, C.edificios, C.trafico, { alturaMinima: C.alturaMinima, ambiental: C.ambiental }); }
-    catch (err) { this.escena = null; raiz.querySelector("#map").insertAdjacentHTML("afterbegin", `<div class="nogl">No se pudo iniciar WebGL: ${String(err.message || err)}</div>`); }
+    catch (err) { this.escena = null; raiz.querySelector("#map").insertAdjacentHTML("afterbegin", `<div class="nogl">${t("webglError", { error: String(err.message || err) })}</div>`); }
     const app = this.app;
     const anfitrion = {
       abrir: (n, { nuevaPestaña }) => {
@@ -44,12 +45,12 @@ class VistaNexo extends ItemView {
         const exp = app.workspace.getLeavesOfType("file-explorer")[0];
         if (exp) { app.workspace.revealLeaf(exp); exp.view.revealInFolder?.(f); }
       },
-      ajustes: { leer: () => p.datos.ui, guardar: (v) => { p.datos.ui = v; p.guardarLuego(); }, donde: "Stored in the plugin settings (data.json) inside the vault." },
+      ajustes: { leer: () => p.datos.ui, guardar: (v) => { p.datos.ui = v; p.guardarLuego(); }, donde: t("settingsSavedPlugin") },
       actualizar: () => p.actualizar(true),
-      estado: `${inst.boveda.toUpperCase()} · ${inst.archivos.length} FILES · UP TO DATE`
+      estado: t("syncStatusUpToDate", { vault: inst.boveda.toUpperCase(), n: inst.archivos.length })
     };
     this.ui = iniciarInteraccion({ raiz, C, escena: this.escena, anfitrion, previo });
-    if (rec) new Notice(`Nexo City: ${rec} file(s) moved outside Obsidian kept their place.`);
+    if (rec) new Notice(t("noticeReconciled", { n: rec }));
     const diag = { montado: true, ms: Math.round(performance.now() - inicio), generacionMs: C.tiempos.generacionMs, archivos: inst.archivos.length, documentos: C.modelo.documentos().length, edificios: C.edificios.length, vehiculos: C.trafico.length, webgl: !!this.escena, avisos: C.org.avisos, firma: C.firma };
     p.diagnostico(diag);
     // a los 6 s, el tiempo medio de dibujo de un cuadro con la GPU real (en Estadísticas también se ve)
@@ -72,15 +73,16 @@ class VistaNexo extends ItemView {
 
 module.exports = class NexoPlugin extends Plugin {
   async onload() {
+    setLanguage(detectLanguage(moment?.locale?.()));
     this.datos = Object.assign({}, AJUSTES_POR_DEFECTO, await this.loadData());
     this.datos.memoria = this.datos.memoria || memoriaVacia();
-        this.vista = null;
+    this.vista = null;
     this.registerView(VISTA, (hoja) => new VistaNexo(hoja, this));
-    this.addRibbonIcon("building-2", "Open Nexo City", () => this.activar());
-    this.addCommand({ id: "open", name: "Open the city", callback: () => this.activar() });
-    this.addCommand({ id: "refresh", name: "Refresh from the vault", callback: () => this.actualizar(true) });
-    this.addCommand({ id: "rebuild", name: "Rebuild from scratch (forgets remembered places)", callback: () => { this.datos.memoria = memoriaVacia(); this.guardarLuego(); this.actualizar(true); new Notice("Nexo City: rebuilt from the vault."); } });
-    this.addCommand({ id: "show-note", name: "Show the current note in the city", callback: async () => { const f = this.app.workspace.getActiveFile(); await this.activar(); if (f) this.vista?.ui?.seguir(f.path); } });
+    this.addRibbonIcon("building-2", t("ribbonOpen"), () => this.activar());
+    this.addCommand({ id: "open", name: t("cmdOpen"), callback: () => this.activar() });
+    this.addCommand({ id: "refresh", name: t("cmdRefresh"), callback: () => this.actualizar(true) });
+    this.addCommand({ id: "rebuild", name: t("cmdRebuild"), callback: () => { this.datos.memoria = memoriaVacia(); this.guardarLuego(); this.actualizar(true); new Notice(t("noticeRebuilt")); } });
+    this.addCommand({ id: "show-note", name: t("cmdShowNote"), callback: async () => { const f = this.app.workspace.getActiveFile(); await this.activar(); if (f) this.vista?.ui?.seguir(f.path); } });
     this.addSettingTab(new AjustesNexo(this.app, this));
     // obsidian://nexo-city opens the city; obsidian://nexo-city?file=<path> opens it showing that file
     this.registerObsidianProtocolHandler("nexo-city", async (p) => { await this.activar(); const f = p.file || p.archivo; if (f) setTimeout(() => this.vista?.ui?.seguir(f), 400); });
@@ -106,8 +108,8 @@ module.exports = class NexoPlugin extends Plugin {
   }
   async actualizar(forzar) {
     if (!this.vista) return;
-    try { const hubo = await this.vista.refrescar(forzar); if (forzar) new Notice(hubo ? "Nexo City refreshed." : "Nexo City was already up to date."); }
-    catch (err) { console.error("Nexo City: refresh failed", err); new Notice("Nexo City: could not refresh (details in the console)."); this.diagnostico({ error: String(err.stack || err) }); }
+    try { const hubo = await this.vista.refrescar(forzar); if (forzar) new Notice(hubo ? t("noticeRefreshed") : t("noticeUpToDate")); }
+    catch (err) { console.error("Nexo City: refresh failed", err); new Notice(t("noticeRefreshFailed")); this.diagnostico({ error: String(err.stack || err) }); }
   }
   async activar() {
     const ws = this.app.workspace;
@@ -132,21 +134,21 @@ class AjustesNexo extends PluginSettingTab {
   display() {
     const { containerEl } = this; containerEl.empty();
     const p = this.plugin;
-    new Setting(containerEl).setName("Follow the active note").setDesc("When a note opens, Nexo City highlights its building.")
-      .addToggle(t => t.setValue(p.datos.seguirNotaActiva).onChange(v => { p.datos.seguirNotaActiva = v; p.guardarLuego(); }));
-    new Setting(containerEl).setName("Rebuild from scratch").setDesc("Forgets the remembered places and lays everything out again. No note is touched.")
-      .addButton(b => b.setButtonText("Rebuild").onClick(() => { p.datos.memoria = memoriaVacia(); p.guardarLuego(); p.actualizar(true); }));
+    new Setting(containerEl).setName(t("setFollowActive")).setDesc(t("setFollowActiveDesc"))
+      .addToggle(tg => tg.setValue(p.datos.seguirNotaActiva).onChange(v => { p.datos.seguirNotaActiva = v; p.guardarLuego(); }));
+    new Setting(containerEl).setName(t("setRebuild")).setDesc(t("setRebuildDesc"))
+      .addButton(b => b.setButtonText(t("setRebuildBtn")).onClick(() => { p.datos.memoria = memoriaVacia(); p.guardarLuego(); p.actualizar(true); }));
     const estado = containerEl.createDiv({ cls: "setting-item-description" });
-    new Setting(containerEl).setName("Custom profile (JSON)")
-      .setDesc("Optional. Names, kinds and styles of islands, the workshop folder and the skills folder. Stored only in this plugin's settings. See docs/city.md, “Customizing the city”.")
-      .addTextArea(t => {
-        t.inputEl.rows = 10; t.inputEl.style.width = "100%"; t.inputEl.style.fontFamily = "var(--font-monospace)";
-        t.setPlaceholder('{\n  "islands": { "Work": { "name": "Work", "kind": "focus", "children": "folders" } },\n  "workshop": { "folder": "System" }\n}');
-        t.setValue(p.datos.perfil ? JSON.stringify(p.datos.perfil, null, 2) : "");
-        t.onChange(v => {
-          if (!v.trim()) { p.datos.perfil = null; estado.setText("Using the default profile."); p.guardarLuego(); return; }
-          try { const j = JSON.parse(v); if (!j || typeof j !== "object" || Array.isArray(j)) throw new Error("expected a JSON object"); p.datos.perfil = j; estado.setText("Saved. Run “Nexo City: Refresh” to apply it."); p.guardarLuego(); }
-          catch (err) { estado.setText("Not saved: " + err.message); }
+    new Setting(containerEl).setName(t("setProfile"))
+      .setDesc(t("setProfileDesc"))
+      .addTextArea(ta => {
+        ta.inputEl.rows = 10; ta.inputEl.style.width = "100%"; ta.inputEl.style.fontFamily = "var(--font-monospace)";
+        ta.setPlaceholder('{\n  "islands": { "Work": { "name": "Work", "kind": "focus", "children": "folders" } },\n  "workshop": { "folder": "System" }\n}');
+        ta.setValue(p.datos.perfil ? JSON.stringify(p.datos.perfil, null, 2) : "");
+        ta.onChange(v => {
+          if (!v.trim()) { p.datos.perfil = null; estado.setText(t("profileUsingDefault")); p.guardarLuego(); return; }
+          try { const j = JSON.parse(v); if (!j || typeof j !== "object" || Array.isArray(j)) throw new Error(t("profileExpectedObj")); p.datos.perfil = j; estado.setText(t("profileSaved")); p.guardarLuego(); }
+          catch (err) { estado.setText(t("profileNotSaved", { error: err.message })); }
         });
       });
     containerEl.appendChild(estado);
