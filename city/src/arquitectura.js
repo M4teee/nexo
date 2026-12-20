@@ -6,6 +6,7 @@
      · relleno ambiental: sin corona ni rótulo, más oscuro, no seleccionable (V-20). */
 import { mulberry32 } from "./util.js";
 import { CELL, PODIO_HIJO, PODIO_FOCO, ALTO_PODIO_FOCO } from "./urbanismo.js";
+import { t } from "./i18n.js";
 
 export const MATERIAL = { hormigon: 0, metal: 1, vidrio: 2, claro: 3 };
 const { hormigon: H, metal: M, vidrio: V, claro: C } = MATERIAL;
@@ -13,9 +14,30 @@ const P = (g, x, y0, y1, z, w, d, o = {}) => ({ g, c: [x, (y0 + y1) / 2, z], s: 
 
 /* Estado del núcleo → luz (en uso iluminado; validado o de ejemplo en penumbra; V-21) */
 export const LUZ = { "en-uso": 1, validado: 0.45, ejemplo: 0.5, "sin-revisar": 0.4, historico: 0.25, inactiva: 0.4, pausado: 0.5, terminado: 0.35, archivo: 0.25 };
-export const NOMBRE_ESTADO = { "en-uso": "En uso", validado: "Validado · no en uso", ejemplo: "Ejemplo", "sin-revisar": "Sin estado", historico: "Histórico", inactiva: "Inactiva", pausado: "Pausado", terminado: "Terminado", archivo: "Archivado" };
+export const NOMBRE_ESTADO = {
+  get "en-uso"() { return t("stateInUse"); },
+  get validado() { return t("stateValidated"); },
+  get ejemplo() { return t("stateExample"); },
+  get "sin-revisar"() { return t("stateUnreviewed"); },
+  get historico() { return t("stateHistorical"); },
+  get inactiva() { return t("stateInactive"); },
+  get pausado() { return t("statePaused"); },
+  get terminado() { return t("stateFinished"); },
+  get archivo() { return t("stateArchived"); }
+};
 export const FORMA_RECURSO = { concepto: "aguja", herramienta: "estructura", investigacion: "observatorio", nota: "monolito", apunte: "terrazas", fuente: "silos", practica: "taller", evaluacion: "monolito", referencia: "archivo", documento: "monolito", datos: "nave", plantilla: "nave", archivado: "archivo", entrada: "nave", taller: "monolito", ficha: "grua", repositorio: "nave" };
-export const NOMBRE_FORMA = { aguja: "aguja", estructura: "estructura expuesta", observatorio: "torre con observatorio", terrazas: "bloque escalonado", silos: "silos", taller: "galpón con taller", monolito: "monolito", archivo: "archivo bajo", grua: "grúa", nave: "nave industrial" };
+export const NOMBRE_FORMA = {
+  get aguja() { return t("shapeSpire"); },
+  get estructura() { return t("shapeFrame"); },
+  get observatorio() { return t("shapeObservatory"); },
+  get terrazas() { return t("shapeTerraces"); },
+  get silos() { return t("shapeSilos"); },
+  get taller() { return t("shapeWorkshop"); },
+  get monolito() { return t("shapeMonolith"); },
+  get archivo() { return t("shapeArchive"); },
+  get grua() { return t("shapeCrane"); },
+  get nave() { return t("shapeHall"); }
+};
 
 /* Personalidad de cada distrito (sale del estilo del foco): mezcla de tipologías, densidad (vacío = plazas),
    alturas, curva (cuánto predominan los bajos) y racimo (cuánto se concentran las alturas cerca de lo significativo). */
@@ -43,7 +65,7 @@ export function generarEdificios(urb, modelo) {
   for (const I of urb.islas) {
     const luz = luzDe(I.id), forma = EMBLEMA[I.datos.emblema] ? I.datos.emblema : "archivo-central", r = rngDe(I.id, S);
     const { partes, antena: ant } = EMBLEMA[forma](I.centro[0], I.centro[1], I.elev, luz, r, I.nombre);
-    const esNucleo = I.datos.nucleoEn === "foco"; // AGENTS.md y ESTADO.md propios: Conocimiento y el taller (en Facultad y Proyectos están en cada hijo)
+    const esNucleo = I.datos.nucleoEn === "foco"; // own AGENTS.md and status note on the island hub itself (otherwise on each child tower)
     if (esNucleo && ant) antena(partes, I.centro[0] + ant[0], I.centro[1] + ant[1], I.elev + ant[2], 92, luz);
     const e = cerrar({ tipo: "emblema", forma, nodo: I.id, isla: I.id, x: I.centro[0], z: I.centro[1], base: I.elev, luz, partes, nucleo: esNucleo });
     if (esNucleo) cartelEstado(e, I.nombre, luz);
@@ -156,7 +178,7 @@ function cartelEstado(e, nombre, luz) {
   const f = e.partes.filter(p => p.g === "box" && !p.ry && !p.rz && p.s[1] >= 8 && p.s[1] <= 30 && p.s[0] >= 20 && p.c[1] - p.s[1] / 2 >= e.base + 4).sort((a, b) => b.s[0] - a.s[0])[0];
   if (!f) return;
   const z = f.c[2] + f.s[2] / 2 + 0.4, w = Math.min(f.s[0] * 0.7, 20), hh = Math.min(f.s[1] * 0.78, w * 0.42), y = f.c[1];
-  e.partes.push(P("pantalla", f.c[0], y - hh / 2, y + hh / 2, z, w, 0.3, { luz, m: C, texto: `ESTADO.md · ${nombre}`, rotulo: "pantalla", normal: [0, 1] }));
+  e.partes.push(P("pantalla", f.c[0], y - hh / 2, y + hh / 2, z, w, 0.3, { luz, m: C, texto: t("statusScreen", { name: nombre }), rotulo: "pantalla", normal: [0, 1] }));
 }
 // pictograma de luz en la azotea de un recurso: identifica el tipo desde arriba, sin texto
 const PICTO = {
@@ -200,7 +222,7 @@ const zocalo = (out, x, z, y0, act, ancho = 36, alto = 10) => {
 const filos = (out, x, z, w, d, y0, y1, luz) => [[-1, 1], [1, 1]].forEach(([a, b]) => out.push(P("pantalla", x + a * (w / 2 + 0.1), y0, y1, z + b * (d / 2 + 0.1), 0.35, 0.35, { luz })));
 const megapantalla = (out, x, y0, y1, z, nombre, luz) => out.push(P("pantalla", x, y0, y1, z, 8, 0.4, { luz, m: C, texto: nombre, rotulo: "vertical", normal: [0, 1] }));
 const EMBLEMA = {
-  // Conocimiento: fuste de vidrio con voladizos alternados y piel de hormigón, fuste gemelo unido por puentes, pórtico de corona y aguja
+  // Index emblem: glass shaft with alternating cantilevers and concrete skin, twin shaft linked by bridges, crown gantry and spire
   indice(x, z, y0, luz, r, nombre) {
     const out = [], act = 0.6 * luz + 0.1, yZ = zocalo(out, x, z, y0, act), top = y0 + 200;
     out.push(P("box", x + 4, yZ, top, z + 2, 20, 20, { m: V, v: act }));
@@ -217,7 +239,7 @@ const EMBLEMA = {
     megapantalla(out, x + 4, y0 + 66, y0 + 140, z + 2 + 10.6, nombre, luz);
     return { partes: out, antena: [14, -15, yZ - y0] };
   },
-  // Facultad: torres gemelas corporativas sobre zócalo, tres puentes, coronas en cuña
+  // Twin corporate towers on podium, three bridges, wedge crowns
   gemelas(x, z, y0, luz, r, nombre) {
     const out = [], act = 0.55 * luz + 0.08, yZ = zocalo(out, x, z, y0, act, 38, 8);
     [[-9, 204], [9, 184]].forEach(([dx, h], i) => {
@@ -231,7 +253,7 @@ const EMBLEMA = {
     megapantalla(out, x - 9, y0 + 56, y0 + 128, z + 3 + 8.4, nombre, luz);
     return { partes: out, antena: null };
   },
-  // Referencias (soporte): archivo monolítico escalonado con núcleo cilíndrico y disco; tablero vertical con el nombre
+  // Support emblem: stepped monolithic archive with cylindrical core and disc; vertical name board
   "archivo-central"(x, z, y0, luz, r, nombre) {
     const out = [], act = 0.5 * luz + 0.08, yP = y0 + ALTO_PODIO_FOCO;
     out.push(P("box", x, y0, yP, z, PODIO_FOCO, PODIO_FOCO, { v: act * 0.5 }), P("box", x, yP, yP + 0.8, z, PODIO_FOCO + 1, PODIO_FOCO + 1, { m: M }));
@@ -241,7 +263,7 @@ const EMBLEMA = {
     megapantalla(out, x, y0 + 40, y0 + 88, z + 16.7, nombre, luz);
     return { partes: out, antena: null };
   },
-  // Taller: nave de fábrica en sierra, chimeneas, torre de control con megapantalla
+  // Workshop emblem: sawtooth factory hall, chimneys, control tower with giant screen
   fabrica(x, z, y0, luz, r, nombre) {
     const out = [], act = 0.5 * luz + 0.08, yP = y0 + ALTO_PODIO_FOCO;
     out.push(P("box", x, y0, yP, z, PODIO_FOCO, PODIO_FOCO, { v: act * 0.4 }), P("box", x, yP, yP + 0.8, z, PODIO_FOCO + 1, PODIO_FOCO + 1, { m: M }));
@@ -253,7 +275,7 @@ const EMBLEMA = {
     megapantalla(out, x + 12, y0 + 70, y0 + 140, z - 12 + 6.6, nombre, luz);
     return { partes: out, antena: [-15, 15, ALTO_PODIO_FOCO] };
   },
-  // Proyectos (fase 4): gemelas con pórtico de grúa
+  // Industrial focus emblem: twin towers with gantry crane
   megagrua(x, z, y0, luz, r, nombre) {
     const o = EMBLEMA.gemelas(x, z, y0, luz, r, nombre);
     o.partes.push(P("box", x, y0 + 190, y0 + 193, z, 60, 4, { m: M }));

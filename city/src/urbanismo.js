@@ -7,6 +7,7 @@
      servicio   → servicios automáticos (ingesta, plantillas)
    Orden: islas → plazas y núcleos → vías → cruces → reservas → recursos → manzanas → calles. */
 import { mulberry32, inPoly, catmull, smooth, segIntersect, closestOnSeg, lerp } from "./util.js";
+import { t, tipoHijo } from "./i18n.js";
 
 export const CELL = 12, CALLE = 3;
 export const NIVEL_ANILLO = 26;                                    // tablero del anillo sobre el zócalo de su isla
@@ -103,7 +104,7 @@ export function generarUrbanismo(modelo, memoria = memoriaVacia()) {
     if (hijos.length) {
       const circ = Array.from({ length: 36 }, (_, i) => { const a = i / 36 * Math.PI * 2; return [I.centro[0] + Math.cos(a) * R_ANILLO, y, I.centro[1] + Math.sin(a) * R_ANILLO]; });
       arista({ id: `anillo:${I.id}`, clase: "anillo", nodo: I.id, desde: I.id, hasta: I.id, cerrado: true, path: catmull(circ, 3, true), isla: I.id,
-        nombre: `Anillo índice · ${I.nombre}`, detalle: `La portada de ${I.nombre} indexa a sus ${hijos.length} ${plural(n.datos.tipoHijo || "núcleo")}` });
+        nombre: t("ringName", { name: I.nombre }), detalle: t("ringDetail", { name: I.nombre, n: hijos.length, kind: tipoHijo(n.datos.tipoHijo, hijos.length) }) });
     }
     const angulos = asignarAngulos(hijos, memoria.nucleos, rumbos.get(I.id));
     const rHub = I.radio * 0.58;
@@ -118,7 +119,7 @@ export function generarUrbanismo(modelo, memoria = memoriaVacia()) {
       const px = -uz, pz = ux, curva = (k % 2 ? 1 : -1) * Math.min(9, largo * 0.09);
       const ctrl = [p0, [lerp(p0[0], p1[0], 0.33) + px * curva, y, lerp(p0[2], p1[2], 0.33) + pz * curva], [lerp(p0[0], p1[0], 0.7) + px * curva * 0.5, p1[1], lerp(p0[2], p1[2], 0.7) + pz * curva * 0.5], p1];
       arista({ id: `avenida:${hid}`, clase: "avenida", nodo: hid, desde: I.id, hasta: hid, path: perfil(catmull(ctrl, 2.5), y, p1[1], 0.12, 0.88), isla: I.id, terminal: hid,
-        nombre: `Avenida a ${modelo.get(hid).nombre}`, detalle: `Contención: ${modelo.get(hid).nombre} pertenece a ${I.nombre}` });
+        etiqueta: modelo.get(hid).nombre, nombre: t("avenueName", { name: modelo.get(hid).nombre }), detalle: t("avenueDetail", { name: modelo.get(hid).nombre, island: I.nombre }) });
     });
   }
 
@@ -307,14 +308,13 @@ function soportes(aristas, suelo, islas, hubs) {
     const b = P[i12], alto = 8.5;
     for (const k of [-1, 1]) pilares.push({ p: [b[0] + lx * k * (w / 2 + 0.7), b[1] + alto / 2, b[2] + lz * k * (w / 2 + 0.7)], s: [0.7, alto, 0.7], ry, arista: e.id, portico: true });
     pilares.push({ p: [b[0], b[1] + alto, b[2]], s: [1.1, 1.1, w + 2.4], ry, arista: e.id, portico: true });
-    carteles.push({ c: [b[0] - tx * 0.6, b[1] + alto - 2.2, b[2] - tz * 0.6], w: w - 0.4, h: 2.6, normal: [-tx, -tz], texto: e.nombre.replace(/^Avenida a /, ""), arista: e.id });
+    carteles.push({ c: [b[0] - tx * 0.6, b[1] + alto - 2.2, b[2] - tz * 0.6], w: w - 0.4, h: 2.6, normal: [-tx, -tz], texto: e.etiqueta || e.nombre, arista: e.id });
   }
   return { pilares, marcos, costillas, carteles };
 }
 
 /* ---------- Auxiliares ---------- */
 function angDist(a, b) { let d = Math.abs(a - b) % (Math.PI * 2); return d > Math.PI ? Math.PI * 2 - d : d; }
-const plural = (s) => ({ "área": "áreas", materia: "materias", proyecto: "proyectos", componente: "componentes", "base curricular": "bases curriculares" }[s] || s + "s");
 function hashTexto(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 function norm2(x, z) { const L = Math.hypot(x, z) || 1; return [x / L, z / L]; }
 // centro del hueco angular más grande entre los ángulos dados
