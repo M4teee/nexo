@@ -224,7 +224,7 @@ class OrchestrationTests(unittest.TestCase):
             '\n[profiles.mine]\nbase = "economy"\nmax_parallel = 1\n'
         )
         original = path.read_bytes()
-        expected = original.replace(b'profile = "economy"  # note', b'profile = "quality" # note', 1)
+        expected = original.replace(b'profile = "economy"  # note', b'profile = "quality"  # note', 1)
         result = orch.set_profile("quality", yes=True)
         self.assertEqual(result["action"], "update")
         self.assertEqual(path.read_bytes(), expected)

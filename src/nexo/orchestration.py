@@ -473,7 +473,7 @@ profile = "{profile}"
 # base = "balanced"
 # max_parallel = 2
 """
-_PROFILE_LINE = re.compile(r'^profile[ \t]*=[ \t]*"[^"\n]*"[ \t]*(#[^\n]*)?$', re.M)
+_PROFILE_LINE = re.compile(r'^profile[ \t]*=[ \t]*"[^"\n]*"([ \t]*#[^\n]*)?[ \t]*$', re.M)
 
 
 def _target(project):
@@ -524,7 +524,7 @@ def set_profile(profile, project=None, yes=False):
         line = 'profile = "{}"'.format(profile)
         head = current.split("\n[", 1)[0]
         if len(_PROFILE_LINE.findall(head)) == 1:
-            new = _PROFILE_LINE.sub(lambda m: line + (" " + m.group(1) if m.group(1) else ""), current, count=1)
+            new = _PROFILE_LINE.sub(lambda m: line + (m.group(1) or ""), current, count=1)
         elif not matches:
             lines = current.splitlines(keepends=True)
             index = next((i for i, text in enumerate(lines) if text.lstrip().startswith("[")), len(lines))
