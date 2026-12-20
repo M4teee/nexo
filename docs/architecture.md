@@ -12,8 +12,8 @@ Nexo touches these kinds of location:
 - **Vaults**: directories created by `nexo init`, extracted from the template ZIP, or adopted with `nexo vault adopt`. Notes belong to the user; Nexo keeps its state in `.nexo/`.
 - **User configuration** (optional): `$HOME/.config/nexo/config.toml` names the one vault whose extension `nexo run` may execute, plus machine-specific settings for it.
 - **Projects**: Git repositories. Nexo reads their Git state and, on request, creates new files (a profile, a decision record, agent skills). It never writes locks or journals into them, and they work without Nexo.
-- **Obsidian plugin**: the vault template ships [Nexo Navigator](obsidian.md) (`.obsidian/plugins/nexo-navigator/`), built from `obsidian-plugin/` into package data. The CLI never runs it; Obsidian does.
-- **Companions** (optional): Obsidian and the [Nexo City](city.md) plugin read the same vault files. The package contains no code for the city and does not depend on it.
+- **Obsidian plugins**: the vault template ships [Nexo Navigator](obsidian.md) (`.obsidian/plugins/nexo-navigator/`, built from `obsidian-plugin/`) and [Nexo City](city.md) (`.obsidian/plugins/nexo-city/`, built from `city/`), plus the `nexo.css` snippet. The CLI never runs them; Obsidian does.
+- **Installer**: `./install.sh` (`scripts/install.py`) implements the [installation standard](install/standard.md): CLI in `$NEXO_HOME/venv`, vault creation, upgrade or adoption through the CLI, plugins and snippet, City check, user configuration, validation and a report.
 
 ## Modules
 
@@ -36,7 +36,7 @@ Nexo touches these kinds of location:
 | `projects.py`, `contracts.py` | Git discovery, project profiles, task contracts, scope checks |
 | `persistence.py`, `agents.py` | Wrap-ups, decision records, agent instructions |
 | `privacy.py`, `archives.py` | Privacy scanner, template ZIP |
-| `obsidian.py` | Installs the template's Obsidian plugin into adopted vaults (`nexo obsidian install`) |
+| `obsidian.py` | Installs the template's Obsidian plugins and CSS snippet into adopted vaults (`nexo obsidian install`) |
 
 ## Vault ownership
 
@@ -77,6 +77,28 @@ The plugin itself uses only Obsidian's public API and never writes notes. Obsidi
 The view's styles take Nexo City's components and tokens (dark palette exact, light mode mirrored) and are scoped to the view, the focus picker and, when the restyle setting is on, the file-explorer leaf. Layout depends on the panel's width through CSS container queries (`container: nexo-nav / inline-size`), and indentation is capped in `cqi` units, so the sidebar can be resized freely. Obsidian's base `button` rule is neutralized with its own selector plus one class; that reset must not name `:hover`, or it would outrank the components on hover and strip their padding, so hover states only change colors and a square halo, never a button's box or its sharp corners (a layout test simulates hover on every button). The view scrolls only its tree, by setting `scrollTop`: `scrollIntoView()` and `focus()` would also scroll the overflow-hidden view itself. Vault events are registered once the layout is ready, and a pending debounced save is written on unload. The view keeps its open folders in `expanded`: a field named `open` would shadow `View.open()`, which Obsidian calls to run `onOpen()`, and the view would stay blank. *Open at startup* acts only while Obsidian starts (`layoutReady` is still false): when the plugin is enabled or reloaded in a running app, Obsidian has not re-attached the existing tab yet, and creating one would duplicate it. The test mocks open views through `open()` as Obsidian does.
 
 `./install.sh` (a POSIX wrapper around `scripts/install.py`, standard library, Python 3.8+) is the installation path from a checkout for any Obsidian vault, Nexo-managed or not. It builds with the same bundler, reads Obsidian's own vault list to find the target, validates everything before writing, backs up the previous plugin folder and `community-plugins.json` outside the vault (per-user data directory), replaces the three plugin files atomically one by one, edits `community-plugins.json` only when no Obsidian process is running (a running Obsidian rewrites it from memory), and verifies the result by SHA-256. It refuses standard Nexo vaults, whose plugin files are managed by `nexo vault update`. It does not take Nexo's vault lock or journal: it is a plain copy with backups, not a Nexo transaction.
+
+## Nexo City
+
+The city is an Obsidian plugin whose engine is plain JavaScript ES modules in `city/src/`, independent of Obsidian and of three.js except for `render.js`:
+
+| Module | Responsibility |
+|---|---|
+| `adaptador.js` | Snapshot of the vault → logical organization (islands, towers, resource groups, workshop, relations, skills) |
+| `perfil.js` | Default representation profile and the merge of user overrides (`combinarPerfil`) |
+| `modelo.js` | Node graph used by panels, highlighting and routes |
+| `urbanismo.js`, `arquitectura.js`, `trafico.js` | Layout of islands, streets and lots; building shapes; vehicles |
+| `ciudad.js` | The pipeline (`construir`) and the memory of places (renames, reconciliation) |
+| `render.js`, `camara.js`, `interaccion.js`, `plantilla.js`, `i18n.js` | WebGL scene, camera, interface (English and Spanish) |
+| `../plugin/main.js` | Obsidian entry: snapshot from the vault API, events, settings, commands |
+
+The plugin builds a snapshot (`{ archivos: [{ ruta, tam, mtime, props, enlaces }] }`) from `app.vault.getFiles()` and `metadataCache` and never reads or writes the file system directly. Everything the city shows comes from the vault's structure and its resolved links; the profile only decides how each kind of folder is drawn. The default profile matches the standard template; any other top-level folder becomes an island by a generic rule (a focus island with one tower per subfolder when it has subfolders, a support island otherwise), and the workshop is the first existing folder among `00-System`, `99-System`, `System` and similar names. A user's overrides (JSON) live in the plugin's `data.json`, never in the engine or a note, so engine updates keep them. Layout decisions (island centers, tower angles, building lots) are stored in the same `data.json` as a memory of places, so adding notes or rebuilding after an update does not move what already exists; renames move their entries.
+
+`scripts/build_city_plugin.py` bundles the modules and three.js (r160, MIT) into one CommonJS `main.js` with the standard library only, like the navigator's builder; the bundle is committed and a test fails when it is stale. `city/tools/preview.py` runs the same pipeline (everything but WebGL) on a read-only snapshot made by `city/tools/snapshot.py`, with JavaScriptCore's `jsc` or `node`; the installer and the tests use it. The plugin was a separate private prototype before 0.1.0; only the engine was brought in, with a new adapter and profile, and none of that prototype's data.
+
+## Installer
+
+`install.sh` only finds Python 3.11+ and runs `scripts/install.py`, which drives the stages of the [installation standard](install/standard.md). It changes vaults only through the `nexo` CLI (so every vault change is a journaled transaction), except for the plugin and snippet copies and the backups it takes of them before any change, which follow the rules of the navigator installer described above. Each stage checks the current state before acting, so a rerun after a failure resumes; the state and the last report are kept in `$NEXO_HOME`, outside the vault and the repository.
 
 ## Transactions
 
