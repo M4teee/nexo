@@ -44,6 +44,7 @@ class PluginPackageTests(unittest.TestCase):
     def test_bundle_has_no_imports_left_and_only_requires_known_modules(self):
         code = plugin_files()[PLUGIN_DIR + "main.js"].decode("utf-8")
         self.assertNotRegex(code, r"(?m)^\s*(import|export)\s")
+        self.assertTrue(code.endswith("\n") and not code.endswith("\n\n"), "the bundle must end with exactly one newline")
         self.assertEqual(set(__import__("re").findall(r'require\("([^"]+)"\)', code)), {"obsidian", "electron", "path"})
 
     @unittest.skipUnless((REPO / "obsidian-plugin" / "src").is_dir() and (REPO / "scripts" / "build_obsidian_plugin.py").is_file(), "plugin sources not present")

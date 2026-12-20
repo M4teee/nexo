@@ -140,7 +140,8 @@ def build():
             parts.append("/* ---- {} ---- */\n{}\n".format(relative, body))
         else:
             parts.append("/* ---- {} ---- */\nconst {} = (function () {{\n\"use strict\";\n{}\nreturn {{ {} }};\n}})();\n".format(relative, ident(path), body, exported))
-    files = {"main.js": "".join(parts).encode("utf-8")}
+    # exactly one newline at the end: CI runs `git diff --check` over the whole tree
+    files = {"main.js": ("".join(parts).rstrip() + "\n").encode("utf-8")}
     for name in ("manifest.json", "styles.css"):
         with open(os.path.join(SOURCE, name), "rb") as handle:
             files[name] = handle.read()

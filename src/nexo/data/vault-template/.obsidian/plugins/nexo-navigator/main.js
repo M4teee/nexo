@@ -770,4 +770,3 @@ class NavigatorSettings extends PluginSettingTab {
       .addToggle(x => x.setValue(s.restyleExplorer).onChange(v => p.set("restyleExplorer", v)));
   }
 }
-
