@@ -691,6 +691,9 @@ module.exports = class NexoNavigatorPlugin extends Plugin {
       menu.addItem(it => it.setTitle(t("menuFocusNexo")).setIcon("crosshair").setSection?.("view").onClick(() => this.setFocus(file.path)));
     }));
     this.registerEvent(this.app.workspace.on("file-open", (f) => this.views.forEach(v => v.markActive(f?.path))));
+    // "Open at startup" acts only when Obsidian starts. When the plugin is enabled or reloaded in a running app, the layout
+    // is already ready and Obsidian has not re-attached the existing navigator tab yet: creating one would duplicate it.
+    const atStartup = this.app.workspace.layoutReady === false;
     // first run: the navigator becomes a tab of the left sidebar (afterwards Obsidian remembers where it is)
     this.app.workspace.onLayoutReady?.(async () => {
       // Vault events only after the layout is ready: while Obsidian loads, it emits "create" for every file.
@@ -709,7 +712,7 @@ module.exports = class NexoNavigatorPlugin extends Plugin {
         if (!this.app.workspace.getLeavesOfType(VIEW_TYPE).length) await this.openNavigator(false);
       }
       // the navigator is the default explorer: the visible tab of its sidebar, without expanding a collapsed sidebar
-      if (this.settings.openOnStartup) await this.showOnStartup();
+      if (atStartup && this.settings.openOnStartup) await this.showOnStartup();
     });
   }
   onunload() {

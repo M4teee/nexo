@@ -54,7 +54,7 @@ class FileSystemAdapter {}
 const listeners = {}, emit = (ev, ...a) => (listeners[ev] || []).forEach(f => f(...a));
 const opened = [], external = [], urls = [], notices = [], menus = [], writes = [];
 let saved = null, active = null, icons = 0, locale = "en", pendingLayout = [];
-const leaves = [], views = {};
+const leaves = [], views = {}, revealed = [];
 const newLeaf = (side) => { const l = { side, type: null, view: null, async setViewState({ type }) { l.type = type; l.view = views[type](l); await l.view.open(l.view.contentEl); }, openFile: async (f) => opened.push([f.path, l.mode]), updateHeader() {} }; leaves.push(l); return l; };
 const app = {
   vault: {
@@ -72,7 +72,7 @@ const app = {
     getLeavesOfType: (t) => leaves.filter(l => l.type === t),
     getLeftLeaf: () => newLeaf("left"),
     getLeaf: (mode) => { const l = newLeaf("center"); l.mode = mode; return l; },
-    revealLeaf: () => {},
+    revealLeaf: (l) => { revealed.push(l); },
     on: (ev, f) => { (listeners["ws:" + ev] ||= []).push(f); return { ev }; },
     trigger: (ev, ...a) => emit("ws:" + ev, ...a),
     onLayoutReady: (f) => { if (app.workspace.layoutReady) f(); else pendingLayout.push(f); },
@@ -273,6 +273,12 @@ try {
   const l2 = newLeaf("left"); await l2.setViewState({ type: "nexo-navigator" }); await l2.view.setState(viewState, {}); layoutReady(); await wait(30);
   check("After a restart, focus and open folders are restored", p.focus() === moved && visible().includes(moved + "/theory/01 - Introduction.md") && vc.querySelector(".nexo-nav-focus.is-visible"));
   check("After a restart no second navigator tab is added", leaves.filter(l => l.type === "nexo-navigator").length === 1);
+  check("At startup the navigator is revealed as the visible tab of its sidebar (Open at startup)", revealed.includes(l2));
+  // enabling or reloading the plugin in a running Obsidian: the old tab is not re-attached yet when the layout is already ready
+  const nLeaves = leaves.length, nRevealed = revealed.length, factory = views["nexo-navigator"]; l2.type = null;
+  const pReload = new Plugin(); await pReload.onload(); await wait(30);
+  check("Reloading the plugin in a running Obsidian adds no second tab and reveals nothing", leaves.length === nLeaves && revealed.length === nRevealed, leaves.length + " leaves");
+  pReload.onunload(); views["nexo-navigator"] = factory; l2.type = "nexo-navigator"; document.body.classList.add("nexo-explorer");
 
   // 15. corrupt data.json
   const keep = saved; saved = { focus: 42, recent: "x", density: [], restyleExplorer: null };

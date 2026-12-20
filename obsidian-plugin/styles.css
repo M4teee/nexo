@@ -33,6 +33,11 @@ body.nexo-explorer .workspace-leaf-content[data-type="file-explorer"] {
   --nx-row: 28px;
   --nx-indent: 14px;
   --nx-ease: cubic-bezier(.2, .7, .2, 1);
+  --nx-mark-dim: #c9c9c9;        /* the white primary, one step darker: its hover */
+  --nx-mark-press: #a8a8a8;
+  --nx-halo: rgba(233, 233, 233, .14);
+  --nx-sink: #0a0a0a;            /* darker than the panel: hover of quiet controls */
+  --nx-t: .16s var(--nx-ease);
 }
 /* light mode: the same components, mirrored (paper surfaces, ink marks) */
 .theme-light .nexo-nav,
@@ -53,6 +58,10 @@ body.theme-light.nexo-explorer .workspace-leaf-content[data-type="file-explorer"
   --nx-on-mark: #fafafa;
   --nx-ok: #1f9d3a;
   --nx-bad: #d92d1c;
+  --nx-mark-dim: #3a3a3a;
+  --nx-mark-press: #555555;
+  --nx-halo: rgba(22, 22, 22, .12);
+  --nx-sink: #f7f7f7;
 }
 
 /* ---------- View ---------- */
@@ -67,8 +76,11 @@ body.theme-light.nexo-explorer .workspace-leaf-content[data-type="file-explorer"
 .nexo-nav.is-compact { --nx-row: 23px; --nx-indent: 12px; }
 /* Obsidian styles every <button> (inline-flex, fill, shadow, fixed height, full width in some contexts): reset them here,
    with Obsidian's own selector plus one class; each component then sets its look as `.nexo-nav button.nexo-nav-…`, which
-   comes later with the same specificity, so themes that restyle plain buttons do not leak in */
-.nexo-nav button, .nexo-nav button:not(.clickable-icon), .nexo-nav button:not(.clickable-icon):hover, .nexo-nav button:not(.clickable-icon):active {
+   comes later with the same specificity, so themes that restyle plain buttons do not leak in. The reset must not name
+   :hover or :active: with one more pseudo-class it would outrank the components and strip their padding and border on
+   hover. Obsidian's own hover rule has the specificity of this reset and comes earlier, so it loses anyway.
+   Hover states never change a button's box (size, padding, border width): only colors, corners and a halo. */
+.nexo-nav button, .nexo-nav button:not(.clickable-icon) {
   --text-color: inherit; font: inherit; color: inherit; background-color: transparent; border: 0; border-radius: 0; box-shadow: none;
   padding: 0; margin: 0; width: auto; height: auto; cursor: pointer; -webkit-app-region: no-drag;
 }
@@ -108,18 +120,19 @@ body.nexo-explorer .workspace-leaf-content[data-type="file-explorer"] .nav-file-
 .nexo-nav button.nexo-nav-tab { display: block;
   flex: 0 1 auto; min-width: 0; padding: 5px 2px 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font: 500 10.5px/1 var(--nx-mono); letter-spacing: .1em; color: var(--nx-text-2);
-  border-bottom: 1.5px solid var(--nx-line-2); transition: color .12s, border-color .12s;
+  border-bottom: 1.5px solid var(--nx-line-2); transition: color var(--nx-t), border-color var(--nx-t);
 }
-.nexo-nav button.nexo-nav-tab:hover { color: var(--nx-text); }
+.nexo-nav button.nexo-nav-tab:hover { color: var(--nx-text); border-color: var(--nx-text-3); }
 .nexo-nav button.nexo-nav-tab[aria-pressed="true"] { color: var(--nx-text); border-color: var(--nx-mark); }
 .nexo-nav-tools { grid-area: tools; display: flex; background: var(--nx-panel); border: 1px solid var(--nx-line); }
 .nexo-nav button.nexo-nav-tool {
   --icon-size: 14px; width: 26px; height: 26px; display: grid; place-items: center;
-  color: var(--nx-text-2); transition: background-color .12s, color .12s;
+  color: var(--nx-text-2); transition: background-color var(--nx-t), color var(--nx-t);
 }
 .nexo-nav button.nexo-nav-tool + .nexo-nav-tool { border-left: 1px solid var(--nx-line); }
-.nexo-nav button.nexo-nav-tool:hover { background: var(--nx-hover); color: var(--nx-text); }
 .nexo-nav button.nexo-nav-tool.is-active { background: var(--nx-pressed); color: var(--nx-text); }
+.nexo-nav button.nexo-nav-tool:hover { background: var(--nx-mark); color: var(--nx-on-mark); }
+.nexo-nav button.nexo-nav-tool:active { background: var(--nx-mark-dim); color: var(--nx-on-mark); }
 .nexo-nav button.nexo-nav-tool svg { width: 14px; height: 14px; }
 
 /* ---------- Focus card: the city's unit card ---------- */
@@ -144,9 +157,11 @@ body.nexo-explorer .workspace-leaf-content[data-type="file-explorer"] .nav-file-
 .nexo-nav-depth i:nth-child(n+2) { opacity: .55; }
 .nexo-nav button.nexo-nav-close {
   --icon-size: 11px; flex: none; width: 22px; height: 22px; display: grid; place-items: center;
-  border: 1px solid var(--nx-line-2); color: var(--nx-text); transition: border-color .12s, background-color .12s;
+  border: 1px solid var(--nx-line-2); color: var(--nx-text);
+  transition: border-color var(--nx-t), background-color var(--nx-t), color var(--nx-t), border-radius var(--nx-t), box-shadow var(--nx-t);
 }
-.nexo-nav button.nexo-nav-close:hover { border-color: var(--nx-text-2); background: var(--nx-hover); }
+.nexo-nav button.nexo-nav-close:hover { border-color: var(--nx-mark); background: var(--nx-mark); color: var(--nx-on-mark); border-radius: 50%; box-shadow: 0 0 0 3px var(--nx-halo); }
+.nexo-nav button.nexo-nav-close:active { background: var(--nx-mark-dim); border-color: var(--nx-mark-dim); }
 .nexo-nav button.nexo-nav-close svg { width: 11px; height: 11px; }
 .nexo-nav button.nexo-nav-focus-name { display: block;
   min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -169,15 +184,20 @@ body.nexo-explorer .workspace-leaf-content[data-type="file-explorer"] .nav-file-
 .nexo-nav button.nexo-nav-action {
   display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; padding: 5px 10px;
   background: var(--nx-panel-2); border: 1px solid var(--nx-line-2); color: var(--nx-text);
-  font: 500 11px/1.2 var(--nx-mono); letter-spacing: .04em; transition: border-color .12s, background-color .12s, transform .08s;
+  font: 500 11px/1.2 var(--nx-mono); letter-spacing: .04em;
+  transition: border-color var(--nx-t), background-color var(--nx-t), color var(--nx-t), border-radius var(--nx-t), box-shadow var(--nx-t);
 }
-.nexo-nav button.nexo-nav-action:hover { border-color: var(--nx-text-2); background: var(--nx-hover); }
-.nexo-nav button.nexo-nav-action:active { transform: translateY(1px); }
+/* outlined: fills with the theme's mark and rounds its corners; primary (already the mark): one tone darker */
+.nexo-nav button.nexo-nav-action:hover { background: var(--nx-mark); border-color: var(--nx-mark); color: var(--nx-on-mark); border-radius: 4px; box-shadow: 0 0 0 3px var(--nx-halo); }
+.nexo-nav button.nexo-nav-action:active { background: var(--nx-mark-dim); border-color: var(--nx-mark-dim); box-shadow: none; }
 .nexo-nav button.nexo-nav-action.is-primary { background: var(--nx-mark); border-color: var(--nx-mark); color: var(--nx-on-mark); }
-.nexo-nav button.nexo-nav-action.is-primary:hover { background: var(--nx-text); border-color: var(--nx-text); }
+.nexo-nav button.nexo-nav-action.is-primary:hover { background: var(--nx-mark-dim); border-color: var(--nx-mark-dim); border-radius: 4px; }
+.nexo-nav button.nexo-nav-action.is-primary:active { background: var(--nx-mark-press); border-color: var(--nx-mark-press); }
 .nexo-nav-action-icon { flex: none; display: grid; place-items: center; --icon-size: 12px; }
 .nexo-nav-action-icon svg { width: 12px; height: 12px; }
 .nexo-nav-action-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* the empty and missing states have room below: their longer labels wrap instead of clipping in a narrow sidebar */
+.nexo-nav-empty-actions .nexo-nav-action-label { white-space: normal; overflow-wrap: anywhere; text-align: left; }
 
 /* ---------- Quick switch: the city's segmented control ---------- */
 .nexo-nav-quick { display: none; flex: none; align-items: center; gap: 8px; min-width: 0; margin: 8px 10px 0; }
@@ -186,9 +206,10 @@ body.nexo-explorer .workspace-leaf-content[data-type="file-explorer"] .nav-file-
 .nexo-nav-seg { display: flex; flex-wrap: wrap; gap: 3px; padding: 3px; min-width: 0; background: var(--nx-panel); border: 1px solid var(--nx-line); }
 .nexo-nav button.nexo-nav-seg-item { display: block;
   flex: 0 1 auto; min-width: 0; max-width: min(16ch, 100%); padding: 2px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  border: 1px solid transparent; font: 11px/1.4 var(--nx-mono); color: var(--nx-text-2); transition: color .12s, background-color .12s;
+  border: 1px solid transparent; font: 11px/1.4 var(--nx-mono); color: var(--nx-text-2);
+  transition: color var(--nx-t), background-color var(--nx-t), border-color var(--nx-t);
 }
-.nexo-nav button.nexo-nav-seg-item:hover { color: var(--nx-text); }
+.nexo-nav button.nexo-nav-seg-item:hover { color: var(--nx-text); background: var(--nx-sink); border-color: var(--nx-line); }
 .nexo-nav button.nexo-nav-seg-item[aria-pressed="true"] { border-color: var(--nx-line-2); background: var(--nx-pressed); color: var(--nx-text); }
 
 /* ---------- Tree ---------- */
@@ -346,5 +367,6 @@ body.nexo-explorer .workspace-leaf-content[data-type="file-explorer"] .nav-actio
   --icon-size: 14px; padding: 6px; margin: 0; color: var(--nx-text-2); border-radius: 0;
 }
 body.nexo-explorer .workspace-leaf-content[data-type="file-explorer"] .nav-action-button + .nav-action-button { box-shadow: inset 1px 0 0 var(--nx-line); }
-body.nexo-explorer .workspace-leaf-content[data-type="file-explorer"] .nav-action-button:hover { color: var(--nx-text); background: var(--nx-hover); }
+body.nexo-explorer .workspace-leaf-content[data-type="file-explorer"] .nav-action-button { transition: background-color var(--nx-t), color var(--nx-t); }
+body.nexo-explorer .workspace-leaf-content[data-type="file-explorer"] .nav-action-button:hover { color: var(--nx-on-mark); background: var(--nx-mark); }
 body.nexo-explorer .workspace-leaf-content[data-type="file-explorer"] .nav-action-button.is-active { color: var(--nx-text); background: var(--nx-pressed); }
