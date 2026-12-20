@@ -1,0 +1,222 @@
+# Nexo package catalog: everything a user can install through Nexo.
+#
+# Read by src/nexo/packages.py (and through it by ./install.sh and `nexo packages`). Agents present it to users during the
+# conversational setup described in docs/install/protocol.md. Adding a package or a skill means adding an entry here and
+# its files under src/nexo/data/; the installer needs no change.
+#
+# Package fields
+#   id, name, category, summary, description   what it is, for people
+#   required      always installed, cannot be removed
+#   recommended   part of the starter configuration ("recommended" selection)
+#   requires      package ids installed automatically with it (resolved transitively)
+#   components    component ids (see [component.*])
+#   prerequisites external programs it needs: [{ program, why, optional }]
+#   platforms     supported sys.platform prefixes
+#
+# Component kinds
+#   builtin          installed by the existing installer stages (CLI, vault, configuration); listed for completeness
+#   skill            an agent skill folder (SKILL.md + optional resources) at `path`, relative to src/nexo/data/;
+#                    copied to $NEXO_HOME/skills/<id>/ and linked into the skill folder of each selected agent
+#   obsidian-plugin  a plugin of the vault template (.obsidian/plugins/<id>/)
+#   obsidian-snippet a CSS snippet of the vault template (.obsidian/snippets/<id>.css)
+
+schema = 1
+
+[[package]]
+id = "core"
+name = "Nexo core"
+category = "core"
+required = true
+recommended = true
+summary = "The nexo CLI, your vault, its safety mechanisms and the setup skill."
+description = """The nexo command (in its own environment), a vault created from the standard template or an existing vault \
+adopted as it is, journaled and recoverable vault changes, backups of the files the installer replaces, the user \
+configuration, the vault's AGENTS.md, and the nexo-setup skill that lets your agent add, update or remove packages later."""
+requires = []
+components = ["cli", "vault", "config", "nexo-setup"]
+prerequisites = [{ program = "python3", why = "Python 3.11 or newer runs Nexo", optional = false }]
+platforms = ["darwin", "linux"]
+
+[[package]]
+id = "knowledge"
+name = "Knowledge management"
+category = "productivity"
+recommended = true
+summary = "Skills to capture, research, organize, resume and close work in your vault."
+description = """Agent skills for everyday personal knowledge management on the standard layout: sorting the Inbox into \
+Knowledge and References, researching a topic into a linked note, auditing the vault for broken links and stale notes, \
+resuming any area or project with its context, and closing a session with an updated status."""
+requires = ["core"]
+components = ["nexo-capture", "nexo-research", "nexo-audit", "nexo-resume", "nexo-close"]
+prerequisites = []
+platforms = ["darwin", "linux"]
+
+[[package]]
+id = "academic"
+name = "Academic workflows"
+category = "academic"
+recommended = false
+summary = "Courses, class notes from slides and PDFs, study sessions, exercises and exam preparation."
+description = """For students of any discipline: a course structure in the vault (theory, practice, exams, sources), \
+turning class material (PDF, PPTX, DOCX) into complete notes with a coverage check, and study sessions that explain theory, \
+guide practical assignments step by step, generate exercises and mock exams, and keep a bibliography. Includes a \
+standard-library text extractor for slides and documents."""
+requires = ["knowledge"]
+components = ["nexo-course", "nexo-process-class", "nexo-study"]
+prerequisites = [{ program = "pdftotext", why = "extracts text from PDFs (poppler); PPTX and DOCX need nothing", optional = true }]
+platforms = ["darwin", "linux"]
+
+[[package]]
+id = "development"
+name = "Software development"
+category = "development"
+recommended = false
+summary = "Task contracts, scope checks, independent reviews and wrap-ups for Git projects."
+description = """Skills for AI-assisted development on Git repositories with the nexo project commands: a task contract \
+with allowed paths before a worker starts, a scope check and an independent review before merging, and a wrap-up note \
+recorded in the vault."""
+requires = ["core"]
+components = ["nexo-task-contract", "nexo-review", "nexo-wrapup"]
+prerequisites = [{ program = "git", why = "nexo project commands read Git state", optional = false }]
+platforms = ["darwin", "linux"]
+
+[[package]]
+id = "obsidian"
+name = "Obsidian integration"
+category = "obsidian"
+recommended = true
+summary = "Nexo Navigator (sidebar with focus mode) and the Nexo CSS snippet."
+description = """Nexo Navigator, an Obsidian file navigator with focus mode, and a restrained light and dark CSS snippet \
+with Nexo's look. Standard vaults include them in their template; adopted vaults get them copied and enabled (only while \
+Obsidian is closed). Your other plugins, themes and settings are never touched."""
+requires = ["core"]
+components = ["nexo-navigator", "nexo-snippet"]
+prerequisites = [{ program = "obsidian", why = "the editor that runs the plugins (download from https://obsidian.md)", optional = true }]
+platforms = ["darwin", "linux"]
+
+[[package]]
+id = "city"
+name = "Nexo City"
+category = "city"
+recommended = true
+summary = "Your vault as a 3D city, generated from your own folders, notes and links."
+description = """An Obsidian plugin that draws the vault as a city: islands for top-level folders, towers for projects, \
+areas and courses, buildings for notes, viaducts for links and vehicles for agent skills. Read-only, refreshes when the \
+vault changes, remembers places, customizable from its settings. Desktop only (WebGL)."""
+requires = ["obsidian"]
+components = ["nexo-city"]
+prerequisites = []
+platforms = ["darwin", "linux"]
+
+# ---------------------------------------------------------------- components
+
+[component.cli]
+kind = "builtin"
+summary = "The nexo command in $NEXO_HOME/venv with a launcher in ~/.local/bin."
+
+[component.vault]
+kind = "builtin"
+summary = "A standard vault (nexo init) or an adopted one (nexo vault adopt)."
+
+[component.config]
+kind = "builtin"
+summary = "~/.config/nexo/config.toml naming your vault."
+
+[component.nexo-setup]
+kind = "skill"
+path = "skills/nexo-setup"
+summary = "Configure Nexo conversationally: list, add, update and remove packages through the installer."
+
+[component.nexo-capture]
+kind = "skill"
+path = "skills/nexo-capture"
+summary = "Sort what arrives in the Inbox (files, links, ideas) into Knowledge, References or a course."
+
+[component.nexo-research]
+kind = "skill"
+path = "skills/nexo-research"
+summary = "Research a topic or question, compare sources and leave a linked Knowledge note."
+
+[component.nexo-audit]
+kind = "skill"
+path = "skills/nexo-audit"
+summary = "Audit the vault: structure, stale indexes and status notes, broken links, duplicates, forgotten drafts."
+
+[component.nexo-resume]
+kind = "skill"
+path = "skills/nexo-resume"
+summary = "Resume work on an area, project or course by recovering its context."
+
+[component.nexo-close]
+kind = "skill"
+path = "skills/nexo-close"
+summary = "Close a work session: verify, update the status note, record decisions and learnings."
+
+[component.nexo-course]
+kind = "skill"
+path = "skills/nexo-course"
+summary = "Create or update a course: home page, syllabus, units, theory, practice, exams and sources."
+
+[component.nexo-process-class]
+kind = "skill"
+path = "skills/nexo-process-class"
+summary = "Turn class material (slides, PDF, DOCX) into a complete, verified study note."
+
+[component.nexo-study]
+kind = "skill"
+path = "skills/nexo-study"
+summary = "Study sessions: explain theory, guide assignments, check attempts, exercises, mock exams, formula sheets."
+
+[component.nexo-task-contract]
+kind = "skill"
+path = "agent-skills/nexo-task-contract"
+summary = "Create a task contract (allowed paths, base commit) before an agent works on a project."
+
+[component.nexo-review]
+kind = "skill"
+path = "agent-skills/nexo-review"
+summary = "Independent review of a change against its task contract before merging."
+
+[component.nexo-wrapup]
+kind = "skill"
+path = "agent-skills/nexo-wrapup"
+summary = "Record a task wrap-up note in the vault after finishing work on a project."
+
+[component.nexo-navigator]
+kind = "obsidian-plugin"
+summary = "Sidebar file navigator with focus mode."
+
+[component.nexo-snippet]
+kind = "obsidian-snippet"
+id = "nexo"
+summary = "Nexo's light and dark look for Obsidian."
+
+[component.nexo-city]
+kind = "obsidian-plugin"
+summary = "The vault as a 3D city."
+
+# ---------------------------------------------------------------- agents that can discover skills
+
+# Where each agent discovers user-level skills. `verified` means the discovery folder was confirmed against the agent;
+# agents without a skills folder still get Nexo through their instruction file (AGENTS.md, CLAUDE.md, GEMINI.md).
+[agent.claude]
+name = "Claude Code"
+detect = ["claude"]
+config_dir = "~/.claude"
+skills_dir = "~/.claude/skills"
+verified = true
+
+[agent.codex]
+name = "OpenAI Codex"
+detect = ["codex"]
+config_dir = "~/.codex"
+skills_dir = "~/.codex/skills"          # $CODEX_HOME/skills when CODEX_HOME is set
+env_home = "CODEX_HOME"
+verified = true
+
+[agent.gemini]
+name = "Gemini CLI"
+detect = ["gemini"]
+config_dir = "~/.gemini"
+skills_dir = ""
+verified = false

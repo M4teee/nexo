@@ -56,5 +56,12 @@ function unicodeNames() { const o=standard(['30-Knowledge/Ciencia y Técnica/Ña
 function links() { const o=adaptar(snap([{ruta:'30-Knowledge/A/n.md',enlaces:['20-Projects/P.md']},'30-Knowledge/Home.md','20-Projects/P.md']),PERFIL); assert(o.relaciones.length===1&&o.relaciones[0].conteo===1,'index link excluded'); }
 function determinism() { const s=snap(['30-Knowledge/A/n.md','20-Projects/P.md']),a=construir(s),b=construir(s); assert(a.firma===b.firma&&JSON.stringify(a.edificios.slice(0,50).map(x=>[x.x,x.z]))===JSON.stringify(b.edificios.slice(0,50).map(x=>[x.x,x.z])),'determinism'); }
 function memory() { const a=construir(snap(['30-Knowledge/A/n.md'])), b=construir(snap(['30-Knowledge/A/n.md','30-Knowledge/B/new.md']),a.memoria); const old=a.edificios.find(x=>x.nodo==='30-Knowledge/A/n.md'), next=b.edificios.find(x=>x.nodo==='30-Knowledge/A/n.md'); assert(old&&next&&old.x===next.x&&old.z===next.z,'memory preserves building positions'); const m=memoriaVacia();m.lotes['30-Knowledge/Old/a.md']={x:1,z:2};renombrarEnMemoria(m,'30-Knowledge/Old','30-Knowledge/New');assert(m.lotes['30-Knowledge/New/a.md'],'memory rename'); }
-for (const test of [standardLayout,projectStates,typedKnowledge,unknownFolders,depthOverride,hiddenOverride,workshopSkills,emptyVault,rootFiles,hiddenPaths,unicodeNames,links,determinism,memory]) test();
+function courses() {
+  const files = ['25-Courses/Algebra/Home.md', '25-Courses/Algebra/theory/vectors.md', '25-Courses/Algebra/sources/slides.pdf', '25-Courses/History/Home.md', '30-Knowledge/A/n.md'];
+  const org = standard(files), c = island(org, 'courses');
+  assert(c && org.focos.includes(c) && c.hijos.map(x => x.nombre).sort().join(',') === 'Algebra,History', 'courses island with one tower per course');
+  const city = construir(snap(files)), isl = city.urb.islas;
+  assert(isl.every((A, i) => isl.every((B, j) => i === j || Math.hypot(A.centro[0] - B.centro[0], A.centro[1] - B.centro[1]) >= A.radio + B.radio)), 'islands do not overlap');
+}
+for (const test of [courses,standardLayout,projectStates,typedKnowledge,unknownFolders,depthOverride,hiddenOverride,workshopSkills,emptyVault,rootFiles,hiddenPaths,unicodeNames,links,determinism,memory]) test();
 (typeof print === "function" ? print : console.log)(`ok ${checks}`);

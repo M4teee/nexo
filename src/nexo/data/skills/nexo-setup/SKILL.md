@@ -1,0 +1,47 @@
+---
+name: nexo-setup
+description: Configure Nexo with the user through conversation - show what is installed, recommend and add packages (knowledge management, academic, development, Obsidian, City), remove them, update Nexo or repair it, always through Nexo's installer. Use when the user asks to set up, change, extend, update, repair or inspect their Nexo installation, or asks which Nexo skills or tools exist.
+---
+
+# Configure Nexo
+
+Nexo decides how changes are made; you decide with the user what to change. Follow Nexo's conversational setup protocol (`docs/install/protocol.md` in the Nexo repository). This is its short form.
+
+## When to use
+
+The user wants to install more of Nexo, remove part of it, see what is installed, update or repair it. Not for working with notes: other skills do that.
+
+## Inputs
+
+What the user wants, in their words. Everything else comes from Nexo's own reports.
+
+## Workflow
+
+1. **Discover.** Run `nexo packages status --json`. If `nexo` is missing, Nexo is not installed: tell the user and follow the repository's `AGENTS.md` instead. The report names the installed packages, the vault, the detected agents and the repository Nexo was installed from (`source`).
+2. **Present few choices.** Run `nexo packages catalog --json`. Describe categories in one line each, then the packages relevant to the request. Ask at most two or three questions at a time. Recommend from what the user does (studying, research, software), never from reading their notes.
+3. **Preview.** Run `nexo packages plan --add <ids> [--remove <ids>] --json`. Explain the plan: packages added automatically as dependencies, files and links that will be created, existing items kept as conflicts, manual steps that remain.
+4. **Authorize.** Ask for explicit approval of that plan. Removals and anything touching an existing user file need their own clear yes.
+5. **Apply.** Run `nexo packages add <ids> --yes` or `nexo packages remove <ids> --yes` with exactly the approved ids.
+6. **Validate.** Run `nexo packages verify --json` and report each problem it lists. New skills appear in a new agent session.
+7. **Report.** What changed, what was kept, every manual step word for word.
+
+Updating Nexo itself: in the `source` repository, run `git pull` and then `./install.sh --vault <vault> --yes` after the user approves. Repairs: `nexo vault recover <vault>`, or rerun the installer.
+
+## Outputs
+
+A changed installation that `nexo packages verify` reports as healthy, and a short report to the user.
+
+## Safety
+
+- Never run a changing command without approval of the exact plan in this conversation.
+- Never copy skills, create links, run `pip`, or edit Obsidian or agent settings yourself; if Nexo cannot do something, say so.
+- A skill the user wrote or edited is never replaced or deleted; Nexo reports it and leaves it alone. Do not "fix" that by hand.
+- Do not read secrets or private notes, and do not send reports anywhere.
+
+## Limitations
+
+Skills are linked only for agents with a verified skills folder (Claude Code, Codex). Other agents use Nexo through `AGENTS.md`. Obsidian plugins change only while Obsidian is closed.
+
+## Dependencies
+
+The `nexo` command (core package). Agents: any that can run shell commands.

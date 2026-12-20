@@ -894,6 +894,8 @@ const PERFIL = {
       descripcion: "Synthesized, reusable knowledge, one folder per area." },
     "20-Projects": { id: "projects", nombre: "Projects", clase: "foco", estilo: "industrial", emblema: "megagrua", tipoHijo: "proyecto", hijos: "ambos", nucleoEn: "hijo", estado: "en-uso",
       descripcion: "One note or folder per project; the code lives in its own Git repository." },
+    "25-Courses": { id: "courses", nombre: "Courses", clase: "foco", estilo: "corporativo", emblema: "gemelas", tipoHijo: "materia", hijos: "carpetas", nucleoEn: "hijo", estado: "en-uso",
+      descripcion: "One folder per course: theory, practice, exams and sources (academic package)." },
     "40-References": { id: "references", nombre: "References", clase: "soporte", estilo: "archivo", emblema: "archivo-central", recurso: "referencia", estado: "en-uso",
       descripcion: "One note per external source: article, video, repository or book." },
     "10-Inbox": { id: "inbox", nombre: "Inbox", clase: "soporte", estilo: "puerto", emblema: "archivo-central", recurso: "entrada", estado: "en-uso",
@@ -928,6 +930,7 @@ const PERFIL = {
   disposicion: {
     knowledge: { centro: true, elev: 3, rug: 0.12 },
     projects: { rumbo: 12, gap: 150, elev: 4, rug: 0.17 },
+    courses: { rumbo: -70, gap: 150, elev: 4, rug: 0.15 },
     references: { rumbo: 135, gap: 140, elev: 4, rug: 0.1 },
     workshop: { rumbo: -100, gap: 200, elev: 5, rug: 0.16 },
     inbox: { rumbo: 68, gap: 130, elev: 2, rug: 0.1 },
