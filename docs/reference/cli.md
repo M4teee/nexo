@@ -50,6 +50,7 @@ nexo project wrapup --task TASK --objective OBJECTIVE --completed TEXT --tests T
 
 nexo agent install TARGET
 nexo obsidian install [--no-enable] PATH
+nexo vault validate PATH
 nexo doctor [--vault VAULT]
 nexo privacy scan [--denylist DENYLIST] PATH
 nexo template archive [--force] OUTPUT
@@ -64,6 +65,7 @@ In `wrapup`, every option except `--task`, `--objective` and `--next-action` is 
 |---|---|
 | `nexo init PATH` | Create a vault in a new or empty directory. Re-running on a vault validates it and changes nothing. Refuses a non-empty directory. |
 | `nexo vault adopt PATH [--extension FILE]` | Manage an existing directory with its own layout: write `.nexo/config.toml` (`layout = "custom"`, optional vault-relative `extension`) and an empty manifest, nothing else. Re-running with the same options changes nothing; different options or a standard vault exit 3. |
+| `nexo vault validate PATH` | Read-only check of Nexo's own state (config, manifest, base hashes); prints the layout and versions. Exit 0 when valid. The installer uses it. |
 | `nexo vault audit PATH` | Read-only report. Errors: broken Nexo state, unfinished transactions, missing required folders, symlinked notes. Warnings: edited or deleted product files, stale indexes, unresolved `.nexo-new` files. |
 | `nexo vault note PATH KIND TITLE [--body TEXT] [--source TEXT]` | Create `10-Inbox/`, `30-Knowledge/`, or `40-References/<slug>.md` (`KIND` is `inbox`, `knowledge`, or `reference`). References require `--source`. Never overwrites. |
 | `nexo vault index PATH` | Rebuild `00-System/Indexes/Knowledge.md` and `References.md` from notes in `30-Knowledge/` and `40-References/` (recursively; `README.md` and dot-files skipped). |
@@ -134,7 +136,7 @@ Path rules: `src` matches `src` and everything below it; `src/` matches only pat
 
 ### nexo obsidian install
 
-`nexo obsidian install PATH [--no-enable]` copies the bundled Nexo Navigator plugin into `PATH/.obsidian/plugins/nexo-navigator/` and, unless `--no-enable` is given, adds `nexo-navigator` to `.obsidian/community-plugins.json`, keeping the plugins already listed. It runs as one transaction and changes nothing when the plugin is already current (`"status": "up_to_date"`). Vaults created with `nexo init` already include the plugin; on a standard vault, a newer plugin arrives with `nexo vault update`, so the command refuses and says so. Edit `.obsidian` while Obsidian is closed, or reload it afterwards. See [Obsidian](../obsidian.md).
+`nexo obsidian install PATH [--no-enable]` copies the bundled plugins (Nexo Navigator and Nexo City) into `PATH/.obsidian/plugins/<id>/` and the `nexo.css` snippet into `PATH/.obsidian/snippets/`. Unless `--no-enable` is given, it adds the plugin ids to `.obsidian/community-plugins.json` and `nexo` to `enabledCssSnippets` in `.obsidian/appearance.json`, keeping every entry and key already there (a file that is not the expected JSON is refused before anything is written). Plugins' `data.json` is never touched. It runs as one transaction and changes nothing when everything is current (`"status": "up_to_date"`). Vaults created with `nexo init` already include all of this; on a standard vault, newer versions arrive with `nexo vault update`, so the command refuses and says so. Edit `.obsidian` while Obsidian is closed (the installer checks this), or reload it afterwards. See [Obsidian](../obsidian.md) and [Nexo City](../city.md).
 
 ## Output examples
 

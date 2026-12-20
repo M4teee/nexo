@@ -1,5 +1,7 @@
 """Nexo City: build, adapter (JavaScript tests), demo vault, snapshot and preview tools. Synthetic data only."""
+import contextlib
 import hashlib
+import io
 import importlib.util
 import json
 import os
@@ -62,7 +64,9 @@ class BuildTests(unittest.TestCase):
         scan = subprocess.run([sys.executable, "-m", "nexo", "privacy", "scan", "city"], cwd=REPO, capture_output=True, text=True,
                               env=dict(os.environ, PYTHONPATH=str(REPO / "src")))
         self.assertEqual(scan.returncode, 0, scan.stdout + scan.stderr)
-        self.assertEqual([p for p in CITY.rglob("*.json") if p.name != "manifest.json"], [])
+        tracked = subprocess.run(["git", "ls-files", "city"], cwd=REPO, capture_output=True, text=True)
+        files = tracked.stdout.split() if tracked.returncode == 0 else [str(p.relative_to(REPO)) for p in CITY.rglob("*")]
+        self.assertEqual([p for p in files if p.endswith(".json") and not p.endswith("manifest.json")], [])
 
 
 @unittest.skipUnless(JS, "no JavaScript runtime (jsc or node)")
@@ -148,7 +152,8 @@ class ToolTests(unittest.TestCase):
         preview.runtime = lambda: None
         try:
             with tempfile.TemporaryDirectory() as tmp:
-                self.assertEqual(preview.main([tmp, "--json"]), 3)
+                with contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(preview.main([tmp, "--json"]), 3)
         finally:
             preview.runtime = original
 

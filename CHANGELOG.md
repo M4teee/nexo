@@ -10,12 +10,18 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Agent installation entry points:** [`AGENTS.md`](AGENTS.md) drives any coding agent through the standard installer, with [`CLAUDE.md`](CLAUDE.md) (`@AGENTS.md`) and [`GEMINI.md`](GEMINI.md) pointers.
 - **Nexo City included (`nexo-city`):** the 3D city Obsidian plugin is now shipped in the vault template with sources in `city/`, a generic default vault profile (`city/src/perfil.js`), JSON profile customization in plugin settings, bilingual English/Spanish UI (`city/src/i18n.js`), read-only snapshot/preview/demo tools (`city/tools/`), standalone browser preview (`city/index.html`), and standard-library bundler (`scripts/build_city_plugin.py`).
 - **Nexo CSS snippet (`nexo.css`):** restrained light and dark Obsidian theme snippet enabled in the vault template (`appearance.json`), plus a static visual check page (`obsidian-plugin/tests/snippet.html`).
+- **`nexo vault validate`:** read-only validation of a vault's Nexo state, used by the installer.
+- **Nexo Navigator** links to the city with `obsidian://nexo-city`.
 - **`nexo obsidian install`:** installs all bundled plugins (`nexo-navigator` and `nexo-city`) and the `nexo.css` snippet into adopted vaults in one journaled transaction.
 
 ### Documentation
 
 - Added installation guides (`docs/install/fresh-install.md`, `docs/install/existing-vault.md`, `docs/install/upgrade-and-recovery.md`, `docs/install/agents.md`), `docs/development.md`, and `docs/platforms.md`.
 - Rewrote `docs/city.md` for the public, customizable Nexo City plugin with a new synthetic demo vault lead render (`docs/assets/city/city-demo-vault.jpg`), and updated `README.md`, `CONTRIBUTING.md`, `docs/README.md`, `docs/installation.md`, `docs/obsidian.md`, and `docs/troubleshooting.md`.
+
+### Changed
+
+- `./install.sh` is now the full installer (it used to install only the navigator plugin); the plugin-only maintenance options (`--restore`, `--list-backups`, `--uninstall`) cover both plugins and the snippet.
 
 ## 0.1.0 - unreleased
 
