@@ -10,10 +10,10 @@ Nexo City is a **companion Obsidian plugin** that renders a vault as a 3D city i
 
 | | |
 |---|---|
-| Version | 2.1.0 (desktop only) |
+| Version | 2.2.0 (desktop only) |
 | Published | No. It is not in Obsidian's community plugin directory and is not distributed with this repository. |
 | Scope | Built for one personal vault and its folder conventions; the interface is in Spanish. |
-| Writes to the vault | Never. It stores only its own settings and camera memory in its plugin data file. |
+| Writes to the vault | Never. It stores only its own settings, camera memory and current focus in its plugin data file. |
 | Support | None. It is documented here because it is part of the same ecosystem and the images show what a Nexo-managed vault can look like. |
 
 Treat it as a showcase, not as a feature of Nexo. The interface labels are in Spanish.
@@ -30,6 +30,14 @@ Treat it as a showcase, not as a feature of Nexo. The interface labels are in Sp
 | The vault's own tooling | A workshop island |
 
 Selecting a building shows its information and opens the note in Obsidian. The city rebuilds itself when files change. Nothing is inferred: every road and arc comes from the folder structure or from links that Obsidian resolved.
+
+## Navigator and focus mode
+
+Since version 2.2.0 the plugin also adds a **navigator** to Obsidian's left sidebar: a file tree drawn in the city's visual language (top-level folders as monospaced section labels with their index, a square marker, registration corners, a vertical mark for the active note), in light or dark mode.
+
+Its **focus mode** narrows the tree to one folder, such as a subject or an area: everything outside it disappears from the navigator, not just collapses. A folder is focused from its context menu (also in Obsidian's own file explorer, "Enfocar en Nexo"), from a fuzzy folder picker that lists recent focuses first, or from commands. A card shows the focused folder and its path; each path segment widens the focus, and one click leaves it. The focus survives restarts and follows its folder when it is renamed or moved; if the folder disappears, the navigator says so and recovers the focus if the folder comes back.
+
+The navigator uses only Obsidian's public plugin API and never changes vault files. Obsidian's native explorer has no public filtering API and renders its tree virtually, so it is left intact: an optional setting only restyles it with CSS. The plugin's own documentation describes the interaction in detail.
 
 ## Gallery
 
