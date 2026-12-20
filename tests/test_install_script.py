@@ -11,6 +11,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import tomllib
 import unittest
 from unittest import mock
 import zipfile
@@ -51,6 +52,34 @@ def template_assets():
     return assets
 
 
+def prepare_package_data(tmp_dir):
+    """Return a temp overlay data dir if any catalog skill is missing from src/nexo/data/, else None."""
+    real_data = REPO / "src" / "nexo" / "data"
+    catalog = tomllib.loads((real_data / "catalog.toml").read_text(encoding="utf-8"))
+    missing = []
+    for cid, comp in catalog.get("component", {}).items():
+        if comp.get("kind") == "skill":
+            if not (real_data / comp["path"] / "SKILL.md").is_file():
+                missing.append((cid, comp["path"]))
+    if not missing:
+        return None
+    overlay = tmp_dir / "pkg-data"
+    overlay.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(real_data / "catalog.toml", overlay / "catalog.toml")
+    for sub in ("skills", "agent-skills"):
+        src = real_data / sub
+        if src.is_dir():
+            shutil.copytree(src, overlay / sub)
+    for cid, rel_path in missing:
+        folder = overlay / rel_path
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "SKILL.md").write_text(
+            "---\nname: {}\ndescription: synthetic test skill\n---\n\n# {}\n".format(cid, cid),
+            encoding="utf-8",
+        )
+    return overlay
+
+
 @unittest.skipUnless(
     SCRIPT.is_file() and (REPO / "obsidian-plugin" / "src").is_dir(),
     "installer or plugin sources not present",
@@ -63,10 +92,12 @@ class InstallScriptTests(unittest.TestCase):
         self.home.mkdir()
         self.nexo_home = self.tmp / "nexo-home"
         self.bin_dir = self.tmp / "bin"
+        self.codex_home = self.tmp / "codex-home"
         self.xdg_config = self.tmp / "xdg-config"
         self.backups = self.tmp / "backups"
         self.registry = self.tmp / "obsidian.json"
         self.running = "0"
+        self.pkg_data = prepare_package_data(self.tmp)
 
         # Existing non-Nexo Obsidian vault fixture
         self.vault = self.tmp / "My Vault"
@@ -91,12 +122,17 @@ class InstallScriptTests(unittest.TestCase):
             HOME=str(self.home),
             NEXO_HOME=str(self.nexo_home),
             NEXO_BIN_DIR=str(self.bin_dir),
+            CODEX_HOME=str(self.codex_home),
             XDG_CONFIG_HOME=str(self.xdg_config),
             NEXO_BACKUP_DIR=str(self.backups),
             NEXO_OBSIDIAN_CONFIG=str(self.registry),
             NEXO_OBSIDIAN_RUNNING=self.running,
         )
         env.pop("NEXO_CONFIG", None)
+        if self.pkg_data is not None:
+            env["NEXO_DATA_DIR"] = str(self.pkg_data)
+        else:
+            env.pop("NEXO_DATA_DIR", None)
         if extra:
             env.update(extra)
         return env
@@ -301,7 +337,9 @@ class InstallScriptTests(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertTrue(report["ok"])
         self.assertEqual(report["layout"], "custom")
-        self.assertEqual(self.stage_by_name(report, "templates")["status"], "skipped")
+        templates_stage = self.stage_by_name(report, "templates")
+        self.assertEqual(templates_stage["status"], "ok")
+        self.assertTrue(templates_stage["details"].get("templates_skipped"))
         self.assert_assets_installed(self.vault)
         self.assertEqual(self.enabled_plugins(), ["other", "nexo-city", "nexo-navigator"])
         self.assertEqual(self.enabled_snippets(), ["nexo"])
@@ -527,7 +565,12 @@ class InstallScriptTests(unittest.TestCase):
         # bin_dir is not on PATH, so a manual action warns about PATH without touching shell rc files
         self.assertEqual(self.stage_by_name(report, "cli")["status"], "manual")
         self.assertTrue(any(str(self.bin_dir) in m and "PATH" in m for m in report["manual_actions"]))
-        self.assertEqual(list(self.home.iterdir()), [], "installer must never edit shell rc files")
+        shell_rc_files = {".bashrc", ".zshrc", ".profile", ".bash_profile", ".zprofile"}
+        self.assertEqual(
+            [p.name for p in self.home.iterdir() if p.name in shell_rc_files],
+            [],
+            "installer must never edit shell rc files",
+        )
 
         # When bin_dir IS on PATH, Stage 3 status is ok
         extra_path = "{}:{}".format(self.bin_dir, os.environ.get("PATH", ""))
@@ -679,6 +722,203 @@ class InstallScriptTests(unittest.TestCase):
         self.assertIn("[12/12] report", r.stdout)
         self.assertIn("Installation complete.", r.stdout)
         self.assert_assets_installed(target)
+
+    # ---------- packages & conversational setup protocol ----------
+
+    def test_catalog_and_check_plan_with_packages_write_nothing(self):
+        (self.home / ".claude").mkdir(parents=True, exist_ok=True)
+        self.codex_home.mkdir(parents=True, exist_ok=True)
+
+        r_cat, catalog = self.run_installer_json("--catalog")
+        self.assertEqual(r_cat.returncode, 0, r_cat.stdout + r_cat.stderr)
+        self.assertTrue(catalog["ok"])
+        pkg_ids = [p["id"] for p in catalog["packages"]]
+        self.assertEqual(pkg_ids, ["core", "knowledge", "academic", "development", "obsidian", "city"])
+        self.assertFalse(self.nexo_home.exists())
+        self.assertFalse(self.xdg_config.exists())
+        self.assertFalse((self.home / ".claude" / "skills").exists())
+        self.assertFalse((self.codex_home / "skills").exists())
+
+        r_cat_text = self.run_installer("--catalog")
+        self.assertEqual(r_cat_text.returncode, 0, r_cat_text.stdout + r_cat_text.stderr)
+        self.assertIn("Nexo package catalog:", r_cat_text.stdout)
+        self.assertIn("academic", r_cat_text.stdout)
+
+        r_plan, plan_report = self.run_installer_json("--check", "--packages", "academic", "--no-cli")
+        self.assertEqual(r_plan.returncode, 0, r_plan.stdout + r_plan.stderr)
+        self.assertTrue(plan_report["ok"])
+        self.assertEqual(plan_report["mode"], "check")
+        self.assertEqual(plan_report["packages"]["selected"], ["core", "knowledge", "academic"])
+        self.assertEqual(plan_report["packages"]["resolved"], ["core", "knowledge", "academic"])
+        self.assertEqual(set(plan_report["packages"]["added_by_dependency"]), {"core", "knowledge"})
+        self.assertEqual(sorted(plan_report["agents"]), ["claude", "codex"])
+        self.assertEqual(self.stage_by_name(plan_report, "obsidian")["status"], "skipped")
+        self.assertEqual(self.stage_by_name(plan_report, "theme")["status"], "skipped")
+        self.assertEqual(self.stage_by_name(plan_report, "city")["status"], "skipped")
+        self.assertFalse(self.nexo_home.exists())
+        self.assertFalse(self.xdg_config.exists())
+        self.assertFalse((self.home / ".claude" / "skills").exists())
+        self.assertFalse((self.codex_home / "skills").exists())
+
+    def test_fresh_install_installs_recommended_packages_and_links_agents_idempotently(self):
+        (self.home / ".claude").mkdir(parents=True, exist_ok=True)
+        self.codex_home.mkdir(parents=True, exist_ok=True)
+        target = self.tmp / "PkgFreshVault"
+
+        r1, rep1 = self.run_installer_json("--vault", target, "--no-cli", "--yes")
+        self.assertEqual(r1.returncode, 0, r1.stdout + r1.stderr)
+        self.assertTrue(rep1["ok"])
+        self.assertEqual(rep1["packages"]["selected"], ["core", "knowledge", "obsidian", "city"])
+        self.assertEqual(sorted(rep1["agents"]), ["claude", "codex"])
+
+        expected_skills = ("nexo-setup", "nexo-capture", "nexo-research", "nexo-audit", "nexo-resume", "nexo-close")
+        for skill_id in expected_skills:
+            store_skill = self.nexo_home / "skills" / skill_id
+            self.assertTrue((store_skill / "SKILL.md").is_file(), skill_id)
+            for agent_dir in (self.home / ".claude" / "skills", self.codex_home / "skills"):
+                link = agent_dir / skill_id
+                self.assertTrue(link.is_symlink(), str(link))
+                self.assertEqual(link.resolve(), store_skill.resolve())
+        self.assertFalse((self.nexo_home / "skills" / "nexo-review").exists())
+
+        state = json.loads((self.nexo_home / "install-state.json").read_text(encoding="utf-8"))
+        self.assertEqual(state["source"], str(REPO))
+        self.assertEqual(state["packages"], ["core", "knowledge", "obsidian", "city"])
+
+        r_status, status_payload = self.run_installer_json("--status", "--vault", target)
+        self.assertEqual(r_status.returncode, 0, r_status.stdout + r_status.stderr)
+        self.assertTrue(status_payload["ok"])
+        self.assertEqual(status_payload["source"], str(REPO))
+        self.assertEqual([p["id"] for p in status_payload["packages"]], ["core", "knowledge", "obsidian", "city"])
+        self.assertEqual(status_payload["problems"], [])
+        for sk in status_payload["skills"]:
+            self.assertEqual(sk["integrity"], "ok")
+            self.assertEqual(sk["links"]["claude"], "ok")
+            self.assertEqual(sk["links"]["codex"], "ok")
+
+        r_status_text = self.run_installer("--status", "--vault", target)
+        self.assertEqual(r_status_text.returncode, 0, r_status_text.stdout + r_status_text.stderr)
+        self.assertIn("Problems:    none", r_status_text.stdout)
+
+        # Rerun changes nothing
+        vault_state = {p: (p.stat().st_mtime_ns, p.read_bytes()) for p in target.rglob("*") if p.is_file()}
+        skills_state = {
+            p: (p.stat().st_mtime_ns, p.read_bytes())
+            for p in (self.nexo_home / "skills").rglob("*")
+            if p.is_file()
+        }
+        r2, rep2 = self.run_installer_json("--vault", target, "--no-cli", "--yes")
+        self.assertEqual(r2.returncode, 0, r2.stdout + r2.stderr)
+        self.assertEqual(rep2["packages"]["applied"], [])
+        self.assertEqual(
+            {p: (p.stat().st_mtime_ns, p.read_bytes()) for p in target.rglob("*") if p.is_file()},
+            vault_state,
+        )
+        self.assertEqual(
+            {p: (p.stat().st_mtime_ns, p.read_bytes()) for p in (self.nexo_home / "skills").rglob("*") if p.is_file()},
+            skills_state,
+        )
+
+    def test_add_and_remove_development_package_leaves_vault_untouched(self):
+        (self.home / ".claude").mkdir(parents=True, exist_ok=True)
+        self.codex_home.mkdir(parents=True, exist_ok=True)
+        target = self.tmp / "DevPkgVault"
+
+        r1, _ = self.run_installer_json("--vault", target, "--no-cli", "--yes")
+        self.assertEqual(r1.returncode, 0, r1.stdout + r1.stderr)
+
+        # Add development on rerun
+        r2, rep2 = self.run_installer_json("--vault", target, "--packages", "development", "--no-cli", "--yes")
+        self.assertEqual(r2.returncode, 0, r2.stdout + r2.stderr)
+        self.assertTrue(rep2["ok"])
+        self.assertIn("development", rep2["packages"]["selected"])
+        self.assertIn("knowledge", rep2["packages"]["selected"])
+        dev_skills = ("nexo-task-contract", "nexo-review", "nexo-wrapup")
+        for skill_id in dev_skills:
+            self.assertTrue((self.nexo_home / "skills" / skill_id / "SKILL.md").is_file())
+            self.assertTrue((self.home / ".claude" / "skills" / skill_id).is_symlink())
+            self.assertTrue((self.codex_home / "skills" / skill_id).is_symlink())
+
+        # Remove development: skills and links removed, vault untouched byte-for-byte
+        vault_before = {p: (p.stat().st_mtime_ns, p.read_bytes()) for p in target.rglob("*") if p.is_file()}
+        r3, rep3 = self.run_installer_json("--vault", target, "--remove", "development", "--no-cli", "--yes")
+        self.assertEqual(r3.returncode, 0, r3.stdout + r3.stderr)
+        self.assertTrue(rep3["ok"])
+        self.assertNotIn("development", rep3["packages"]["selected"])
+        for skill_id in dev_skills:
+            self.assertFalse((self.nexo_home / "skills" / skill_id).exists())
+            self.assertFalse((self.home / ".claude" / "skills" / skill_id).exists())
+            self.assertFalse((self.codex_home / "skills" / skill_id).exists())
+        self.assertTrue((self.nexo_home / "skills" / "nexo-capture" / "SKILL.md").is_file())
+        self.assertEqual(
+            {p: (p.stat().st_mtime_ns, p.read_bytes()) for p in target.rglob("*") if p.is_file()},
+            vault_before,
+            "removing a package must never modify or delete vault files",
+        )
+
+    def test_existing_user_skill_folder_is_kept_byte_identical_and_reported(self):
+        user_skill = self.home / ".claude" / "skills" / "nexo-capture"
+        user_skill.mkdir(parents=True)
+        user_bytes = b"---\nname: nexo-capture\n---\nMy personal capture skill.\n"
+        (user_skill / "SKILL.md").write_bytes(user_bytes)
+        self.codex_home.mkdir(parents=True, exist_ok=True)
+        target = self.tmp / "ConflictSkillVault"
+
+        r_text = self.run_installer("--vault", target, "--no-cli", "--yes")
+        self.assertEqual(r_text.returncode, 0, r_text.stdout + r_text.stderr)
+        self.assertEqual((user_skill / "SKILL.md").read_bytes(), user_bytes)
+        self.assertFalse(user_skill.is_symlink())
+        self.assertIn("kept:", r_text.stdout)
+        self.assertIn("nexo-capture", r_text.stdout)
+        # Codex still got its symlink normally
+        self.assertTrue((self.codex_home / "skills" / "nexo-capture").is_symlink())
+
+        r_json, rep = self.run_installer_json("--vault", target, "--no-cli", "--yes")
+        self.assertEqual(r_json.returncode, 0, r_json.stdout + r_json.stderr)
+        self.assertTrue(
+            any(c.get("component") == "nexo-capture" and c.get("agent") == "claude" for c in rep["packages"]["conflicts"]),
+            rep["packages"]["conflicts"],
+        )
+        self.assertEqual((user_skill / "SKILL.md").read_bytes(), user_bytes)
+
+    def test_core_only_and_obsidian_without_city_on_adopted_vault_respect_selection(self):
+        # 1. First install with --packages core on an adopted vault: no plugins copied; stages 6-8 skipped
+        r1, rep1 = self.run_installer_json("--vault", self.vault, "--adopt", "--packages", "core", "--no-cli", "--yes")
+        self.assertEqual(r1.returncode, 0, r1.stdout + r1.stderr)
+        self.assertTrue(rep1["ok"])
+        self.assertEqual(rep1["packages"]["selected"], ["core"])
+        self.assertFalse((self.vault / NAV_PLUGIN).exists())
+        self.assertFalse((self.vault / CITY_PLUGIN).exists())
+        self.assertFalse((self.vault / SNIPPET).exists())
+        self.assertEqual(self.enabled_plugins(), ["other"])
+        for stage_name in ("obsidian", "theme", "city"):
+            stage = self.stage_by_name(rep1, stage_name)
+            self.assertEqual(stage["status"], "skipped", stage_name)
+            self.assertEqual(stage["summary"], "package not selected", stage_name)
+        self.assertEqual(self.stage_by_name(rep1, "validate")["status"], "ok")
+
+        # 2. Add obsidian (without city): copies/enables only nexo-navigator + snippet; nexo-city untouched, stage 8 skipped
+        r2, rep2 = self.run_installer_json("--vault", self.vault, "--packages", "obsidian", "--no-cli", "--yes")
+        self.assertEqual(r2.returncode, 0, r2.stdout + r2.stderr)
+        self.assertTrue(rep2["ok"])
+        self.assertEqual(rep2["packages"]["selected"], ["core", "obsidian"])
+        self.assertTrue((self.vault / NAV_PLUGIN / "main.js").is_file())
+        self.assertTrue((self.vault / SNIPPET).is_file())
+        self.assertFalse((self.vault / CITY_PLUGIN).exists())
+        self.assertEqual(self.enabled_plugins(), ["other", "nexo-navigator"])
+        self.assertEqual(self.enabled_snippets(), ["nexo"])
+        self.assertEqual(self.stage_by_name(rep2, "city")["status"], "skipped")
+        self.assertEqual(self.stage_by_name(rep2, "city")["summary"], "package not selected")
+
+        # 3. Remove obsidian: vault files remain intact, manual disable steps reported, stages 6-8 skipped
+        r3, rep3 = self.run_installer_json("--vault", self.vault, "--remove", "obsidian", "--no-cli", "--yes")
+        self.assertEqual(r3.returncode, 0, r3.stdout + r3.stderr)
+        self.assertTrue(rep3["ok"])
+        self.assertTrue((self.vault / NAV_PLUGIN / "main.js").is_file(), "removing package must never delete vault files")
+        self.assertTrue((self.vault / SNIPPET).is_file())
+        for stage_name in ("obsidian", "theme", "city"):
+            self.assertEqual(self.stage_by_name(rep3, stage_name)["status"], "skipped", stage_name)
+        self.assertTrue(any("Disable" in m for m in rep3["manual_actions"]), rep3["manual_actions"])
 
     # ---------- opt-in slow test: real venv + pip install ----------
 

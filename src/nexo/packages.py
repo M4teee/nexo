@@ -36,7 +36,8 @@ _IGNORED = {"__pycache__", ".DS_Store"}
 # ---------------------------------------------------------------- locations
 
 def data_dir():
-    return Path(str(resources.files("nexo").joinpath("data")))
+    override = os.environ.get("NEXO_DATA_DIR")
+    return Path(override).expanduser().absolute() if override else Path(str(resources.files("nexo").joinpath("data")))
 
 
 def nexo_home():
@@ -341,7 +342,7 @@ def _obsidian_id(component_id, component):
 
 # ---------------------------------------------------------------- plan
 
-def plan(add=(), remove=(), agents=None, vault=None, catalog=None, state=None):
+def plan(add=(), remove=(), agents=None, vault=None, catalog=None, state=None, include_obsidian_manual=True):
     """Compute what an operation would do. Writes nothing."""
     catalog = catalog or load_catalog()
     state = state if state is not None else load_state()
@@ -395,7 +396,7 @@ def plan(add=(), remove=(), agents=None, vault=None, catalog=None, state=None):
                     action({"component": cid, "package": pid, "action": "installer", "detail": "installed by ./install.sh"})
                 continue
             if comp["kind"] in ("obsidian-plugin", "obsidian-snippet"):
-                _plan_obsidian(result, pid, cid, comp, vault_info, installed)
+                _plan_obsidian(result, pid, cid, comp, vault_info, installed, include_obsidian_manual=include_obsidian_manual)
                 continue
             source, copy = Path(comp["source"]), store / cid
             recorded = state["skills"].get(cid)
@@ -451,7 +452,7 @@ def plan(add=(), remove=(), agents=None, vault=None, catalog=None, state=None):
     return result
 
 
-def _plan_obsidian(result, pid, cid, comp, vault_info, installed):
+def _plan_obsidian(result, pid, cid, comp, vault_info, installed, include_obsidian_manual=True):
     action = result["actions"].append
     if vault_info is None or vault_info["layout"] is None:
         action({"component": cid, "package": pid, "action": "skipped", "detail": "no valid vault configured"})
@@ -459,7 +460,7 @@ def _plan_obsidian(result, pid, cid, comp, vault_info, installed):
         action({"component": cid, "package": pid, "action": "template", "detail": "part of the standard vault template"})
     else:
         action({"component": cid, "package": pid, "action": "vault", "detail": "copied into the adopted vault"})
-        if pid not in installed and comp["kind"] == "obsidian-plugin":
+        if include_obsidian_manual and pid not in installed and comp["kind"] == "obsidian-plugin":
             result["manual"].append("Enable {} in Obsidian › Settings › Community plugins (or rerun ./install.sh with "
                                     "Obsidian closed).".format(_obsidian_id(cid, comp)))
 
@@ -486,12 +487,12 @@ def _plan_skill_removal(result, catalog, state, pid, cid, store):
 
 # ---------------------------------------------------------------- apply
 
-def apply(add=(), remove=(), agents=None, vault=None, catalog=None):
+def apply(add=(), remove=(), agents=None, vault=None, catalog=None, apply_obsidian=True):
     """Execute the plan of the same arguments. Idempotent; safe to rerun after an interruption."""
     catalog = catalog or load_catalog()
     with _lock():
         state = load_state()
-        result = plan(add, remove, agents, vault, catalog, state)
+        result = plan(add, remove, agents, vault, catalog, state, include_obsidian_manual=apply_obsidian)
         components = catalog["components"]
         store = store_dir()
         done = []
@@ -516,6 +517,8 @@ def apply(add=(), remove=(), agents=None, vault=None, catalog=None):
                 shutil.rmtree(path)
                 state["skills"].pop(cid, None)
             elif kind == "vault":
+                if not apply_obsidian:
+                    continue
                 obsidian.setdefault(components[cid]["kind"], []).append(_obsidian_id(cid, components[cid]))
             elif kind != "linked":
                 continue
@@ -525,7 +528,7 @@ def apply(add=(), remove=(), agents=None, vault=None, catalog=None):
                 links[cid].remove(item["agent"])
             if kind != "linked":
                 done.append(item)
-        if obsidian:
+        if obsidian and apply_obsidian:
             from .obsidian import install_plugin
 
             result["obsidian"] = install_plugin(result["vault"]["path"], enable=False,

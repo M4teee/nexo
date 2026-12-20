@@ -150,6 +150,12 @@ def build_parser():
     pverify = package_commands.add_parser("verify", help="check installed skills and agent links")
     pplan = package_commands.add_parser("plan", help="show what adding or removing packages would do (writes nothing)")
     papply = package_commands.add_parser("apply", help="add and remove packages, and repair or update installed ones")
+    papply.add_argument(
+        "--no-obsidian",
+        dest="obsidian",
+        action="store_false",
+        help="skip copying Obsidian plugins into adopted vaults (handled by installer stage 6)",
+    )
     padd = package_commands.add_parser("add", help="install packages (with their dependencies)")
     padd.add_argument("ids", help="comma-separated package ids, or `recommended`")
     premove = package_commands.add_parser("remove", help="remove optional packages")
@@ -328,7 +334,8 @@ def _run(args):
             return pkgs.plan(add, remove, args.agents, args.vault)
         if not args.yes:
             raise ValidationError("This changes your installation: review `nexo packages plan` with the user, then add --yes.")
-        return pkgs.apply(add, remove, args.agents, args.vault)
+        apply_obsidian = getattr(args, "obsidian", True)
+        return pkgs.apply(add, remove, args.agents, args.vault, apply_obsidian=apply_obsidian)
     if command == "obsidian":
         from .obsidian import install_plugin
         plugin_ids = [item.strip() for item in args.plugins.split(",") if item.strip()] if args.plugins else None
