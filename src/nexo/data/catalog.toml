@@ -81,6 +81,23 @@ prerequisites = [{ program = "git", why = "nexo project commands read Git state"
 platforms = ["darwin", "linux"]
 
 [[package]]
+id = "orchestration"
+name = "AI orchestration"
+category = "agents"
+recommended = false
+summary = "Your main model orchestrates; cheaper workers take bounded tasks under an Economy, Balanced or Quality First profile."
+description = """A methodology and a policy for multi-agent work: the model you chose stays the orchestrator and final \
+reviewer, decides when delegating pays off, routes each subtask to a worker you configured (by cost tier, task category \
+and what your runtime supports), briefs it with a bounded contract and verifies the result by risk. Profiles (Economy, \
+Balanced, Quality First or your own) are set globally or per project with `nexo orchestrate`. Orca can start the workers \
+with the chosen agent and model; Claude Code can use its own subagents; any other agent follows the same method with \
+workers you start by hand. Nexo itself never launches models or tracks tokens."""
+requires = ["development"]
+components = ["nexo-orchestrate"]
+prerequisites = [{ program = "orca", why = "starts workers with a chosen agent and model (optional; without it workers are subagents or started by hand)", optional = true }]
+platforms = ["darwin", "linux"]
+
+[[package]]
 id = "obsidian"
 name = "Obsidian integration"
 category = "obsidian"
@@ -181,6 +198,11 @@ summary = "Independent review of a change against its task contract before mergi
 kind = "skill"
 path = "agent-skills/nexo-wrapup"
 summary = "Record a task wrap-up note in the vault after finishing work on a project."
+
+[component.nexo-orchestrate]
+kind = "skill"
+path = "agent-skills/nexo-orchestrate"
+summary = "Orchestrate as the primary model: delegate by profile, brief workers, integrate and verify."
 
 [component.nexo-navigator]
 kind = "obsidian-plugin"

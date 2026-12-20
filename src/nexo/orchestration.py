@@ -1,0 +1,573 @@
+"""Orchestration policy: profiles, configured workers, runtime capabilities and routing decisions.
+
+Nexo does not run models or launch workers. This module turns the user's chosen profile and worker list into
+deterministic answers an orchestrating agent can act on: whether a task should stay with the primary model, which
+configured worker the policy prefers, which runtime would run it and with which arguments, and how much verification
+the result needs. Launching the worker is the runtime's job (Orca, an agent's own subagents, or the user by hand).
+
+Configuration layers, later ones win: the built-in policy (data/orchestration.toml), the user's global file
+(~/.config/nexo/orchestration.toml) and the project's file (<checkout>/.nexo/orchestration.toml, read from the active
+checkout or else the main checkout, so every worktree of a project shares it). Nexo writes these files only through
+`set_profile` and `add_worker`, which create a file exclusively or change one line or append one table, preserving
+everything else the user wrote.
+"""
+
+import copy
+import json
+import os
+import re
+import shutil
+import subprocess
+import tomllib
+from pathlib import Path
+
+from .config import load_toml
+from .errors import ConflictError, ValidationError
+
+SCHEMA = 1
+FILE_NAME = "orchestration.toml"
+PROJECT_RELATIVE = Path(".nexo") / FILE_NAME
+LEVELS = ("targeted", "standard", "thorough")
+FAILURE = ("primary", "stronger")
+FALLBACK = ("primary", "ask")
+SENSITIVITY = ("high", "medium", "low")
+FAMILY = ("any", "different")
+_ID = re.compile(r"^[a-z][a-z0-9-]*$")
+_PROFILE_FIELDS = {
+    "name": str, "summary": str, "delegate_min_size": str, "worker_tiers": list, "max_parallel": int, "max_depth": int,
+    "primary_only": list, "verification": dict, "independent_review": list, "review_family": str,
+    "on_worker_failure": str, "fallback": str, "budget_sensitivity": str, "base": str,
+}
+_WORKER_FIELDS = {"runtime": str, "agent": str, "model": str, "effort": str, "tier": str, "categories": list,
+                  "family": str, "note": str}
+_TOP_FIELDS = {"schema", "profile", "primary", "primary_family", "workers", "profiles"}
+
+
+# ---------------------------------------------------------------- built-in policy
+
+def builtin(root=None):
+    from .packages import data_dir
+
+    root = Path(root) if root is not None else data_dir()
+    try:
+        data = tomllib.loads((root / FILE_NAME).read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError) as exc:
+        raise ValidationError("Invalid built-in orchestration policy: {}".format(exc)) from exc
+    if data.get("schema") != SCHEMA:
+        raise ValidationError("Unsupported orchestration policy schema: {!r}".format(data.get("schema")))
+    for pid, profile in data["profile"].items():
+        _check_profile(data, pid, profile, "built-in profile {}".format(pid), complete=True)
+    if data["default_profile"] not in data["profile"]:
+        raise ValidationError("default_profile names an unknown profile")
+    return data
+
+
+def _check_profile(base, pid, profile, where, complete=False):
+    errors = []
+    for key, value in profile.items():
+        if key not in _PROFILE_FIELDS:
+            errors.append("unknown field {}".format(key))
+        elif type(value) is not _PROFILE_FIELDS[key]:
+            errors.append("{} must be a {}".format(key, _PROFILE_FIELDS[key].__name__))
+    if errors:
+        raise ValidationError("{}: {}".format(where, "; ".join(errors)))
+    if complete:
+        missing = [key for key in _PROFILE_FIELDS if key not in ("base",) and key not in profile]
+        if missing:
+            errors.append("missing " + ", ".join(missing))
+    checks = [
+        ("delegate_min_size", lambda v: v in base["sizes"], "one of " + ", ".join(base["sizes"])),
+        ("worker_tiers", lambda v: v and all(t in base["tiers"] for t in v), "a non-empty list of " + ", ".join(base["tiers"])),
+        ("max_parallel", lambda v: 1 <= v <= 16, "between 1 and 16"),
+        ("max_depth", lambda v: 0 <= v <= 3, "between 0 and 3"),
+        ("primary_only", lambda v: all(c in base["category"] for c in v), "a list of known categories"),
+        ("verification", lambda v: set(v) == set(base["risks"]) and all(x in LEVELS for x in v.values()),
+         "a table with low, medium and high set to " + ", ".join(LEVELS)),
+        ("independent_review", lambda v: all(r in base["risks"] for r in v), "a list of risks"),
+        ("review_family", lambda v: v in FAMILY, "one of " + ", ".join(FAMILY)),
+        ("on_worker_failure", lambda v: v in FAILURE, "one of " + ", ".join(FAILURE)),
+        ("fallback", lambda v: v in FALLBACK, "one of " + ", ".join(FALLBACK)),
+        ("budget_sensitivity", lambda v: v in SENSITIVITY, "one of " + ", ".join(SENSITIVITY)),
+    ]
+    for key, ok, text in checks:
+        if key in profile and not ok(profile[key]):
+            errors.append("{} must be {}".format(key, text))
+    if errors:
+        raise ValidationError("{}: {}".format(where, "; ".join(errors)))
+
+
+# ---------------------------------------------------------------- user files
+
+def global_config_path():
+    explicit = os.environ.get("NEXO_ORCHESTRATION_CONFIG")
+    if explicit:
+        return Path(explicit).expanduser()
+    from .extensions import user_config_path
+
+    return user_config_path().parent / FILE_NAME
+
+
+def project_root(start):
+    """(active checkout, main checkout) of a Git project, or (directory, None) outside Git."""
+    from .projects import discover_project
+
+    start = Path(start).expanduser().absolute()
+    try:
+        info = discover_project(start)
+    except ValidationError:
+        if not start.is_dir():
+            raise ValidationError("Project path is not a directory: {}".format(start))
+        return start, None
+    return info["active_root"], info["canonical_root"]
+
+
+def project_config_path(start, for_writing=False):
+    active, canonical = project_root(start)
+    if not for_writing:
+        for root in (active, canonical):
+            if root is not None and (root / PROJECT_RELATIVE).is_file():
+                return root / PROJECT_RELATIVE
+    return active / PROJECT_RELATIVE
+
+
+def load_user_file(path, base):
+    """Validated contents of a global or project file, or None if it does not exist."""
+    path = Path(path)
+    if not path.exists():
+        return None
+    if path.is_symlink() or not path.is_file():
+        raise ValidationError("Orchestration configuration must be a regular file: {}".format(path))
+    data = load_toml(path)
+    where = str(path)
+    unknown = sorted(set(data) - _TOP_FIELDS)
+    if unknown:
+        raise ValidationError("{}: unknown setting(s) {}".format(where, ", ".join(unknown)))
+    if data.get("schema", SCHEMA) != SCHEMA:
+        raise ValidationError("{}: unsupported schema {!r}".format(where, data.get("schema")))
+    for key in ("profile", "primary", "primary_family"):
+        if key in data and type(data[key]) is not str:
+            raise ValidationError("{}: {} must be a string".format(where, key))
+    profiles = data.get("profiles", {})
+    if not isinstance(profiles, dict):
+        raise ValidationError("{}: [profiles] must be a table".format(where))
+    for pid, profile in profiles.items():
+        if not _ID.match(pid) or not isinstance(profile, dict):
+            raise ValidationError("{}: invalid profile {!r}".format(where, pid))
+        _check_profile(base, pid, profile, "{} [profiles.{}]".format(where, pid))
+    workers = data.get("workers", {})
+    if not isinstance(workers, dict):
+        raise ValidationError("{}: [workers] must be a table".format(where))
+    for wid, worker in workers.items():
+        _check_worker(base, wid, worker, "{} [workers.{}]".format(where, wid))
+    return data
+
+
+def _check_worker(base, wid, worker, where):
+    if not _ID.match(wid) or not isinstance(worker, dict):
+        raise ValidationError("{}: invalid worker name".format(where))
+    errors = []
+    for key, value in worker.items():
+        if key not in _WORKER_FIELDS:
+            errors.append("unknown field {}".format(key))
+        elif type(value) is not _WORKER_FIELDS[key]:
+            errors.append("{} must be a {}".format(key, _WORKER_FIELDS[key].__name__))
+    if worker.get("runtime") not in base["runtime"]:
+        errors.append("runtime must be one of " + ", ".join(base["runtime"]))
+    if worker.get("tier") not in base["tiers"]:
+        errors.append("tier must be one of " + ", ".join(base["tiers"]))
+    if worker.get("runtime") == "orca" and not worker.get("agent"):
+        errors.append("an Orca worker needs agent (an id from `orca agent installed`)")
+    if worker.get("effort") and not worker.get("model"):
+        errors.append("effort requires model")
+    if any(c not in base["category"] for c in worker.get("categories", [])):
+        errors.append("categories must be known categories")
+    for key in ("agent", "model", "effort", "family"):
+        value = worker.get(key, "")
+        if isinstance(value, str) and (value.startswith("-") or any(ch.isspace() for ch in value)):
+            errors.append("{} must be a single word that does not start with '-'".format(key))
+    if errors:
+        raise ValidationError("{}: {}".format(where, "; ".join(errors)))
+
+
+# ---------------------------------------------------------------- effective policy
+
+def effective(start=None, base=None, global_path=None):
+    """The merged policy for a project (or only the global layer when start is None)."""
+    base = base or builtin()
+    layers = []
+    gpath = Path(global_path) if global_path is not None else global_config_path()
+    gdata = load_user_file(gpath, base)
+    if gdata is not None:
+        layers.append(("global", gpath, gdata))
+    if start is not None:
+        ppath = project_config_path(start)
+        pdata = load_user_file(ppath, base)
+        if pdata is not None:
+            layers.append(("project", ppath, pdata))
+
+    profiles = copy.deepcopy(base["profile"])
+    for _, _, data in layers:
+        for pid, override in data.get("profiles", {}).items():
+            if pid not in profiles:
+                parent = override.get("base", "balanced")
+                if parent not in profiles:
+                    raise ValidationError("Profile {} is based on an unknown profile: {}".format(pid, parent))
+                profiles[pid] = {**copy.deepcopy(profiles[parent]), "name": pid, "summary": "Custom profile based on {}.".format(parent)}
+            profiles[pid].update({k: copy.deepcopy(v) for k, v in override.items() if k != "base"})
+            _check_profile(base, pid, profiles[pid], "profile {}".format(pid), complete=True)
+
+    chosen, source = base["default_profile"], "built-in default"
+    primary, primary_family, workers, worker_source = None, None, {}, {}
+    for layer, path, data in layers:
+        if "profile" in data:
+            chosen, source = data["profile"], "{} ({})".format(layer, path)
+        primary = data.get("primary", primary)
+        primary_family = data.get("primary_family", primary_family)
+        for wid, worker in data.get("workers", {}).items():
+            workers[wid] = dict(worker)
+            worker_source[wid] = layer
+    if chosen not in profiles:
+        raise ValidationError("Unknown orchestration profile {!r} (from {}); known: {}".format(chosen, source, ", ".join(profiles)))
+    return {
+        "profile": chosen,
+        "profile_source": source,
+        "policy": profiles[chosen],
+        "profiles": profiles,
+        "primary": primary,
+        "primary_family": primary_family,
+        "primary_note": "The primary model is whatever model runs the orchestrating session; Nexo records it, never changes it.",
+        "workers": [{"name": wid, "source": worker_source[wid], **workers[wid]} for wid in workers],
+        "files": {layer: str(path) for layer, path, _ in layers},
+        "categories": base["category"],
+        "verification_levels": base["verification"],
+    }
+
+
+def profiles_report(start=None):
+    base = builtin()
+    policy = effective(start, base)
+    return {
+        "ok": True,
+        "active": policy["profile"],
+        "active_source": policy["profile_source"],
+        "profiles": [{"id": pid, **profile, "builtin": pid in base["profile"]} for pid, profile in policy["profiles"].items()],
+        "custom": "define [profiles.<name>] with base = \"<profile>\" and the fields to change in an orchestration.toml",
+        "changes": "Profiles change when and to which configured workers work is delegated, how many run in parallel, "
+                   "and how much verification and independent review a result gets.",
+        "does_not_change": "The primary model, the agent you run, or any runtime setting; models are chosen only from "
+                           "the workers you configured, and only a runtime that supports it applies them.",
+    }
+
+
+def show(start=None):
+    result = effective(start)
+    result["ok"] = True
+    return result
+
+
+# ---------------------------------------------------------------- runtimes
+
+def _run_json(argv, timeout):
+    try:
+        done = subprocess.run(argv, capture_output=True, text=True, timeout=timeout)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return None, str(exc)
+    try:
+        data = json.loads(done.stdout)
+    except ValueError:
+        return None, (done.stderr or done.stdout).strip()[:300] or "no JSON output"
+    if done.returncode or not data.get("ok", True):
+        return None, str(data.get("error") or done.stderr.strip()[:300] or "exit {}".format(done.returncode))
+    return data.get("result", data), None
+
+
+def orca_command():
+    explicit = os.environ.get("ORCA_CLI_COMMAND")
+    if explicit and Path(explicit).is_file():
+        return explicit
+    return shutil.which("orca")
+
+
+def detect_runtimes(probe=False, agents=(), base=None, runner=_run_json):
+    """What each runtime can do here. probe=True asks Orca (read-only) for its agents and the models of `agents`."""
+    base = base or builtin()
+    found = []
+    for rid, runtime in base["runtime"].items():
+        entry = {key: runtime[key] for key in ("name", "launch_workers", "model_per_worker", "isolation",
+                                               "usage_tracking", "how", "verified")}
+        entry["id"] = rid
+        if rid == "manual":
+            entry["available"] = True
+        elif rid == "orca":
+            entry["command"] = orca_command()
+            entry["available"] = bool(entry["command"])
+        else:
+            entry["available"] = any(shutil.which(cmd) for cmd in runtime["detect"])
+        if rid == "orca" and probe and entry["available"]:
+            installed, error = runner([entry["command"], "agent", "installed", "--json"], 30)
+            if error:
+                entry["probe_error"] = error
+            else:
+                entry["agents"] = [item["id"] for item in installed.get("agents", [])]
+                entry["models"] = {}
+                for agent in sorted(set(agents)):
+                    if agent not in entry["agents"]:
+                        continue
+                    models, error = runner([entry["command"], "agent", "models", "--agent", agent, "--json"], 120)
+                    entry["models"][agent] = [m["id"] for m in models.get("models", [])] if models else {"error": error}
+        found.append(entry)
+    return found
+
+
+def runtimes_report(start=None, probe=False):
+    policy = effective(start)
+    agents = [w["agent"] for w in policy["workers"] if w["runtime"] == "orca" and w.get("agent")]
+    return {"ok": True, "probed": probe, "runtimes": detect_runtimes(probe, agents),
+            "note": "Nexo never launches workers; a runtime with launch_workers does. usage_tracking false means "
+                    "token and cost figures are not available to the orchestrator; any budget is a heuristic."}
+
+
+# ---------------------------------------------------------------- routing
+
+def route(category, risk="medium", size="medium", start=None, probe=False, runtimes=None):
+    """Decide who should do a task under the active policy. Deterministic; launches nothing."""
+    base = builtin()
+    if category not in base["category"]:
+        raise ValidationError("Unknown task category {!r}; known: {}".format(category, ", ".join(base["category"])))
+    if risk not in base["risks"]:
+        raise ValidationError("risk must be one of " + ", ".join(base["risks"]))
+    if size not in base["sizes"]:
+        raise ValidationError("size must be one of " + ", ".join(base["sizes"]))
+    policy = effective(start, base)
+    prof = policy["policy"]
+    level = prof["verification"][risk]
+    if category == "review":
+        level = "targeted"
+    result = {
+        "ok": True,
+        "category": category,
+        "risk": risk,
+        "size": size,
+        "profile": policy["profile"],
+        "writes": base["category"][category]["writes"],
+        "worker": None,
+        "automation": "none",
+        "runtime_args": None,
+        "verification": {"level": level, "means": base["verification"][level]["summary"],
+                         "independent_review": risk in prof["independent_review"] and category != "review",
+                         "review_family": prof["review_family"],
+                         "scope_check": base["category"][category]["writes"]},
+        "limits": {"max_parallel": prof["max_parallel"], "max_depth": prof["max_depth"]},
+        "alternatives": [],
+        "notes": [],
+    }
+    if category in prof["primary_only"]:
+        return _decide(result, "primary", "{} stays with the primary model under {}.".format(category, prof["name"]))
+    sizes = base["sizes"]
+    if size == "trivial" or sizes.index(size) < sizes.index(prof["delegate_min_size"]):
+        return _decide(result, "primary", "A {} task costs more to brief and verify than to do directly ({} delegates from "
+                                          "{} up).".format(size, prof["name"], prof["delegate_min_size"]))
+
+    runtimes = {r["id"]: r for r in (runtimes if runtimes is not None else detect_runtimes(
+        probe, [w.get("agent") for w in policy["workers"] if w.get("agent")], base))}
+    candidates = []
+    for worker in policy["workers"]:
+        if worker.get("categories") and category not in worker["categories"]:
+            continue
+        if worker["tier"] not in prof["worker_tiers"]:
+            continue
+        runtime = runtimes.get(worker["runtime"], {})
+        problem = None
+        if not runtime.get("available"):
+            problem = "{} is not available on this machine".format(runtime.get("name", worker["runtime"]))
+        elif "agents" in runtime and worker.get("agent") not in runtime["agents"]:
+            problem = "Orca does not list agent {}".format(worker.get("agent"))
+        elif worker.get("model") and isinstance(runtime.get("models", {}).get(worker.get("agent")), list) \
+                and worker["model"] not in runtime["models"][worker["agent"]]:
+            problem = "model {} is not offered by {} here".format(worker["model"], worker["agent"])
+        rank = (prof["worker_tiers"].index(worker["tier"]),)
+        if category == "review" and prof["review_family"] == "different" and policy["primary_family"]:
+            rank = (worker.get("family") == policy["primary_family"],) + rank
+        candidates.append((problem is not None, rank, worker, problem))
+    candidates.sort(key=lambda item: (item[0], item[1]))
+    for unusable, _, worker, problem in candidates:
+        result["alternatives"].append({"name": worker["name"], "tier": worker["tier"], "usable": not unusable,
+                                       **({"problem": problem} if problem else {})})
+    usable = [item for item in candidates if not item[0]]
+    if not usable:
+        why = "No configured worker fits {} under {} (tiers {}).".format(category, prof["name"], ", ".join(prof["worker_tiers"]))
+        if not policy["workers"]:
+            why = "No workers are configured; add some with `nexo orchestrate set --add-worker`."
+        if prof["fallback"] == "ask":
+            return _decide(result, "ask", why + " Ask the user before spending primary-model tokens on it, or do it "
+                                                "directly if it is small.")
+        return _decide(result, "primary", why + " The primary model does it.")
+
+    worker = usable[0][2]
+    runtime = runtimes[worker["runtime"]]
+    result["worker"] = {key: worker[key] for key in ("name", "runtime", "agent", "model", "effort", "tier", "family") if key in worker}
+    if worker["runtime"] == "orca":
+        args = ["--agent", worker["agent"]]
+        if worker.get("model"):
+            args += ["--model", worker["model"]]
+            if worker.get("effort"):
+                args += ["--effort", worker["effort"]]
+        else:
+            result["notes"].append("No model configured: Orca launches {} with that agent's own default model.".format(worker["agent"]))
+        result["automation"] = "orca"
+        result["runtime_args"] = args
+        result["notes"].append("Start it with `orca orchestration worker-start --environment local --spec-file <brief> "
+                               "--worktree {} {}` as the Orca orchestration guide describes.".format(
+                                   "new-child --name <name>" if result["writes"] else "current", " ".join(args)))
+        if "models" not in runtime:
+            result["notes"].append("Not probed: run `nexo orchestrate route ... --probe` to check the agent and model "
+                                   "against `orca agent models`.")
+    elif worker["runtime"] == "claude-code":
+        result["automation"] = "subagent"
+        result["notes"].append("Use the agent's own subagent tool{}{}; it only offers Claude models.".format(
+            " with model " + worker["model"] if worker.get("model") else "",
+            " and worktree isolation" if result["writes"] else ""))
+    else:
+        result["automation"] = "manual"
+        result["notes"].append("Write the worker brief and ask the user to run it in a {} session{}; nothing is started "
+                               "automatically.".format(worker.get("agent") or "separate",
+                                                       " with model " + worker["model"] if worker.get("model") else ""))
+    return _decide(result, "delegate", "{} task, {} risk: {} prefers tier {}; {} is the first usable configured worker.".format(
+        size, risk, prof["name"], " > ".join(prof["worker_tiers"]), worker["name"]))
+
+
+def _decide(result, decision, reason):
+    result["decision"] = decision
+    result["reason"] = reason
+    if decision != "delegate":
+        result["automation"] = "none"
+    return result
+
+
+# ---------------------------------------------------------------- writing configuration
+
+_TEMPLATE = """\
+# Nexo orchestration policy ({scope}). See docs/orchestration.md or run `nexo orchestrate profiles`.
+# Nexo changes only the `profile` line and appends [workers.*] tables when asked; edit anything else freely.
+schema = 1
+profile = "{profile}"
+
+# The model running your orchestrating session is the primary. Recording it is optional and changes nothing.
+# primary = "<model id>"
+# primary_family = "<provider>"   # lets Quality First pick reviewers of another family
+
+# Workers the primary may delegate to. tier: free | low | standard | strong. runtime: orca | claude-code | manual.
+# [workers.example]
+# runtime = "orca"
+# agent = "codex"                  # an id from `orca agent installed`
+# model = ""                       # an id from `orca agent models`; empty = the agent's default
+# tier = "low"
+# categories = ["explore", "implement", "test", "docs", "fix"]
+
+# Change a profile, or define your own from a built-in one:
+# [profiles.mine]
+# base = "balanced"
+# max_parallel = 2
+"""
+_PROFILE_LINE = re.compile(r'^profile\s*=\s*"[^"\n]*"\s*(#.*)?$', re.M)
+
+
+def _target(project):
+    if project is None:
+        return global_config_path(), "global"
+    return project_config_path(project, for_writing=True), "project"
+
+
+def _write_text(path, text, expected=None):
+    """Write text atomically; refuse if the file changed since it was read (expected) or appeared (expected None)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.parent.is_symlink():
+        raise ConflictError("Refusing to write through a symbolic link: {}".format(path.parent))
+    current = path.read_text(encoding="utf-8") if path.exists() else None
+    if current != expected:
+        raise ConflictError("{} changed while planning; run the command again.".format(path))
+    tmp = path.with_name(".{}.tmp-{}".format(path.name, os.getpid()))
+    with open(tmp, "x", encoding="utf-8") as handle:
+        handle.write(text)
+        handle.flush()
+        os.fsync(handle.fileno())
+    try:
+        if expected is None:
+            os.link(tmp, path)
+            os.unlink(tmp)
+        else:
+            os.replace(tmp, path)
+    except FileExistsError as exc:
+        os.unlink(tmp)
+        raise ConflictError("{} appeared while planning; run the command again.".format(path)) from exc
+
+
+def set_profile(profile, project=None, yes=False):
+    """Choose the active profile globally or for a project. Without yes, only reports what would change."""
+    base = builtin()
+    path, scope = _target(project)
+    current = None
+    if path.exists():
+        load_user_file(path, base)
+        current = path.read_text(encoding="utf-8")
+    known = effective(project, base)["profiles"]
+    if profile not in known:
+        raise ValidationError("Unknown profile {!r}; known: {}".format(profile, ", ".join(known)))
+    if current is None:
+        new, action = _TEMPLATE.format(scope=scope, profile=profile), "create"
+    else:
+        matches = _PROFILE_LINE.findall(current)
+        line = 'profile = "{}"'.format(profile)
+        head = current.split("\n[", 1)[0]
+        if len(_PROFILE_LINE.findall(head)) == 1:
+            new = _PROFILE_LINE.sub(line, current, count=1)
+        elif not matches:
+            lines = current.splitlines(keepends=True)
+            index = next((i for i, text in enumerate(lines) if text.lstrip().startswith("[")), len(lines))
+            new = "".join(lines[:index]) + line + "\n" + "".join(lines[index:])
+        else:
+            raise ConflictError("{} has profile set in an unexpected place; edit it by hand.".format(path))
+        action = "unchanged" if new == current else "update"
+    old = load_user_file(path, base).get("profile") if current is not None else None
+    result = {"ok": True, "scope": scope, "path": str(path), "action": action, "profile": profile, "previous": old,
+              "applied": False}
+    if action != "unchanged" and yes:
+        _write_text(path, new, current)
+        load_user_file(path, base)
+        result["applied"] = True
+    elif action != "unchanged":
+        result["next"] = "Show this to the user; rerun with --yes after they approve."
+    return result
+
+
+def add_worker(name, runtime, tier, agent=None, model=None, effort=None, categories=None, family=None, project=None,
+               yes=False):
+    """Append a [workers.<name>] table. Refuses a name that already exists in that file."""
+    base = builtin()
+    worker = {"runtime": runtime, "tier": tier}
+    for key, value in (("agent", agent), ("model", model), ("effort", effort), ("family", family)):
+        if value:
+            worker[key] = value
+    if categories:
+        from .packages import parse_ids
+
+        worker["categories"] = parse_ids(categories)
+    _check_worker(base, name, worker, "worker {}".format(name))
+    path, scope = _target(project)
+    current = path.read_text(encoding="utf-8") if path.exists() else None
+    data = load_user_file(path, base) if current is not None else {}
+    if name in data.get("workers", {}):
+        raise ConflictError("Worker {} already exists in {}; edit it there.".format(name, path))
+    block = "\n[workers.{}]\n".format(name) + "".join(
+        "{} = {}\n".format(key, json.dumps(value, ensure_ascii=False)) for key, value in worker.items())
+    prefix = current if current is not None else _TEMPLATE.format(scope=scope, profile=effective(project, base)["profile"])
+    new = prefix + ("" if prefix.endswith("\n") else "\n") + block
+    result = {"ok": True, "scope": scope, "path": str(path), "action": "create" if current is None else "update",
+              "worker": {"name": name, **worker}, "applied": False}
+    if yes:
+        _write_text(path, new, current)
+        load_user_file(path, base)
+        result["applied"] = True
+    else:
+        result["next"] = "Show this to the user; rerun with --yes after they approve."
+    return result

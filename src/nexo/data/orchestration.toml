@@ -1,0 +1,167 @@
+# Built-in orchestration policy: task categories, profiles and runtime capabilities.
+#
+# Read by src/nexo/orchestration.py (`nexo orchestrate`). Users never edit this file: they choose a profile and describe
+# their workers in ~/.config/nexo/orchestration.toml (global) or <project>/.nexo/orchestration.toml (project), and may
+# override any profile field there. See docs/orchestration.md.
+#
+# Profiles are policies, not model assignments: no model name appears here. Which worker runs a task comes from the
+# workers the user configured, filtered by the profile's tier preference and by what the runtime can actually do.
+
+schema = 1
+default_profile = "balanced"
+tiers = ["free", "low", "standard", "strong"]       # cheapest first; the primary model is outside the tiers
+sizes = ["trivial", "small", "medium", "large"]
+risks = ["low", "medium", "high"]
+
+# ---------------------------------------------------------------- task categories
+
+[category.explore]
+summary = "Read-only exploration: find files, map a subsystem, summarize documentation."
+writes = false
+
+[category.docs]
+summary = "Write or update documentation from an agreed design."
+writes = true
+
+[category.implement]
+summary = "Routine implementation inside agreed boundaries and interfaces."
+writes = true
+
+[category.test]
+summary = "Write or extend tests for an agreed behavior; run a test suite and report."
+writes = true
+
+[category.fix]
+summary = "A focused bug fix with a reproduction."
+writes = true
+
+[category.review]
+summary = "Independent review of a finished change (reports findings, edits nothing)."
+writes = false
+
+[category.security]
+summary = "Security, privacy and permission decisions or reviews."
+writes = false
+
+[category.architecture]
+summary = "Design decisions, interfaces between components, data formats."
+writes = false
+
+[category.integration]
+summary = "Merging worker results, resolving conflicts between them."
+writes = true
+
+[category.verification]
+summary = "Final acceptance: checking claims, running the full verification, reporting."
+writes = false
+
+# ---------------------------------------------------------------- profiles
+#
+# delegate_min_size   smallest task size worth delegating ("trivial" tasks are never delegated)
+# worker_tiers        tiers to use for delegated work, in order of preference
+# max_parallel        workers running at the same time
+# max_depth           1 = workers never start workers of their own
+# primary_only        categories that stay with the primary model
+# verification        verification level per risk: targeted | standard | thorough
+# independent_review  risks that require a reviewer who did not write the change
+# review_family       "different" asks for a reviewer of another model family when one is configured
+# on_worker_failure   "primary" (the primary finishes it) | "stronger" (retry once on the next stronger tier)
+# fallback            when no configured worker fits: "primary" (do it directly) | "ask" (ask the user first)
+# budget_sensitivity  how strongly to prefer fewer and cheaper model calls: high | medium | low
+
+[profile.economy]
+name = "Economy"
+summary = "Low token use: cheap or free workers for bounded work, minimal repeated audits, primary for hard calls only."
+delegate_min_size = "small"
+worker_tiers = ["free", "low", "standard"]
+max_parallel = 2
+max_depth = 1
+primary_only = ["architecture", "security", "integration", "verification"]
+verification = { low = "targeted", medium = "targeted", high = "standard" }
+independent_review = ["high"]
+review_family = "any"
+on_worker_failure = "primary"
+fallback = "ask"
+budget_sensitivity = "high"
+
+[profile.balanced]
+name = "Balanced"
+summary = "Selective delegation where it pays off, risk-based verification, primary keeps design and integration."
+delegate_min_size = "medium"
+worker_tiers = ["low", "standard", "free", "strong"]
+max_parallel = 3
+max_depth = 1
+primary_only = ["architecture", "security", "integration", "verification"]
+verification = { low = "targeted", medium = "standard", high = "thorough" }
+independent_review = ["high"]
+review_family = "any"
+on_worker_failure = "primary"
+fallback = "primary"
+budget_sensitivity = "medium"
+
+[profile.quality]
+name = "Quality First"
+summary = "Stronger workers for demanding tasks, independent cross-family review of risky changes, thorough testing."
+delegate_min_size = "medium"
+worker_tiers = ["strong", "standard", "low"]
+max_parallel = 4
+max_depth = 1
+primary_only = ["architecture", "security", "integration", "verification"]
+verification = { low = "standard", medium = "thorough", high = "thorough" }
+independent_review = ["medium", "high"]
+review_family = "different"
+on_worker_failure = "stronger"
+fallback = "primary"
+budget_sensitivity = "low"
+
+# ---------------------------------------------------------------- verification levels
+
+[verification.targeted]
+summary = "Read each worker's report, scope-check every writing worker against its contract, run the project's verification once at the end, check critical claims yourself."
+
+[verification.standard]
+summary = "Targeted, plus: read every diff before integrating it and rerun the checks a worker reported."
+
+[verification.thorough]
+summary = "Standard, plus: an independent review of the change and tests for the edge cases the review names."
+
+# ---------------------------------------------------------------- runtimes
+#
+# What each execution environment can do, as documented by the runtime and checked where noted. Nexo never launches
+# workers: it reports which worker the policy prefers and, for runtimes with a command interface, the arguments to use.
+#
+# launch_workers   the primary agent can start workers itself
+# model_per_worker the model of each worker can be chosen at launch
+# isolation        workers can get their own Git worktree
+# usage_tracking   the runtime reports tokens or cost per worker to the orchestrator
+
+[runtime.orca]
+name = "Orca"
+detect = ["orca"]
+env = "ORCA_CLI_COMMAND"
+launch_workers = true
+model_per_worker = true
+isolation = true
+usage_tracking = false
+how = "orca orchestration worker-start --agent <agent> [--model <model>] [--effort <level>]; models: orca agent models"
+verified = "Orca 1.4: worker-start --agent/--model/--effort, agent installed, agent models"
+
+[runtime.claude-code]
+name = "Claude Code subagents"
+detect = ["claude"]
+launch_workers = true
+model_per_worker = true
+isolation = true
+usage_tracking = false
+how = "the Agent tool with a model (sonnet, opus, haiku…) and optional worktree isolation; Claude models only"
+verified = "documented by Claude Code; not probed by Nexo"
+
+[runtime.manual]
+name = "Manual (any agent)"
+detect = []
+launch_workers = false
+model_per_worker = true
+isolation = true
+usage_tracking = false
+how = "the primary writes a worker brief; the user starts the worker in another session with the model they choose"
+verified = "always available"

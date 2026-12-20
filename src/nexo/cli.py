@@ -171,6 +171,35 @@ def build_parser():
         sub.add_argument("--vault", type=Path, help="vault for Obsidian components (default: the configured vault)")
         _json_flag(sub)
 
+    orch = commands.add_parser("orchestrate", help="orchestration profiles, workers, runtimes and routing decisions")
+    orch_commands = orch.add_subparsers(dest="orchestrate_command", required=True, metavar="ACTION")
+    oprofiles = orch_commands.add_parser("profiles", help="list the profiles and which one is active")
+    oshow = orch_commands.add_parser("show", help="show the effective policy, its workers and source files")
+    oruntimes = orch_commands.add_parser("runtimes", help="report what each execution runtime can do here")
+    oroute = orch_commands.add_parser("route", help="decide who should do a task under the policy (launches nothing)")
+    oroute.add_argument("category", help="task category: explore, docs, implement, test, fix, review, security, ...")
+    oroute.add_argument("--risk", default="medium", choices=("low", "medium", "high"))
+    oroute.add_argument("--size", default="medium", choices=("trivial", "small", "medium", "large"))
+    oset = orch_commands.add_parser("set", help="choose a profile or add a worker (global, or --project)")
+    oset.add_argument("--profile", help="profile id to make active")
+    oset.add_argument("--add-worker", metavar="NAME", help="append a [workers.NAME] table")
+    oset.add_argument("--runtime", choices=("orca", "claude-code", "manual"))
+    oset.add_argument("--agent", help="runtime agent id (Orca: from `orca agent installed`)")
+    oset.add_argument("--model", help="model id (Orca: from `orca agent models`); omit for the agent's default")
+    oset.add_argument("--effort", help="reasoning effort (requires --model)")
+    oset.add_argument("--tier", choices=("free", "low", "standard", "strong"))
+    oset.add_argument("--categories", metavar="IDS", help="comma-separated categories this worker may take")
+    oset.add_argument("--family", help="model family, e.g. the provider, for cross-family reviews")
+    oset.add_argument("--yes", action="store_true", help="write the change (preview it without --yes first)")
+    for sub in (oprofiles, oshow, oroute):
+        sub.add_argument("--project", type=Path, help="project checkout whose .nexo/orchestration.toml applies")
+    oset.add_argument("--project", type=Path, help="write the project's .nexo/orchestration.toml instead of the global file")
+    for sub in (oruntimes, oroute):
+        sub.add_argument("--probe", action="store_true", help="ask Orca (read-only) for its agents and models")
+    oruntimes.add_argument("--project", type=Path, help="project whose workers' agents are probed")
+    for sub in (oprofiles, oshow, oruntimes, oroute, oset):
+        _json_flag(sub)
+
     run = commands.add_parser("run", help="run a command of the configured vault's extension")
     run.add_argument("arguments", nargs=argparse.REMAINDER, metavar="COMMAND [ARGS...]")
 
@@ -336,6 +365,25 @@ def _run(args):
             raise ValidationError("This changes your installation: review `nexo packages plan` with the user, then add --yes.")
         apply_obsidian = getattr(args, "obsidian", True)
         return pkgs.apply(add, remove, args.agents, args.vault, apply_obsidian=apply_obsidian)
+    if command == "orchestrate":
+        from . import orchestration as orch
+        action = args.orchestrate_command
+        if action == "profiles":
+            return orch.profiles_report(args.project)
+        if action == "show":
+            return orch.show(args.project)
+        if action == "runtimes":
+            return orch.runtimes_report(args.project, args.probe)
+        if action == "route":
+            return orch.route(args.category, args.risk, args.size, args.project, args.probe)
+        if bool(args.profile) == bool(args.add_worker):
+            raise ValidationError("Give either --profile or --add-worker.")
+        if args.profile:
+            return orch.set_profile(args.profile, args.project, args.yes)
+        if not args.runtime or not args.tier:
+            raise ValidationError("--add-worker needs --runtime and --tier.")
+        return orch.add_worker(args.add_worker, args.runtime, args.tier, args.agent, args.model, args.effort,
+                               args.categories, args.family, args.project, args.yes)
     if command == "obsidian":
         from .obsidian import install_plugin
         plugin_ids = [item.strip() for item in args.plugins.split(",") if item.strip()] if args.plugins else None

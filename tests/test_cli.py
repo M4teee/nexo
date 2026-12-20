@@ -180,7 +180,8 @@ class AgentAndWrapupTests(unittest.TestCase):
             (root / "AGENTS.md").write_text("local instructions\n", encoding="utf-8")
             first = install_agents(root)
             self.assertIn("AGENTS.md (existing file preserved)", first["skipped"])
-            self.assertEqual(len(first["installed"]), 3)
+            self.assertEqual(len(first["installed"]), 6)
+            self.assertTrue((root / ".nexo" / "skills" / "nexo-orchestrate" / "references" / "runtimes.md").is_file())
             self.assertEqual(install_agents(root)["installed"], [])
             self.assertEqual((root / "AGENTS.md").read_text(), "local instructions\n")
             skill = root / ".nexo" / "skills" / "nexo-review" / "SKILL.md"

@@ -15,7 +15,20 @@ def agent_resources():
     found = {"AGENTS.md": data.joinpath("project-AGENTS.md").read_bytes()}
     for skill in sorted(data.joinpath("agent-skills").iterdir(), key=lambda node: node.name):
         if skill.is_dir():
-            found["{}/{}/SKILL.md".format(SKILLS_DIR, skill.name)] = skill.joinpath("SKILL.md").read_bytes()
+            found.update(_skill_files(skill, "{}/{}".format(SKILLS_DIR, skill.name)))
+    return found
+
+
+def _skill_files(folder, prefix):
+    """Every regular file of a packaged skill (SKILL.md and its references), by install path."""
+    found = {}
+    for node in sorted(folder.iterdir(), key=lambda item: item.name):
+        if node.name in ("__pycache__", ".DS_Store"):
+            continue
+        if node.is_dir():
+            found.update(_skill_files(node, "{}/{}".format(prefix, node.name)))
+        elif node.is_file():
+            found["{}/{}".format(prefix, node.name)] = node.read_bytes()
     return found
 
 
