@@ -1,6 +1,6 @@
 /* Modelo lógico → grafo de nodos (V2.0). Puro JavaScript, sin three.js ni geometría.
    Nodo = { id, tipo, nombre, padre, hijos[], isla, datos }. Tipos:
-     isla      foco, soporte o taller (id corto: "facultad")
+     isla      foco, soporte o taller (id corto: "knowledge")
      nucleo    materia, área, proyecto, base curricular o componente del taller (id "n:<carpeta o ficha>")
      recurso   grupo de documentos de un mismo tipo dentro de un núcleo o una isla (id "g:<carpeta>#<clave>")
      documento un archivo real (id = su ruta en la bóveda)
