@@ -151,11 +151,11 @@ Nexo is a single Python package with no runtime dependencies. The CLI dispatches
 | Start here | Reference | Guides |
 |---|---|---|
 | [Installation](docs/installation.md) | [Installation standard](docs/install/standard.md) | [Fresh install](docs/install/fresh-install.md) |
-| [Getting started](docs/getting-started.md) | [CLI reference](docs/reference/cli.md) | [Existing vault](docs/install/existing-vault.md) |
-| [Features](docs/features.md) | [Configuration](docs/reference/configuration.md) | [Upgrade and recovery](docs/install/upgrade-and-recovery.md) |
-| [Obsidian plugin](docs/obsidian.md) | [Architecture](docs/architecture.md) | [Install with an AI agent](docs/install/agents.md) |
-| [Nexo City](docs/city.md) | [Platforms](docs/platforms.md) | [Managed updates](docs/how-to/updates.md) |
-| [Troubleshooting and FAQ](docs/troubleshooting.md) | [Development](docs/development.md) | [Projects and task contracts](docs/how-to/projects.md) |
+| [Getting started](docs/getting-started.md) | [Packages](docs/packages.md) · [Skills](docs/skills.md) | [Existing vault](docs/install/existing-vault.md) |
+| [Features](docs/features.md) | [CLI reference](docs/reference/cli.md) | [Upgrade and recovery](docs/install/upgrade-and-recovery.md) |
+| [Obsidian plugin](docs/obsidian.md) | [Configuration](docs/reference/configuration.md) | [Install with an AI agent](docs/install/agents.md) |
+| [Nexo City](docs/city.md) | [Architecture](docs/architecture.md) | [Managed updates](docs/how-to/updates.md) |
+| [Troubleshooting and FAQ](docs/troubleshooting.md) | [Platforms](docs/platforms.md) · [Development](docs/development.md) | [Projects and task contracts](docs/how-to/projects.md) |
 | [Roadmap](docs/roadmap.md) | [Security](SECURITY.md) | [AI agents](docs/guides/agents.md) |
 | [Changelog](CHANGELOG.md) | [Contributing](CONTRIBUTING.md) | [Extensions](docs/guides/extensions.md) · [Backups](docs/guides/backup-and-recovery.md) |
 

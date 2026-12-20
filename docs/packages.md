@@ -1,0 +1,92 @@
+# Nexo packages
+
+Nexo organizes its capabilities into modular packages declared in [`src/nexo/data/catalog.toml`](../src/nexo/data/catalog.toml). `./install.sh` and `nexo packages` read the same catalog so humans and AI agents choose, preview, add, or remove features through one deterministic workflow (see the [conversational setup protocol](install/protocol.md)).
+
+## Starter (recommended) configuration
+
+Running `./install.sh --vault ~/Documents/Nexo` on a new setup (or passing `--packages recommended`) installs the four recommended packages:
+
+- **`core`** (required, cannot be removed)
+- **`knowledge`** (personal knowledge management skills)
+- **`obsidian`** (Nexo Navigator plugin and Nexo CSS snippet)
+- **`city`** (Nexo City 3D vault plugin; requires `obsidian`)
+
+Optional packages (`academic` and `development`) can be added during initial setup or at any time later:
+
+```sh
+# During installation from a clone
+./install.sh --check --vault ~/Documents/Nexo --packages recommended,academic
+./install.sh --vault ~/Documents/Nexo --packages recommended,academic
+
+# After installation
+nexo packages plan --add academic --json
+nexo packages add academic --yes
+nexo packages remove academic --yes
+```
+
+Dependencies listed under `requires` are resolved automatically (for example, selecting `academic` includes `knowledge` and `core`; selecting `city` includes `obsidian` and `core`).
+
+## Package catalog
+
+All packages currently support macOS (`darwin`) and Linux (`linux`). See [Platforms](platforms.md).
+
+### Core (`category = "core"`)
+
+#### `core` — Nexo core *(required, recommended)*
+The `nexo` CLI, your vault, its safety mechanisms, and the setup skill.
+- **Requires:** none
+- **Components:** `cli` (builtin), `vault` (builtin), `config` (builtin), `nexo-setup` (skill)
+- **Prerequisites:** `python3` (required — Python 3.11 or newer runs Nexo)
+
+### Productivity (`category = "productivity"`)
+
+#### `knowledge` — Knowledge management *(recommended)*
+Skills to capture, research, organize, resume, and close work in your vault.
+- **Requires:** `core`
+- **Components:** `nexo-capture`, `nexo-research`, `nexo-audit`, `nexo-resume`, `nexo-close` (skills)
+- **Prerequisites:** none
+
+### Academic (`category = "academic"`)
+
+#### `academic` — Academic workflows *(optional)*
+Courses, class notes from slides and PDFs, study sessions, exercises, and exam preparation for students of any discipline. Includes a standard-library text extractor (`extract.py`) for PPTX, DOCX, PDF, and plain text.
+- **Requires:** `knowledge` (and transitively `core`)
+- **Components:** `nexo-course`, `nexo-process-class`, `nexo-study` (skills)
+- **Prerequisites:** `pdftotext` (optional — extracts text from PDFs via poppler; PPTX and DOCX need nothing)
+
+### Development (`category = "development"`)
+
+#### `development` — Software development *(optional)*
+Task contracts, scope checks, independent reviews, and wrap-ups for Git projects using `nexo project` commands.
+- **Requires:** `core`
+- **Components:** `nexo-task-contract`, `nexo-review`, `nexo-wrapup` (skills)
+- **Prerequisites:** `git` (required — `nexo project` commands read Git state)
+
+### Obsidian (`category = "obsidian"`)
+
+#### `obsidian` — Obsidian integration *(recommended)*
+[Nexo Navigator](obsidian.md) (sidebar file navigator with focus mode) and the restrained light/dark Nexo CSS snippet (`nexo.css`). Standard vaults include them in the template; adopted vaults get them copied and enabled only while Obsidian is closed.
+- **Requires:** `core`
+- **Components:** `nexo-navigator` (obsidian-plugin), `nexo-snippet` (`nexo`, obsidian-snippet)
+- **Prerequisites:** `obsidian` (optional — the desktop editor that runs the plugins)
+
+### City (`category = "city"`)
+
+#### `city` — Nexo City *(recommended)*
+[Nexo City](city.md), the read-only 3D city generated from your vault's folders, notes, links, and agent skills. Desktop only (WebGL).
+- **Requires:** `obsidian` (and transitively `core`)
+- **Components:** `nexo-city` (obsidian-plugin)
+- **Prerequisites:** none beyond `obsidian` (optional `jsc` on macOS or `node` for the CLI preview check outside Obsidian)
+
+## Tools and dependencies
+
+Nexo and AI agents following `AGENTS.md` **never install system software silently**. When a prerequisite is missing, the installer reports it and tells you the exact command or download link so you decide whether to install it.
+
+| Tool | Needed by | Required / Optional | How to install (macOS) | How to install (Linux) |
+|---|---|---|---|---|
+| `python3` (3.11+) | `core` | **Required** | `brew install python@3.13` (or from <https://www.python.org>) | Debian/Ubuntu: `sudo apt install python3 python3-venv`<br>Fedora: `sudo dnf install python3` |
+| `git` (2.31+) | `development` | **Required** for `development`; optional otherwise | `xcode-select --install` or `brew install git` | Debian/Ubuntu: `sudo apt install git`<br>Fedora: `sudo dnf install git` |
+| `pdftotext` (poppler) | `academic` (`nexo-process-class`, `extract.py`) | **Optional** (needed for PDFs; PPTX/DOCX need nothing) | `brew install poppler` | Debian/Ubuntu: `sudo apt install poppler-utils`<br>Fedora: `sudo dnf install poppler-utils` |
+| Obsidian (1.4+ desktop) | `obsidian`, `city` | **Optional** (recommended editor; required to run plugins) | Download directly from <https://obsidian.md> | Download directly from <https://obsidian.md> |
+
+See [Skills](skills.md) for every skill included in these packages and [Conversational setup protocol](install/protocol.md) for how agents present and apply package selections.

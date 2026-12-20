@@ -1,0 +1,270 @@
+"""Tests for public Nexo skills, catalog skill entries, privacy rules, and extract.py."""
+import hashlib
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import tomllib
+import unittest
+import zipfile
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+DATA = REPO / "src" / "nexo" / "data"
+CATALOG = DATA / "catalog.toml"
+EXTRACT = DATA / "skills" / "nexo-process-class" / "extract.py"
+
+REQUIRED_SECTIONS = (
+    "## When to use",
+    "## Inputs",
+    "## Workflow",
+    "## Outputs",
+    "## Safety",
+    "## Limitations",
+    "## Dependencies",
+    "## Agents",
+)
+
+PUBLIC_SKILL_IDS = (
+    "nexo-capture",
+    "nexo-research",
+    "nexo-audit",
+    "nexo-resume",
+    "nexo-close",
+    "nexo-course",
+    "nexo-process-class",
+    "nexo-study",
+)
+
+PRIVATE_PATTERNS = (
+    ("spanish_materia", re.compile(r"\bmateria(s)?\b", re.I)),
+    ("spanish_facultad", re.compile(r"\bfacultad\b", re.I)),
+    ("spanish_catedra", re.compile(r"\bc[aá]tedra\b", re.I)),
+    ("spanish_boveda", re.compile(r"\bb[oó]veda\b", re.I)),
+    ("private_system_folder", re.compile(r"99-sistema", re.I)),
+    ("private_hub", re.compile(r"\bHUB\b")),
+    ("personal_path", re.compile(r"/Users/|/home/[A-Za-z0-9._-]+")),
+    ("email", re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")),
+)
+
+
+def parse_frontmatter(text):
+    m = re.match(r"^---\r?\n(.*?)\r?\n---\r?\n", text, re.S)
+    if not m:
+        return {}
+    out = {}
+    for line in m.group(1).splitlines():
+        lm = re.match(r"^([A-Za-z0-9_-]+):\s*(.*)$", line)
+        if lm:
+            out[lm.group(1)] = lm.group(2).strip().strip("\"'")
+    return out
+
+
+def make_synthetic_pptx(dest):
+    pres_xml = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" '
+        'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+        '<p:sldIdLst>'
+        '<p:sldId id="256" r:id="rId1"/>'
+        '<p:sldId id="257" r:id="rId2"/>'
+        '</p:sldIdLst>'
+        '</p:presentation>'
+    )
+    pres_rels = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide1.xml"/>'
+        '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide2.xml"/>'
+        '</Relationships>'
+    )
+    slide1 = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" '
+        'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
+        '<p:cSld><p:spTree><p:sp><p:txBody>'
+        '<a:p><a:r><a:t>Fourier Series</a:t></a:r></a:p>'
+        '<a:p><a:r><a:t>Periodic signals decompose into harmonics.</a:t></a:r></a:p>'
+        '</p:txBody></p:sp></p:spTree></p:cSld></p:sld>'
+    )
+    slide1_rels = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesSlide" Target="../notesSlides/notesSlide1.xml"/>'
+        '</Relationships>'
+    )
+    notes1 = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<p:notes xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" '
+        'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
+        '<p:cSld><p:spTree><p:sp><p:txBody>'
+        '<a:p><a:r><a:t>Emphasize orthogonality of sine and cosine.</a:t></a:r></a:p>'
+        '<a:p><a:fld type="slidenum"><a:t>1</a:t></a:fld></a:p>'
+        '</p:txBody></p:sp></p:spTree></p:cSld></p:notes>'
+    )
+    slide2 = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" '
+        'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
+        '<p:cSld><p:spTree><p:sp><p:txBody>'
+        '<a:p><a:r><a:t>Sampling Theorem</a:t></a:r></a:p>'
+        '<a:p><a:r><a:t>Sample above twice the highest frequency.</a:t></a:r></a:p>'
+        '</p:txBody></p:sp></p:spTree></p:cSld></p:sld>'
+    )
+    with zipfile.ZipFile(dest, "w") as zf:
+        zf.writestr("ppt/presentation.xml", pres_xml)
+        zf.writestr("ppt/_rels/presentation.xml.rels", pres_rels)
+        zf.writestr("ppt/slides/slide1.xml", slide1)
+        zf.writestr("ppt/slides/_rels/slide1.xml.rels", slide1_rels)
+        zf.writestr("ppt/notesSlides/notesSlide1.xml", notes1)
+        zf.writestr("ppt/slides/slide2.xml", slide2)
+
+
+def make_synthetic_docx(dest):
+    doc_xml = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+        '<w:body>'
+        '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Unit 1: Signals</w:t></w:r></w:p>'
+        '<w:p><w:r><w:t>A signal maps time to a measured quantity.</w:t></w:r></w:p>'
+        '<w:p><w:pPr><w:pStyle w:val="Heading2"/></w:pPr><w:r><w:t>Energy and Power</w:t></w:r></w:p>'
+        '<w:p><w:r><w:t>Finite energy implies zero average power.</w:t></w:r></w:p>'
+        '</w:body></w:document>'
+    )
+    with zipfile.ZipFile(dest, "w") as zf:
+        zf.writestr("word/document.xml", doc_xml)
+
+
+class CatalogSkillTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.catalog = tomllib.loads(CATALOG.read_text(encoding="utf-8"))
+        cls.skill_components = {
+            cid: spec
+            for cid, spec in cls.catalog["component"].items()
+            if spec.get("kind") == "skill"
+        }
+
+    def test_every_catalog_skill_has_valid_skill_md(self):
+        self.assertTrue(self.skill_components)
+        for cid, spec in self.skill_components.items():
+            skill_md = DATA / spec["path"] / "SKILL.md"
+            self.assertTrue(skill_md.is_file(), f"missing SKILL.md for {cid}: {skill_md}")
+            text = skill_md.read_text(encoding="utf-8")
+            fm = parse_frontmatter(text)
+            self.assertEqual(fm.get("name"), cid, f"frontmatter name mismatch in {skill_md}")
+            self.assertTrue(fm.get("description"), f"empty description in {skill_md}")
+
+    def test_public_skills_have_all_required_sections(self):
+        for sid in PUBLIC_SKILL_IDS:
+            self.assertIn(sid, self.skill_components)
+            skill_md = DATA / self.skill_components[sid]["path"] / "SKILL.md"
+            text = skill_md.read_text(encoding="utf-8")
+            for heading in REQUIRED_SECTIONS:
+                self.assertIn(heading, text, f"{sid}/SKILL.md missing section {heading}")
+            self.assertLessEqual(len(text.splitlines()), 130, f"{sid}/SKILL.md is too long")
+
+    def test_no_skill_contains_private_markers(self):
+        for cid, spec in self.skill_components.items():
+            skill_dir = DATA / spec["path"]
+            for path in sorted(skill_dir.rglob("*")):
+                if not path.is_file():
+                    continue
+                text = path.read_text(encoding="utf-8", errors="ignore")
+                for label, pattern in PRIVATE_PATTERNS:
+                    self.assertIsNone(
+                        pattern.search(text),
+                        f"{cid} ({path.name}) matched private marker {label}",
+                    )
+
+
+class ExtractToolTests(unittest.TestCase):
+    def test_extract_pptx_slides_notes_pages_and_out(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pptx = Path(tmp) / "lecture1.pptx"
+            make_synthetic_pptx(pptx)
+            before = hashlib.sha256(pptx.read_bytes()).hexdigest()
+
+            proc = subprocess.run([sys.executable, str(EXTRACT), str(pptx)], capture_output=True, text=True)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertIn("## Slide 1", proc.stdout)
+            self.assertIn("Fourier Series", proc.stdout)
+            self.assertIn("### Notes", proc.stdout)
+            self.assertIn("Emphasize orthogonality", proc.stdout)
+            self.assertIn("## Slide 2", proc.stdout)
+            self.assertIn("Sampling Theorem", proc.stdout)
+
+            # --pages and --out
+            out_dir = Path(tmp) / "out"
+            proc2 = subprocess.run(
+                [sys.executable, str(EXTRACT), str(pptx), "--pages", "2-2", "--out", str(out_dir)],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(proc2.returncode, 0, proc2.stderr)
+            written = out_dir / "lecture1.md"
+            self.assertTrue(written.is_file())
+            content = written.read_text(encoding="utf-8")
+            self.assertNotIn("## Slide 1", content)
+            self.assertIn("## Slide 2", content)
+            self.assertIn("Sampling Theorem", content)
+
+            # input file never modified
+            self.assertEqual(hashlib.sha256(pptx.read_bytes()).hexdigest(), before)
+
+    def test_extract_docx_headings_and_paragraphs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            docx = Path(tmp) / "handout.docx"
+            make_synthetic_docx(docx)
+            proc = subprocess.run([sys.executable, str(EXTRACT), str(docx)], capture_output=True, text=True)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertIn("# Unit 1: Signals", proc.stdout)
+            self.assertIn("A signal maps time to a measured quantity.", proc.stdout)
+            self.assertIn("## Energy and Power", proc.stdout)
+            self.assertIn("Finite energy implies zero average power.", proc.stdout)
+
+    def test_extract_txt_passthrough(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            txt = Path(tmp) / "notes.txt"
+            txt.write_text("Hello signals\n", encoding="utf-8")
+            proc = subprocess.run([sys.executable, str(EXTRACT), str(txt)], capture_output=True, text=True)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertEqual(proc.stdout, "Hello signals\n")
+
+    def test_missing_file_and_bad_pages_exit_2(self):
+        proc = subprocess.run(
+            [sys.executable, str(EXTRACT), "/nonexistent/nexo-slide.pptx"],
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(proc.returncode, 2)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            txt = Path(tmp) / "a.txt"
+            txt.write_text("ok", encoding="utf-8")
+            bad_range = subprocess.run(
+                [sys.executable, str(EXTRACT), str(txt), "--pages", "5-2"],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(bad_range.returncode, 2)
+
+    def test_pdf_without_pdftotext_exits_3_and_names_poppler(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pdf = Path(tmp) / "slides.pdf"
+            pdf.write_bytes(b"%PDF-1.4\n")
+            env = {k: v for k, v in os.environ.items() if k != "PATH"}
+            env["PATH"] = ""
+            proc = subprocess.run(
+                [sys.executable, str(EXTRACT), str(pdf)],
+                capture_output=True,
+                text=True,
+                env=env,
+            )
+            self.assertEqual(proc.returncode, 3, proc.stdout + proc.stderr)
+            self.assertIn("poppler", proc.stderr.lower())
+
+
+if __name__ == "__main__":
+    unittest.main()

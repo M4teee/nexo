@@ -13,6 +13,8 @@
 |---|---|
 | [Installation](installation.md) | Quick install overview and links to every install path |
 | [Installation standard](install/standard.md) | Canonical specification: stages, flags, components, safety, completion criteria |
+| [Packages](packages.md) | Package catalog, starter selection, optional tools and prerequisites |
+| [Skills](skills.md) | Catalog of all Nexo skills, how skills are installed, contributing a skill |
 | [Fresh install](install/fresh-install.md) | Step-by-step setup on macOS or Linux and first look in Obsidian |
 | [Existing vault](install/existing-vault.md) | Adopting an existing Obsidian vault (`--adopt`) or upgrading a standard vault |
 | [Upgrade and recovery](install/upgrade-and-recovery.md) | Rerunning `./install.sh`, resuming, `recover`, `rollback`, backups, uninstall |
