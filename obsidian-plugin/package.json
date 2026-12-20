@@ -1,0 +1,9 @@
+{
+  "name": "nexo-navigator",
+  "private": true,
+  "type": "module",
+  "description": "Sources of the Nexo Navigator Obsidian plugin. No npm dependencies: the bundle is built by scripts/build_obsidian_plugin.py (Python standard library).",
+  "scripts": {
+    "test": "node tests/focus.test.js"
+  }
+}

@@ -1,8 +1,11 @@
 /* Interface strings. English by default; Spanish when Obsidian's language is Spanish. */
 const STRINGS = {
   en: {
+    focusRegion: "Current focus", scopeLabel: "Scope", vaultTabLabel: "Show the whole vault", focusTabSwitch: "Switch to another focus…", focusTabReturn: "Return to the last focus, or choose one",
+    depth: "{n} levels deep", change: "Change", up: "Up", quickLabel: "Recent focuses", focusOn: "Focus on {path}",
+    oneNote: "{n} note", nNotes: "{n} notes", oneFolder: "{n} folder", nFolders: "{n} folders", oneFile: "{n} file", nFiles: "{n} files",
     viewName: "Navigator", focusTitle: "Focus: {name}", treeLabel: "Vault navigator", vault: "VAULT", focus: "FOCUS",
-    openVaultHome: "Open the home note of {vault}", openFocusNote: "Open the note of the focused folder",
+    openVaultHome: "Open the home note of {vault}",
     chooseFocus: "Choose focus…", revealActive: "Reveal the active note", collapseAll: "Collapse all",
     openFolderNote: "Open the folder note", unavailable: "Unavailable", leaveFocus: "Leave focus", focusPath: "Focus path",
     backToVault: "Back to the whole vault", hiddenFolders: "Intermediate folders", widenTo: "Widen the focus to “{name}”", unavailableBadge: "UNAVAILABLE",
@@ -20,8 +23,11 @@ const STRINGS = {
     setRestyle: "Restyle the native file explorer", setRestyleDesc: "Applies Nexo's visual language to Obsidian's file explorer: section labels, quieter states and buttons. Styles only: its contents and settings do not change."
   },
   es: {
+    focusRegion: "Foco actual", scopeLabel: "Alcance", vaultTabLabel: "Mostrar toda la bóveda", focusTabSwitch: "Cambiar a otro foco…", focusTabReturn: "Volver al último foco o elegir uno",
+    depth: "{n} niveles de profundidad", change: "Cambiar", up: "Subir", quickLabel: "Focos recientes", focusOn: "Enfocar {path}",
+    oneNote: "{n} nota", nNotes: "{n} notas", oneFolder: "{n} carpeta", nFolders: "{n} carpetas", oneFile: "{n} archivo", nFiles: "{n} archivos",
     viewName: "Navegador", focusTitle: "Foco: {name}", treeLabel: "Navegador de la bóveda", vault: "BÓVEDA", focus: "FOCO",
-    openVaultHome: "Abrir la portada de {vault}", openFocusNote: "Abrir la nota de la carpeta enfocada",
+    openVaultHome: "Abrir la portada de {vault}",
     chooseFocus: "Elegir foco…", revealActive: "Revelar la nota activa", collapseAll: "Plegar todo",
     openFolderNote: "Abrir la nota de la carpeta", unavailable: "No disponible", leaveFocus: "Salir del foco", focusPath: "Ruta del foco",
     backToVault: "Volver a toda la bóveda", hiddenFolders: "Carpetas intermedias", widenTo: "Ampliar el foco a «{name}»", unavailableBadge: "NO DISPONIBLE",

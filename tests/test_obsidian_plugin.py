@@ -19,6 +19,8 @@ from nexo.vault import adopt_vault, initial_files, initialize_vault, template_fi
 REPO = Path(__file__).resolve().parents[1]
 SRC = str(REPO / "src")
 JSC = "/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc"
+# The logic tests run in JavaScriptCore (built into macOS) or in Node.js, whichever is available.
+JS_RUNNER = [JSC, "-m"] if os.path.exists(JSC) else ([shutil.which("node")] if shutil.which("node") else None)
 
 
 def nexo(*args):
@@ -54,9 +56,9 @@ class PluginPackageTests(unittest.TestCase):
         for name, data in built.items():
             self.assertEqual(plugin_files()[PLUGIN_DIR + name], data, "{} is out of date: run python3 scripts/build_obsidian_plugin.py".format(name))
 
-    @unittest.skipUnless(os.path.exists(JSC) and (REPO / "obsidian-plugin" / "tests").is_dir(), "JavaScriptCore (macOS) or plugin sources not available")
+    @unittest.skipUnless(JS_RUNNER and (REPO / "obsidian-plugin" / "tests").is_dir(), "no JavaScript engine (JavaScriptCore on macOS, or Node.js) or plugin sources not available")
     def test_javascript_logic_tests_pass(self):
-        result = subprocess.run([JSC, "-m", str(REPO / "obsidian-plugin" / "tests" / "focus.test.js")], capture_output=True, text=True, timeout=60)
+        result = subprocess.run([*JS_RUNNER, str(REPO / "obsidian-plugin" / "tests" / "focus.test.js")], capture_output=True, text=True, timeout=60)
         self.assertEqual(result.returncode, 0, result.stdout[-2000:] + result.stderr[-2000:])
         self.assertIn(" tests pass", result.stdout)
 

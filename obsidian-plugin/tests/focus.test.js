@@ -120,6 +120,18 @@ export function runTests() {
   eq("type-ahead ignores accents and wraps around", F.typeahead([{ name: "Árbol" }, { name: "b" }], 1, "arb"), 0);
   eq("type-ahead without a match", F.typeahead(L, 0, "zzz"), -1);
 
+  // scope size and quick-switch strip
+  const tree = { path: "", folder: true, children: [
+    { path: "A", folder: true, children: [{ path: "A/Home.md", ext: "md" }, { path: "A/x.pdf", ext: "pdf" }, { path: "A/B", folder: true, children: [] }] },
+    { path: "n.MD", ext: "MD" }] };
+  eq("countScope counts folders, notes and other files recursively", F.countScope(tree), { folders: 2, notes: 2, files: 1 });
+  eq("countScope of an empty folder", F.countScope({ folder: true, children: [] }), { folders: 0, notes: 0, files: 0 });
+  const live = (p) => p !== "gone";
+  eq("quickFocuses keeps existing recent focuses in order", F.quickFocuses(["a", "gone", "b"], null, live), ["a", "b"]);
+  eq("quickFocuses adds the current focus when it is not recent", F.quickFocuses(["a"], "c", live), ["c", "a"]);
+  eq("quickFocuses is capped", F.quickFocuses(["a", "b", "c", "d", "e"], null, live, 3), ["a", "b", "c"]);
+  eq("quickFocuses without recents", F.quickFocuses(undefined, null, live), []);
+
   // interface strings
   const en = keysOf("en");
   ok("every language has exactly the English keys", LANGUAGES.every(l => JSON.stringify(keysOf(l).slice().sort()) === JSON.stringify(en.slice().sort())), LANGUAGES.map(l => `${l}:${keysOf(l).length}`).join(" "));
@@ -135,4 +147,10 @@ if (typeof window === "undefined" && typeof print === "function") {
   for (const x of r) print(`${x.ok ? "ok  " : "FAIL"} ${x.n}${x.ok ? "" : " · " + x.d}`);
   print(`\n${r.length - bad.length} of ${r.length} tests pass`);
   if (bad.length) throw new Error(`${bad.length} test(s) fail`);
+} else if (typeof window === "undefined" && typeof process !== "undefined" && process.argv?.[1]?.endsWith("focus.test.js")) {
+  // in Node.js (22+, `node obsidian-plugin/tests/focus.test.js`)
+  const r = runTests(), bad = r.filter(x => !x.ok);
+  for (const x of r) console.log(`${x.ok ? "ok  " : "FAIL"} ${x.n}${x.ok ? "" : " · " + x.d}`);
+  console.log(`\n${r.length - bad.length} of ${r.length} tests pass`);
+  if (bad.length) process.exitCode = 1;
 }

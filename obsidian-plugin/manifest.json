@@ -3,7 +3,7 @@
   "name": "Nexo Navigator",
   "version": "0.1.0",
   "minAppVersion": "1.4.0",
-  "description": "A quiet vault navigator for the sidebar with focus mode: narrow the tree to one folder, such as a subject, an area or a project.",
+  "description": "A vault navigator in Nexo's visual language, with focus mode: narrow the sidebar to one folder (a subject, an area, a project) and switch between recent focuses in one click.",
   "author": "Nexo",
   "isDesktopOnly": true
 }

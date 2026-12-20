@@ -32,25 +32,30 @@ module.exports = class NexoNavigatorPlugin extends Plugin {
       if (source === VIEW_TYPE || !(file instanceof TFolder) || file.isRoot?.()) return;
       menu.addItem(it => it.setTitle(t("menuFocusNexo")).setIcon("crosshair").setSection?.("view").onClick(() => this.setFocus(file.path)));
     }));
-    // vault changes: focus, recent focuses and open folders follow renames; anything else only re-renders
-    const redraw = () => this.views.forEach(v => v.schedule());
-    this.registerEvent(this.app.vault.on("create", redraw));
-    this.registerEvent(this.app.vault.on("delete", redraw));
-    this.registerEvent(this.app.vault.on("rename", (file, oldPath) => {
-      const changed = followRename(this.settings, null, oldPath, file.path);
-      this.views.forEach(v => { if (followRename({ focus: null, recent: [] }, v.open, oldPath, file.path)) v.saveState(); });
-      if (changed) this.save();
-      redraw();
-    }));
     this.registerEvent(this.app.workspace.on("file-open", (f) => this.views.forEach(v => v.markActive(f?.path))));
     // first run: the navigator becomes a tab of the left sidebar (afterwards Obsidian remembers where it is)
     this.app.workspace.onLayoutReady?.(async () => {
+      // Vault events only after the layout is ready: while Obsidian loads, it emits "create" for every file.
+      // vault changes: focus, recent focuses and open folders follow renames; anything else only re-renders
+      const redraw = () => this.views.forEach(v => v.schedule());
+      this.registerEvent(this.app.vault.on("create", redraw));
+      this.registerEvent(this.app.vault.on("delete", redraw));
+      this.registerEvent(this.app.vault.on("rename", (file, oldPath) => {
+        const changed = followRename(this.settings, null, oldPath, file.path);
+        this.views.forEach(v => { if (followRename({ focus: null, recent: [] }, v.open, oldPath, file.path)) v.saveState(); });
+        if (changed) this.save();
+        redraw();
+      }));
       if (this.settings.installed) return;
       this.settings.installed = true; this.save();
       if (!this.app.workspace.getLeavesOfType(VIEW_TYPE).length) await this.openNavigator(false);
     });
   }
-  onunload() { clearTimeout(this.saveTimer); document.body.classList.remove("nexo-explorer", "nexo-compact"); }
+  onunload() {
+    // a pending (debounced) save is written now, so disabling the plugin right after a change does not lose it
+    if (this.saveTimer) { clearTimeout(this.saveTimer); this.saveTimer = null; this.saveData(this.settings); }
+    document.body.classList.remove("nexo-explorer", "nexo-compact");
+  }
 
   focus() { return this.settings.focus; }
   noteNames() { return parseNoteNames(this.settings.folderNotes); }
@@ -91,7 +96,7 @@ module.exports = class NexoNavigatorPlugin extends Plugin {
     document.body.classList.toggle("nexo-compact", this.settings.density === "compact");
   }
   set(key, value) { this.settings[key] = value; this.save(); this.applyBodyClasses(); this.views.forEach(v => v.render()); }
-  save() { clearTimeout(this.saveTimer); this.saveTimer = setTimeout(() => this.saveData(this.settings), 400); }
+  save() { clearTimeout(this.saveTimer); this.saveTimer = setTimeout(() => { this.saveTimer = null; this.saveData(this.settings); }, 400); }
 };
 
 class NavigatorSettings extends PluginSettingTab {

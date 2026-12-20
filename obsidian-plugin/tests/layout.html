@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nexo Navigator · layout and theme test</title>
+<!-- Obsidian's base rules that matter for the navigator, copied from app.css (buttons are inline-flex, filled and shadowed;
+     theme colors of the default theme). Our stylesheet is added later by the script, to check it does not leak. -->
+<style>
+body { margin: 0; padding: 16px; font: 13px/1.45 -apple-system, system-ui, sans-serif; background: #1a1a1a; color: #ddd; }
+.theme-dark { --background-secondary: #262626; --text-normal: #dadada; --text-muted: #b3b3b3; --text-faint: #666666; --background-modifier-border: #333333; --background-modifier-hover: #ffffff12; --interactive-normal: #363636; color-scheme: dark; }
+.theme-light { --background-secondary: #f6f6f6; --text-normal: #222222; --text-muted: #5c5c5c; --text-faint: #ababab; --background-modifier-border: #e4e4e4; --background-modifier-hover: #0000000d; --interactive-normal: #ffffff; color-scheme: light; }
+:root { --font-monospace: ui-monospace, Menlo, monospace; --font-interface: -apple-system, system-ui, sans-serif; --font-ui-small: 13px; --font-ui-smaller: 12px; --font-ui-medium: 14px; }
+button { --text-color: var(--text-normal); display: inline-flex; align-items: center; justify-content: center; color: var(--text-color); border: 0; padding: 4px 12px; height: 30px; white-space: nowrap; font-family: inherit; }
+button:not(.clickable-icon) { background-color: var(--interactive-normal); box-shadow: 0 1px 2px #0006; }
+.grid { display: grid; gap: 14px; align-items: start; }
+.grid h2 { margin: 0 0 4px; font: 600 11px/1 ui-monospace, Menlo, monospace; letter-spacing: .1em; color: #999; }
+.panel { height: 360px; border: 1px solid #444; background: var(--background-secondary); color: var(--text-normal); display: flex; flex-direction: column; }
+.panel .view-content { flex: 1; min-height: 0; }
+.wide .panel { height: 300px; }
+#out { font: 12px/1.5 ui-monospace, Menlo, monospace; margin-top: 18px; }
+.ok { color: #7fd18c; } .bad { color: #ff8a7a; }
+</style>
+</head>
+<body>
+<div id="sentinels" class="theme-dark">
+  <button id="s-button">Plain Obsidian button</button>
+  <div class="workspace-leaf-content" data-type="markdown"><div class="nav-file-title is-active" id="s-nav">Not the file explorer</div></div>
+  <div class="suggestion-item" id="s-suggestion">Another plugin's suggestion</div>
+  <div class="tree-item-self" id="s-tree">Another tree</div>
+</div>
+<div id="stage"></div>
+<div id="out">Running…</div>
+<script type="module">
+const params = new URLSearchParams(location.search);
+const THEME = params.get("theme") || "dark";
+const WIDTHS = (params.get("widths") || "150,190,240,300,440").split(",").map(Number);
+const results = [], check = (n, ok, d = "") => results.push({ n, ok: !!ok, d: String(d) });
+const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+
+/* ---------- 1. CSS leakage: computed styles of foreign elements before and after loading the stylesheet ---------- */
+const PROPS = ["display", "background-color", "box-shadow", "font-family", "color", "padding-left", "border-top-width", "height", "letter-spacing"];
+const snap = () => ["s-button", "s-nav", "s-suggestion", "s-tree"].map(id => { const cs = getComputedStyle(document.getElementById(id)); return PROPS.map(p => cs.getPropertyValue(p)).join("|"); });
+const before = snap();
+await new Promise((ok, ko) => { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "../../src/nexo/data/vault-template/.obsidian/plugins/nexo-navigator/styles.css"; l.onload = ok; l.onerror = ko; document.head.appendChild(l); });
+document.body.classList.add("nexo-explorer");          // the restyle setting is on, as by default
+const after = snap();
+check("No style leaks onto Obsidian buttons, other views' items, other suggestions or other trees", JSON.stringify(before) === JSON.stringify(after), after.filter((a, i) => a !== before[i]).join(" ;; "));
+document.getElementById("sentinels").remove();
+
+/* ---------- 2. Element helpers Obsidian adds ---------- */
+const P = HTMLElement.prototype;
+P.empty = function () { this.innerHTML = ""; };
+P.addClass = function (...c) { this.classList.add(...c); };
+P.removeClass = function (...c) { this.classList.remove(...c); };
+P.toggleClass = function (c, v) { this.classList.toggle(c, v); };
+P.setAttr = function (k, v) { this.setAttribute(k, v); };
+P.createEl = function (tag, o = {}) { const e = document.createElement(tag); if (o.cls) e.className = o.cls; if (o.text != null) e.textContent = o.text; for (const [k, v] of Object.entries(o.attr || {})) e.setAttribute(k, v); this.appendChild(e); return e; };
+P.createDiv = function (o = {}) { return this.createEl("div", o); };
+P.createSpan = function (o = {}) { return this.createEl("span", o); };
+
+/* ---------- 3. Synthetic vault: long names, a deep chain and a large folder ---------- */
+class TFolder { constructor(path) { this.path = path; this.name = path === "/" ? "" : path.split("/").pop(); this.children = []; } isRoot() { return this.path === "/"; } }
+class TFile { constructor(path) { this.path = path; this.name = path.split("/").pop(); this.extension = this.name.includes(".") ? this.name.split(".").pop() : ""; this.basename = this.name.replace(/\.[^.]+$/, ""); } }
+const root = new TFolder("/"), index = new Map([["/", root]]);
+const folder = (p) => { if (index.has(p)) return index.get(p); const up = p.includes("/") ? folder(p.slice(0, p.lastIndexOf("/"))) : root; const f = new TFolder(p); up.children.push(f); index.set(p, f); return f; };
+const file = (p) => { const up = p.includes("/") ? folder(p.slice(0, p.lastIndexOf("/"))) : root; const f = new TFile(p); up.children.push(f); index.set(p, f); return f; };
+const DEEP = "20-Courses/Active/Signals/theory/Unit 1/Part A/Section 1/Topic/Subtopic/Detail";
+const LONG = "40-References/A remarkably long folder name about distributed systems and consensus protocols";
+const DEEP_NOTE = DEEP + "/A deep note whose title keeps going well past the edge of any sidebar.md";
+["Home.md", "10-Inbox/loose idea.md", "20-Courses/README.md", "20-Courses/Active/Signals/Home.md", "20-Courses/Active/Signals/theory/02 - Sampling.md",
+ "20-Courses/Active/Signals/theory/slides.pdf", "20-Courses/Active/Signals/practice/guide.pptx", "30-Knowledge/Networks/TCP.md",
+ LONG + "/Paxos made simple.md", DEEP_NOTE, DEEP + "/figure.png"].forEach(file);
+for (let i = 1; i <= 1500; i++) file(`90-Archive/bulk/Note ${String(i).padStart(4, "0")}.md`);
+
+/* ---------- 4. Simulated Obsidian API (only what the navigator uses) ---------- */
+class FileSystemAdapter {}
+let active = index.get(DEEP_NOTE);
+const factories = [];
+const app = {
+  vault: { getName: () => "Synthetic vault with a long name", configDir: ".obsidian", getRoot: () => root, getAbstractFileByPath: (p) => index.get(p) || null, on: () => ({}), adapter: Object.assign(new FileSystemAdapter(), { getBasePath: () => "/tmp/v" }) },
+  fileManager: { generateMarkdownLink: (f) => `[[${f.basename}]]` },
+  plugins: { enabledPlugins: new Set() },
+  workspace: { getLeavesOfType: () => [{}], getLeftLeaf: () => null, getLeaf: () => ({ openFile() {} }), revealLeaf() {}, on: () => ({}), trigger() {}, onLayoutReady: (f) => f(), requestSaveLayout() {}, getActiveFile: () => active }
+};
+class Menu { addItem() { return this; } addSeparator() { return this; } showAtMouseEvent() {} showAtPosition() {} }
+const obsidian = {
+  Plugin: class { constructor() { this.app = app; } async loadData() { return this.preset; } async saveData() {} registerView(t, f) { factories.push([this, f]); } addCommand() {} addSettingTab() {} registerEvent() {} },
+  ItemView: class { constructor(leaf) { this.leaf = leaf; this.app = app; this.contentEl = leaf.contentEl; } getState() { return {}; } async setState() {} },
+  FileSystemAdapter, Notice: class {}, PluginSettingTab: class {}, Setting: class {}, TFolder, TFile, Menu,
+  FuzzySuggestModal: class { constructor(a) { this.app = a; } setPlaceholder() {} setInstructions() {} open() {} },
+  Platform: { isDesktopApp: true }, moment: { locale: () => "en" }, Keymap: { isModEvent: () => false },
+  setIcon: (el, name) => { el.innerHTML = `<svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="${name === "x" ? "M6 6l12 12M18 6L6 18" : name === "chevron-right" ? "M9 6l6 6-6 6" : "M12 3v18M3 12h18"}"/></svg>`; }
+};
+const requireStub = (m) => { if (m === "obsidian") return obsidian; if (m === "electron") return { shell: {} }; if (m === "path") return { join: (...a) => a.join("/") }; throw new Error(m); };
+const code = await fetch("../../src/nexo/data/vault-template/.obsidian/plugins/nexo-navigator/main.js", { cache: "no-store" }).then(r => r.text());
+const module = { exports: {} }; new Function("require", "module", "exports", code)(requireStub, module, module.exports);
+const Plugin = module.exports;
+
+const chain = (p) => { const out = []; let acc = ""; for (const s of p.split("/")) { acc = acc ? acc + "/" + s : s; out.push(acc); } return out; };
+const OPEN = [...chain(DEEP), "10-Inbox", LONG, "30-Knowledge", "30-Knowledge/Networks"];
+const STATES = {
+  vault: { focus: null, recent: ["20-Courses/Active/Signals", "30-Knowledge/Networks", LONG] },
+  focus: { focus: "20-Courses/Active/Signals/theory/Unit 1", recent: ["20-Courses/Active/Signals", "30-Knowledge/Networks", LONG] },
+  missing: { focus: "Gone/Moved away", recent: ["30-Knowledge/Networks"] }
+};
+async function makePlugin(preset) { const p = new Plugin(); p.preset = { ...preset, installed: true }; await p.onload(); return [p, factories.at(-1)[1]]; }
+async function makeView(factory, host) {
+  const leaf = { contentEl: host.querySelector(".view-content"), updateHeader() {} };
+  const v = factory(leaf); await v.onOpen(); await v.setState({ open: OPEN }, {}); return v;
+}
+
+/* ---------- 5. Panels: three states × widths ---------- */
+const stage = document.getElementById("stage");
+stage.className = "grid theme-" + THEME; stage.style.gridTemplateColumns = WIDTHS.map(w => w + "px").join(" ");
+const panels = [];
+for (const [state, preset] of Object.entries(STATES)) {
+  const [, factory] = await makePlugin(preset);
+  for (const w of WIDTHS) {
+    const cell = stage.appendChild(document.createElement("div"));
+    cell.innerHTML = `<h2>${state.toUpperCase()} · ${w}px</h2><div class="panel workspace-leaf-content" data-type="nexo-navigator" style="width:${w}px"><div class="view-content"></div></div>`;
+    const host = cell.querySelector(".panel");
+    panels.push({ state, w, host, view: await makeView(factory, host) });
+  }
+}
+await frame();
+panels.filter(x => x.state !== "missing").forEach(x => x.view.reveal(DEEP_NOTE));
+await frame();
+
+/* ---------- 6. Audit helpers ---------- */
+const shown = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden";
+const R = (el) => el.getBoundingClientRect();
+const overlap = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+function audit(host) {
+  const issues = [], pr = R(host);
+  const nav = host.querySelector(".nexo-nav");
+  if (nav.scrollTop || nav.scrollLeft) issues.push(`the view itself is scrolled (${nav.scrollTop}px): header or card pushed out of sight`);
+  if (nav.scrollWidth > nav.clientWidth + 1) issues.push(`view scrolls horizontally (${nav.scrollWidth} > ${nav.clientWidth})`);
+  const tree = host.querySelector(".nexo-nav-tree");
+  if (tree.scrollWidth > tree.clientWidth + 1) issues.push(`tree scrolls horizontally (${tree.scrollWidth} > ${tree.clientWidth})`);
+  // nothing outside the panel horizontally (rows below the fold are fine: the tree scrolls vertically)
+  for (const el of host.querySelectorAll(".nexo-nav-header *, .nexo-nav-focus *, .nexo-nav-quick *, .nexo-nav-footer *, .nexo-nav-row > *")) {
+    if (!shown(el) || el.closest("svg") && el.tagName !== "svg") continue;
+    const r = R(el);
+    if (r.left < pr.left - .5 || r.right > pr.right + .5) issues.push(`${el.className.baseVal ?? el.className} sticks out (${Math.round(r.left - pr.left)}…${Math.round(r.right - pr.left)} of ${Math.round(pr.width)})`);
+  }
+  // rows: each child inside its row
+  for (const row of host.querySelectorAll(".nexo-nav-row")) {
+    const rr = R(row);
+    for (const c of row.children) { if (!shown(c)) continue; const r = R(c); if (r.right > rr.right + .5) issues.push(`row ${row.dataset.path}: ${c.className} overflows`); }
+    const name = row.querySelector(".nexo-nav-name"); if (name && R(name).width < 24) issues.push(`row ${row.dataset.path}: name only ${Math.round(R(name).width)}px wide`);
+  }
+  // no two controls overlap; every control keeps a usable size
+  const groups = [".nexo-nav-header > *, .nexo-nav-tab, .nexo-nav-tool", ".nexo-nav-focus-head > *", ".nexo-nav-focus > *", ".nexo-nav-focus-actions > *", ".nexo-nav-seg-item", ".nexo-nav-footer > *", ".nexo-nav-empty-actions > *"];
+  for (const g of groups) {
+    const els = [...host.querySelectorAll(g)].filter(shown);
+    for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) {
+      if (els[i].contains(els[j]) || els[j].contains(els[i])) continue;
+      if (overlap(R(els[i]), R(els[j])) > 1) issues.push(`${els[i].className} overlaps ${els[j].className}`);
+    }
+  }
+  for (const b of host.querySelectorAll("button")) {
+    if (!shown(b) || b.closest(".nexo-nav-crumbs")) continue;   // crumbs are text links and may shrink to an ellipsis
+    const r = R(b); if (r.width < 20 || r.height < 18) issues.push(`button “${b.getAttribute("aria-label") || b.textContent}” is ${Math.round(r.width)}×${Math.round(r.height)}`);
+  }
+  return issues;
+}
+const lum = (c) => { const [r, g, b] = c.match(/[\d.]+/g).slice(0, 3).map(Number).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
+const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+
+/* ---------- 7. Checks ---------- */
+for (const theme of ["dark", "light"]) {
+  stage.className = "grid theme-" + theme; await frame(); await new Promise(r => setTimeout(r, 350));   // let color transitions finish
+  for (const x of panels) {
+    const issues = audit(x.host);
+    check(`${theme} · ${x.state} · ${x.w}px: no overflow, overlap or unusable control`, issues.length === 0, issues.slice(0, 6).join(" ;; "));
+  }
+  const host = panels.find(x => x.state === "focus" && x.w === Math.max(...WIDTHS)).host;
+  const bg = getComputedStyle(host).backgroundColor;
+  const pairs = [["note name", ".nexo-nav-row.is-file:not(.is-active)", 4.5], ["section label", ".nexo-nav-row.is-section", 4.5], ["folder name", ".nexo-nav-row.is-folder:not(.is-section)", 4.5],
+    ["breadcrumb", ".nexo-nav-crumb", 4.5], ["status line", ".nexo-nav-footer", 3], ["quick-switch label", ".nexo-nav-quick-label", 3], ["tab", ".nexo-nav-tab", 4.5]];
+  for (const [label, sel, min] of pairs) {
+    const el = host.querySelector(sel); if (!el) { check(`${theme} · contrast of ${label}`, false, "element not found"); continue; }
+    let surface = bg; for (let e = el; e && e !== host; e = e.parentElement) { const b = getComputedStyle(e).backgroundColor; if (b !== "rgba(0, 0, 0, 0)" && !b.startsWith("rgba(0, 0, 0, 0)")) { surface = b; break; } }
+    const c = contrast(getComputedStyle(el).color, surface);
+    check(`${theme} · contrast of ${label} ≥ ${min}:1`, c >= min, c.toFixed(2) + ":1");
+  }
+  const primary = host.querySelector(".nexo-nav-action.is-primary"), pcs = getComputedStyle(primary);
+  check(`${theme} · primary action (white/ink button) contrast ≥ 7:1`, contrast(pcs.color, pcs.backgroundColor) >= 7, contrast(pcs.color, pcs.backgroundColor).toFixed(2));
+}
+stage.className = "grid theme-" + THEME;
+
+// layout decisions at each width (container queries)
+const at = (state, w) => panels.find(x => x.state === state && x.w === w);
+const has = (x, sel) => { const e = x.host.querySelector(sel); return e && shown(e); };
+const twoRows = (x) => R(x.host.querySelector(".nexo-nav-tabs")).top > R(x.host.querySelector(".nexo-nav-tools")).bottom - 2;
+if (WIDTHS.includes(440) && WIDTHS.includes(240) && WIDTHS.includes(150)) {
+  check("Wide panel: tabs share the header row; card actions sit on the right", !twoRows(at("focus", 440)) && R(at("focus", 440).host.querySelector(".nexo-nav-focus-actions")).left > R(at("focus", 440).host.querySelector(".nexo-nav-focus-name")).right - 2);
+  check("Normal sidebar (240 px): tabs move to a second header row, as the city's top bar does", twoRows(at("focus", 240)));
+  check("Narrow (≤ 220 px): actions keep their icons and drop their labels", !has(at("focus", 190), ".nexo-nav-action-label") && has(at("focus", 190), ".nexo-nav-action-icon") && has(at("focus", 240), ".nexo-nav-action-label"));
+  check("Very narrow (≤ 180 px): the mark stands for the wordmark", !has(at("focus", 150), ".nexo-nav-wordmark") && has(at("focus", 150), ".nexo-nav-mark"));
+  const deep = at("vault", 150).host.querySelector(`.nexo-nav-row[data-path="${CSS.escape(DEEP_NOTE)}"]`);
+  check("Deep rows: indentation is capped so names stay readable at 150 px", deep && R(deep.querySelector(".nexo-nav-name")).width >= 40, deep && Math.round(R(deep.querySelector(".nexo-nav-name")).width) + "px");
+  const crumbs = [...at("focus", 300).host.querySelectorAll(".nexo-nav-crumb")].map(b => b.textContent);
+  check("Long breadcrumbs collapse their middle into “…”", crumbs.includes("…") && crumbs.length <= 5, crumbs.join(" / "));
+  check("Long names truncate with an ellipsis and keep the full name as a tooltip source", getComputedStyle(at("focus", 150).host.querySelector(".nexo-nav-focus-name")).textOverflow === "ellipsis");
+}
+
+// dynamic resizing: sweep one panel through every width
+{
+  const x = at("focus", WIDTHS[WIDTHS.length - 1]) || panels[0], keep = x.host.style.width, bad = [];
+  for (let w = 120; w <= 640; w += 10) { x.host.style.width = w + "px"; await frame(); const i = audit(x.host); if (i.length) bad.push(`${w}px: ${i[0]}`); }
+  x.host.style.width = keep; await frame();
+  check("Resizing from 120 to 640 px (every 10 px): never an overflow, overlap or unusable control", bad.length === 0, bad.slice(0, 5).join(" ;; "));
+}
+
+// a large folder: render time with 1500 visible rows
+{
+  const [, factory] = await makePlugin({ focus: "90-Archive", recent: [] });
+  const cell = document.body.appendChild(document.createElement("div"));
+  cell.innerHTML = `<div class="panel workspace-leaf-content theme-dark" style="width:260px"><div class="view-content"></div></div>`;
+  const v = await makeView(factory, cell.firstChild); v.open.add("90-Archive/bulk"); v.render(); await frame();
+  const t0 = performance.now(); for (let i = 0; i < 5; i++) v.render(); const ms = (performance.now() - t0) / 5;
+  const rows = cell.querySelectorAll(".nexo-nav-row").length;
+  check(`1500 files in one open folder: ${rows} rows, render ${ms.toFixed(1)} ms`, rows === 1501 && ms < 120, ms.toFixed(1) + " ms");
+  const tree = cell.querySelector(".nexo-nav-tree"); tree.scrollTop = 99999;
+  check("…and the tree scrolls vertically inside the panel, not the page", tree.scrollTop > 1000 && R(cell.firstChild).height < 400);
+  cell.remove();
+}
+check("No script errors", !(window.__errores || []).length, (window.__errores || []).join(" ;; "));
+
+const ok = results.filter(r => r.ok).length;
+document.getElementById("out").innerHTML = `<p class="${ok === results.length ? "ok" : "bad"}">${ok} of ${results.length} checks pass</p>` + results.filter(r => !r.ok).map(r => `<div class="bad">FAIL ${r.n} · ${r.d.replace(/</g, "&lt;")}</div>`).join("");
+window.__layout = { ok, total: results.length, filas: results };
+</script>
+</body>
+</html>

@@ -178,7 +178,28 @@ function typeahead(list, i, text) {
   return -1;
 }
 
-return { normalizePath, within, renamePath, parent, baseName, crumbs, compactCrumbs, splitIndex, compare, parseNoteNames, folderNote, rows, ancestorsToReveal, remember, sanitize, followRename, situation, key, typeahead, MAX_RECENT, DEFAULTS };
+/* Size of the scope for the status line: folders, notes (.md) and other files, recursively. Folder notes count as notes. */
+function countScope(scope, childrenOf = (n) => n.children || []) {
+  const c = { folders: 0, notes: 0, files: 0 };
+  const visit = (node) => {
+    for (const k of childrenOf(node) || []) {
+      if (k.folder) { c.folders++; visit(k); }
+      else if ((k.ext || "").toLowerCase() === "md") c.notes++;
+      else c.files++;
+    }
+  };
+  visit(scope);
+  return c;
+}
+
+/* Quick-switch strip: recent focuses that still exist, the current one included, capped at `max`. */
+function quickFocuses(recent, focus, exists, max = 4) {
+  const list = (recent || []).filter(r => r && exists(r));
+  if (focus && exists(focus) && !list.includes(focus)) list.unshift(focus);
+  return list.slice(0, max);
+}
+
+return { normalizePath, within, renamePath, parent, baseName, crumbs, compactCrumbs, splitIndex, compare, parseNoteNames, folderNote, rows, ancestorsToReveal, remember, sanitize, followRename, situation, key, typeahead, countScope, quickFocuses, MAX_RECENT, DEFAULTS };
 })();
 /* ---- src/i18n.js ---- */
 const __m2_i18n = (function () {
@@ -186,8 +207,11 @@ const __m2_i18n = (function () {
 /* Interface strings. English by default; Spanish when Obsidian's language is Spanish. */
 const STRINGS = {
   en: {
+    focusRegion: "Current focus", scopeLabel: "Scope", vaultTabLabel: "Show the whole vault", focusTabSwitch: "Switch to another focus…", focusTabReturn: "Return to the last focus, or choose one",
+    depth: "{n} levels deep", change: "Change", up: "Up", quickLabel: "Recent focuses", focusOn: "Focus on {path}",
+    oneNote: "{n} note", nNotes: "{n} notes", oneFolder: "{n} folder", nFolders: "{n} folders", oneFile: "{n} file", nFiles: "{n} files",
     viewName: "Navigator", focusTitle: "Focus: {name}", treeLabel: "Vault navigator", vault: "VAULT", focus: "FOCUS",
-    openVaultHome: "Open the home note of {vault}", openFocusNote: "Open the note of the focused folder",
+    openVaultHome: "Open the home note of {vault}",
     chooseFocus: "Choose focus…", revealActive: "Reveal the active note", collapseAll: "Collapse all",
     openFolderNote: "Open the folder note", unavailable: "Unavailable", leaveFocus: "Leave focus", focusPath: "Focus path",
     backToVault: "Back to the whole vault", hiddenFolders: "Intermediate folders", widenTo: "Widen the focus to “{name}”", unavailableBadge: "UNAVAILABLE",
@@ -205,8 +229,11 @@ const STRINGS = {
     setRestyle: "Restyle the native file explorer", setRestyleDesc: "Applies Nexo's visual language to Obsidian's file explorer: section labels, quieter states and buttons. Styles only: its contents and settings do not change."
   },
   es: {
+    focusRegion: "Foco actual", scopeLabel: "Alcance", vaultTabLabel: "Mostrar toda la bóveda", focusTabSwitch: "Cambiar a otro foco…", focusTabReturn: "Volver al último foco o elegir uno",
+    depth: "{n} niveles de profundidad", change: "Cambiar", up: "Subir", quickLabel: "Focos recientes", focusOn: "Enfocar {path}",
+    oneNote: "{n} nota", nNotes: "{n} notas", oneFolder: "{n} carpeta", nFolders: "{n} carpetas", oneFile: "{n} archivo", nFiles: "{n} archivos",
     viewName: "Navegador", focusTitle: "Foco: {name}", treeLabel: "Navegador de la bóveda", vault: "BÓVEDA", focus: "FOCO",
-    openVaultHome: "Abrir la portada de {vault}", openFocusNote: "Abrir la nota de la carpeta enfocada",
+    openVaultHome: "Abrir la portada de {vault}",
     chooseFocus: "Elegir foco…", revealActive: "Revelar la nota activa", collapseAll: "Plegar todo",
     openFolderNote: "Abrir la nota de la carpeta", unavailable: "No disponible", leaveFocus: "Salir del foco", focusPath: "Ruta del foco",
     backToVault: "Volver a toda la bóveda", hiddenFolders: "Carpetas intermedias", widenTo: "Ampliar el foco a «{name}»", unavailableBadge: "NO DISPONIBLE",
@@ -242,7 +269,7 @@ const __m0_navigator = (function () {
    menu ("file-menu" event), as in any other view.
    State: focus and recent focuses live in the plugin's data.json; open folders live in the view state (workspace.json),
    so that every click does not change a file the user may keep under version control. */
-const { rows, situation, compactCrumbs, splitIndex, ancestorsToReveal, key, typeahead, within, baseName, parent } = __m1_focus;
+const { rows, situation, compactCrumbs, splitIndex, ancestorsToReveal, key, typeahead, within, baseName, parent, countScope, quickFocuses, crumbs } = __m1_focus;
 const { t } = __m2_i18n;
 
 const { ItemView, Menu, FuzzySuggestModal, TFolder, TFile, Keymap, setIcon, Notice, Platform } = require("obsidian");
@@ -256,6 +283,19 @@ function toNode(f) {
   return { path: f.path === "/" ? "" : f.path, name: folder || !f.extension ? f.name : f.basename, folder, ext: f.extension || "", f };
 }
 const childrenOf = (n) => (n.f?.children || []).map(toNode);
+
+/* The Nexo mark (nine rotated squares), as drawn in Nexo City's top bar. Drawn with currentColor. */
+const MARK = [[10, 1, 4, 12, 3], [5, 6, 4, 7, 8], [15, 6, 4, 17, 8], [0, 11, 4, 2, 13], [10, 11, 4, 12, 13], [20, 11, 4, 22, 13], [5, 16, 4, 7, 18], [15, 16, 4, 17, 18], [10, 21, 3, 11.5, 22.5]];
+function drawMark(parent) {
+  const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("aria-hidden", "true"); svg.setAttribute("class", "nexo-nav-mark");
+  for (const [x, y, w, cx, cy] of MARK) {
+    const r = document.createElementNS(NS, "rect");
+    r.setAttribute("x", x); r.setAttribute("y", y); r.setAttribute("width", w); r.setAttribute("height", w);
+    r.setAttribute("transform", `rotate(45 ${cx} ${cy})`); svg.appendChild(r);
+  }
+  parent.appendChild(svg);
+}
 
 class NavigatorView extends ItemView {
   constructor(leaf, plugin) {
@@ -279,8 +319,10 @@ class NavigatorView extends ItemView {
     this.plugin.views.add(this);
     const root = this.contentEl; root.empty(); root.addClass("nexo-nav");
     this.header = root.createDiv({ cls: "nexo-nav-header" });
-    this.card = root.createDiv({ cls: "nexo-nav-focus" });
+    this.card = root.createDiv({ cls: "nexo-nav-focus", attr: { role: "region", "aria-label": t("focusRegion") } });
+    this.quick = root.createDiv({ cls: "nexo-nav-quick" });
     this.tree = root.createDiv({ cls: "nexo-nav-tree", attr: { role: "tree", "aria-label": t("treeLabel"), tabindex: "-1" } });
+    this.footer = root.createDiv({ cls: "nexo-nav-footer", attr: { "aria-live": "polite" } });
     this.tree.addEventListener("keydown", (e) => this.onKey(e));
     this.tree.addEventListener("click", (e) => this.onClick(e));
     this.tree.addEventListener("auxclick", (e) => { if (e.button === 1) this.onClick(e, "tab"); });
@@ -296,20 +338,31 @@ class NavigatorView extends ItemView {
   /* coalesce vault changes into one render per frame */
   schedule() { cancelAnimationFrame(this.frame); this.frame = requestAnimationFrame(() => this.render()); }
 
+  /* Header: Nexo City's top bar in miniature. Brand, scope tabs (VAULT · FOCUS) and a boxed group of tools. */
   buildHeader() {
     const h = this.header; h.empty();
-    const title = h.createDiv({ cls: "nexo-nav-title" });
-    title.createSpan({ cls: "nexo-nav-brand", text: "NEXO" });
-    this.scopeEl = title.createEl("button", { cls: "nexo-nav-scope" });
-    this.scopeEl.addEventListener("click", () => this.openNoteOf(this.plugin.focus() || ""));
-    const actions = h.createDiv({ cls: "nexo-nav-actions" });
-    const button = (icon, label, fn) => {
-      const b = actions.createEl("button", { cls: "nexo-nav-button clickable-icon", attr: { "aria-label": label, "data-tooltip-position": "bottom" } });
+    const brand = h.createEl("button", { cls: "nexo-nav-brand", attr: { "aria-label": t("openVaultHome", { vault: this.app.vault.getName() }), "data-tooltip-position": "bottom" } });
+    drawMark(brand); brand.createSpan({ cls: "nexo-nav-wordmark", text: "Nexo" });
+    brand.addEventListener("click", () => this.openNoteOf(""));
+    const tabs = h.createDiv({ cls: "nexo-nav-tabs", attr: { role: "group", "aria-label": t("scopeLabel") } });
+    this.vaultTab = tabs.createEl("button", { cls: "nexo-nav-tab", text: t("vault"), attr: { "aria-label": t("vaultTabLabel"), "data-tooltip-position": "bottom" } });
+    this.vaultTab.addEventListener("click", () => { if (this.plugin.focus()) this.plugin.leaveFocus(); });
+    this.focusTab = tabs.createEl("button", { cls: "nexo-nav-tab", text: t("focus"), attr: { "data-tooltip-position": "bottom" } });
+    this.focusTab.addEventListener("click", () => this.plugin.focus() ? this.plugin.chooseFocus() : this.plugin.toggleFocus());
+    const tools = h.createDiv({ cls: "nexo-nav-tools" });
+    const tool = (icon, label, fn) => {
+      const b = tools.createEl("button", { cls: "nexo-nav-tool", attr: { "aria-label": label, "data-tooltip-position": "bottom" } });
       setIcon(b, icon); b.addEventListener("click", fn); return b;
     };
-    this.focusButton = button("crosshair", t("chooseFocus"), () => this.plugin.chooseFocus());
-    button("locate", t("revealActive"), () => this.reveal(this.app.workspace.getActiveFile?.()?.path, true));
-    button("chevrons-down-up", t("collapseAll"), () => { this.open.clear(); this.saveState(); this.render(); });
+    this.focusButton = tool("crosshair", t("chooseFocus"), () => this.plugin.chooseFocus());
+    tool("locate", t("revealActive"), () => this.reveal(this.app.workspace.getActiveFile?.()?.path, true));
+    tool("chevrons-down-up", t("collapseAll"), () => this.collapseAll());
+  }
+  /* collapse the folders of the current scope only: folders open outside a focus stay as they were */
+  collapseAll() {
+    const scope = this.plugin.focus() || "";
+    for (const o of [...this.open]) if (within(o, scope)) this.open.delete(o);
+    this.saveState(); this.render();
   }
 
   /* ---------- rendering ---------- */
@@ -321,15 +374,18 @@ class NavigatorView extends ItemView {
     this.contentEl.toggleClass("is-compact", s.density === "compact");
     this.contentEl.toggleClass("is-focused", sit.state !== "inactive");
     this.leaf.updateHeader?.();
-    this.scopeEl.textContent = sit.state === "inactive" ? t("vault") : t("focus");
-    this.scopeEl.setAttr("aria-label", sit.state === "inactive" ? t("openVaultHome", { vault: vault.getName() }) : t("openFocusNote"));
-    this.focusButton.toggleClass("is-active", sit.state !== "inactive");
+    const focused = sit.state !== "inactive";
+    this.vaultTab.setAttr("aria-pressed", String(!focused)); this.focusTab.setAttr("aria-pressed", String(focused));
+    this.focusTab.setAttr("aria-label", focused ? t("focusTabSwitch") : t("focusTabReturn"));
+    this.focusButton.toggleClass("is-active", focused);
     this.renderCard(sit);
+    this.renderQuick(isFolder);
     const previous = this.list[this.cursor]?.path, scroll = this.tree.scrollTop;
     this.tree.empty();
-    if (sit.state === "missing") { this.empty(t("missingTitle"), t("missingDetail"), true); this.list = []; return; }
-    const scope = sit.scope === "" ? vault.getRoot() : vault.getAbstractFileByPath(sit.scope);
-    this.list = rows(toNode(scope), { open: this.open, childrenOf, noteNames: p.noteNames() });
+    if (sit.state === "missing") { this.empty(t("missingTitle"), t("missingDetail"), true); this.list = []; this.renderFooter(sit, null); return; }
+    const scope = toNode(sit.scope === "" ? vault.getRoot() : vault.getAbstractFileByPath(sit.scope));
+    this.list = rows(scope, { open: this.open, childrenOf, noteNames: p.noteNames() });
+    this.renderFooter(sit, countScope(scope, childrenOf));
     if (!this.list.length) { this.empty(sit.state === "active" ? t("emptyFolder") : t("emptyVault"), "", false); return; }
     const i = this.list.findIndex(r => r.path === previous); this.cursor = i >= 0 ? i : Math.min(this.cursor, this.list.length - 1);
     const fragment = document.createDocumentFragment();
@@ -358,6 +414,7 @@ class NavigatorView extends ItemView {
       const { index, text } = splitIndex(r.name);
       if (index) span("nexo-nav-index", index);
       span("nexo-nav-name", text);
+      span("nexo-nav-rule", "");
     } else {
       span("nexo-nav-name", r.name);
       if (!r.folder && r.ext && r.ext !== "md") span("nexo-nav-ext", r.ext);
@@ -365,20 +422,25 @@ class NavigatorView extends ItemView {
     return el;
   }
 
+  /* Focus card: Nexo City's unit card. Status chip, name, path and the two actions that matter (change, widen). */
   renderCard(sit) {
     const c = this.card; c.empty();
     c.toggleClass("is-visible", sit.state !== "inactive"); c.toggleClass("is-missing", sit.state === "missing");
     if (sit.state === "inactive") return;
-    const focus = this.plugin.focus();
-    const line = c.createDiv({ cls: "nexo-nav-focus-line" });
-    line.createSpan({ cls: "nexo-nav-marker" + (sit.state === "missing" ? " is-bad" : "") });
-    const name = line.createEl("button", { cls: "nexo-nav-focus-name", text: baseName(focus) });
-    name.setAttr("aria-label", sit.state === "active" ? t("openFolderNote") : t("unavailable"));
+    const focus = this.plugin.focus(), missing = sit.state === "missing";
+    const head = c.createDiv({ cls: "nexo-nav-focus-head" });
+    const chip = head.createSpan({ cls: "nexo-nav-chip" });
+    chip.createSpan({ cls: "nexo-nav-dot " + (missing ? "is-bad" : "is-ok") });
+    chip.createSpan({ text: missing ? t("unavailableBadge") : t("focus") });
+    const depth = head.createSpan({ cls: "nexo-nav-depth", attr: { "aria-hidden": "true", title: t("depth", { n: String(crumbs(focus).length) }) } });
+    for (let i = 0; i < Math.min(crumbs(focus).length, 6); i++) depth.createEl("i");
+    const close = head.createEl("button", { cls: "nexo-nav-close", attr: { "aria-label": t("leaveFocus"), "data-tooltip-position": "bottom" } });
+    setIcon(close, "x"); close.addEventListener("click", () => this.plugin.leaveFocus());
+    const name = c.createEl("button", { cls: "nexo-nav-focus-name", text: baseName(focus) });
+    name.setAttr("aria-label", missing ? t("unavailable") : t("openFolderNote"));
     name.addEventListener("click", () => this.openNoteOf(focus));
-    const leave = line.createEl("button", { cls: "nexo-nav-button clickable-icon", attr: { "aria-label": t("leaveFocus"), "data-tooltip-position": "bottom" } });
-    setIcon(leave, "x"); leave.addEventListener("click", () => this.plugin.leaveFocus());
     const trail = c.createDiv({ cls: "nexo-nav-crumbs", attr: { role: "navigation", "aria-label": t("focusPath") } });
-    const root = trail.createEl("button", { cls: "nexo-nav-crumb", text: this.app.vault.getName(), attr: { "aria-label": t("backToVault") } });
+    const root = trail.createEl("button", { cls: "nexo-nav-crumb is-root", text: this.app.vault.getName(), attr: { "aria-label": t("backToVault") } });
     root.addEventListener("click", () => this.plugin.leaveFocus());
     const { visible, hidden } = compactCrumbs(focus);
     for (const g of visible) {
@@ -392,7 +454,41 @@ class NavigatorView extends ItemView {
         b.addEventListener("click", () => this.plugin.setFocus(g.path));
       }
     }
-    if (sit.state === "missing") c.createDiv({ cls: "nexo-nav-status", text: t("unavailableBadge") });
+    const actions = c.createDiv({ cls: "nexo-nav-focus-actions" });
+    this.action(actions, "crosshair", t("change"), t("chooseFocus"), () => this.plugin.chooseFocus(), true);
+    this.action(actions, "arrow-up", t("up"), t("cmdWiden"), () => { const up = parent(focus); up ? this.plugin.setFocus(up) : this.plugin.leaveFocus(); });
+  }
+  /* a Nexo City action button: white (primary) or outlined; the label hides when the sidebar is narrow */
+  action(parentEl, icon, label, aria, fn, primary = false) {
+    const b = parentEl.createEl("button", { cls: "nexo-nav-action" + (primary ? " is-primary" : ""), attr: { "aria-label": aria, "data-tooltip-position": "bottom" } });
+    const i = b.createSpan({ cls: "nexo-nav-action-icon" }); setIcon(i, icon);
+    b.createSpan({ cls: "nexo-nav-action-label", text: label });
+    b.addEventListener("click", fn); return b;
+  }
+  /* Quick switch: recent focuses as Nexo City's segmented control; the pressed one is the current focus. */
+  renderQuick(isFolder) {
+    const q = this.quick; q.empty();
+    const focus = this.plugin.focus();
+    const list = quickFocuses(this.plugin.settings.recent, focus, isFolder);
+    const show = list.some(x => x !== focus);
+    q.toggleClass("is-visible", show); if (!show) return;
+    q.createSpan({ cls: "nexo-nav-quick-label", text: t("pickerRecent") });
+    const seg = q.createDiv({ cls: "nexo-nav-seg", attr: { role: "group", "aria-label": t("quickLabel") } });
+    for (const path of list) {
+      const b = seg.createEl("button", { cls: "nexo-nav-seg-item", text: baseName(path), attr: { "aria-pressed": String(path === focus), "aria-label": t("focusOn", { path }), "data-tooltip-position": "bottom" } });
+      b.addEventListener("click", () => path === focus ? this.plugin.leaveFocus() : this.plugin.setFocus(path));
+    }
+  }
+  /* Status line, as in Nexo City's metadata: scope and its size. */
+  renderFooter(sit, count) {
+    const f = this.footer; f.empty();
+    f.createSpan({ cls: "nexo-nav-marker" + (sit.state === "missing" ? " is-bad" : "") });
+    f.createSpan({ cls: "nexo-nav-footer-scope", text: sit.state === "inactive" ? t("vault") : t("focus") });
+    if (!count) return;
+    const n = (k, one, many) => t(k === 1 ? one : many, { n: String(k) });
+    const parts = [n(count.notes, "oneNote", "nNotes"), n(count.folders, "oneFolder", "nFolders")];
+    if (count.files) parts.push(n(count.files, "oneFile", "nFiles"));
+    f.createSpan({ cls: "nexo-nav-footer-count", text: parts.join(" · ") });
   }
 
   empty(title, detail, withActions) {
@@ -401,8 +497,8 @@ class NavigatorView extends ItemView {
     if (detail) v.createDiv({ cls: "nexo-nav-empty-detail", text: detail });
     if (withActions) {
       const a = v.createDiv({ cls: "nexo-nav-empty-actions" });
-      a.createEl("button", { text: t("chooseOther") }).addEventListener("click", () => this.plugin.chooseFocus());
-      a.createEl("button", { text: t("backButton") }).addEventListener("click", () => this.plugin.leaveFocus());
+      this.action(a, "crosshair", t("chooseOther"), t("chooseOther"), () => this.plugin.chooseFocus(), true);
+      this.action(a, "arrow-left", t("backButton"), t("backButton"), () => this.plugin.leaveFocus());
     }
   }
 
@@ -432,7 +528,16 @@ class NavigatorView extends ItemView {
     this.cursor = i;
     const els = this.tree.querySelectorAll(".nexo-nav-row");
     els.forEach((el, k) => { el.tabIndex = k === i ? 0 : -1; });
-    els[i]?.focus(); els[i]?.scrollIntoView?.({ block: "nearest" });
+    els[i]?.focus({ preventScroll: true }); this.scrollTo(els[i], "nearest");
+  }
+  /* Scroll the tree only. scrollIntoView() and focus() would also scroll the view itself (overflow: hidden is still
+     scrollable from code), pushing the header and the focus card out of sight. */
+  scrollTo(el, block) {
+    if (!el) return;
+    const tree = this.tree, top = el.offsetParent === tree ? el.offsetTop : el.offsetTop - tree.offsetTop, h = el.offsetHeight, view = tree.clientHeight;
+    if (block === "center") tree.scrollTop = Math.max(0, top - (view - h) / 2);
+    else if (top < tree.scrollTop) tree.scrollTop = top;
+    else if (top + h > tree.scrollTop + view) tree.scrollTop = top + h - view;
   }
   perform(r, action, where = false) {
     if (action === "open") { if (r.folder) { this.openNoteOf(r.path, where); if (!r.open && !r.empty) this.toggle(r.path, true); } else this.openFile(r.path, where); }
@@ -503,7 +608,7 @@ class NavigatorView extends ItemView {
     if (!toOpen) { if (warn) new Notice(t("outsideFocus", { name: baseName(path), focus: baseName(focus) })); return; }
     toOpen.forEach(a => this.open.add(a)); this.saveState(); this.render();
     const i = this.list.findIndex(r => r.path === path || r.note === path);
-    if (i >= 0) { this.cursor = i; this.tree.querySelectorAll(".nexo-nav-row")[i]?.scrollIntoView?.({ block: "center" }); }
+    if (i >= 0) { this.cursor = i; this.scrollTo(this.tree.querySelectorAll(".nexo-nav-row")[i], "center"); }
   }
   markActive(path) {
     this.active = path || null;
@@ -583,25 +688,30 @@ module.exports = class NexoNavigatorPlugin extends Plugin {
       if (source === VIEW_TYPE || !(file instanceof TFolder) || file.isRoot?.()) return;
       menu.addItem(it => it.setTitle(t("menuFocusNexo")).setIcon("crosshair").setSection?.("view").onClick(() => this.setFocus(file.path)));
     }));
-    // vault changes: focus, recent focuses and open folders follow renames; anything else only re-renders
-    const redraw = () => this.views.forEach(v => v.schedule());
-    this.registerEvent(this.app.vault.on("create", redraw));
-    this.registerEvent(this.app.vault.on("delete", redraw));
-    this.registerEvent(this.app.vault.on("rename", (file, oldPath) => {
-      const changed = followRename(this.settings, null, oldPath, file.path);
-      this.views.forEach(v => { if (followRename({ focus: null, recent: [] }, v.open, oldPath, file.path)) v.saveState(); });
-      if (changed) this.save();
-      redraw();
-    }));
     this.registerEvent(this.app.workspace.on("file-open", (f) => this.views.forEach(v => v.markActive(f?.path))));
     // first run: the navigator becomes a tab of the left sidebar (afterwards Obsidian remembers where it is)
     this.app.workspace.onLayoutReady?.(async () => {
+      // Vault events only after the layout is ready: while Obsidian loads, it emits "create" for every file.
+      // vault changes: focus, recent focuses and open folders follow renames; anything else only re-renders
+      const redraw = () => this.views.forEach(v => v.schedule());
+      this.registerEvent(this.app.vault.on("create", redraw));
+      this.registerEvent(this.app.vault.on("delete", redraw));
+      this.registerEvent(this.app.vault.on("rename", (file, oldPath) => {
+        const changed = followRename(this.settings, null, oldPath, file.path);
+        this.views.forEach(v => { if (followRename({ focus: null, recent: [] }, v.open, oldPath, file.path)) v.saveState(); });
+        if (changed) this.save();
+        redraw();
+      }));
       if (this.settings.installed) return;
       this.settings.installed = true; this.save();
       if (!this.app.workspace.getLeavesOfType(VIEW_TYPE).length) await this.openNavigator(false);
     });
   }
-  onunload() { clearTimeout(this.saveTimer); document.body.classList.remove("nexo-explorer", "nexo-compact"); }
+  onunload() {
+    // a pending (debounced) save is written now, so disabling the plugin right after a change does not lose it
+    if (this.saveTimer) { clearTimeout(this.saveTimer); this.saveTimer = null; this.saveData(this.settings); }
+    document.body.classList.remove("nexo-explorer", "nexo-compact");
+  }
 
   focus() { return this.settings.focus; }
   noteNames() { return parseNoteNames(this.settings.folderNotes); }
@@ -642,7 +752,7 @@ module.exports = class NexoNavigatorPlugin extends Plugin {
     document.body.classList.toggle("nexo-compact", this.settings.density === "compact");
   }
   set(key, value) { this.settings[key] = value; this.save(); this.applyBodyClasses(); this.views.forEach(v => v.render()); }
-  save() { clearTimeout(this.saveTimer); this.saveTimer = setTimeout(() => this.saveData(this.settings), 400); }
+  save() { clearTimeout(this.saveTimer); this.saveTimer = setTimeout(() => { this.saveTimer = null; this.saveData(this.settings); }, 400); }
 };
 
 class NavigatorSettings extends PluginSettingTab {

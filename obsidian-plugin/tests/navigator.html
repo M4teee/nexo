@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Nexo Navigator · integration test</title>
 <link rel="stylesheet" href="../../src/nexo/data/vault-template/.obsidian/plugins/nexo-navigator/styles.css">
-<style>:root{color-scheme:dark;--text-normal:#e6e6e6;--text-muted:#a9a9a9;--text-faint:#6d6d6d;--background-modifier-border:#333;--background-modifier-hover:#ffffff12;--font-monospace:ui-monospace,Menlo,monospace;--font-ui-small:13px;--font-ui-smaller:12px;--font-ui-medium:14px}body{margin:0;padding:20px;background:#151617;color:#e6e6e6;font:13px/1.45 ui-monospace,Menlo,monospace}td{padding:5px 9px;border-bottom:1px solid #2c2c2c;vertical-align:top}.ok{color:#7fd18c}.bad{color:#ff8a7a}.sidebar{width:280px;height:520px;border:1px solid #333;margin-top:14px;background:#1b1b1b;font-family:-apple-system,system-ui,sans-serif}</style>
+<style>:root{color-scheme:dark;--text-normal:#e6e6e6;--text-muted:#a9a9a9;--text-faint:#6d6d6d;--background-modifier-border:#333;--background-modifier-hover:#ffffff12;--font-monospace:ui-monospace,Menlo,monospace;--font-ui-small:13px;--font-ui-smaller:12px;--font-ui-medium:14px}body{margin:0;padding:20px;background:#151617;color:#e6e6e6;font:13px/1.45 ui-monospace,Menlo,monospace}td{padding:5px 9px;border-bottom:1px solid #2c2c2c;vertical-align:top}.ok{color:#7fd18c}.bad{color:#ff8a7a}button{--text-color:var(--text-normal);display:inline-flex;align-items:center;justify-content:center;color:var(--text-color);border:0;padding:4px 12px;height:30px;white-space:nowrap}button:not(.clickable-icon){background-color:#363636;box-shadow:0 1px 2px #0008}.sidebar{width:280px;height:520px;border:1px solid #333;margin-top:14px;background:#1b1b1b;font-family:-apple-system,system-ui,sans-serif}</style>
 </head>
 <body>
 <h1>Nexo Navigator · built plugin against a simulated Obsidian API</h1>
@@ -127,7 +127,7 @@ try {
   check("Sections show their number apart", rowEl("20-Courses").querySelector(".nexo-nav-index")?.textContent === "20" && rowEl("20-Courses").querySelector(".nexo-nav-name").textContent === "Courses");
   check("Accessibility: tree, treeitems, levels and a single tabbable row", vc.querySelector('[role="tree"]') && rowEl("20-Courses").getAttribute("role") === "treeitem" && rowEl("20-Courses").getAttribute("aria-level") === "1" && rowEl("20-Courses").getAttribute("aria-expanded") === "false" && vc.querySelectorAll('.nexo-nav-row[tabindex="0"]').length === 1);
   check("An empty folder has no chevron and no aria-expanded", rowEl("40-References").classList.contains("is-empty") && !rowEl("40-References").hasAttribute("aria-expanded"));
-  check("Interface in English with an English Obsidian", vc.querySelector(".nexo-nav-scope").textContent === "VAULT");
+  check("Interface in English with an English Obsidian", vc.querySelector('.nexo-nav-tab[aria-pressed="true"]').textContent === "VAULT");
 
   // 3. clicks
   click(rowEl("10-Inbox")); await frame();
@@ -153,7 +153,10 @@ try {
   check("Nothing outside the focus is visible", visible().every(r => r.startsWith(S + "/")));
   const card = vc.querySelector(".nexo-nav-focus");
   check("The focus card shows the name and the path", card.classList.contains("is-visible") && card.querySelector(".nexo-nav-focus-name").textContent === "Signals" && [...card.querySelectorAll(".nexo-nav-crumb")].map(b => b.textContent).join("/") === "Test vault/20-Courses/Active");
-  check("The header says FOCUS and the focus button is active", vc.querySelector(".nexo-nav-scope").textContent === "FOCUS" && vc.querySelector(".nexo-nav-button.is-active"));
+  check("The header says FOCUS and the focus button is active", vc.querySelector('.nexo-nav-tab[aria-pressed="true"]').textContent === "FOCUS" && vc.querySelector(".nexo-nav-tool.is-active"));
+  check("The focus card has a status chip and depth ticks", card.querySelector(".nexo-nav-chip")?.textContent === "FOCUS" && card.querySelector(".nexo-nav-dot.is-ok") && card.querySelectorAll(".nexo-nav-depth i").length === 3);
+  check("The status line shows the scope and its size", vc.querySelector(".nexo-nav-footer-scope")?.textContent === "FOCUS" && vc.querySelector(".nexo-nav-footer-count")?.textContent === "5 notes · 3 folders · 2 files", vc.querySelector(".nexo-nav-footer")?.textContent);
+  { const cs = getComputedStyle(vc.querySelector(".nexo-nav-tab")); check("Our buttons do not take Obsidian's button fill", cs.backgroundColor === "rgba(0, 0, 0, 0)" && cs.boxShadow === "none" && cs.display === "block", [cs.backgroundColor, cs.boxShadow, cs.display].join(" | ")); }
   check("Attachments show their extension once (name without it, tag with it)", rowEl(S + "/theory/slides.pdf").querySelector(".nexo-nav-name").textContent === "slides" && rowEl(S + "/theory/slides.pdf").querySelector(".nexo-nav-ext")?.textContent === "pdf");
   await wait(500);
   check("Focus and recent focuses are saved in data.json", saved?.focus === S && saved.recent[0] === S);
@@ -201,6 +204,23 @@ try {
   click([...vc.querySelectorAll(".nexo-nav-crumb")].find(b => b.textContent === "Active")); await wait(30);
   check("A breadcrumb widens the focus to that folder", p.focus() === "20-Courses/Active" && visible().includes("20-Courses/Active/Compilers"));
   await p.setFocus(S); await wait(30);
+  const quick = () => [...vc.querySelectorAll(".nexo-nav-seg-item")];
+  check("The quick switch lists recent focuses with the current one pressed", quick().length >= 2 && quick().find(b => b.getAttribute("aria-pressed") === "true")?.textContent === "Signals", quick().map(b => b.textContent).join(","));
+  click(quick().find(b => b.textContent === "30-Knowledge")); await wait(30);
+  check("One click on a recent focus switches to it", p.focus() === "30-Knowledge");
+  click(vc.querySelector(".nexo-nav-action:not(.is-primary)")); await wait(30);
+  check("“Up” at the top level leaves the focus", p.focus() === null && visible()[0] === "10-Inbox");
+  check("Without a focus, the quick switch still offers recent focuses", quick().length >= 2 && quick().every(b => b.getAttribute("aria-pressed") === "false"));
+  click([...vc.querySelectorAll(".nexo-nav-tab")].find(b => b.textContent === "FOCUS")); await wait(30);
+  check("The FOCUS tab returns to the last focus", p.focus() === "30-Knowledge");
+  click([...vc.querySelectorAll(".nexo-nav-tab")].find(b => b.textContent === "VAULT")); await wait(30);
+  check("The VAULT tab shows the whole vault", p.focus() === null);
+  await p.setFocus(S); await wait(30);
+  const pickerBefore = window.__picker; click(vc.querySelector(".nexo-nav-action.is-primary"));
+  check("“Change” opens the focus picker", window.__picker && window.__picker !== pickerBefore);
+  click(vc.querySelector(".nexo-nav-action:not(.is-primary)")); await wait(30);
+  check("“Up” widens the focus to the parent folder", p.focus() === "20-Courses/Active");
+  await p.setFocus(S); await wait(30);
 
   // 10. renaming or moving the focused folder
   const moved = "20-Courses/Past/Signal Processing";
@@ -219,7 +239,7 @@ try {
 
   // 12. leaving and returning
   p.toggleFocus(); await frame();
-  check("Leaving the focus restores the full tree", p.focus() === null && visible()[0] === "10-Inbox" && !card.classList.contains("is-visible") && vc.querySelector(".nexo-nav-scope").textContent === "VAULT");
+  check("Leaving the focus restores the full tree", p.focus() === null && visible()[0] === "10-Inbox" && !card.classList.contains("is-visible") && vc.querySelector('.nexo-nav-tab[aria-pressed="true"]').textContent === "VAULT");
   check("Folders that were open stay open", visible().includes("10-Inbox/loose idea.md"));
   p.toggleFocus(); await wait(30);
   check("Toggling returns to the last focus", p.focus() === moved);
@@ -236,6 +256,13 @@ try {
   p.leaveFocus(); await frame();
   check("“Leave focus” is hidden from the palette without a focus", leaveCmd.checkCallback(true) === false);
   await p.setFocus(moved); await wait(500);
+
+  nav().open.add("10-Inbox"); click(vc.querySelectorAll(".nexo-nav-tool")[2]); await frame();
+  check("“Collapse all” collapses inside the focus only", ![...nav().open].some(o => o.startsWith(moved + "/")) && nav().open.has("10-Inbox"));
+  nav().open.add(moved + "/theory"); nav().render();
+  p.settings.density = "compact"; p.save(); p.onunload();
+  check("Unloading writes a pending save immediately", saved.density === "compact");
+  p.settings.density = "comfortable"; await p.saveData(p.settings); document.body.classList.add("nexo-explorer");
 
   // 14. restarting Obsidian: the focus persists
   const viewState = nav().getState();

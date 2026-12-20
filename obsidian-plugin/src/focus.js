@@ -172,3 +172,24 @@ export function typeahead(list, i, text) {
   }
   return -1;
 }
+
+/* Size of the scope for the status line: folders, notes (.md) and other files, recursively. Folder notes count as notes. */
+export function countScope(scope, childrenOf = (n) => n.children || []) {
+  const c = { folders: 0, notes: 0, files: 0 };
+  const visit = (node) => {
+    for (const k of childrenOf(node) || []) {
+      if (k.folder) { c.folders++; visit(k); }
+      else if ((k.ext || "").toLowerCase() === "md") c.notes++;
+      else c.files++;
+    }
+  };
+  visit(scope);
+  return c;
+}
+
+/* Quick-switch strip: recent focuses that still exist, the current one included, capped at `max`. */
+export function quickFocuses(recent, focus, exists, max = 4) {
+  const list = (recent || []).filter(r => r && exists(r));
+  if (focus && exists(focus) && !list.includes(focus)) list.unshift(focus);
+  return list.slice(0, max);
+}
