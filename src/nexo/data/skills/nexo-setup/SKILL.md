@@ -1,6 +1,6 @@
 ---
 name: nexo-setup
-description: Configure Nexo with the user through conversation - show what is installed, recommend and add packages (knowledge management, academic, development, Obsidian, City), remove them, update Nexo or repair it, always through Nexo's installer. Use when the user asks to set up, change, extend, update, repair or inspect their Nexo installation, or asks which Nexo skills or tools exist.
+description: Configure Nexo with the user through conversation - show what is installed, recommend and add packages (knowledge management, academic, development, AI orchestration, Obsidian, City), choose or change the orchestration profile and workers, remove them, update Nexo or repair it, always through Nexo's installer. Use when the user asks to set up, change, extend, update, repair or inspect their Nexo installation, or asks which Nexo skills or tools exist.
 ---
 
 # Configure Nexo
@@ -25,6 +25,8 @@ What the user wants, in their words. Everything else comes from Nexo's own repor
 6. **Validate.** Run `nexo packages verify --json` and report each problem it lists. New skills appear in a new agent session.
 7. **Report.** What changed, what was kept, every manual step word for word.
 
+**Orchestration profile and workers** (package `orchestration`). Show `nexo orchestrate show --json` (and `nexo orchestrate runtimes --probe --json` for what this machine can automate). Explain the profiles from `nexo orchestrate profiles --json` — Economy, Balanced, Quality First, or a custom one — including what they do not change: the primary model, the agent and runtime settings. Preview `nexo orchestrate set --profile <id> [--project <checkout>] --json` or `nexo orchestrate set --add-worker <name> --runtime orca|claude-code|manual --tier <tier> [--agent <id>] [--model <id>] --json`, get approval, then repeat with `--yes`. Take Orca agent and model ids from `orca agent installed` and `orca agent models`; never invent them. Never say a model will be selected automatically unless `runtimes` shows a runtime that does it.
+
 Updating Nexo itself: in the `source` repository, run `git pull` and then `./install.sh --vault <vault> --yes` after the user approves. Repairs: `nexo vault recover <vault>`, or rerun the installer.
 
 ## Outputs
@@ -34,7 +36,7 @@ A changed installation that `nexo packages verify` reports as healthy, and a sho
 ## Safety
 
 - Never run a changing command without approval of the exact plan in this conversation.
-- Never copy skills, create links, run `pip`, or edit Obsidian or agent settings yourself; if Nexo cannot do something, say so.
+- Never copy skills, create links, run `pip`, or edit Obsidian, agent or orchestration settings yourself; if Nexo cannot do something, say so.
 - A skill the user wrote or edited is never replaced or deleted; Nexo reports it and leaves it alone. Do not "fix" that by hand.
 - Do not read secrets or private notes, and do not send reports anywhere.
 
