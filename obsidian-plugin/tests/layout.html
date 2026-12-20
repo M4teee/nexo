@@ -31,6 +31,7 @@ button:not(.clickable-icon) { background-color: var(--interactive-normal); box-s
 <div id="stage"></div>
 <div id="out">Running…</div>
 <script type="module">
+import { loadNavigator, chain } from "./obsidian-mock.js";
 const params = new URLSearchParams(location.search);
 const THEME = params.get("theme") || "dark";
 const WIDTHS = (params.get("widths") || "150,190,240,300,440").split(",").map(Number);
@@ -41,75 +42,31 @@ const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimatio
 const PROPS = ["display", "background-color", "box-shadow", "font-family", "color", "padding-left", "border-top-width", "height", "letter-spacing"];
 const snap = () => ["s-button", "s-nav", "s-suggestion", "s-tree"].map(id => { const cs = getComputedStyle(document.getElementById(id)); return PROPS.map(p => cs.getPropertyValue(p)).join("|"); });
 const before = snap();
-await new Promise((ok, ko) => { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "../../src/nexo/data/vault-template/.obsidian/plugins/nexo-navigator/styles.css"; l.onload = ok; l.onerror = ko; document.head.appendChild(l); });
+await new Promise((ok, ko) => { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "../../src/nexo/data/vault-template/.obsidian/plugins/nexo-navigator/styles.css?t=" + Date.now();   /* never a cached copy */ l.onload = ok; l.onerror = ko; document.head.appendChild(l); });
 document.body.classList.add("nexo-explorer");          // the restyle setting is on, as by default
 const after = snap();
 check("No style leaks onto Obsidian buttons, other views' items, other suggestions or other trees", JSON.stringify(before) === JSON.stringify(after), after.filter((a, i) => a !== before[i]).join(" ;; "));
 document.getElementById("sentinels").remove();
 
-/* ---------- 2. Element helpers Obsidian adds ---------- */
-const P = HTMLElement.prototype;
-P.empty = function () { this.innerHTML = ""; };
-P.addClass = function (...c) { this.classList.add(...c); };
-P.removeClass = function (...c) { this.classList.remove(...c); };
-P.toggleClass = function (c, v) { this.classList.toggle(c, v); };
-P.setAttr = function (k, v) { this.setAttribute(k, v); };
-P.createEl = function (tag, o = {}) { const e = document.createElement(tag); if (o.cls) e.className = o.cls; if (o.text != null) e.textContent = o.text; for (const [k, v] of Object.entries(o.attr || {})) e.setAttribute(k, v); this.appendChild(e); return e; };
-P.createDiv = function (o = {}) { return this.createEl("div", o); };
-P.createSpan = function (o = {}) { return this.createEl("span", o); };
-
-/* ---------- 3. Synthetic vault: long names, a deep chain and a large folder ---------- */
-class TFolder { constructor(path) { this.path = path; this.name = path === "/" ? "" : path.split("/").pop(); this.children = []; } isRoot() { return this.path === "/"; } }
-class TFile { constructor(path) { this.path = path; this.name = path.split("/").pop(); this.extension = this.name.includes(".") ? this.name.split(".").pop() : ""; this.basename = this.name.replace(/\.[^.]+$/, ""); } }
-const root = new TFolder("/"), index = new Map([["/", root]]);
-const folder = (p) => { if (index.has(p)) return index.get(p); const up = p.includes("/") ? folder(p.slice(0, p.lastIndexOf("/"))) : root; const f = new TFolder(p); up.children.push(f); index.set(p, f); return f; };
-const file = (p) => { const up = p.includes("/") ? folder(p.slice(0, p.lastIndexOf("/"))) : root; const f = new TFile(p); up.children.push(f); index.set(p, f); return f; };
+/* ---------- 2. Synthetic vault (long names, a deep chain, a large folder) and the simulated Obsidian ---------- */
 const DEEP = "20-Courses/Active/Signals/theory/Unit 1/Part A/Section 1/Topic/Subtopic/Detail";
 const LONG = "40-References/A remarkably long folder name about distributed systems and consensus protocols";
 const DEEP_NOTE = DEEP + "/A deep note whose title keeps going well past the edge of any sidebar.md";
-["Home.md", "10-Inbox/loose idea.md", "20-Courses/README.md", "20-Courses/Active/Signals/Home.md", "20-Courses/Active/Signals/theory/02 - Sampling.md",
- "20-Courses/Active/Signals/theory/slides.pdf", "20-Courses/Active/Signals/practice/guide.pptx", "30-Knowledge/Networks/TCP.md",
- LONG + "/Paxos made simple.md", DEEP_NOTE, DEEP + "/figure.png"].forEach(file);
-for (let i = 1; i <= 1500; i++) file(`90-Archive/bulk/Note ${String(i).padStart(4, "0")}.md`);
-
-/* ---------- 4. Simulated Obsidian API (only what the navigator uses) ---------- */
-class FileSystemAdapter {}
-let active = index.get(DEEP_NOTE);
-const factories = [];
-const app = {
-  vault: { getName: () => "Synthetic vault with a long name", configDir: ".obsidian", getRoot: () => root, getAbstractFileByPath: (p) => index.get(p) || null, on: () => ({}), adapter: Object.assign(new FileSystemAdapter(), { getBasePath: () => "/tmp/v" }) },
-  fileManager: { generateMarkdownLink: (f) => `[[${f.basename}]]` },
-  plugins: { enabledPlugins: new Set() },
-  workspace: { getLeavesOfType: () => [{}], getLeftLeaf: () => null, getLeaf: () => ({ openFile() {} }), revealLeaf() {}, on: () => ({}), trigger() {}, onLayoutReady: (f) => f(), requestSaveLayout() {}, getActiveFile: () => active }
-};
-class Menu { addItem() { return this; } addSeparator() { return this; } showAtMouseEvent() {} showAtPosition() {} }
-const obsidian = {
-  Plugin: class { constructor() { this.app = app; } async loadData() { return this.preset; } async saveData() {} registerView(t, f) { factories.push([this, f]); } addCommand() {} addSettingTab() {} registerEvent() {} },
-  ItemView: class { constructor(leaf) { this.leaf = leaf; this.app = app; this.contentEl = leaf.contentEl; } getState() { return {}; } async setState() {} },
-  FileSystemAdapter, Notice: class {}, PluginSettingTab: class {}, Setting: class {}, TFolder, TFile, Menu,
-  FuzzySuggestModal: class { constructor(a) { this.app = a; } setPlaceholder() {} setInstructions() {} open() {} },
-  Platform: { isDesktopApp: true }, moment: { locale: () => "en" }, Keymap: { isModEvent: () => false },
-  setIcon: (el, name) => { el.innerHTML = `<svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="${name === "x" ? "M6 6l12 12M18 6L6 18" : name === "chevron-right" ? "M9 6l6 6-6 6" : "M12 3v18M3 12h18"}"/></svg>`; }
-};
-const requireStub = (m) => { if (m === "obsidian") return obsidian; if (m === "electron") return { shell: {} }; if (m === "path") return { join: (...a) => a.join("/") }; throw new Error(m); };
-const code = await fetch("../../src/nexo/data/vault-template/.obsidian/plugins/nexo-navigator/main.js", { cache: "no-store" }).then(r => r.text());
-const module = { exports: {} }; new Function("require", "module", "exports", code)(requireStub, module, module.exports);
-const Plugin = module.exports;
-
-const chain = (p) => { const out = []; let acc = ""; for (const s of p.split("/")) { acc = acc ? acc + "/" + s : s; out.push(acc); } return out; };
+const PATHS = ["Home.md", "10-Inbox/loose idea.md", "20-Courses/README.md", "20-Courses/Active/Signals/Home.md", "20-Courses/Active/Signals/theory/02 - Sampling.md",
+  "20-Courses/Active/Signals/theory/slides.pdf", "20-Courses/Active/Signals/practice/guide.pptx", "30-Knowledge/Networks/TCP.md",
+  LONG + "/Paxos made simple.md", DEEP_NOTE, DEEP + "/figure.png"];
+for (let i = 1; i <= 1500; i++) PATHS.push(`90-Archive/bulk/Note ${String(i).padStart(4, "0")}.md`);
+const nav = await loadNavigator({ paths: PATHS, vaultName: "Synthetic vault with a long name", active: DEEP_NOTE });
 const OPEN = [...chain(DEEP), "10-Inbox", LONG, "30-Knowledge", "30-Knowledge/Networks"];
 const STATES = {
   vault: { focus: null, recent: ["20-Courses/Active/Signals", "30-Knowledge/Networks", LONG] },
   focus: { focus: "20-Courses/Active/Signals/theory/Unit 1", recent: ["20-Courses/Active/Signals", "30-Knowledge/Networks", LONG] },
   missing: { focus: "Gone/Moved away", recent: ["30-Knowledge/Networks"] }
 };
-async function makePlugin(preset) { const p = new Plugin(); p.preset = { ...preset, installed: true }; await p.onload(); return [p, factories.at(-1)[1]]; }
-async function makeView(factory, host) {
-  const leaf = { contentEl: host.querySelector(".view-content"), updateHeader() {} };
-  const v = factory(leaf); await v.onOpen(); await v.setState({ open: OPEN }, {}); return v;
-}
+async function makePlugin(preset) { const { plugin, factory } = await nav.plugin(preset); return [plugin, factory]; }
+const makeView = (factory, host) => nav.view(factory, host, OPEN);
 
-/* ---------- 5. Panels: three states × widths ---------- */
+/* ---------- 3. Panels: three states × widths ---------- */
 const stage = document.getElementById("stage");
 stage.className = "grid theme-" + THEME; stage.style.gridTemplateColumns = WIDTHS.map(w => w + "px").join(" ");
 const panels = [];
@@ -126,7 +83,7 @@ await frame();
 panels.filter(x => x.state !== "missing").forEach(x => x.view.reveal(DEEP_NOTE));
 await frame();
 
-/* ---------- 6. Audit helpers ---------- */
+/* ---------- 4. Audit helpers ---------- */
 const shown = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden";
 const R = (el) => el.getBoundingClientRect();
 const overlap = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
@@ -167,7 +124,7 @@ function audit(host) {
 const lum = (c) => { const [r, g, b] = c.match(/[\d.]+/g).slice(0, 3).map(Number).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
 const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
 
-/* ---------- 7. Checks ---------- */
+/* ---------- 5. Checks ---------- */
 for (const theme of ["dark", "light"]) {
   stage.className = "grid theme-" + theme; await frame(); await new Promise(r => setTimeout(r, 350));   // let color transitions finish
   for (const x of panels) {

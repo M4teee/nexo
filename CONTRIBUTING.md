@@ -4,13 +4,14 @@ Nexo should stay small and work without an AI agent. The runtime uses only the P
 
 ## Development setup
 
-Requirements: Python 3.11 or newer, Git, macOS or Linux.
+Requirements: Python 3.11 or newer, Git, macOS or Linux. No Node.js or npm packages are needed.
 
 ```sh
-python -m venv .venv
+./install.sh --dev        # creates .venv, installs Nexo in editable mode, builds the plugin, runs the tests
 . .venv/bin/activate
-python -m pip install -e .
 ```
+
+The same by hand: `python -m venv .venv && . .venv/bin/activate && python -m pip install -e .`. Rerunning `./install.sh --dev` is safe.
 
 ## Checks
 
@@ -20,12 +21,17 @@ PYTHONPATH=src python -m nexo privacy scan .
 git diff --check
 ```
 
-The Obsidian plugin's sources are in `obsidian-plugin/src/`. After changing them, rebuild the bundled copy in the vault template; the test suite fails if it is out of date:
+### Obsidian plugin
+
+The plugin's sources are in `obsidian-plugin/` ([guide](docs/obsidian.md#development)). After changing them, rebuild the bundled copy in the vault template; the test suite fails if it is out of date:
 
 ```sh
 python scripts/build_obsidian_plugin.py          # write the bundle
 python scripts/build_obsidian_plugin.py --check  # verify it matches the sources
+./install.sh --vault /path/to/a/test/vault       # try it in Obsidian (never a vault with real notes you have not backed up)
 ```
+
+The Python suite runs the plugin's logic tests with JavaScriptCore (macOS) or Node.js. For changes to the view or the styles, also run the browser tests: serve the repository root with `python -m http.server` and open `obsidian-plugin/tests/navigator.html` (behavior) and `obsidian-plugin/tests/layout.html` (widths, light and dark, overflow, contrast, CSS leakage); both must report every check passing. Then look at `obsidian-plugin/tests/preview.html` in both themes and at a narrow width, and regenerate the screenshots in `docs/assets/navigator/` when the interface changes ([assets README](docs/assets/README.md#navigator-screenshots)).
 
 CI runs the same commands on Linux and macOS with Python 3.11, 3.12, and 3.13, then builds and installs the wheel.
 

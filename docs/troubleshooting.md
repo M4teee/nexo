@@ -125,7 +125,16 @@ No. It protects against interrupted writes and lets you undo updates. See [Backu
 No. [Nexo City](city.md) is a separate, unpublished Obsidian plugin. The [navigator plugin](obsidian.md) is part of Nexo.
 
 **The navigator does not appear in Obsidian.**
-Obsidian starts vaults in restricted mode: open *Settings › Community plugins*, turn restricted mode off (or choose *Trust author and enable plugins* when asked) and check that *Nexo Navigator* is enabled. In an adopted vault, run `nexo obsidian install <vault>` with Obsidian closed, then reopen it. If you closed the navigator's tab, run the command *Nexo Navigator: Open the navigator*.
+Obsidian starts vaults in restricted mode: open *Settings › Community plugins*, turn restricted mode off (or choose *Trust author and enable plugins* when asked) and check that *Nexo Navigator* is enabled. If it is not listed, install it with `./install.sh` from a clone (or `nexo obsidian install <vault>` in an adopted vault) and reload Obsidian. If you closed the navigator's tab, run the command *Nexo Navigator: Open the navigator*.
+
+**`./install.sh` says Obsidian is running and did not enable the plugin.**
+A running Obsidian keeps the list of enabled plugins in memory and writes it back, so the installer does not edit it then. The files are installed: enable *Nexo Navigator* in *Settings › Community plugins*, or quit Obsidian and run `./install.sh` again.
+
+**The navigator looks wrong after an update, or I want the previous version back.**
+Reload Obsidian first (Command palette › *Reload app without saving*). To go back, run `./install.sh --restore`: it puts back the plugin folder saved before the last change, after saving the current one. `./install.sh --list-backups` shows what is available. See [Update, back up, uninstall](obsidian.md#update-back-up-uninstall).
+
+**`./install.sh` cannot find my vault, or finds several.**
+It reads the list of vaults Obsidian has opened on this computer. Open the vault once in Obsidian, or pass it explicitly: `./install.sh --vault /path/to/vault`. When it runs without a terminal (a script, CI), add `--yes` to accept the only vault it found.
 
 **`nexo obsidian install` says the vault uses the standard layout.**
 In a vault created by `nexo init` the plugin is a managed template file: `nexo vault update` installs and updates it. The message appears when a plugin file there was edited or removed from `community-plugins.json`; resolve it like any update conflict ([Managed updates](how-to/updates.md)).

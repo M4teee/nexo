@@ -7,7 +7,7 @@
 | Python | 3.11 or newer | everything (`tomllib` is in the standard library from 3.11) |
 | Git | 2.31 or newer | `nexo project …` commands and `privacy scan` inside a working tree |
 | Operating system | macOS or Linux | crash recovery uses POSIX file operations; Windows is not supported |
-| Obsidian | any | optional: Nexo works on plain folders, Obsidian is just the editor |
+| Obsidian | any; 1.4+ desktop for the plugin | optional: Nexo works on plain folders, Obsidian is just the editor |
 
 Nexo has no runtime dependencies and makes no network calls.
 
@@ -77,6 +77,21 @@ nexo template extract nexo-vault-template.zip Notes
 ```
 
 Once GitHub releases are published, each release will include this ZIP.
+
+## Obsidian plugin only
+
+To use the Nexo Navigator plugin without the CLI, in any Obsidian vault, run the installer from a clone. It needs only Python 3.8 or newer (no Node.js):
+
+```sh
+git clone https://github.com/M4teee/nexo.git && cd nexo
+./install.sh
+```
+
+It finds the vault, backs up a previous installation outside it, installs, enables and verifies the plugin. Windows (`py scripts\install.py`), the ZIP for manual installation, updates, backups and uninstalling are in the [Obsidian plugin guide](obsidian.md#install). Vaults created with `nexo init` already include the plugin.
+
+## Contributor setup
+
+`./install.sh --dev` creates `.venv`, installs Nexo in editable mode, builds the plugin and runs the test suite (Python 3.11+). See [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## First configuration
 

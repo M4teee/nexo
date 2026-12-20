@@ -7,6 +7,7 @@ docs/assets/
 ├── banner/     nexo-banner.png (README header), nexo-social.png (repository social preview, 1280 × 640 at 2x)
 ├── brand/      nexo-mark.svg, nexo-logo-dark.png, nexo-logo-light.png
 ├── city/       screenshots of the Nexo City companion plugin (1600 px JPEG)
+├── navigator/  screenshots of the Nexo Navigator plugin (PNG, 2x)
 ├── diagrams/   architecture and workflow diagrams (PNG)
 └── src/        sources and tools to regenerate everything above
 ```
@@ -43,6 +44,18 @@ NEXO_FONTS=/path/to/fonts sh docs/assets/src/render.sh diagrams/update.html   # 
 Each HTML page declares its size and output path in `<meta name="size">` and `<meta name="output">` and is rendered at twice that size. `optimize.py` then reduces the PNGs to a 256-color palette (dithered for the banner).
 
 When a command, an option or a workflow changes, update the matching diagram in `src/diagrams.py`; the diagrams describe the implementation and must not drift from it.
+
+## Navigator screenshots
+
+The `navigator/` images are captures of the built plugin (`src/nexo/data/vault-template/.obsidian/plugins/nexo-navigator/`) rendered by `obsidian-plugin/tests/preview.html`: the real `main.js` and `styles.css` on a synthetic demo vault, against a simulated Obsidian API, in a WebKit browser at 2x. They are not captures of a running Obsidian; the surrounding sidebar color and fonts are Obsidian's defaults, and the fonts are the system fallbacks most users will see. To regenerate them, serve the repository root over HTTP and capture these pages at the given viewport sizes with any browser screenshot tool, at 2x:
+
+| Image | Page | Viewport |
+|---|---|---|
+| `navigator-dark.png` | `preview.html?theme=dark` | 672 × 688 |
+| `navigator-light.png` | `preview.html?theme=light` | 672 × 688 |
+| `navigator-widths.png` | `preview.html?theme=dark&layout=widths` | 886 × 608 |
+
+Put the PNGs in `navigator/` and run `python3 docs/assets/src/optimize.py docs/assets`, which reduces them to a 256-color palette.
 
 ## City screenshots
 

@@ -1,6 +1,6 @@
 """Optimize documentation images. Requires Pillow (a documentation tool only, not a Nexo dependency).
 
-    python3 optimize.py ASSETS_DIR                 # recompress PNGs in brand/, banner/ and diagrams/
+    python3 optimize.py ASSETS_DIR                 # recompress PNGs in brand/, banner/, diagrams/ and navigator/
     python3 optimize.py ASSETS_DIR --city CAPTURES  # import raw city captures (PNG) into city/
 
 City captures become 1600 px wide JPEGs in city/. Keep the full-resolution captures outside the repository.
@@ -18,12 +18,12 @@ WIDTH = 1600
 
 
 def recompress(assets: Path) -> None:
-    for folder in ("brand", "banner", "diagrams"):
+    for folder in ("brand", "banner", "diagrams", "navigator"):
         for png in sorted((assets / folder).glob("*.png")):
             image = Image.open(png)
             image.load()
-            if folder == "diagrams":
-                # Flat graphite diagrams survive an adaptive 256-colour palette without visible loss.
+            if folder in ("diagrams", "navigator"):
+                # Flat graphite diagrams and interface captures survive an adaptive 256-colour palette without visible loss.
                 image = image.convert("RGB").quantize(colors=256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
             elif folder == "banner":
                 # The banner is almost monochrome: 256 dithered tones keep the city render intact at a third of the size.

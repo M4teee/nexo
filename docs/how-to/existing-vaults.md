@@ -28,7 +28,7 @@ Adoption leaves `.obsidian/` alone. To add [Nexo Navigator](../obsidian.md), clo
 nexo obsidian install /data/Notes
 ```
 
-It copies the plugin into `.obsidian/plugins/nexo-navigator/` and enables it, keeping your other plugins. Use `--no-enable` to copy it without enabling it. Run the same command after upgrading Nexo to get a newer plugin.
+It copies the plugin into `.obsidian/plugins/nexo-navigator/` and enables it, keeping your other plugins. Use `--no-enable` to copy it without enabling it. Run the same command after upgrading Nexo to get a newer plugin. From a clone of the repository, `./install.sh --vault /data/Notes` does the same with a backup of any previous version ([Obsidian plugin](../obsidian.md#install)).
 
 ## Add personal commands
 

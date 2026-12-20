@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nexo Navigator · preview</title>
+<!-- Renders the built plugin on a synthetic demo vault, for the documentation screenshots and for a quick look while
+     developing. Serve the repository root over HTTP and open obsidian-plugin/tests/preview.html.
+     Parameters: theme=dark|light, layout=pair|widths. Fonts are the system fallbacks most users will see. -->
+<style>
+:root { --font-monospace: ui-monospace, Menlo, monospace; --font-interface: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; --font-ui-small: 13px; --font-ui-smaller: 12px; --font-ui-medium: 14px; }
+.theme-dark { --background-secondary: #262626; --text-normal: #dadada; --text-muted: #b3b3b3; --text-faint: #666666; --background-modifier-border: #333333; --interactive-normal: #363636; background: #1e1e1e; color-scheme: dark; }
+.theme-light { --background-secondary: #f6f6f6; --text-normal: #222222; --text-muted: #5c5c5c; --text-faint: #ababab; --background-modifier-border: #e4e4e4; --interactive-normal: #ffffff; background: #e6e6e6; color-scheme: light; }
+button { --text-color: var(--text-normal); display: inline-flex; align-items: center; justify-content: center; color: var(--text-color); border: 0; padding: 4px 12px; height: 30px; white-space: nowrap; font-family: inherit; }
+button:not(.clickable-icon) { background-color: var(--interactive-normal); box-shadow: 0 1px 2px #0006; }
+html, body { margin: 0; }
+body { padding: 24px; font: 13px/1.45 var(--font-interface); -webkit-font-smoothing: antialiased; }
+.stage { display: flex; gap: 24px; align-items: flex-start; }
+.panel { height: 640px; background: var(--background-secondary); color: var(--text-normal); display: flex; flex-direction: column; border: 1px solid var(--background-modifier-border); }
+.panel .view-content { flex: 1; min-height: 0; }
+.widths .panel { height: 560px; }
+</style>
+<script>document.write('<link rel="stylesheet" href="../../src/nexo/data/vault-template/.obsidian/plugins/nexo-navigator/styles.css?t=' + Date.now() + '">');</script>
+</head>
+<body>
+<div class="stage" id="stage"></div>
+<script type="module">
+import { loadNavigator, chain } from "./obsidian-mock.js";
+const q = new URLSearchParams(location.search), theme = q.get("theme") || "dark", layout = q.get("layout") || "pair";
+document.body.className = "theme-" + theme;
+const C = "20-Courses/Signals and Systems";
+const nav = await loadNavigator({
+  vaultName: "Demo vault", active: C + "/Theory/02 - Sampling.md",
+  paths: ["Home.md", "00-System/README.md", "00-System/Indexes/Knowledge.md", "00-System/Indexes/References.md",
+    "10-Inbox/Call the dentist.md", "10-Inbox/Idea for the reading club.md", "20-Courses/README.md",
+    C + "/Home.md", C + "/Theory/01 - Signals.md", C + "/Theory/02 - Sampling.md", C + "/Theory/03 - Fourier series.md", C + "/Theory/lecture-slides.pdf",
+    C + "/Practice/Problem set 1.md", C + "/Practice/Problem set 2.md", C + "/Practice/lab-data.csv", C + "/Exams/Midterm review.md",
+    "20-Courses/Compilers/Home.md", "20-Courses/Compilers/Lexing.md", "20-Courses/Compilers/Parsing.md",
+    "30-Knowledge/README.md", "30-Knowledge/Spaced repetition.md", "30-Knowledge/Networks/TCP congestion control.md", "30-Knowledge/Networks/DNS.md",
+    "40-References/README.md", "40-References/Designing Data-Intensive Applications.md", "90-Archive/2025/Old plan.md"]
+});
+const recent = [C, "30-Knowledge/Networks", "20-Courses/Compilers"];
+const stage = document.getElementById("stage");
+async function panel(width, preset, open) {
+  const cell = stage.appendChild(document.createElement("div"));
+  cell.innerHTML = `<div class="panel workspace-leaf-content" data-type="nexo-navigator" style="width:${width}px"><div class="view-content"></div></div>`;
+  const { factory } = await nav.plugin(preset);
+  return nav.view(factory, cell.firstChild, open);
+}
+if (layout === "widths") {
+  document.body.classList.add("widths");
+  for (const w of [180, 250, 360]) await panel(w, { focus: C, recent }, [C + "/Theory", C + "/Practice"]);
+} else {
+  await panel(300, { focus: null, recent }, [...chain(C + "/Theory"), "30-Knowledge"]);
+  await panel(300, { focus: C, recent }, [C + "/Theory", C + "/Practice", C + "/Exams"]);
+}
+await new Promise(r => setTimeout(r, 400));   // let the entrance animations finish
+window.__preview = { ok: 1, total: 1, filas: [{ n: "preview rendered", ok: true }] };
+</script>
+</body>
+</html>

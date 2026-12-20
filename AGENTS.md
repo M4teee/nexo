@@ -3,7 +3,8 @@
 Nexo is a provider-independent CLI and clean Obsidian vault template. Keep user vaults outside this repository. Never copy personal notes, credentials, private machine paths, or academic materials into product artifacts.
 
 - Instalar: `python -m pip install -e .`
-- Plugin de Obsidian: tras editar `obsidian-plugin/src/`, `python scripts/build_obsidian_plugin.py`.
+- Plugin de Obsidian: tras editar `obsidian-plugin/`, `python scripts/build_obsidian_plugin.py`; para cambios visuales, también `obsidian-plugin/tests/navigator.html` y `layout.html` (ver `CONTRIBUTING.md`).
+- Entorno de desarrollo en un paso: `./install.sh --dev`.
 - Verificar: `PYTHONPATH=src python -m unittest discover -s tests && PYTHONPATH=src python -m nexo privacy scan .`
 
 ## Before editing

@@ -99,7 +99,7 @@ body.nexo-explorer .workspace-leaf-content[data-type="file-explorer"] .nav-file-
   padding: 10px 10px 9px 12px; border-bottom: 1px solid var(--nx-line);
 }
 .nexo-nav button.nexo-nav-brand {
-  grid-area: brand; display: inline-flex; align-items: center; gap: 8px; min-width: 0;
+  grid-area: brand; justify-self: start; justify-content: flex-start; display: inline-flex; align-items: center; gap: 8px; min-width: 26px; min-height: 26px;
   color: var(--nx-text); font: 600 15px/1 var(--nx-brand); letter-spacing: -.01em; white-space: nowrap;
 }
 .nexo-nav-mark { flex: none; width: 18px; height: 18px; fill: currentColor; transition: transform .25s var(--nx-ease); }

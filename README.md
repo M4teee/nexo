@@ -23,7 +23,7 @@
 - **Safe writes.** Every multi-file change runs as a locked, journaled transaction that rolls back after a crash, a Ctrl-C, or a concurrent edit.
 - **Bounded agent work.** A task contract fixes the base commit and the paths a worker may touch; `nexo project scope` checks the result before you merge.
 - **Portable agent instructions.** `AGENTS.md` and three skills (contracts, reviews, wrap-ups) that any agent can read, from any provider.
-- **A focused navigator in Obsidian.** The template ships the Nexo Navigator plugin: a quiet sidebar tree whose focus mode shows only one folder, such as a course or a project.
+- **A focused navigator in Obsidian.** Nexo Navigator, an Obsidian plugin built from Nexo City's interface components, narrows the sidebar to one folder, such as a course or a project, and switches between recent focuses in one click. It installs into any vault with `./install.sh`.
 
 ## Philosophy
 
@@ -62,7 +62,20 @@ Details and examples: [Features](docs/features.md).
 
 ## Nexo Navigator
 
-Open a vault created by `nexo init` in Obsidian and accept *Trust author and enable plugins*: the navigator appears in the left sidebar. Its **focus mode** narrows the tree to one folder (right-click a folder, *Focus in Nexo*), shows where you are in a small card with the folder's path, follows the folder if you rename or move it, and leaves with one click. For a vault you adopted, run `nexo obsidian install <vault>` with Obsidian closed. See [Obsidian plugin](docs/obsidian.md).
+<p align="center">
+  <img src="docs/assets/navigator/navigator-dark.png" alt="Nexo Navigator in Obsidian's sidebar: on the left the whole vault with numbered section labels and the active note marked by registration corners; on the right a focus on one course, with the focus card, its Change and Up buttons, and the quick switch between recent focuses" width="70%">
+</p>
+
+A vault navigator for Obsidian's left sidebar, drawn with the components of the Nexo City interface: the top bar with `VAULT · FOCUS` tabs, a focus card with registration corners and a status chip, white and outlined action buttons, numbered section labels. Its **focus mode** narrows the tree to one folder (right-click a folder, *Focus in Nexo*), shows where you are, follows the folder if you rename or move it, switches between recent focuses in one click, and gives the whole vault back with the `VAULT` tab. It adapts to any sidebar width, in light and dark mode, and never writes your notes.
+
+Install it into any Obsidian vault from a clone of this repository (macOS or Linux; Python 3.8+, no Node.js):
+
+```sh
+git clone https://github.com/M4teee/nexo.git && cd nexo
+./install.sh
+```
+
+The installer finds your vault, backs up any previous version outside it, verifies the files and tells you what to do next. Vaults created by `nexo init` already include the plugin. Windows, manual installation from the ZIP, updates and uninstalling: [Obsidian plugin](docs/obsidian.md).
 
 ## Nexo City
 
@@ -154,7 +167,7 @@ Nexo is a single Python package with no runtime dependencies. The CLI dispatches
 - Transactions protect against interrupted writes, not against disk failure. Keep your own backups ([Backup and recovery](docs/guides/backup-and-recovery.md)).
 - Nexo has no search, scheduler, or backup command of its own; these belong in an optional extension.
 - Adopted vaults keep their own layout, so the template commands `note` and `index` do not apply to them.
-- The Obsidian plugin is desktop only, and its focus mode applies to its own navigator, not to Obsidian's file explorer (which has no public filtering API).
+- The Obsidian plugin is desktop only, and its focus mode applies to its own navigator, not to Obsidian's file explorer (which has no public filtering API). Its automated tests run against a simulated Obsidian API in a browser engine, not inside Obsidian.
 
 ## Tests
 
@@ -163,7 +176,7 @@ PYTHONPATH=src python -m unittest discover -s tests
 PYTHONPATH=src python -m nexo privacy scan .
 ```
 
-The suite needs Git and uses only temporary, synthetic vaults and repositories. On macOS it also runs the Obsidian plugin's JavaScript tests with the system's JavaScriptCore. [CONTRIBUTING.md](CONTRIBUTING.md) covers the other checks.
+The suite needs Git and uses only temporary, synthetic vaults and repositories. It also runs the Obsidian plugin's logic tests with JavaScriptCore (built into macOS) or Node.js when either is available. `./install.sh --dev` sets up a development environment and runs everything; [CONTRIBUTING.md](CONTRIBUTING.md) covers the browser tests and the other checks.
 
 ## License
 

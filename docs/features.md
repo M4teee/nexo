@@ -26,10 +26,12 @@ Every feature below is implemented in Nexo 0.1.0 and covered by the test suite u
 
 | Feature | Status | Commands |
 |---|---|---|
-| Nexo Navigator plugin in the template, enabled on first open: a sidebar navigator in Nexo's visual language | Available (desktop) | `nexo init` |
-| Focus mode: the navigator shows only one folder; breadcrumb, recent focuses, follows renames and moves, recovers when a missing folder returns | Available (desktop) | in Obsidian; [guide](obsidian.md) |
+| Nexo Navigator plugin in the template, enabled on first open: a sidebar navigator built from Nexo City's interface components, in light and dark mode, adapting to any sidebar width | Available (desktop) | `nexo init` |
+| Focus mode: the navigator shows only one folder; focus card with path and depth, one-click switch between recent focuses, follows renames and moves, recovers when a missing folder returns | Available (desktop) | in Obsidian; [guide](obsidian.md) |
 | Optional CSS restyle of Obsidian's file explorer | Available, on by default | plugin setting |
 | Installing or updating the plugin in an adopted vault | Available | `nexo obsidian install [--no-enable]` |
+| Installing the plugin into any Obsidian vault from a clone, with backups, restore and uninstall | Available (macOS tested; Linux and Windows untested) | `./install.sh`, `py scripts\install.py` |
+| ZIP of the plugin for manual installation | Available | `scripts/build_obsidian_plugin.py --zip` |
 
 ### Ownership
 

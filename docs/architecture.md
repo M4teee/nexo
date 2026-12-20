@@ -74,6 +74,10 @@ Adopted vaults own every file, so `nexo obsidian install` copies the plugin on r
 
 The plugin itself uses only Obsidian's public API and never writes notes. Obsidian's file explorer offers no public way to filter its tree and renders it virtually, so focus mode lives in the plugin's own view; the explorer only receives an optional CSS restyle based on public CSS variables. Focus and recent focuses are stored in the plugin's `data.json`; open folders in the view state that Obsidian keeps in `workspace.json`.
 
+The view's styles take Nexo City's components and tokens (dark palette exact, light mode mirrored) and are scoped to the view, the focus picker and, when the restyle setting is on, the file-explorer leaf. Layout depends on the panel's width through CSS container queries (`container: nexo-nav / inline-size`), and indentation is capped in `cqi` units, so the sidebar can be resized freely. Obsidian's base `button` rule is neutralized with its own selector plus one class. The view scrolls only its tree, by setting `scrollTop`: `scrollIntoView()` and `focus()` would also scroll the overflow-hidden view itself. Vault events are registered once the layout is ready, and a pending debounced save is written on unload.
+
+`./install.sh` (a POSIX wrapper around `scripts/install.py`, standard library, Python 3.8+) is the installation path from a checkout for any Obsidian vault, Nexo-managed or not. It builds with the same bundler, reads Obsidian's own vault list to find the target, validates everything before writing, backs up the previous plugin folder and `community-plugins.json` outside the vault (per-user data directory), replaces the three plugin files atomically one by one, edits `community-plugins.json` only when no Obsidian process is running (a running Obsidian rewrites it from memory), and verifies the result by SHA-256. It refuses standard Nexo vaults, whose plugin files are managed by `nexo vault update`. It does not take Nexo's vault lock or journal: it is a plain copy with backups, not a Nexo transaction.
+
 ## Transactions
 
 <p align="center">
