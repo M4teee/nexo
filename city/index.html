@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nexo City · preview</title>
+<link rel="stylesheet" href="./src/estilos.css">
+<style>html, body { margin: 0; height: 100%; background: #1c1c1c; } .nexo { position: fixed; inset: 0; }</style>
+</head>
+<body>
+<!-- Standalone preview of the city engine (development and screenshots). Serve the repository root over HTTP and open
+     /city/index.html?data=<snapshot URL>. Make a snapshot of a demo vault with city/tools/snapshot.py; never commit it. -->
+<div class="nexo" id="nexo"></div>
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+<script type="module" src="./src/pagina.js"></script>
+</body>
+</html>
