@@ -1,0 +1,9 @@
+{
+  "id": "nexo-city",
+  "name": "Nexo City",
+  "version": "0.1.0",
+  "minAppVersion": "1.4.0",
+  "description": "Your vault as a 3D city: islands for top-level folders, towers for projects and areas, buildings for notes, viaducts for links. Read-only.",
+  "author": "Nexo",
+  "isDesktopOnly": true
+}

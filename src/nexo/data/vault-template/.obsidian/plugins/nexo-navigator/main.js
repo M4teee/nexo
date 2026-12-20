@@ -664,7 +664,7 @@ const { sanitize, remember, followRename, normalizePath, parent, parseNoteNames 
 const { t, setLanguage } = __m2_i18n;
 
 const { Plugin, Notice, PluginSettingTab, Setting, TFolder, TFile, FileSystemAdapter, moment } = require("obsidian");
-const CITY_PLUGIN = "nexo";   // optional companion plugin (Nexo City); only used when it is enabled
+const CITY_PLUGIN = "nexo-city";   // Nexo City, shipped with the template; only used when it is enabled
 
 module.exports = class NexoNavigatorPlugin extends Plugin {
   async onload() {
@@ -764,7 +764,7 @@ module.exports = class NexoNavigatorPlugin extends Plugin {
   /* Nexo City is an optional companion plugin; Obsidian has no public API to list enabled plugins, so this degrades to false. */
   cityAvailable() { try { return !!this.app.plugins?.enabledPlugins?.has?.(CITY_PLUGIN); } catch (_) { return false; } }
   showInCity(path) {
-    const url = `obsidian://${CITY_PLUGIN}?vault=${encodeURIComponent(this.app.vault.getName())}&archivo=${encodeURIComponent(path)}`;
+    const url = `obsidian://${CITY_PLUGIN}?vault=${encodeURIComponent(this.app.vault.getName())}&file=${encodeURIComponent(path)}`;
     try { require("electron").shell.openExternal(url); } catch (_) { window.open(url); }
   }
   applyBodyClasses() {

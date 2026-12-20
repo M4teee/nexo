@@ -1,0 +1,6 @@
+/* ---------- Integración con Obsidian ---------- */
+.workspace-leaf-content[data-type="nexo-city"] > .view-content { padding: 0; overflow: hidden; position: relative; }
+.workspace-leaf-content[data-type="nexo-city"] .nexo { position: absolute; inset: 0; }
+/* Obsidian da estilo propio a botones, títulos y tablas: dentro de Nexo se vuelve al estilo del navegador y lo definen las reglas de Nexo */
+.nexo button, .nexo input { all: revert; font: inherit; color: inherit; box-sizing: border-box; }
+.nexo h2, .nexo h3, .nexo p, .nexo dl, .nexo dt, .nexo dd, .nexo table, .nexo th, .nexo td, .nexo kbd, .nexo code { all: revert; box-sizing: border-box; }
