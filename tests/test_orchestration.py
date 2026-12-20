@@ -19,108 +19,261 @@ class OrchestrationTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
-        self.old = {k: os.environ.get(k) for k in ("NEXO_ORCHESTRATION_CONFIG", "XDG_CONFIG_HOME", "HOME")}
+        self.env = {key: os.environ.get(key) for key in ("NEXO_ORCHESTRATION_CONFIG", "XDG_CONFIG_HOME", "HOME")}
         os.environ["NEXO_ORCHESTRATION_CONFIG"] = str(self.root / "global.toml")
         os.environ["XDG_CONFIG_HOME"] = str(self.root / "xdg")
         os.environ["HOME"] = str(self.root / "home")
 
     def tearDown(self):
-        for k, v in self.old.items():
-            if v is None: os.environ.pop(k, None)
-            else: os.environ[k] = v
+        for key, value in self.env.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
         self.tmp.cleanup()
 
-    def put(self, path, text):
+    def write(self, path, text):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
         return path
 
-    def project(self):
-        p = self.root / "project"; p.mkdir(); return p
+    def set_global(self, text):
+        return self.write(self.root / "global.toml", text)
 
-    def worker(self, name="w", runtime="manual", tier="low", **kw):
+    def add_worker_config(self, name, runtime="manual", tier="low", **fields):
         path = self.root / "global.toml"
-        existing = path.read_text() if path.exists() else 'schema = 1\nprofile = "balanced"\n'
-        table = f'\n[workers.{name}]\nruntime = "{runtime}"\ntier = "{tier}"\n'
-        for k, v in kw.items(): table += f'{k} = {json.dumps(v)}\n'
-        self.put(path, existing + table)
+        current = path.read_text(encoding="utf-8") if path.exists() else 'profile = "balanced"\n'
+        lines = ["", f"[workers.{name}]", f'runtime = "{runtime}"', f'tier = "{tier}"']
+        lines.extend(f"{key} = {json.dumps(value)}" for key, value in fields.items())
+        self.write(path, current + "\n".join(lines) + "\n")
 
-    def test_builtin_policy(self):
-        b = orch.builtin()
-        self.assertEqual(b["default_profile"], "balanced")
-        self.assertEqual(set(b["profile"]), {"economy", "balanced", "quality"})
-        self.assertFalse(any("model" in str(p).lower() for p in b["profile"].values()))
+    def route_with(self, profile, workers, category="explore", **kwargs):
+        text = f'profile = "{profile}"\n'
+        for worker in workers:
+            text += f'\n[workers.{worker["name"]}]\nruntime = "{worker["runtime"]}"\ntier = "{worker["tier"]}"\n'
+            for key, value in worker.items():
+                if key not in {"name", "runtime", "tier"}:
+                    text += f"{key} = {json.dumps(value)}\n"
+        self.set_global(text)
+        return orch.route(category, size="large", runtimes=kwargs.pop("runtimes", [{"id": "manual", "name": "Manual", "available": True}]), **kwargs)
 
-    def test_layering_and_worktree(self):
-        self.put(self.root / "global.toml", 'schema=1\nprofile="economy"\n')
-        p = self.project(); self.put(p / ".nexo/orchestration.toml", 'schema=1\nprofile="quality"\n')
-        e = orch.effective(p); self.assertEqual(e["profile"], "quality"); self.assertIn("project", e["profile_source"])
+    def test_builtin_profiles_are_present_and_model_free(self):
+        base = orch.builtin()
+        self.assertEqual(base["default_profile"], "balanced")
+        self.assertEqual(set(base["profile"]), {"economy", "balanced", "quality"})
+        self.assertFalse(any("model" in str(profile).lower() for profile in base["profile"].values()))
+
+    def test_global_project_and_worktree_policy_layers(self):
+        self.set_global('profile = "economy"\n')
+        project = self.root / "project"
+        project.mkdir()
+        self.write(project / ".nexo/orchestration.toml", 'profile = "quality"\n')
+        policy = orch.effective(project)
+        self.assertEqual(policy["profile"], "quality")
+        self.assertIn("project", policy["profile_source"])
+        self.assertEqual(orch.effective()["profile"], "economy")
 
     @unittest.skipUnless(shutil.which("git"), "git required")
-    def test_main_checkout_config_from_worktree(self):
-        mainroot = self.root / "repo"; mainroot.mkdir()
-        subprocess.run(["git", "init", str(mainroot)], check=True, capture_output=True)
-        (mainroot / "file").write_text("x")
-        subprocess.run(["git", "-C", str(mainroot), "-c", "user.name=T", "-c", "user.email=t@t", "add", "file"], check=True, capture_output=True)
-        subprocess.run(["git", "-C", str(mainroot), "-c", "user.name=T", "-c", "user.email=t@t", "commit", "-m", "init"], check=True, capture_output=True)
-        wt = self.root / "linked"
-        subprocess.run(["git", "-C", str(mainroot), "worktree", "add", "-b", "linked", str(wt)], check=True, capture_output=True)
-        self.put(mainroot / ".nexo/orchestration.toml", 'profile="economy"\n')
-        self.assertEqual(orch.effective(wt)["profile"], "economy")
+    def test_worktree_reads_main_checkout_policy(self):
+        checkout = self.root / "checkout"
+        checkout.mkdir()
+        subprocess.run(["git", "init", str(checkout)], check=True, capture_output=True)
+        (checkout / "tracked").write_text("fixture", encoding="utf-8")
+        subprocess.run(["git", "-C", str(checkout), "add", "tracked"], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(checkout), "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-m", "init"], check=True, capture_output=True)
+        worktree = self.root / "worktree"
+        subprocess.run(["git", "-C", str(checkout), "worktree", "add", "-b", "linked", str(worktree)], check=True, capture_output=True)
+        self.write(checkout / ".nexo/orchestration.toml", 'profile = "economy"\n')
+        self.assertEqual(orch.effective(worktree)["profile"], "economy")
 
-    def test_profiles_and_validation(self):
-        self.put(self.root / "global.toml", '[profiles.mine]\nbase="economy"\nmax_parallel=1\nprofile="mine"\n')
-        # profile belongs at top level; custom profile remains visible.
-        self.put(self.root / "global.toml", 'profile="mine"\n[profiles.mine]\nbase="economy"\nmax_parallel=1\n')
-        e = orch.effective(); self.assertEqual(e["policy"]["max_parallel"], 1)
-        self.assertIn("mine", [x["id"] for x in orch.profiles_report()["profiles"]])
-        for text in ('[profiles.x]\nwat=1\n', '[profiles.x]\nbase="bogus"\n', '[profiles.x]\nverification={low="targeted"}\n'):
-            self.put(self.root / "global.toml", text)
-            with self.assertRaises(ValidationError): orch.effective()
+    def test_custom_profile_activation_and_builtin_override(self):
+        self.set_global('profile = "mine"\n[profiles.mine]\nbase = "economy"\nmax_parallel = 1\n')
+        self.assertEqual(orch.effective()["policy"]["max_parallel"], 1)
+        self.assertIn("mine", [item["id"] for item in orch.profiles_report()["profiles"]])
+        self.add_worker_config("worker")
+        self.assertEqual(orch.route("explore", size="large", runtimes=[{"id": "manual", "available": True}])["limits"]["max_parallel"], 1)
+        self.set_global('[profiles.balanced]\nmax_parallel = 1\n')
+        self.assertEqual(orch.effective()["policy"]["max_parallel"], 1)
 
-    def test_worker_validation(self):
-        for text in ('runtime="orca"\ntier="low"', 'runtime="manual"\ntier="low"\neffort="high"', 'runtime="nope"\ntier="low"', 'runtime="manual"\ntier="low"\nagent="bad name"'):
-            self.put(self.root / "global.toml", '[workers.x]\n'+text+'\n')
-            with self.assertRaises(ValidationError): orch.effective()
+    def test_invalid_profile_definitions_raise_validation_error(self):
+        for content in ('[profiles.x]\nunknown = 1\n', '[profiles.x]\nbase = "missing"\n', '[profiles.x]\nverification = { low = "targeted" }\n'):
+            with self.subTest(content=content):
+                self.set_global(content)
+                with self.assertRaises(ValidationError):
+                    orch.effective()
 
-    def test_routes_and_no_false_automation(self):
-        self.worker("free", tier="free")
-        self.worker("strong", tier="strong")
-        runtimes=[{"id":"manual","available":True,"name":"Manual"}]
-        r=orch.route("explore", size="medium", runtimes=runtimes)
-        self.assertEqual(r["decision"], "delegate"); self.assertFalse(r["writes"])
-        for category,size in (("security","large"),("explore","trivial")):
-            r=orch.route(category,size=size,runtimes=runtimes); self.assertNotEqual(r["decision"],"delegate"); self.assertEqual(r["automation"],"none"); self.assertIsNone(r["worker"])
-        p=self.root/"global.toml"; self.put(p,'profile="economy"\n')
-        r=orch.route("explore",size="large",runtimes=[]); self.assertEqual(r["decision"],"ask")
-        self.put(p,'profile="balanced"\n')
-        self.assertEqual(orch.route("explore",size="large",runtimes=[])["decision"],"primary")
+    def test_invalid_workers_raise_validation_error(self):
+        invalid = (
+            'runtime = "orca"\ntier = "low"',
+            'runtime = "manual"\ntier = "low"\neffort = "high"',
+            'runtime = "unknown"\ntier = "low"',
+            'runtime = "manual"\ntier = "low"\nagent = "bad name"',
+            'runtime = "manual"\ntier = "low"\nmodel = "-bad"',
+        )
+        for fields in invalid:
+            with self.subTest(fields=fields):
+                self.set_global(f"[workers.invalid]\n{fields}\n")
+                with self.assertRaises(ValidationError):
+                    orch.effective()
 
-    def test_writes_and_set_add(self):
-        path=self.root/"global.toml"
-        result=orch.set_profile("economy"); self.assertFalse(path.exists())
-        orch.set_profile("economy",yes=True); orch.set_profile("economy",yes=True); orch.set_profile("economy",yes=True); before=path.read_text(); self.assertEqual(orch.set_profile("economy",yes=True)["action"],"unchanged")
-        with self.assertRaises(ValidationError): orch.set_profile("missing")
-        orch.add_worker("sample","manual","low",yes=True); valid=path.read_text(); tomllib.loads(valid)
-        with self.assertRaises(ConflictError): orch.add_worker("sample","manual","low",yes=True)
-        self.assertEqual(path.read_text(),valid); self.assertTrue(valid.startswith(before))
+    def test_routing_primary_only_size_and_fallback_decisions(self):
+        result = orch.route("security", size="large", runtimes=[])
+        self.assertEqual(result["decision"], "primary")
+        self.assertEqual(orch.route("explore", size="trivial", runtimes=[])["decision"], "primary")
+        self.assertEqual(orch.route("explore", size="small", runtimes=[])["decision"], "primary")
+        self.assertEqual(orch.route("explore", size="large", runtimes=[])["decision"], "primary")
+        self.set_global('profile = "economy"\n')
+        self.assertEqual(orch.route("explore", size="large", runtimes=[])["decision"], "ask")
 
-    def test_probe_fake_runner(self):
-        with mock.patch.object(orch,"orca_command",return_value="orca"):
-            calls=[]
-            def runner(argv,timeout):
-                calls.append(argv)
-                return ({"agents":[{"id":"a"}]} if "installed" in argv else {"models":[{"id":"m"}]}),None
-            entries=orch.detect_runtimes(True,["a"],runner=runner)
-            o=next(x for x in entries if x["id"]=="orca"); self.assertEqual(o["models"]["a"],["m"])
-            bad=orch.detect_runtimes(True,runner=lambda *_:(None,"broken")); self.assertEqual(next(x for x in bad if x["id"]=="orca")["probe_error"],"broken")
+    def test_no_delegate_decision_claims_automation_or_worker(self):
+        for category, size in (("security", "large"), ("explore", "trivial"), ("explore", "large")):
+            result = orch.route(category, size=size, runtimes=[])
+            if result["decision"] != "delegate":
+                self.assertEqual(result["automation"], "none")
+                self.assertIsNone(result["worker"])
 
-    def test_cli(self):
-        out=io.StringIO()
-        with contextlib.redirect_stdout(out): code=main(["orchestrate","route","explore","--json"])
-        self.assertEqual(code,0); json.loads(out.getvalue())
-        with contextlib.redirect_stderr(io.StringIO()): code=main(["orchestrate","set"])
-        self.assertEqual(code,2)
+    def test_tier_order_and_excluded_tiers(self):
+        workers = [
+            {"name": "low", "runtime": "manual", "tier": "low"},
+            {"name": "free", "runtime": "manual", "tier": "free"},
+        ]
+        self.assertEqual(self.route_with("economy", workers)["worker"]["name"], "free")
+        workers = [
+            {"name": "standard", "runtime": "manual", "tier": "standard"},
+            {"name": "strong", "runtime": "manual", "tier": "strong"},
+        ]
+        self.assertEqual(self.route_with("quality", workers)["worker"]["name"], "strong")
+        self.assertEqual(self.route_with("economy", [{"name": "strong", "runtime": "manual", "tier": "strong"}])["decision"], "ask")
+
+    def test_worker_category_filter(self):
+        result = self.route_with("balanced", [{"name": "docs", "runtime": "manual", "tier": "low", "categories": ["docs"]}])
+        self.assertNotEqual(result["decision"], "delegate")
+        self.assertEqual(result["alternatives"], [])
+
+    def test_unavailable_runtime_is_reported_as_alternative(self):
+        self.add_worker_config("remote")
+        result = orch.route("explore", size="large", runtimes=[{"id": "manual", "name": "Manual", "available": False}])
+        alternative = result["alternatives"][0]
+        self.assertFalse(alternative["usable"])
+        self.assertIn("problem", alternative)
+
+    def test_probed_orca_agents_and_models_filter_workers(self):
+        with self.subTest(reason="agent not installed"):
+            self.add_worker_config("orca_worker", "orca", "low", agent="codex")
+            result = orch.route("explore", size="large", runtimes=[{"id": "orca", "available": True, "agents": ["other"]}])
+            self.assertNotEqual(result["decision"], "delegate")
+            self.assertFalse(result["alternatives"][0]["usable"])
+        with self.subTest(reason="model not offered"):
+            self.set_global('profile = "balanced"\n')
+            self.add_worker_config("orca_worker", "orca", "low", agent="codex", model="missing")
+            result = orch.route("explore", size="large", runtimes=[{"id": "orca", "available": True, "agents": ["codex"], "models": {"codex": ["listed"]}}])
+            self.assertNotEqual(result["decision"], "delegate")
+            self.assertFalse(result["alternatives"][0]["usable"])
+
+    def test_orca_runtime_arguments_and_default_model_note(self):
+        self.add_worker_config("orca_worker", "orca", "low", agent="codex", model="model-x", effort="high")
+        result = orch.route("explore", size="large", runtimes=[{"id": "orca", "available": True}])
+        self.assertEqual(result["automation"], "orca")
+        self.assertEqual(result["runtime_args"], ["--agent", "codex", "--model", "model-x", "--effort", "high"])
+        self.set_global('profile = "balanced"\n[workers.orca_worker]\nruntime = "orca"\ntier = "low"\nagent = "codex"\n')
+        result = orch.route("explore", size="large", runtimes=[{"id": "orca", "available": True}])
+        self.assertEqual(result["runtime_args"], ["--agent", "codex"])
+        self.assertTrue(any("default model" in note for note in result["notes"]))
+
+    def test_claude_and_manual_automation_labels(self):
+        self.add_worker_config("claude", "claude-code", "low")
+        result = orch.route("explore", size="large", runtimes=[{"id": "claude-code", "available": True}])
+        self.assertEqual(result["automation"], "subagent")
+        self.add_worker_config("manual", "manual", "low")
+        result = orch.route("explore", size="large", runtimes=[{"id": "manual", "available": True}])
+        self.assertEqual(result["automation"], "manual")
+
+    def test_review_prefers_different_family_under_quality(self):
+        self.set_global('profile = "quality"\nprimary_family = "x"\n[workers.same]\nruntime = "manual"\ntier = "strong"\nfamily = "x"\n[workers.other]\nruntime = "manual"\ntier = "low"\nfamily = "y"\n')
+        result = orch.route("review", size="large", runtimes=[{"id": "manual", "available": True}])
+        self.assertEqual(result["worker"]["name"], "other")
+
+    def test_verification_and_independent_review_match_profiles(self):
+        for profile, expected_levels, expected_independent in (
+            ("economy", {"low": "targeted", "medium": "targeted", "high": "standard"}, {"high"}),
+            ("balanced", {"low": "targeted", "medium": "standard", "high": "thorough"}, {"high"}),
+            ("quality", {"low": "standard", "medium": "thorough", "high": "thorough"}, {"medium", "high"}),
+        ):
+            self.set_global(f'profile = "{profile}"\n')
+            for risk, level in expected_levels.items():
+                result = orch.route("explore", risk=risk, size="large", runtimes=[])
+                self.assertEqual(result["verification"]["level"], level)
+                self.assertEqual(result["verification"]["independent_review"], risk in expected_independent)
+        self.assertFalse(orch.route("review", risk="medium", size="large", runtimes=[])["verification"]["independent_review"])
+
+    def test_set_profile_dry_run_and_template_creation(self):
+        path = self.root / "global.toml"
+        result = orch.set_profile("economy")
+        self.assertEqual(result["action"], "create")
+        self.assertFalse(path.exists())
+        orch.set_profile("economy", yes=True)
+        self.assertTrue(path.is_file())
+        original = path.read_bytes()
+        orch.set_profile("quality")
+        self.assertEqual(path.read_bytes(), original)
+
+    def test_set_profile_preserves_all_other_bytes_and_becomes_unchanged(self):
+        path = self.set_global(
+            '# leading comment\nprofile = "economy"  # note\n# immediately after\n'
+            '\n[workers.a]\nruntime = "manual"\ntier = "low"\n'
+            '\n[profiles.mine]\nbase = "economy"\nmax_parallel = 1\n'
+        )
+        original = path.read_bytes()
+        expected = original.replace(b'profile = "economy"', b'profile = "quality"', 1)
+        result = orch.set_profile("quality", yes=True)
+        self.assertEqual(result["action"], "update")
+        self.assertEqual(path.read_bytes(), expected)
+        after_update = path.read_bytes()
+        result = orch.set_profile("quality", yes=True)
+        self.assertEqual(result["action"], "unchanged")
+        self.assertEqual(path.read_bytes(), after_update)
+
+    def test_set_profile_unknown_profile_is_rejected(self):
+        with self.assertRaises(ValidationError):
+            orch.set_profile("unknown")
+
+    def test_add_worker_appends_valid_table_and_refuses_duplicate(self):
+        path = self.set_global('# keep this\nprofile = "balanced"\n')
+        original = path.read_bytes()
+        orch.add_worker("sample", "manual", "low", yes=True)
+        updated = path.read_bytes()
+        self.assertTrue(updated.startswith(original))
+        self.assertEqual(tomllib.loads(updated.decode())["workers"]["sample"]["runtime"], "manual")
+        with self.assertRaises(ConflictError):
+            orch.add_worker("sample", "manual", "low", yes=True)
+        self.assertEqual(path.read_bytes(), updated)
+
+    def test_runtime_probe_records_agents_models_and_errors(self):
+        with mock.patch.object(orch, "orca_command", return_value="orca"):
+            def runner(argv, timeout):
+                if "installed" in argv:
+                    return {"agents": [{"id": "codex"}]}, None
+                return {"models": [{"id": "model-x"}]}, None
+
+            runtimes = orch.detect_runtimes(probe=True, agents=["codex"], runner=runner)
+            orca_runtime = next(runtime for runtime in runtimes if runtime["id"] == "orca")
+            self.assertEqual(orca_runtime["agents"], ["codex"])
+            self.assertEqual(orca_runtime["models"]["codex"], ["model-x"])
+            errored = orch.detect_runtimes(probe=True, runner=lambda argv, timeout: (None, "probe failed"))
+            orca_runtime = next(runtime for runtime in errored if runtime["id"] == "orca")
+            self.assertEqual(orca_runtime["probe_error"], "probe failed")
+
+    def test_cli_route_json_and_set_requires_action(self):
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            code = main(["orchestrate", "route", "explore", "--json"])
+        self.assertEqual(code, 0)
+        decoded = json.loads(output.getvalue())
+        self.assertEqual(decoded["category"], "explore")
+        with contextlib.redirect_stderr(io.StringIO()):
+            code = main(["orchestrate", "set"])
+        self.assertEqual(code, 2)
 
 
-if __name__ == "__main__": unittest.main()
+if __name__ == "__main__":
+    unittest.main()
