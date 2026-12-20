@@ -1,34 +1,74 @@
-"""scripts/install.py and install.sh: installing the Obsidian plugin from a checkout into any Obsidian vault."""
+"""Tests for scripts/install.py and install.sh (canonical Nexo installer and maintenance modes)."""
 
+import contextlib
 import hashlib
 import importlib.util
+import io
 import json
 import os
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 import zipfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 SCRIPT = REPO / "scripts" / "install.py"
-PLUGIN = Path(".obsidian") / "plugins" / "nexo-navigator"
+TEMPLATE_OBSIDIAN = REPO / "src" / "nexo" / "data" / "vault-template" / ".obsidian"
+NAV_PLUGIN = Path(".obsidian") / "plugins" / "nexo-navigator"
+CITY_PLUGIN = Path(".obsidian") / "plugins" / "nexo-city"
+SNIPPET = Path(".obsidian") / "snippets" / "nexo.css"
+COMMUNITY = Path(".obsidian") / "community-plugins.json"
+APPEARANCE = Path(".obsidian") / "appearance.json"
 
 
-def load_builder():
-    spec = importlib.util.spec_from_file_location("build_obsidian_plugin", REPO / "scripts" / "build_obsidian_plugin.py")
+def load_module(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
 
-@unittest.skipUnless(SCRIPT.is_file() and (REPO / "obsidian-plugin" / "src").is_dir(), "installer or plugin sources not present")
+def load_builder():
+    return load_module("build_obsidian_plugin", REPO / "scripts" / "build_obsidian_plugin.py")
+
+
+def load_installer():
+    return load_module("nexo_install_script", SCRIPT)
+
+
+def template_assets():
+    assets = {}
+    for pid in ("nexo-city", "nexo-navigator"):
+        for fname in ("main.js", "manifest.json", "styles.css"):
+            rel = ".obsidian/plugins/{}/{}".format(pid, fname)
+            assets[rel] = (TEMPLATE_OBSIDIAN / "plugins" / pid / fname).read_bytes()
+    assets[".obsidian/snippets/nexo.css"] = (TEMPLATE_OBSIDIAN / "snippets" / "nexo.css").read_bytes()
+    return assets
+
+
+@unittest.skipUnless(
+    SCRIPT.is_file() and (REPO / "obsidian-plugin" / "src").is_dir(),
+    "installer or plugin sources not present",
+)
 class InstallScriptTests(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.tmp = Path(self._tmp.name).resolve()
+        self.home = self.tmp / "home"
+        self.home.mkdir()
+        self.nexo_home = self.tmp / "nexo-home"
+        self.bin_dir = self.tmp / "bin"
+        self.xdg_config = self.tmp / "xdg-config"
+        self.backups = self.tmp / "backups"
+        self.registry = self.tmp / "obsidian.json"
+        self.running = "0"
+
+        # Existing non-Nexo Obsidian vault fixture
         self.vault = self.tmp / "My Vault"
         (self.vault / ".obsidian" / "plugins" / "other").mkdir(parents=True)
         (self.vault / "Notes").mkdir()
@@ -37,211 +77,635 @@ class InstallScriptTests(unittest.TestCase):
         (self.vault / ".obsidian" / "workspace.json").write_text('{"main": {}}', encoding="utf-8")
         (self.vault / ".obsidian" / "community-plugins.json").write_text('[\n  "other"\n]', encoding="utf-8")
         (self.vault / ".obsidian" / "plugins" / "other" / "main.js").write_text("// other", encoding="utf-8")
-        self.backups = self.tmp / "backups"
-        self.registry = self.tmp / "obsidian.json"
-        self.running = "0"
+        (self.vault / ".obsidian" / "plugins" / "other" / "data.json").write_text('{"keep": 1}', encoding="utf-8")
+
+        self.assets = template_assets()
         self.built = load_builder().build()
 
     def tearDown(self):
         self._tmp.cleanup()
 
-    def run_installer(self, *args, stdin=subprocess.DEVNULL):
-        env = dict(os.environ, NEXO_BACKUP_DIR=str(self.backups), NEXO_OBSIDIAN_CONFIG=str(self.registry), NEXO_OBSIDIAN_RUNNING=self.running)
-        return subprocess.run([sys.executable, str(SCRIPT), *map(str, args)], capture_output=True, text=True, env=env, stdin=stdin, timeout=120)
+    def make_env(self, extra=None):
+        env = dict(os.environ)
+        env.update(
+            HOME=str(self.home),
+            NEXO_HOME=str(self.nexo_home),
+            NEXO_BIN_DIR=str(self.bin_dir),
+            XDG_CONFIG_HOME=str(self.xdg_config),
+            NEXO_BACKUP_DIR=str(self.backups),
+            NEXO_OBSIDIAN_CONFIG=str(self.registry),
+            NEXO_OBSIDIAN_RUNNING=self.running,
+        )
+        env.pop("NEXO_CONFIG", None)
+        if extra:
+            env.update(extra)
+        return env
 
-    def snapshot(self, skip_plugin=True):
+    def run_installer(self, *args, stdin=subprocess.DEVNULL, extra_env=None, timeout=120):
+        return subprocess.run(
+            [sys.executable, str(SCRIPT), *map(str, args)],
+            capture_output=True,
+            text=True,
+            env=self.make_env(extra_env),
+            stdin=stdin,
+            timeout=timeout,
+        )
+
+    def run_installer_json(self, *args, extra_env=None, timeout=120):
+        r = self.run_installer(*args, "--json", extra_env=extra_env, timeout=timeout)
+        lines = [line for line in r.stdout.splitlines() if line.strip()]
+        self.assertEqual(len(lines), 1, "expected 1 JSON line, got stdout={!r} stderr={!r}".format(r.stdout, r.stderr))
+        return r, json.loads(lines[0])
+
+    def snapshot(self, root=None, skip_nexo_assets=True):
+        root = self.vault if root is None else root
         out = {}
-        for p in self.vault.rglob("*"):
-            rel = p.relative_to(self.vault).as_posix()
-            if p.is_file() and not (skip_plugin and (rel.startswith(PLUGIN.as_posix() + "/") or rel == ".obsidian/community-plugins.json")):
-                out[rel] = p.read_bytes()
+        if not root.exists():
+            return out
+        for p in root.rglob("*"):
+            if not p.is_file():
+                continue
+            rel = p.relative_to(root).as_posix()
+            if skip_nexo_assets and (
+                rel.startswith(".nexo/")
+                or rel.startswith(NAV_PLUGIN.as_posix() + "/")
+                or rel.startswith(CITY_PLUGIN.as_posix() + "/")
+                or rel in (SNIPPET.as_posix(), COMMUNITY.as_posix(), APPEARANCE.as_posix())
+            ):
+                continue
+            out[rel] = p.read_bytes()
         return out
 
-    def enabled(self):
-        return json.loads((self.vault / ".obsidian" / "community-plugins.json").read_text(encoding="utf-8"))
+    def enabled_plugins(self, root=None):
+        root = self.vault if root is None else root
+        return json.loads((root / COMMUNITY).read_text(encoding="utf-8"))
+
+    def enabled_snippets(self, root=None):
+        root = self.vault if root is None else root
+        return json.loads((root / APPEARANCE).read_text(encoding="utf-8"))["enabledCssSnippets"]
 
     def backup_dirs(self):
         return sorted(p for p in self.backups.glob("*/*") if (p / "backup.json").is_file())
 
-    def assert_installed(self):
-        for name, data in self.built.items():
-            self.assertEqual((self.vault / PLUGIN / name).read_bytes(), data, name)
+    def assert_assets_installed(self, root=None):
+        root = self.vault if root is None else root
+        for rel, data in self.assets.items():
+            self.assertEqual((root / rel).read_bytes(), data, rel)
 
-    # ---------- install ----------
-    def test_fresh_install_copies_enables_verifies_and_touches_nothing_else(self):
-        before = self.snapshot()
-        r = self.run_installer("--vault", self.vault)
+    def stage_by_name(self, report, name):
+        for stage in report["stages"]:
+            if stage["name"] == name:
+                return stage
+        self.fail("stage {} not found in {!r}".format(name, [s["name"] for s in report["stages"]]))
+
+    def make_fake_venv(self):
+        """Create a lightweight fake venv launcher matching the repo version to test Stage 3 quickly."""
+        venv_bin = self.nexo_home / "venv" / "bin"
+        venv_bin.mkdir(parents=True, exist_ok=True)
+        venv_nexo = venv_bin / "nexo"
+        venv_nexo.write_text(
+            "#!/bin/sh\nPYTHONPATH={} exec {} -m nexo \"$@\"\n".format(
+                REPO / "src", sys.executable
+            ),
+            encoding="utf-8",
+        )
+        venv_nexo.chmod(0o755)
+        return venv_nexo
+
+    # ---------- fresh standard vault installs ----------
+
+    def test_fresh_install_into_missing_directory(self):
+        target = self.tmp / "NewVault"
+        r, report = self.run_installer_json("--vault", target, "--no-cli", "--yes")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assert_installed()
-        self.assertEqual(self.enabled(), ["other", "nexo-navigator"])
-        self.assertEqual(self.snapshot(), before, "notes, workspace, app settings and other plugins must not change")
-        self.assertIn("verified     3 files match the build", r.stdout)
-        self.assertIn("--uninstall", r.stdout, "undoing a first install is an uninstall")
+        self.assertTrue(report["ok"])
+        self.assertEqual(report["layout"], "standard")
+        self.assertEqual(len(report["stages"]), 12)
+        self.assertEqual(self.stage_by_name(report, "detect")["status"], "ok")
+        self.assertEqual(self.stage_by_name(report, "prerequisites")["status"], "ok")
+        self.assertEqual(self.stage_by_name(report, "cli")["status"], "skipped")
+        self.assertEqual(self.stage_by_name(report, "vault")["status"], "ok")
+        self.assertEqual(self.stage_by_name(report, "templates")["status"], "ok")
+        self.assertIn(self.stage_by_name(report, "obsidian")["status"], ("ok", "manual"))
+        self.assertEqual(self.stage_by_name(report, "theme")["status"], "ok")
+        self.assertIn(self.stage_by_name(report, "city")["status"], ("ok", "skipped"))
+        self.assertEqual(self.stage_by_name(report, "config")["status"], "ok")
+        self.assertEqual(self.stage_by_name(report, "validate")["status"], "ok")
+        self.assertEqual(self.stage_by_name(report, "state")["status"], "ok")
+        self.assertEqual(self.stage_by_name(report, "report")["status"], "ok")
+
+        self.assert_assets_installed(target)
+        self.assertEqual(sorted(self.enabled_plugins(target)), ["nexo-city", "nexo-navigator"])
+        self.assertEqual(self.enabled_snippets(target), ["nexo"])
+        self.assertTrue((target / "AGENTS.md").is_file())
+        self.assertTrue((target / "00-System" / "README.md").is_file())
+
+        cfg = self.xdg_config / "nexo" / "config.toml"
+        self.assertTrue(cfg.is_file())
+        self.assertIn(str(target), cfg.read_text(encoding="utf-8"))
+
+        state_file = self.nexo_home / "install-state.json"
+        last_report = self.nexo_home / "last-install-report.json"
+        self.assertTrue(state_file.is_file())
+        self.assertTrue(last_report.is_file())
+        state = json.loads(state_file.read_text(encoding="utf-8"))
+        self.assertTrue(state["ok"])
+        self.assertEqual(state["vault"], str(target))
+
+    def test_fresh_install_into_empty_directory(self):
+        target = self.tmp / "EmptyVault"
+        target.mkdir()
+        r, report = self.run_installer_json("--vault", target, "--no-cli", "--yes")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertTrue(report["ok"])
+        self.assertEqual(report["layout"], "standard")
+        self.assert_assets_installed(target)
+
+    def test_rerun_on_standard_vault_is_a_no_op(self):
+        target = self.tmp / "RerunVault"
+        r1, rep1 = self.run_installer_json("--vault", target, "--no-cli", "--yes")
+        self.assertEqual(r1.returncode, 0, r1.stdout + r1.stderr)
+
+        vault_state = {p: (p.stat().st_mtime_ns, p.read_bytes()) for p in target.rglob("*") if p.is_file()}
+        cfg = self.xdg_config / "nexo" / "config.toml"
+        cfg_state = (cfg.stat().st_mtime_ns, cfg.read_bytes())
+
+        r2, rep2 = self.run_installer_json("--vault", target, "--no-cli", "--yes")
+        self.assertEqual(r2.returncode, 0, r2.stdout + r2.stderr)
+        self.assertEqual(
+            {p: (p.stat().st_mtime_ns, p.read_bytes()) for p in target.rglob("*") if p.is_file()},
+            vault_state,
+            "second run must not write any file in the vault",
+        )
+        self.assertEqual((cfg.stat().st_mtime_ns, cfg.read_bytes()), cfg_state, "config must not be rewritten")
+        self.assertEqual(
+            [(s["name"], s["status"]) for s in rep1["stages"]],
+            [(s["name"], s["status"]) for s in rep2["stages"]],
+        )
+        self.assertEqual(rep1["manual_actions"], rep2["manual_actions"])
+
+    # ---------- existing standard vault updates & conflicts ----------
+
+    def test_existing_standard_vault_with_edited_managed_file_produces_conflict_and_preserves_edit(self):
+        target = self.tmp / "StandardEdited"
+        r1, _ = self.run_installer_json("--vault", target, "--no-cli", "--yes")
+        self.assertEqual(r1.returncode, 0, r1.stdout + r1.stderr)
+
+        # Simulate an older template version for Home.md plus a user edit on Home.md
+        old_base = b"# Old Home\n"
+        user_edit = b"# My Personal Home\nCustom note.\n"
+        (target / ".nexo" / "base" / "Home.md").write_bytes(old_base)
+        (target / "Home.md").write_bytes(user_edit)
+        manifest_path = target / ".nexo" / "manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest["files"]["Home.md"]["base_sha256"] = hashlib.sha256(old_base).hexdigest()
+        manifest["files"]["Home.md"]["sha256"] = hashlib.sha256(old_base).hexdigest()
+        manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+
+        # --no-update plans without writing Home.md.nexo-new
+        r_plan, rep_plan = self.run_installer_json("--vault", target, "--no-cli", "--no-update", "--yes")
+        self.assertEqual(r_plan.returncode, 0, r_plan.stdout + r_plan.stderr)
+        self.assertFalse((target / "Home.md.nexo-new").exists())
+        self.assertEqual((target / "Home.md").read_bytes(), user_edit)
+        self.assertEqual(self.stage_by_name(rep_plan, "vault")["status"], "manual")
+
+        # Full run applies update: creates Home.md.nexo-new, preserves user edit, reports conflict as manual
+        r2, rep2 = self.run_installer_json("--vault", target, "--no-cli", "--yes")
+        self.assertEqual(r2.returncode, 0, r2.stdout + r2.stderr)
+        self.assertTrue(rep2["ok"])
+        self.assertEqual((target / "Home.md").read_bytes(), user_edit, "user edit must be preserved")
+        self.assertTrue((target / "Home.md.nexo-new").is_file(), "upstream conflict copy must be written")
+        self.assertEqual(self.stage_by_name(rep2, "vault")["status"], "manual")
+        self.assertTrue(
+            any("Home.md.nexo-new" in action for action in rep2["manual_actions"]),
+            rep2["manual_actions"],
+        )
+
+    # ---------- adopted vaults (existing non-Nexo folder) ----------
+
+    def test_existing_non_nexo_folder_without_adopt_is_refused_and_writes_nothing(self):
+        before = self.snapshot(skip_nexo_assets=False)
+        r, report = self.run_installer_json("--vault", self.vault, "--no-cli", "--yes")
+        self.assertEqual(r.returncode, 1)
+        self.assertFalse(report["ok"])
+        self.assertIn("--adopt", self.stage_by_name(report, "vault")["summary"])
+        self.assertEqual(self.snapshot(skip_nexo_assets=False), before)
+        self.assertFalse((self.vault / ".nexo").exists())
+        self.assertFalse(self.backups.exists())
+        self.assertFalse(self.xdg_config.exists())
+        self.assertFalse(self.nexo_home.exists())
+
+    def test_adopt_installs_plugins_and_snippet_and_touches_nothing_else(self):
+        before = self.snapshot(skip_nexo_assets=True)
+        r, report = self.run_installer_json("--vault", self.vault, "--adopt", "--no-cli", "--yes")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertTrue(report["ok"])
+        self.assertEqual(report["layout"], "custom")
+        self.assertEqual(self.stage_by_name(report, "templates")["status"], "skipped")
+        self.assert_assets_installed(self.vault)
+        self.assertEqual(self.enabled_plugins(), ["other", "nexo-city", "nexo-navigator"])
+        self.assertEqual(self.enabled_snippets(), ["nexo"])
+        self.assertEqual(
+            self.snapshot(skip_nexo_assets=True),
+            before,
+            "notes, workspace, app settings, other plugins and their data.json must not change",
+        )
         backups = self.backup_dirs()
         self.assertEqual(len(backups), 1)
-        self.assertEqual(sorted(p.name for p in backups[0].iterdir()), ["backup.json", "community-plugins.json"], "the backup holds what was there before")
+        self.assertIn("community-plugins.json", [p.name for p in backups[0].iterdir()])
         self.assertFalse(any(self.vault.rglob(".nexo-tmp-*")), "no temporary files left")
 
-    def test_rerun_is_idempotent(self):
-        self.run_installer("--vault", self.vault)
-        state = {p: (p.stat().st_mtime_ns, p.read_bytes()) for p in self.vault.rglob("*") if p.is_file()}
-        r = self.run_installer("--vault", self.vault)
-        self.assertEqual(r.returncode, 0)
-        self.assertIn("already up to date, nothing written", r.stdout)
-        self.assertEqual({p: (p.stat().st_mtime_ns, p.read_bytes()) for p in self.vault.rglob("*") if p.is_file()}, state)
+        # Second run on adopted vault (even without --adopt) is a no-op
+        vault_state = {p: (p.stat().st_mtime_ns, p.read_bytes()) for p in self.vault.rglob("*") if p.is_file()}
+        r2, rep2 = self.run_installer_json("--vault", self.vault, "--no-cli", "--yes")
+        self.assertEqual(r2.returncode, 0, r2.stdout + r2.stderr)
+        self.assertEqual(
+            {p: (p.stat().st_mtime_ns, p.read_bytes()) for p in self.vault.rglob("*") if p.is_file()},
+            vault_state,
+        )
         self.assertEqual(len(self.backup_dirs()), 1, "no backup when nothing changes")
 
-    def test_update_backs_up_the_previous_version_and_keeps_the_plugin_settings(self):
-        self.run_installer("--vault", self.vault)
-        styles = self.vault / PLUGIN / "styles.css"
-        styles.write_bytes(b"/* older version */")
-        (self.vault / PLUGIN / "data.json").write_text('{"focus": "Notes"}', encoding="utf-8")
-        r = self.run_installer("--vault", self.vault)
-        self.assertEqual(r.returncode, 0, r.stdout)
-        self.assert_installed()
-        self.assertEqual((self.vault / PLUGIN / "data.json").read_text(encoding="utf-8"), '{"focus": "Notes"}', "data.json is the user's: kept")
+    def test_already_adopted_nexo_vault_is_accepted_without_adopt_flag(self):
+        # Adopt via nexo first, then run installer without --adopt
+        r1, _ = self.run_installer_json("--vault", self.vault, "--adopt", "--no-cli", "--yes")
+        self.assertEqual(r1.returncode, 0)
+        r2, rep2 = self.run_installer_json("--vault", self.vault, "--no-cli", "--yes")
+        self.assertEqual(r2.returncode, 0, r2.stdout + r2.stderr)
+        self.assertEqual(rep2["layout"], "custom")
+
+    def test_update_backs_up_previous_plugins_and_snippet_and_keeps_data_json(self):
+        self.run_installer("--vault", self.vault, "--adopt", "--no-cli", "--yes")
+        (self.vault / NAV_PLUGIN / "styles.css").write_bytes(b"/* older nav */")
+        (self.vault / NAV_PLUGIN / "data.json").write_text('{"focus": "Notes"}', encoding="utf-8")
+        (self.vault / CITY_PLUGIN / "styles.css").write_bytes(b"/* older city */")
+        (self.vault / CITY_PLUGIN / "data.json").write_text('{"zoom": 2}', encoding="utf-8")
+        (self.vault / SNIPPET).write_bytes(b"/* older snippet */")
+
+        r, report = self.run_installer_json("--vault", self.vault, "--no-cli", "--yes")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assert_assets_installed(self.vault)
+        self.assertEqual((self.vault / NAV_PLUGIN / "data.json").read_text(), '{"focus": "Notes"}')
+        self.assertEqual((self.vault / CITY_PLUGIN / "data.json").read_text(), '{"zoom": 2}')
+
         backup = self.backup_dirs()[-1]
-        self.assertEqual((backup / "nexo-navigator" / "styles.css").read_bytes(), b"/* older version */")
+        self.assertEqual((backup / "nexo-navigator" / "styles.css").read_bytes(), b"/* older nav */")
         self.assertTrue((backup / "nexo-navigator" / "data.json").is_file())
+        self.assertEqual((backup / "nexo-city" / "styles.css").read_bytes(), b"/* older city */")
+        self.assertTrue((backup / "nexo-city" / "data.json").is_file())
+        self.assertEqual((backup / "snippets" / "nexo.css").read_bytes(), b"/* older snippet */")
         self.assertEqual(json.loads((backup / "backup.json").read_text())["reason"], "update")
-        self.assertIn("--restore", r.stdout)
+        self.assertTrue(any("--restore" in cmd for cmd in report["undo"]))
 
-    def test_restore_puts_back_the_latest_backup_and_saves_the_replaced_version(self):
-        self.run_installer("--vault", self.vault)
-        (self.vault / PLUGIN / "styles.css").write_bytes(b"/* older version */")
-        self.run_installer("--vault", self.vault)
-        r = self.run_installer("--vault", self.vault, "--restore")
-        self.assertEqual(r.returncode, 0, r.stdout)
-        self.assertEqual((self.vault / PLUGIN / "styles.css").read_bytes(), b"/* older version */")
-        self.assertEqual(json.loads((self.backup_dirs()[-1] / "backup.json").read_text())["reason"], "before-restore")
-        self.assertFalse(any((self.vault / ".obsidian" / "plugins").glob(".nexo-restore-*")))
-        listing = self.run_installer("--vault", self.vault, "--list-backups")
-        self.assertIn("before-restore", listing.stdout)
-        self.assertEqual(self.run_installer("--vault", self.vault, "--restore", "nope").returncode, 1)
+    # ---------- Obsidian running & --no-enable & settings edge cases ----------
 
-    def test_with_obsidian_running_files_are_copied_but_the_enabled_list_is_left_alone(self):
+    def test_with_obsidian_running_files_are_copied_but_settings_are_left_alone(self):
         self.running = "1"
-        r = self.run_installer("--vault", self.vault)
-        self.assertEqual(r.returncode, 0, r.stdout)
-        self.assert_installed()
-        self.assertEqual(self.enabled(), ["other"])
-        self.assertIn("Obsidian is running", r.stdout)
-        self.assertIn("Settings › Community plugins", r.stdout)
+        (self.vault / APPEARANCE).write_text('{"theme": "obsidian"}\n', encoding="utf-8")
+        r, report = self.run_installer_json("--vault", self.vault, "--adopt", "--no-cli", "--yes")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertTrue(report["ok"])
+        self.assert_assets_installed(self.vault)
+        self.assertEqual(self.enabled_plugins(), ["other"])
+        self.assertEqual((self.vault / APPEARANCE).read_text(encoding="utf-8"), '{"theme": "obsidian"}\n')
+        self.assertEqual(self.stage_by_name(report, "obsidian")["status"], "manual")
+        self.assertEqual(self.stage_by_name(report, "theme")["status"], "manual")
+        combined_manual = "\n".join(report["manual_actions"])
+        self.assertIn("Obsidian is running", combined_manual)
+        self.assertIn("Settings › Community plugins", combined_manual)
 
-    def test_no_enable_never_reads_or_writes_the_enabled_list(self):
-        (self.vault / ".obsidian" / "community-plugins.json").write_text("{broken", encoding="utf-8")
-        r = self.run_installer("--vault", self.vault, "--no-enable")
-        self.assertEqual(r.returncode, 0, r.stdout)
-        self.assert_installed()
-        self.assertEqual((self.vault / ".obsidian" / "community-plugins.json").read_text(encoding="utf-8"), "{broken")
+    def test_no_enable_never_reads_or_writes_settings_files(self):
+        (self.vault / COMMUNITY).write_text("{broken", encoding="utf-8")
+        (self.vault / APPEARANCE).write_text("{broken", encoding="utf-8")
+        r, report = self.run_installer_json("--vault", self.vault, "--adopt", "--no-cli", "--no-enable", "--yes")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assert_assets_installed(self.vault)
+        self.assertEqual((self.vault / COMMUNITY).read_text(encoding="utf-8"), "{broken")
+        self.assertEqual((self.vault / APPEARANCE).read_text(encoding="utf-8"), "{broken")
+        self.assertTrue(report["manual_actions"])
 
-    def test_missing_enabled_list_is_created(self):
-        (self.vault / ".obsidian" / "community-plugins.json").unlink()
-        self.assertEqual(self.run_installer("--vault", self.vault).returncode, 0)
-        self.assertEqual(self.enabled(), ["nexo-navigator"])
+    def test_missing_community_plugins_and_appearance_are_created(self):
+        (self.vault / COMMUNITY).unlink()
+        r, report = self.run_installer_json("--vault", self.vault, "--adopt", "--no-cli", "--yes")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(self.enabled_plugins(), ["nexo-city", "nexo-navigator"])
+        self.assertEqual(self.enabled_snippets(), ["nexo"])
 
-    # ---------- refusals: nothing is written ----------
-    def assert_refused(self, r, words):
-        self.assertEqual(r.returncode, 1, r.stdout)
-        self.assertIn(words, r.stdout)
-        self.assertFalse((self.vault / PLUGIN).exists())
-        self.assertFalse(self.backups.exists())
+    # ---------- invalid paths & refusals ----------
 
-    def test_invalid_enabled_list_stops_before_writing(self):
-        (self.vault / ".obsidian" / "community-plugins.json").write_text("{broken", encoding="utf-8")
-        self.assert_refused(self.run_installer("--vault", self.vault), "not valid JSON")
+    def test_invalid_paths_are_refused_with_nothing_written(self):
+        regular_file = self.tmp / "a-file.txt"
+        regular_file.write_text("hi", encoding="utf-8")
+        symlink_vault = self.tmp / "symlink-vault"
+        target_dir = self.tmp / "real-dir"
+        target_dir.mkdir()
+        symlink_vault.symlink_to(target_dir, target_is_directory=True)
+        inside_checkout = REPO / "tmp-refused-vault"
 
-    def test_a_folder_that_is_not_a_vault_is_refused(self):
-        shutil.rmtree(self.vault / ".obsidian")
-        self.assert_refused(self.run_installer("--vault", self.vault), "not an Obsidian vault yet")
+        for bad_path in (regular_file, inside_checkout, self.home, Path("/"), symlink_vault):
+            r, report = self.run_installer_json("--vault", bad_path, "--no-cli", "--yes")
+            self.assertEqual(r.returncode, 1, "expected refusal for {}".format(bad_path))
+            self.assertFalse(report["ok"])
+            self.assertEqual(self.stage_by_name(report, "vault")["status"], "failed")
+            self.assertFalse(inside_checkout.exists())
+            self.assertFalse(self.nexo_home.exists())
+            self.assertFalse(self.xdg_config.exists())
 
-    def test_symbolic_links_are_not_followed(self):
+    def test_non_interactive_without_vault_flag_is_refused(self):
+        r, report = self.run_installer_json("--no-cli", "--yes")
+        self.assertEqual(r.returncode, 1)
+        self.assertFalse(report["ok"])
+        self.assertIn("--vault", self.stage_by_name(report, "vault")["summary"])
+
+    def test_symbolic_link_inside_plugins_is_refused_without_writing_outside(self):
         outside = self.tmp / "outside"
         outside.mkdir()
         (self.vault / ".obsidian" / "plugins" / "nexo-navigator").symlink_to(outside, target_is_directory=True)
-        r = self.run_installer("--vault", self.vault)
+        r, report = self.run_installer_json("--vault", self.vault, "--adopt", "--no-cli", "--yes")
         self.assertEqual(r.returncode, 1)
-        self.assertIn("symbolic link", r.stdout)
+        self.assertEqual(self.stage_by_name(report, "obsidian")["status"], "failed")
+        self.assertIn("symbolic link", self.stage_by_name(report, "obsidian")["summary"])
         self.assertEqual(list(outside.iterdir()), [])
 
-    def test_a_standard_nexo_vault_is_left_to_nexo_vault_update(self):
-        (self.vault / ".nexo").mkdir()
-        (self.vault / ".nexo" / "config.toml").write_text('schema_version = 1\nproduct_version = "0.1.0"\n', encoding="utf-8")
-        self.assert_refused(self.run_installer("--vault", self.vault), "nexo vault update")
+    # ---------- --check writes nothing ----------
 
-    def test_an_adopted_nexo_vault_is_accepted(self):
-        (self.vault / ".nexo").mkdir()
-        (self.vault / ".nexo" / "config.toml").write_text('schema_version = 1\nlayout = "custom"\n', encoding="utf-8")
-        self.assertEqual(self.run_installer("--vault", self.vault).returncode, 0)
+    def test_check_mode_writes_nothing_anywhere(self):
+        new_vault = self.tmp / "CheckNew"
+        r1, rep1 = self.run_installer_json("--check", "--vault", new_vault, "--no-cli", "--yes")
+        self.assertEqual(r1.returncode, 0, r1.stdout + r1.stderr)
+        self.assertEqual(rep1["mode"], "check")
+        self.assertEqual(self.stage_by_name(rep1, "state")["status"], "skipped")
+        self.assertFalse(new_vault.exists())
+        self.assertFalse(self.nexo_home.exists())
+        self.assertFalse(self.xdg_config.exists())
+        self.assertFalse(self.backups.exists())
 
-    # ---------- finding the vault ----------
-    def register(self, *paths):
-        self.registry.write_text(json.dumps({"vaults": {str(i): {"path": str(p), "ts": i, "open": i == 0} for i, p in enumerate(paths)}}), encoding="utf-8")
+        before = self.snapshot(skip_nexo_assets=False)
+        r2, rep2 = self.run_installer_json("--check", "--vault", self.vault, "--adopt", "--no-cli", "--yes")
+        self.assertEqual(r2.returncode, 0, r2.stdout + r2.stderr)
+        self.assertEqual(self.snapshot(skip_nexo_assets=False), before)
+        self.assertFalse(self.nexo_home.exists())
+        self.assertFalse(self.xdg_config.exists())
 
-    def test_one_known_vault_needs_confirmation_when_not_interactive(self):
-        self.register(self.vault, self.tmp / "deleted vault")
-        r = self.run_installer()
-        self.assertEqual(r.returncode, 1)
-        self.assertIn("--yes", r.stdout)
-        r = self.run_installer("--yes")
-        self.assertEqual(r.returncode, 0, r.stdout)
-        self.assert_installed()
+    # ---------- user config preservation ----------
 
-    def test_several_known_vaults_are_listed_instead_of_guessed(self):
-        other = self.tmp / "Second"
-        (other / ".obsidian").mkdir(parents=True)
-        self.register(self.vault, other)
-        r = self.run_installer("--yes")
-        self.assertEqual(r.returncode, 1)
-        self.assertIn(str(other), r.stdout)
-        self.assertFalse((self.vault / PLUGIN).exists() or (other / PLUGIN).exists())
+    def test_existing_config_pointing_to_other_vault_is_never_overwritten(self):
+        cfg = self.xdg_config / "nexo" / "config.toml"
+        cfg.parent.mkdir(parents=True)
+        original = 'vault = "/data/OtherVault"\n\n[extension]\nflag = true\n'
+        cfg.write_text(original, encoding="utf-8")
 
-    def test_no_known_vault_explains_how_to_pass_one(self):
-        r = self.run_installer("--yes")
-        self.assertEqual(r.returncode, 1)
-        self.assertIn("--vault", r.stdout)
+        target = self.tmp / "SecondVault"
+        r, report = self.run_installer_json("--vault", target, "--no-cli", "--yes")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(cfg.read_text(encoding="utf-8"), original)
+        self.assertEqual(self.stage_by_name(report, "config")["status"], "manual")
+        self.assertTrue(any("/data/OtherVault" in m for m in report["manual_actions"]))
 
-    # ---------- uninstall ----------
-    def test_uninstall_backs_up_removes_and_disables(self):
-        self.run_installer("--vault", self.vault)
-        (self.vault / PLUGIN / "data.json").write_text("{}", encoding="utf-8")
-        before = self.snapshot()
+    # ---------- partial failure recovery ----------
+
+    def test_partial_failure_after_vault_stage_resumes_and_completes_on_rerun(self):
+        # Corrupt community-plugins.json so Stage 4 (adopt) succeeds and Stage 6 (obsidian) fails
+        (self.vault / COMMUNITY).write_text("{broken", encoding="utf-8")
+        r1, rep1 = self.run_installer_json("--vault", self.vault, "--adopt", "--no-cli", "--yes")
+        self.assertEqual(r1.returncode, 1)
+        self.assertFalse(rep1["ok"])
+        self.assertEqual(self.stage_by_name(rep1, "vault")["status"], "ok")
+        self.assertEqual(self.stage_by_name(rep1, "obsidian")["status"], "failed")
+        self.assertFalse((self.vault / NAV_PLUGIN).exists(), "failed obsidian stage must not write partial plugins")
+        self.assertTrue((self.nexo_home / "install-state.json").is_file())
+        state1 = json.loads((self.nexo_home / "install-state.json").read_text(encoding="utf-8"))
+        self.assertFalse(state1["ok"])
+
+        # Fix the cause and rerun the exact same command: resumes cleanly
+        (self.vault / COMMUNITY).write_text('[\n  "other"\n]\n', encoding="utf-8")
+        r2, rep2 = self.run_installer_json("--vault", self.vault, "--adopt", "--no-cli", "--yes")
+        self.assertEqual(r2.returncode, 0, r2.stdout + r2.stderr)
+        self.assertTrue(rep2["ok"])
+        self.assert_assets_installed(self.vault)
+        self.assertEqual(self.enabled_plugins(), ["other", "nexo-city", "nexo-navigator"])
+        self.assertEqual(self.enabled_snippets(), ["nexo"])
+        state2 = json.loads((self.nexo_home / "install-state.json").read_text(encoding="utf-8"))
+        self.assertTrue(state2["ok"])
+
+    # ---------- launcher handling & PATH warning ----------
+
+    def test_unmanaged_launcher_is_not_overwritten_and_marks_cli_manual(self):
+        self.make_fake_venv()
+        self.bin_dir.mkdir(parents=True)
+        launcher = self.bin_dir / "nexo"
+        custom_body = "#!/bin/sh\necho custom-launcher\n"
+        launcher.write_text(custom_body, encoding="utf-8")
+        launcher.chmod(0o755)
+
+        target = self.tmp / "LauncherVault"
+        r, report = self.run_installer_json("--vault", target, "--yes")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(launcher.read_text(encoding="utf-8"), custom_body, "unmanaged launcher must not be overwritten")
+        self.assertEqual(self.stage_by_name(report, "cli")["status"], "manual")
+        self.assertTrue(any("not managed" in m for m in report["manual_actions"]), report["manual_actions"])
+
+        # Symlink launcher is also untouched
+        other_script = self.tmp / "other-nexo"
+        other_script.write_text("#!/bin/sh\necho other\n", encoding="utf-8")
+        launcher.unlink()
+        launcher.symlink_to(other_script)
+        r2, rep2 = self.run_installer_json("--vault", target, "--yes")
+        self.assertEqual(r2.returncode, 0, r2.stdout + r2.stderr)
+        self.assertTrue(launcher.is_symlink())
+        self.assertEqual(self.stage_by_name(rep2, "cli")["status"], "manual")
+
+    def test_managed_launcher_is_created_with_marker_and_warns_when_not_on_path(self):
+        self.make_fake_venv()
+        target = self.tmp / "ManagedLauncherVault"
+        r, report = self.run_installer_json("--vault", target, "--yes")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        launcher = self.bin_dir / "nexo"
+        self.assertTrue(launcher.is_file())
+        content = launcher.read_text(encoding="utf-8")
+        self.assertIn("# nexo launcher (managed by Nexo's installer)", content)
+        self.assertTrue(bool(launcher.stat().st_mode & stat.S_IXUSR))
+        # bin_dir is not on PATH, so a manual action warns about PATH without touching shell rc files
+        self.assertEqual(self.stage_by_name(report, "cli")["status"], "manual")
+        self.assertTrue(any(str(self.bin_dir) in m and "PATH" in m for m in report["manual_actions"]))
+        self.assertEqual(list(self.home.iterdir()), [], "installer must never edit shell rc files")
+
+        # When bin_dir IS on PATH, Stage 3 status is ok
+        extra_path = "{}:{}".format(self.bin_dir, os.environ.get("PATH", ""))
+        r2, rep2 = self.run_installer_json("--vault", target, "--yes", extra_env={"PATH": extra_path})
+        self.assertEqual(r2.returncode, 0, r2.stdout + r2.stderr)
+        self.assertEqual(self.stage_by_name(rep2, "cli")["status"], "ok")
+
+    # ---------- Windows platform refusal ----------
+
+    def test_windows_platform_is_refused_at_stage_1(self):
+        mod = load_installer()
+        buf = io.StringIO()
+        with mock.patch.object(sys, "platform", "win32"), contextlib.redirect_stdout(buf):
+            code = mod.main(["--vault", str(self.tmp / "WinVault"), "--no-cli", "--yes", "--json"])
+        self.assertEqual(code, 1)
+        report = json.loads(buf.getvalue().strip())
+        self.assertFalse(report["ok"])
+        detect = self.stage_by_name(report, "detect")
+        self.assertEqual(detect["status"], "failed")
+        self.assertIn("not supported yet", detect["summary"].lower())
+
+    # ---------- restore, list-backups, uninstall, known vaults ----------
+
+    def test_restore_puts_back_latest_backup_for_both_plugins_and_snippet(self):
+        self.run_installer("--vault", self.vault, "--adopt", "--no-cli", "--yes")
+        (self.vault / NAV_PLUGIN / "styles.css").write_bytes(b"/* older nav */")
+        (self.vault / CITY_PLUGIN / "styles.css").write_bytes(b"/* older city */")
+        (self.vault / SNIPPET).write_bytes(b"/* older snippet */")
+        self.run_installer("--vault", self.vault, "--no-cli", "--yes")
+
+        r = self.run_installer("--vault", self.vault, "--restore")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual((self.vault / NAV_PLUGIN / "styles.css").read_bytes(), b"/* older nav */")
+        self.assertEqual((self.vault / CITY_PLUGIN / "styles.css").read_bytes(), b"/* older city */")
+        self.assertEqual((self.vault / SNIPPET).read_bytes(), b"/* older snippet */")
+        self.assertEqual(json.loads((self.backup_dirs()[-1] / "backup.json").read_text())["reason"], "before-restore")
+        self.assertFalse(any((self.vault / ".obsidian" / "plugins").glob(".nexo-restore-*")))
+
+        listing = self.run_installer("--vault", self.vault, "--list-backups")
+        self.assertEqual(listing.returncode, 0)
+        self.assertIn("before-restore", listing.stdout)
+        self.assertIn("nexo-city", listing.stdout)
+        self.assertIn("nexo-navigator", listing.stdout)
+        self.assertEqual(self.run_installer("--vault", self.vault, "--restore", "nope").returncode, 1)
+
+    def test_uninstall_backs_up_removes_and_disables_both_plugins_and_snippet(self):
+        self.run_installer("--vault", self.vault, "--adopt", "--no-cli", "--yes")
+        (self.vault / NAV_PLUGIN / "data.json").write_text("{}", encoding="utf-8")
+        (self.vault / CITY_PLUGIN / "data.json").write_text("{}", encoding="utf-8")
+        before = self.snapshot(skip_nexo_assets=True)
+
         r = self.run_installer("--vault", self.vault, "--uninstall")
-        self.assertEqual(r.returncode, 0, r.stdout)
-        self.assertFalse((self.vault / PLUGIN).exists())
-        self.assertEqual(self.enabled(), ["other"])
-        self.assertTrue((self.backup_dirs()[-1] / "nexo-navigator" / "data.json").is_file())
-        self.assertEqual(self.snapshot(), before)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertFalse((self.vault / NAV_PLUGIN).exists())
+        self.assertFalse((self.vault / CITY_PLUGIN).exists())
+        self.assertFalse((self.vault / SNIPPET).exists())
+        self.assertEqual(self.enabled_plugins(), ["other"])
+        self.assertEqual(self.enabled_snippets(), [])
+        backup = self.backup_dirs()[-1]
+        self.assertTrue((backup / "nexo-navigator" / "data.json").is_file())
+        self.assertTrue((backup / "nexo-city" / "data.json").is_file())
+        self.assertTrue((backup / "snippets" / "nexo.css").is_file())
+        self.assertEqual(self.snapshot(skip_nexo_assets=True), before)
         self.assertIn("nothing to do", self.run_installer("--vault", self.vault, "--uninstall").stdout)
 
     def test_uninstall_waits_for_obsidian_to_be_closed(self):
-        self.run_installer("--vault", self.vault)
+        self.run_installer("--vault", self.vault, "--adopt", "--no-cli", "--yes")
         self.running = "1"
         r = self.run_installer("--vault", self.vault, "--uninstall")
         self.assertEqual(r.returncode, 1)
         self.assertIn("Obsidian is running", r.stdout)
-        self.assert_installed()
+        self.assert_assets_installed(self.vault)
 
-    # ---------- package ----------
+    def register(self, *paths):
+        self.registry.write_text(
+            json.dumps({"vaults": {str(i): {"path": str(p), "ts": i, "open": i == 0} for i, p in enumerate(paths)}}),
+            encoding="utf-8",
+        )
+
+    def test_maintenance_known_vaults_confirmation_and_disambiguation(self):
+        self.register(self.vault, self.tmp / "deleted vault")
+        r = self.run_installer("--list-backups")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("--yes", r.stdout)
+        r = self.run_installer("--list-backups", "--yes")
+        self.assertEqual(r.returncode, 0, r.stdout)
+
+        other = self.tmp / "Second"
+        (other / ".obsidian").mkdir(parents=True)
+        self.register(self.vault, other)
+        r = self.run_installer("--list-backups", "--yes")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn(str(other), r.stdout)
+
+        self.registry.unlink()
+        r = self.run_installer("--list-backups", "--yes")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("--vault", r.stdout)
+
+    # ---------- packaging & shell bootstrap ----------
+
     def test_zip_holds_only_the_runtime_files_and_installs_by_extraction(self):
         out = self.tmp / "Nexo-Obsidian-Extension.zip"
-        r = subprocess.run([sys.executable, str(REPO / "scripts" / "build_obsidian_plugin.py"), "--zip", str(out)], capture_output=True, text=True)
+        r = subprocess.run(
+            [sys.executable, str(REPO / "scripts" / "build_obsidian_plugin.py"), "--zip", str(out)],
+            capture_output=True,
+            text=True,
+        )
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         with zipfile.ZipFile(out) as archive:
-            self.assertEqual(sorted(archive.namelist()), ["nexo-navigator/", "nexo-navigator/main.js", "nexo-navigator/manifest.json", "nexo-navigator/styles.css"])
+            self.assertEqual(
+                sorted(archive.namelist()),
+                [
+                    "nexo-navigator/",
+                    "nexo-navigator/main.js",
+                    "nexo-navigator/manifest.json",
+                    "nexo-navigator/styles.css",
+                ],
+            )
             self.assertIsNone(archive.testzip())
             archive.extractall(self.vault / ".obsidian" / "plugins")
-        self.assert_installed()
+        for name, data in self.built.items():
+            self.assertEqual((self.vault / NAV_PLUGIN / name).read_bytes(), data, name)
         again = self.tmp / "again.zip"
-        subprocess.run([sys.executable, str(REPO / "scripts" / "build_obsidian_plugin.py"), "--zip", str(again)], capture_output=True, check=True)
-        self.assertEqual(hashlib.sha256(out.read_bytes()).digest(), hashlib.sha256(again.read_bytes()).digest(), "the ZIP is reproducible")
+        subprocess.run(
+            [sys.executable, str(REPO / "scripts" / "build_obsidian_plugin.py"), "--zip", str(again)],
+            capture_output=True,
+            check=True,
+        )
+        self.assertEqual(
+            hashlib.sha256(out.read_bytes()).digest(),
+            hashlib.sha256(again.read_bytes()).digest(),
+            "the ZIP is reproducible",
+        )
 
     @unittest.skipIf(sys.platform.startswith("win"), "install.sh is for macOS and Linux")
-    def test_install_sh_runs_the_installer(self):
-        env = dict(os.environ, NEXO_BACKUP_DIR=str(self.backups), NEXO_OBSIDIAN_CONFIG=str(self.registry), NEXO_OBSIDIAN_RUNNING="0")
-        r = subprocess.run(["sh", str(REPO / "install.sh"), "--vault", str(self.vault)], capture_output=True, text=True, env=env, stdin=subprocess.DEVNULL, timeout=120)
+    def test_install_sh_runs_the_canonical_installer(self):
+        target = self.tmp / "ShellVault"
+        r = subprocess.run(
+            ["sh", str(REPO / "install.sh"), "--vault", str(target), "--no-cli", "--yes"],
+            capture_output=True,
+            text=True,
+            env=self.make_env(),
+            stdin=subprocess.DEVNULL,
+            timeout=120,
+        )
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assert_installed()
+        self.assertIn("[1/12] detect", r.stdout)
+        self.assertIn("[12/12] report", r.stdout)
+        self.assertIn("Installation complete.", r.stdout)
+        self.assert_assets_installed(target)
+
+    # ---------- opt-in slow test: real venv + pip install ----------
+
+    @unittest.skipUnless(os.environ.get("NEXO_SLOW_TESTS") == "1", "set NEXO_SLOW_TESTS=1 to run real venv + pip install")
+    def test_real_venv_and_pip_install_into_temp_nexo_home(self):
+        target = self.tmp / "SlowVenvVault"
+        extra_path = "{}:{}".format(self.bin_dir, os.environ.get("PATH", ""))
+        r, report = self.run_installer_json(
+            "--vault", target, "--yes", extra_env={"PATH": extra_path}, timeout=300
+        )
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertTrue(report["ok"])
+        self.assertEqual(self.stage_by_name(report, "cli")["status"], "ok")
+        self.assertTrue(self.stage_by_name(report, "cli")["details"].get("pip_installed"))
+
+        launcher = self.bin_dir / "nexo"
+        self.assertTrue(launcher.is_file())
+        self.assertIn("# nexo launcher (managed by Nexo's installer)", launcher.read_text(encoding="utf-8"))
+        ver = subprocess.run([str(launcher), "--version"], capture_output=True, text=True, check=True)
+        self.assertEqual(ver.stdout.strip(), "nexo {}".format(report["version"]))
+
+        # Rerun skips pip install when version matches
+        r2, rep2 = self.run_installer_json(
+            "--vault", target, "--yes", extra_env={"PATH": extra_path}, timeout=120
+        )
+        self.assertEqual(r2.returncode, 0, r2.stdout + r2.stderr)
+        self.assertFalse(self.stage_by_name(rep2, "cli")["details"].get("pip_installed"))
 
 
 if __name__ == "__main__":
