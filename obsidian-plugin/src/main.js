@@ -42,13 +42,16 @@ module.exports = class NexoNavigatorPlugin extends Plugin {
       this.registerEvent(this.app.vault.on("delete", redraw));
       this.registerEvent(this.app.vault.on("rename", (file, oldPath) => {
         const changed = followRename(this.settings, null, oldPath, file.path);
-        this.views.forEach(v => { if (followRename({ focus: null, recent: [] }, v.open, oldPath, file.path)) v.saveState(); });
+        this.views.forEach(v => { if (followRename({ focus: null, recent: [] }, v.expanded, oldPath, file.path)) v.saveState(); });
         if (changed) this.save();
         redraw();
       }));
-      if (this.settings.installed) return;
-      this.settings.installed = true; this.save();
-      if (!this.app.workspace.getLeavesOfType(VIEW_TYPE).length) await this.openNavigator(false);
+      if (!this.settings.installed) {
+        this.settings.installed = true; this.save();
+        if (!this.app.workspace.getLeavesOfType(VIEW_TYPE).length) await this.openNavigator(false);
+      }
+      // the navigator is the default explorer: the visible tab of its sidebar, without expanding a collapsed sidebar
+      if (this.settings.openOnStartup) await this.showOnStartup();
     });
   }
   onunload() {
@@ -84,6 +87,18 @@ module.exports = class NexoNavigatorPlugin extends Plugin {
     if (!leaf) { leaf = ws.getLeftLeaf(false); await leaf.setViewState({ type: VIEW_TYPE, active: !!reveal }); }
     if (reveal) ws.revealLeaf(leaf);
   }
+  async showOnStartup() {
+    const ws = this.app.workspace;
+    if (!ws.getLeavesOfType(VIEW_TYPE).length) await this.openNavigator(false);
+    const leaf = ws.getLeavesOfType(VIEW_TYPE)[0];
+    if (!leaf) return;
+    const root = leaf.getRoot?.(), side = root === ws.leftSplit ? ws.leftSplit : root === ws.rightSplit ? ws.rightSplit : null;
+    if (side?.collapsed) return;
+    const editor = ws.getMostRecentLeaf?.();
+    await ws.revealLeaf(leaf);
+    // revealing a sidebar tab must not take the keyboard away from the note being edited
+    if (editor && editor !== leaf) ws.setActiveLeaf(editor, { focus: true });
+  }
   basePath() { const a = this.app.vault.adapter; return a instanceof FileSystemAdapter ? a.getBasePath() : ""; }
   /* Nexo City is an optional companion plugin; Obsidian has no public API to list enabled plugins, so this degrades to false. */
   cityAvailable() { try { return !!this.app.plugins?.enabledPlugins?.has?.(CITY_PLUGIN); } catch (_) { return false; } }
@@ -108,6 +123,8 @@ class NavigatorSettings extends PluginSettingTab {
       .addText(x => x.setPlaceholder("Home, README").setValue(s.folderNotes).onChange(v => p.set("folderNotes", parseNoteNames(v).join(", "))));
     new Setting(containerEl).setName(t("setDensity")).setDesc(t("setDensityDesc"))
       .addDropdown(d => d.addOption("comfortable", t("comfortable")).addOption("compact", t("compact")).setValue(s.density).onChange(v => p.set("density", v)));
+    new Setting(containerEl).setName(t("setStartup")).setDesc(t("setStartupDesc"))
+      .addToggle(x => x.setValue(s.openOnStartup).onChange(v => p.set("openOnStartup", v)));
     new Setting(containerEl).setName(t("setReveal")).setDesc(t("setRevealDesc"))
       .addToggle(x => x.setValue(s.revealActive).onChange(v => p.set("revealActive", v)));
     new Setting(containerEl).setName(t("setRestyle")).setDesc(t("setRestyleDesc"))

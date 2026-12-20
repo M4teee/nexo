@@ -47,7 +47,7 @@ export async function loadNavigator({ paths, vaultName = "Demo vault", active = 
   class Menu { addItem() { return this; } addSeparator() { return this; } showAtMouseEvent() {} showAtPosition() {} }
   const obsidian = {
     Plugin: class { constructor() { this.app = app; } async loadData() { return this.preset; } async saveData() {} registerView(t, f) { factories.push(f); } addCommand() {} addSettingTab() {} registerEvent() {} },
-    ItemView: class { constructor(leaf) { this.leaf = leaf; this.app = app; this.contentEl = leaf.contentEl; } getState() { return {}; } async setState() {} },
+    ItemView: class { constructor(leaf) { this.leaf = leaf; this.app = app; this.contentEl = leaf.contentEl; } async open() { await this.onOpen(); } getState() { return {}; } async setState() {} },
     FileSystemAdapter, Notice: class {}, PluginSettingTab: class {}, Setting: class {}, TFolder, TFile, Menu,
     FuzzySuggestModal: class { constructor(a) { this.app = a; } setPlaceholder() {} setInstructions() {} open() {} },
     Platform: { isDesktopApp: true }, moment: { locale: () => locale }, Keymap: { isModEvent: () => false },
@@ -63,7 +63,7 @@ export async function loadNavigator({ paths, vaultName = "Demo vault", active = 
   async function plugin(preset) { const p = new Plugin(); p.preset = { installed: true, ...preset }; await p.onload(); return { plugin: p, factory: factories.at(-1) }; }
   async function view(factory, host, open = []) {
     const leaf = { contentEl: host.querySelector(".view-content"), updateHeader() {} };
-    const v = factory(leaf); await v.onOpen(); await v.setState({ open }, {}); return v;
+    const v = factory(leaf); await v.open(leaf.contentEl); await v.setState({ open }, {}); return v;
   }
   return { index, state, plugin, view };
 }

@@ -55,7 +55,7 @@ const listeners = {}, emit = (ev, ...a) => (listeners[ev] || []).forEach(f => f(
 const opened = [], external = [], urls = [], notices = [], menus = [], writes = [];
 let saved = null, active = null, icons = 0, locale = "en", pendingLayout = [];
 const leaves = [], views = {};
-const newLeaf = (side) => { const l = { side, type: null, view: null, async setViewState({ type }) { l.type = type; l.view = views[type](l); await l.view.onOpen(); }, openFile: async (f) => opened.push([f.path, l.mode]), updateHeader() {} }; leaves.push(l); return l; };
+const newLeaf = (side) => { const l = { side, type: null, view: null, async setViewState({ type }) { l.type = type; l.view = views[type](l); await l.view.open(l.view.contentEl); }, openFile: async (f) => opened.push([f.path, l.mode]), updateHeader() {} }; leaves.push(l); return l; };
 const app = {
   vault: {
     getName: () => "Test vault", configDir: ".obsidian", getRoot: () => root,
@@ -85,7 +85,7 @@ class FuzzySuggestModal { constructor(a) { this.app = a; } setPlaceholder() {} s
 const obsidian = {
   Plugin: class { constructor() { this.app = app; this.manifest = { id: "nexo-navigator" }; } async loadData() { return saved && JSON.parse(JSON.stringify(saved)); } async saveData(d) { saved = JSON.parse(JSON.stringify(d)); }
     registerView(t, f) { views[t] = f; } addCommand(c) { (this.commands ||= []).push(c); } addSettingTab() {} registerEvent() {} },
-  ItemView: class { constructor(l) { this.leaf = l; this.app = app; this.contentEl = document.querySelector("#vc"); } getState() { return {}; } async setState() {} },
+  ItemView: class { constructor(l) { this.leaf = l; this.app = app; this.contentEl = document.querySelector("#vc"); } async open() { await this.onOpen(); } getState() { return {}; } async setState() {} },
   FileSystemAdapter, Notice: class { constructor(m) { notices.push(m); } }, PluginSettingTab: class {}, Setting: class {},
   TFolder, TFile, Menu, FuzzySuggestModal, Platform: { isDesktopApp: true }, moment: { locale: () => locale },
   Keymap: { isModEvent: (e) => (e.metaKey || e.ctrlKey) ? "tab" : false },
@@ -257,9 +257,9 @@ try {
   check("“Leave focus” is hidden from the palette without a focus", leaveCmd.checkCallback(true) === false);
   await p.setFocus(moved); await wait(500);
 
-  nav().open.add("10-Inbox"); click(vc.querySelectorAll(".nexo-nav-tool")[2]); await frame();
-  check("“Collapse all” collapses inside the focus only", ![...nav().open].some(o => o.startsWith(moved + "/")) && nav().open.has("10-Inbox"));
-  nav().open.add(moved + "/theory"); nav().render();
+  nav().expanded.add("10-Inbox"); click(vc.querySelectorAll(".nexo-nav-tool")[2]); await frame();
+  check("“Collapse all” collapses inside the focus only", ![...nav().expanded].some(o => o.startsWith(moved + "/")) && nav().expanded.has("10-Inbox"));
+  nav().expanded.add(moved + "/theory"); nav().render();
   p.settings.density = "compact"; p.save(); p.onunload();
   check("Unloading writes a pending save immediately", saved.density === "compact");
   p.settings.density = "comfortable"; await p.saveData(p.settings); document.body.classList.add("nexo-explorer");

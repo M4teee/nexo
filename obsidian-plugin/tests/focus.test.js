@@ -75,6 +75,7 @@ export function runTests() {
   eq("remember: first, no duplicates, capped", F.remember(["b", "a", "c", "d", "e", "f"], "a"), ["a", "b", "c", "d", "e", "f"]);
   eq("remember honors the maximum", F.remember(["1", "2", "3", "4", "5", "6"], "7").length, F.MAX_RECENT);
   eq("sanitize without data gives the defaults", F.sanitize(undefined), F.DEFAULTS);
+  ok("the navigator opens at startup by default, and the choice is kept", F.DEFAULTS.openOnStartup === true && F.sanitize({ openOnStartup: false }).openOnStartup === false && F.sanitize({ openOnStartup: "no" }).openOnStartup === true);
   const dirty = { focus: "/10-Courses//Active/", recent: ["a", "a", 3, "../x", "b/"], density: "huge", restyleExplorer: "yes", folderNotes: " Home.md , README ", revealActive: 1 };
   const copy = JSON.stringify(dirty), s = F.sanitize(dirty);
   eq("sanitize normalizes the focus", s.focus, "10-Courses/Active");

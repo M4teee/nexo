@@ -19,6 +19,7 @@ const STRINGS = {
     cmdLeave: "Leave focus", cmdWiden: "Widen the focus to the parent folder", cmdReveal: "Reveal the active note in the navigator",
     setFolderNotes: "Folder notes", setFolderNotesDesc: "Names of the note that represents a folder, in priority order and separated by commas (without “.md”). Clicking a folder's name opens it, and it is not listed separately. Empty: folders have no note.",
     setDensity: "Density", setDensityDesc: "Row height in the navigator and in the restyled native explorer.", comfortable: "Comfortable", compact: "Compact",
+    setStartup: "Open at startup", setStartupDesc: "When Obsidian starts, the navigator is the visible tab of its sidebar (unless the sidebar is collapsed). The native file explorer stays one click away.",
     setReveal: "Reveal the active note", setRevealDesc: "When a note inside the scope opens, the navigator expands its folders and marks it.",
     setRestyle: "Restyle the native file explorer", setRestyleDesc: "Applies Nexo's visual language to Obsidian's file explorer: section labels, quieter states and buttons. Styles only: its contents and settings do not change."
   },
@@ -41,6 +42,7 @@ const STRINGS = {
     cmdLeave: "Salir del foco", cmdWiden: "Ampliar el foco a la carpeta superior", cmdReveal: "Revelar la nota activa en el navegador",
     setFolderNotes: "Notas de carpeta", setFolderNotesDesc: "Nombres de la nota que representa a una carpeta, por prioridad y separados por comas (sin «.md»). Un clic en el nombre de la carpeta la abre y no se lista aparte. Vacío: las carpetas no tienen nota.",
     setDensity: "Densidad", setDensityDesc: "Altura de las filas del navegador y del explorador nativo afinado.", comfortable: "Cómoda", compact: "Compacta",
+    setStartup: "Abrir al iniciar", setStartupDesc: "Al iniciar Obsidian, el navegador queda como la pestaña visible de su panel lateral (salvo que el panel esté plegado). El explorador nativo sigue a un clic.",
     setReveal: "Revelar la nota activa", setRevealDesc: "Al abrir una nota dentro del alcance, el navegador despliega sus carpetas y la marca.",
     setRestyle: "Afinar el explorador nativo", setRestyleDesc: "Aplica el lenguaje visual de Nexo al explorador de archivos de Obsidian: secciones, estados y botones más sobrios. Solo estilos: no cambia su contenido ni su configuración."
   }

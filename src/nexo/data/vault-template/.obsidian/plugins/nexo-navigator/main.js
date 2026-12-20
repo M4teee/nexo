@@ -113,7 +113,7 @@ function remember(recent, path, max = MAX_RECENT) {
 }
 
 /* Persisted settings (the plugin's data.json). Any invalid value falls back to its default. */
-const DEFAULTS = { focus: null, recent: [], folderNotes: "Home, README", density: "comfortable", restyleExplorer: true, revealActive: false, installed: false };
+const DEFAULTS = { focus: null, recent: [], folderNotes: "Home, README", density: "comfortable", restyleExplorer: true, revealActive: false, openOnStartup: true, installed: false };
 function sanitize(d) {
   const s = { ...DEFAULTS, recent: [] };
   if (!d || typeof d !== "object") return s;
@@ -122,7 +122,7 @@ function sanitize(d) {
   s.recent = Array.isArray(d.recent) ? [...new Set(d.recent.map(normalizePath).filter(Boolean))].slice(0, MAX_RECENT) : [];
   if (typeof d.folderNotes === "string") s.folderNotes = parseNoteNames(d.folderNotes).join(", ");
   if (d.density === "compact" || d.density === "comfortable") s.density = d.density;
-  for (const k of ["restyleExplorer", "revealActive", "installed"]) if (typeof d[k] === "boolean") s[k] = d[k];
+  for (const k of ["restyleExplorer", "revealActive", "openOnStartup", "installed"]) if (typeof d[k] === "boolean") s[k] = d[k];
   return s;
 }
 
@@ -225,6 +225,7 @@ const STRINGS = {
     cmdLeave: "Leave focus", cmdWiden: "Widen the focus to the parent folder", cmdReveal: "Reveal the active note in the navigator",
     setFolderNotes: "Folder notes", setFolderNotesDesc: "Names of the note that represents a folder, in priority order and separated by commas (without “.md”). Clicking a folder's name opens it, and it is not listed separately. Empty: folders have no note.",
     setDensity: "Density", setDensityDesc: "Row height in the navigator and in the restyled native explorer.", comfortable: "Comfortable", compact: "Compact",
+    setStartup: "Open at startup", setStartupDesc: "When Obsidian starts, the navigator is the visible tab of its sidebar (unless the sidebar is collapsed). The native file explorer stays one click away.",
     setReveal: "Reveal the active note", setRevealDesc: "When a note inside the scope opens, the navigator expands its folders and marks it.",
     setRestyle: "Restyle the native file explorer", setRestyleDesc: "Applies Nexo's visual language to Obsidian's file explorer: section labels, quieter states and buttons. Styles only: its contents and settings do not change."
   },
@@ -247,6 +248,7 @@ const STRINGS = {
     cmdLeave: "Salir del foco", cmdWiden: "Ampliar el foco a la carpeta superior", cmdReveal: "Revelar la nota activa en el navegador",
     setFolderNotes: "Notas de carpeta", setFolderNotesDesc: "Nombres de la nota que representa a una carpeta, por prioridad y separados por comas (sin «.md»). Un clic en el nombre de la carpeta la abre y no se lista aparte. Vacío: las carpetas no tienen nota.",
     setDensity: "Densidad", setDensityDesc: "Altura de las filas del navegador y del explorador nativo afinado.", comfortable: "Cómoda", compact: "Compacta",
+    setStartup: "Abrir al iniciar", setStartupDesc: "Al iniciar Obsidian, el navegador queda como la pestaña visible de su panel lateral (salvo que el panel esté plegado). El explorador nativo sigue a un clic.",
     setReveal: "Revelar la nota activa", setRevealDesc: "Al abrir una nota dentro del alcance, el navegador despliega sus carpetas y la marca.",
     setRestyle: "Afinar el explorador nativo", setRestyleDesc: "Aplica el lenguaje visual de Nexo al explorador de archivos de Obsidian: secciones, estados y botones más sobrios. Solo estilos: no cambia su contenido ni su configuración."
   }
@@ -300,7 +302,7 @@ function drawMark(parent) {
 class NavigatorView extends ItemView {
   constructor(leaf, plugin) {
     super(leaf); this.plugin = plugin;
-    this.open = new Set(); this.list = []; this.cursor = 0; this.active = null;
+    this.expanded = new Set(); this.list = []; this.cursor = 0; this.active = null;
     this.typed = ""; this.typedUntil = 0; this.frame = 0; this.entering = false;
   }
   getViewType() { return VIEW_TYPE; }
@@ -308,9 +310,9 @@ class NavigatorView extends ItemView {
   getIcon() { return "compass"; }
 
   /* view state, saved by Obsidian in workspace.json */
-  getState() { return { ...super.getState?.(), open: [...this.open].slice(0, 500) }; }
+  getState() { return { ...super.getState?.(), open: [...this.expanded].slice(0, 500) }; }
   async setState(state, result) {
-    if (Array.isArray(state?.open)) this.open = new Set(state.open.filter(x => typeof x === "string"));
+    if (Array.isArray(state?.open)) this.expanded = new Set(state.open.filter(x => typeof x === "string"));
     await super.setState?.(state, result); this.render();
   }
   saveState() { this.app.workspace.requestSaveLayout?.(); }
@@ -361,7 +363,7 @@ class NavigatorView extends ItemView {
   /* collapse the folders of the current scope only: folders open outside a focus stay as they were */
   collapseAll() {
     const scope = this.plugin.focus() || "";
-    for (const o of [...this.open]) if (within(o, scope)) this.open.delete(o);
+    for (const o of [...this.expanded]) if (within(o, scope)) this.expanded.delete(o);
     this.saveState(); this.render();
   }
 
@@ -384,7 +386,7 @@ class NavigatorView extends ItemView {
     this.tree.empty();
     if (sit.state === "missing") { this.empty(t("missingTitle"), t("missingDetail"), true); this.list = []; this.renderFooter(sit, null); return; }
     const scope = toNode(sit.scope === "" ? vault.getRoot() : vault.getAbstractFileByPath(sit.scope));
-    this.list = rows(scope, { open: this.open, childrenOf, noteNames: p.noteNames() });
+    this.list = rows(scope, { open: this.expanded, childrenOf, noteNames: p.noteNames() });
     this.renderFooter(sit, countScope(scope, childrenOf));
     if (!this.list.length) { this.empty(sit.state === "active" ? t("emptyFolder") : t("emptyVault"), "", false); return; }
     const i = this.list.findIndex(r => r.path === previous); this.cursor = i >= 0 ? i : Math.min(this.cursor, this.list.length - 1);
@@ -519,8 +521,8 @@ class NavigatorView extends ItemView {
     if (note) this.openFile(note, where);
   }
   toggle(path, wantOpen) {
-    const open = wantOpen ?? !this.open.has(path);
-    open ? this.open.add(path) : this.open.delete(path);
+    const open = wantOpen ?? !this.expanded.has(path);
+    open ? this.expanded.add(path) : this.expanded.delete(path);
     this.saveState(); this.render();
   }
   focusRow(i) {
@@ -606,7 +608,7 @@ class NavigatorView extends ItemView {
     const focus = this.plugin.focus() || "";
     const toOpen = ancestorsToReveal(path, focus);
     if (!toOpen) { if (warn) new Notice(t("outsideFocus", { name: baseName(path), focus: baseName(focus) })); return; }
-    toOpen.forEach(a => this.open.add(a)); this.saveState(); this.render();
+    toOpen.forEach(a => this.expanded.add(a)); this.saveState(); this.render();
     const i = this.list.findIndex(r => r.path === path || r.note === path);
     if (i >= 0) { this.cursor = i; this.scrollTo(this.tree.querySelectorAll(".nexo-nav-row")[i], "center"); }
   }
@@ -620,7 +622,7 @@ class NavigatorView extends ItemView {
     this.entering = true; this.cursor = 0;
     const f = this.file(path);
     const sub = (f?.children || []).filter(c => c instanceof TFolder);
-    if (sub.length && sub.length <= 6) sub.forEach(c => this.open.add(c.path));
+    if (sub.length && sub.length <= 6) sub.forEach(c => this.expanded.add(c.path));
     this.saveState();
   }
 }
@@ -698,13 +700,16 @@ module.exports = class NexoNavigatorPlugin extends Plugin {
       this.registerEvent(this.app.vault.on("delete", redraw));
       this.registerEvent(this.app.vault.on("rename", (file, oldPath) => {
         const changed = followRename(this.settings, null, oldPath, file.path);
-        this.views.forEach(v => { if (followRename({ focus: null, recent: [] }, v.open, oldPath, file.path)) v.saveState(); });
+        this.views.forEach(v => { if (followRename({ focus: null, recent: [] }, v.expanded, oldPath, file.path)) v.saveState(); });
         if (changed) this.save();
         redraw();
       }));
-      if (this.settings.installed) return;
-      this.settings.installed = true; this.save();
-      if (!this.app.workspace.getLeavesOfType(VIEW_TYPE).length) await this.openNavigator(false);
+      if (!this.settings.installed) {
+        this.settings.installed = true; this.save();
+        if (!this.app.workspace.getLeavesOfType(VIEW_TYPE).length) await this.openNavigator(false);
+      }
+      // the navigator is the default explorer: the visible tab of its sidebar, without expanding a collapsed sidebar
+      if (this.settings.openOnStartup) await this.showOnStartup();
     });
   }
   onunload() {
@@ -740,6 +745,18 @@ module.exports = class NexoNavigatorPlugin extends Plugin {
     if (!leaf) { leaf = ws.getLeftLeaf(false); await leaf.setViewState({ type: VIEW_TYPE, active: !!reveal }); }
     if (reveal) ws.revealLeaf(leaf);
   }
+  async showOnStartup() {
+    const ws = this.app.workspace;
+    if (!ws.getLeavesOfType(VIEW_TYPE).length) await this.openNavigator(false);
+    const leaf = ws.getLeavesOfType(VIEW_TYPE)[0];
+    if (!leaf) return;
+    const root = leaf.getRoot?.(), side = root === ws.leftSplit ? ws.leftSplit : root === ws.rightSplit ? ws.rightSplit : null;
+    if (side?.collapsed) return;
+    const editor = ws.getMostRecentLeaf?.();
+    await ws.revealLeaf(leaf);
+    // revealing a sidebar tab must not take the keyboard away from the note being edited
+    if (editor && editor !== leaf) ws.setActiveLeaf(editor, { focus: true });
+  }
   basePath() { const a = this.app.vault.adapter; return a instanceof FileSystemAdapter ? a.getBasePath() : ""; }
   /* Nexo City is an optional companion plugin; Obsidian has no public API to list enabled plugins, so this degrades to false. */
   cityAvailable() { try { return !!this.app.plugins?.enabledPlugins?.has?.(CITY_PLUGIN); } catch (_) { return false; } }
@@ -764,6 +781,8 @@ class NavigatorSettings extends PluginSettingTab {
       .addText(x => x.setPlaceholder("Home, README").setValue(s.folderNotes).onChange(v => p.set("folderNotes", parseNoteNames(v).join(", "))));
     new Setting(containerEl).setName(t("setDensity")).setDesc(t("setDensityDesc"))
       .addDropdown(d => d.addOption("comfortable", t("comfortable")).addOption("compact", t("compact")).setValue(s.density).onChange(v => p.set("density", v)));
+    new Setting(containerEl).setName(t("setStartup")).setDesc(t("setStartupDesc"))
+      .addToggle(x => x.setValue(s.openOnStartup).onChange(v => p.set("openOnStartup", v)));
     new Setting(containerEl).setName(t("setReveal")).setDesc(t("setRevealDesc"))
       .addToggle(x => x.setValue(s.revealActive).onChange(v => p.set("revealActive", v)));
     new Setting(containerEl).setName(t("setRestyle")).setDesc(t("setRestyleDesc"))

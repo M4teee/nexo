@@ -175,7 +175,7 @@ if (WIDTHS.includes(440) && WIDTHS.includes(240) && WIDTHS.includes(150)) {
   const [, factory] = await makePlugin({ focus: "90-Archive", recent: [] });
   const cell = document.body.appendChild(document.createElement("div"));
   cell.innerHTML = `<div class="panel workspace-leaf-content theme-dark" style="width:260px"><div class="view-content"></div></div>`;
-  const v = await makeView(factory, cell.firstChild); v.open.add("90-Archive/bulk"); v.render(); await frame();
+  const v = await makeView(factory, cell.firstChild); v.expanded.add("90-Archive/bulk"); v.render(); await frame();
   const t0 = performance.now(); for (let i = 0; i < 5; i++) v.render(); const ms = (performance.now() - t0) / 5;
   const rows = cell.querySelectorAll(".nexo-nav-row").length;
   check(`1500 files in one open folder: ${rows} rows, render ${ms.toFixed(1)} ms`, rows === 1501 && ms < 120, ms.toFixed(1) + " ms");

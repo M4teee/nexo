@@ -35,7 +35,7 @@ function drawMark(parent) {
 export class NavigatorView extends ItemView {
   constructor(leaf, plugin) {
     super(leaf); this.plugin = plugin;
-    this.open = new Set(); this.list = []; this.cursor = 0; this.active = null;
+    this.expanded = new Set(); this.list = []; this.cursor = 0; this.active = null;
     this.typed = ""; this.typedUntil = 0; this.frame = 0; this.entering = false;
   }
   getViewType() { return VIEW_TYPE; }
@@ -43,9 +43,9 @@ export class NavigatorView extends ItemView {
   getIcon() { return "compass"; }
 
   /* view state, saved by Obsidian in workspace.json */
-  getState() { return { ...super.getState?.(), open: [...this.open].slice(0, 500) }; }
+  getState() { return { ...super.getState?.(), open: [...this.expanded].slice(0, 500) }; }
   async setState(state, result) {
-    if (Array.isArray(state?.open)) this.open = new Set(state.open.filter(x => typeof x === "string"));
+    if (Array.isArray(state?.open)) this.expanded = new Set(state.open.filter(x => typeof x === "string"));
     await super.setState?.(state, result); this.render();
   }
   saveState() { this.app.workspace.requestSaveLayout?.(); }
@@ -96,7 +96,7 @@ export class NavigatorView extends ItemView {
   /* collapse the folders of the current scope only: folders open outside a focus stay as they were */
   collapseAll() {
     const scope = this.plugin.focus() || "";
-    for (const o of [...this.open]) if (within(o, scope)) this.open.delete(o);
+    for (const o of [...this.expanded]) if (within(o, scope)) this.expanded.delete(o);
     this.saveState(); this.render();
   }
 
@@ -119,7 +119,7 @@ export class NavigatorView extends ItemView {
     this.tree.empty();
     if (sit.state === "missing") { this.empty(t("missingTitle"), t("missingDetail"), true); this.list = []; this.renderFooter(sit, null); return; }
     const scope = toNode(sit.scope === "" ? vault.getRoot() : vault.getAbstractFileByPath(sit.scope));
-    this.list = rows(scope, { open: this.open, childrenOf, noteNames: p.noteNames() });
+    this.list = rows(scope, { open: this.expanded, childrenOf, noteNames: p.noteNames() });
     this.renderFooter(sit, countScope(scope, childrenOf));
     if (!this.list.length) { this.empty(sit.state === "active" ? t("emptyFolder") : t("emptyVault"), "", false); return; }
     const i = this.list.findIndex(r => r.path === previous); this.cursor = i >= 0 ? i : Math.min(this.cursor, this.list.length - 1);
@@ -254,8 +254,8 @@ export class NavigatorView extends ItemView {
     if (note) this.openFile(note, where);
   }
   toggle(path, wantOpen) {
-    const open = wantOpen ?? !this.open.has(path);
-    open ? this.open.add(path) : this.open.delete(path);
+    const open = wantOpen ?? !this.expanded.has(path);
+    open ? this.expanded.add(path) : this.expanded.delete(path);
     this.saveState(); this.render();
   }
   focusRow(i) {
@@ -341,7 +341,7 @@ export class NavigatorView extends ItemView {
     const focus = this.plugin.focus() || "";
     const toOpen = ancestorsToReveal(path, focus);
     if (!toOpen) { if (warn) new Notice(t("outsideFocus", { name: baseName(path), focus: baseName(focus) })); return; }
-    toOpen.forEach(a => this.open.add(a)); this.saveState(); this.render();
+    toOpen.forEach(a => this.expanded.add(a)); this.saveState(); this.render();
     const i = this.list.findIndex(r => r.path === path || r.note === path);
     if (i >= 0) { this.cursor = i; this.scrollTo(this.tree.querySelectorAll(".nexo-nav-row")[i], "center"); }
   }
@@ -355,7 +355,7 @@ export class NavigatorView extends ItemView {
     this.entering = true; this.cursor = 0;
     const f = this.file(path);
     const sub = (f?.children || []).filter(c => c instanceof TFolder);
-    if (sub.length && sub.length <= 6) sub.forEach(c => this.open.add(c.path));
+    if (sub.length && sub.length <= 6) sub.forEach(c => this.expanded.add(c.path));
     this.saveState();
   }
 }

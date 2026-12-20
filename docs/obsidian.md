@@ -128,7 +128,7 @@ It uses the plugin bundled with the installed Nexo package, writes in one transa
 
 | Action | How |
 |---|---|
-| Open it | It appears as a tab of the left sidebar the first time the plugin runs; afterwards Obsidian remembers where it is. Command: *Nexo Navigator: Open the navigator* |
+| Open it | It is a tab of the left sidebar (the compass icon), next to Obsidian's file explorer. With *Open at startup* on, it is the visible tab every time Obsidian starts, unless that sidebar is collapsed; the native explorer stays one click away. Command: *Nexo Navigator: Open the navigator* |
 | Open a note | Click. ⌘-click (Ctrl-click) or middle-click: new tab. File types Obsidian cannot open go to the system's default app |
 | Folder notes | Clicking a folder's name opens its folder note (by default `Home.md`, else `README.md`) and expands the folder; that note is not listed separately. The chevron only expands or collapses |
 | Home note | Click the Nexo mark to open the vault's home note (`Home.md` or `README.md` at the root) |
@@ -167,6 +167,7 @@ When you enter a focus, its first-level subfolders expand if there are six or fe
 |---|---|---|
 | Folder notes | `Home, README` | Names of the note that represents a folder, in priority order. Empty: folders have no note |
 | Density | Comfortable | Row height of the navigator and of the restyled explorer |
+| Open at startup | On | Make the navigator the visible tab of its sidebar when Obsidian starts, without taking the keyboard from the note |
 | Reveal the active note | Off | When a note inside the scope opens, expand its folders and mark it |
 | Restyle the native file explorer | On | The CSS restyle described above |
 
