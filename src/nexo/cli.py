@@ -139,6 +139,8 @@ def build_parser():
         action="store_false",
         help="do not modify .obsidian/community-plugins.json or .obsidian/appearance.json",
     )
+    oinstall.add_argument("--plugins", metavar="IDS", help="comma-separated plugin ids to install (default: all)")
+    oinstall.add_argument("--no-snippet", dest="snippet", action="store_false", help="do not install the CSS snippet")
     _json_flag(oinstall)
 
     packages = commands.add_parser("packages", help="list, add, remove and verify Nexo packages and agent skills")
@@ -329,7 +331,8 @@ def _run(args):
         return pkgs.apply(add, remove, args.agents, args.vault)
     if command == "obsidian":
         from .obsidian import install_plugin
-        return install_plugin(args.path, enable=args.enable)
+        plugin_ids = [item.strip() for item in args.plugins.split(",") if item.strip()] if args.plugins else None
+        return install_plugin(args.path, enable=args.enable, plugin_ids=plugin_ids, snippet=args.snippet)
     if command == "doctor":
         return _doctor(args.vault)
     if command == "privacy":
