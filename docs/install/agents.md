@@ -14,11 +14,19 @@ Because the workflow is the deterministic script `./install.sh`, the agent does 
 
 ## Recommended prompt
 
-Clone the repository (or open it in your agent) and give this exact prompt:
+From any folder, give your agent this prompt; it clones the repository, reads `AGENTS.md` and runs the standard:
+
+> Download Nexo from https://github.com/M4teee/nexo, read its AGENTS.md, and install and configure it completely on my machine, following the official installation standard.
+
+If the agent is already open inside a clone of the repository, this is enough:
 
 > Install and configure Nexo completely on my machine, following the official installation standard.
 
 If you already know the vault path you want to use, you can include it in the same message (for example, `Use ~/Documents/Nexo as my vault.`).
+
+### Sandboxed agents (Codex and others)
+
+Agents that run commands in a sandbox (Codex's default mode, for example) cannot write outside their workspace or reach the network unless you approve it. The installer needs both, once: `pip` installs Nexo into `~/.local/share/nexo/venv` (and may download `setuptools`), and it writes the launcher to `~/.local/bin`, the configuration to `~/.config/nexo/` and the vault wherever you choose. Approve the agent's request to run `./install.sh` outside the sandbox, or run it in a mode with full access. Nothing else is downloaded.
 
 ## What the agent must ask you
 

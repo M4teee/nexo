@@ -6,8 +6,10 @@ import { LANGUAGES, keysOf, setLanguage, detectLanguage, currentLanguage, t, tip
 import { plantilla } from "../src/plantilla.js";
 import { NOMBRE_ESTADO, NOMBRE_FORMA } from "../src/arquitectura.js";
 
+const nodeFs = typeof readFile !== "function" && typeof process !== "undefined" ? await import("node:fs") : null;
 function readText(relPath) {
   if (typeof readFile === "function") return readFile(relPath);
+  if (nodeFs) return nodeFs.readFileSync(relPath, "utf8");
   throw new Error("No file reader available in this JS runtime to read " + relPath);
 }
 

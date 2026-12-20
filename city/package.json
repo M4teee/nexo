@@ -1,0 +1,6 @@
+{
+  "name": "nexo-city",
+  "private": true,
+  "type": "module",
+  "description": "Sources of the Nexo City Obsidian plugin. No npm dependencies: the bundle is built by scripts/build_city_plugin.py (Python standard library); three.js is vendored in vendor/."
+}

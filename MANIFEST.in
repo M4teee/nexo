@@ -4,3 +4,4 @@ include install.sh
 graft city
 prune city/tests/__pycache__
 prune city/tools/__pycache__
+prune city/demo

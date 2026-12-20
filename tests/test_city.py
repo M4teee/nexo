@@ -66,7 +66,7 @@ class BuildTests(unittest.TestCase):
         self.assertEqual(scan.returncode, 0, scan.stdout + scan.stderr)
         tracked = subprocess.run(["git", "ls-files", "city"], cwd=REPO, capture_output=True, text=True)
         files = tracked.stdout.split() if tracked.returncode == 0 else [str(p.relative_to(REPO)) for p in CITY.rglob("*")]
-        self.assertEqual([p for p in files if p.endswith(".json") and not p.endswith("manifest.json")], [])
+        self.assertEqual([p for p in files if p.endswith(".json") and not p.endswith(("manifest.json", "package.json"))], [])
 
 
 @unittest.skipUnless(JS, "no JavaScript runtime (jsc or node)")
@@ -75,7 +75,7 @@ class EngineTests(unittest.TestCase):
         files = sorted((CITY / "tests").glob("*.test.mjs"))
         self.assertTrue(files, "no city/tests/*.test.mjs found")
         for path in files:
-            result = subprocess.run(JS + [str(path)], capture_output=True, text=True, timeout=120)
+            result = subprocess.run(JS + [str(path)], cwd=REPO, capture_output=True, text=True, timeout=120)
             self.assertEqual(result.returncode, 0, "{}:\n{}{}".format(path.name, result.stdout, result.stderr))
             self.assertIn("ok", result.stdout)
 

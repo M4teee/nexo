@@ -109,9 +109,9 @@ To adopt an existing Obsidian vault without touching its notes, add `--adopt`. G
 
 ### Install with an AI agent
 
-[`AGENTS.md`](AGENTS.md) (imported by [`CLAUDE.md`](CLAUDE.md) and linked from [`GEMINI.md`](GEMINI.md)) instructs coding agents (Claude Code, Codex, Gemini, OpenCode, Cursor, …) to run the same standard workflow through `./install.sh`. Open this repository in your agent and prompt:
+[`AGENTS.md`](AGENTS.md) (imported by [`CLAUDE.md`](CLAUDE.md) and linked from [`GEMINI.md`](GEMINI.md)) instructs coding agents (Claude Code, Codex, Gemini, OpenCode, Cursor, …) to run the same standard workflow through `./install.sh`. Give your agent this prompt, from any folder:
 
-> Install and configure Nexo completely on my machine, following the official installation standard.
+> Download Nexo from https://github.com/M4teee/nexo, read its AGENTS.md, and install and configure it completely on my machine, following the official installation standard.
 
 The agent will ask for your vault path (and explicit approval before adopting an existing folder) and report every manual step. See [Installing with an AI agent](docs/install/agents.md).
 

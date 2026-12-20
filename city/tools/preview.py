@@ -27,7 +27,7 @@ JSC = "/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/js
 RUNNER = r"""
 import { construir, memoriaVacia } from "%(city)s/src/ciudad.js";
 import { PERFIL, combinarPerfil } from "%(city)s/src/perfil.js";
-import { SNAPSHOT, PROFILE } from "./data.js";
+import { SNAPSHOT, PROFILE } from "./data.mjs";
 if (typeof globalThis.performance === "undefined") globalThis.performance = { now: () => Date.now() };
 const out = (s) => (typeof print === "function" ? print(s) : console.log(s));
 try {
@@ -56,7 +56,7 @@ def generate(vault, profile=None, timeout=120):
     data = snapshot(vault)
     tmp = tempfile.mkdtemp(prefix="nexo-city-")
     try:
-        with open(os.path.join(tmp, "data.js"), "w", encoding="utf-8") as handle:
+        with open(os.path.join(tmp, "data.mjs"), "w", encoding="utf-8") as handle:
             handle.write("export const SNAPSHOT = {};\nexport const PROFILE = {};\n".format(json.dumps(data, ensure_ascii=False), json.dumps(profile)))
         runner = os.path.join(tmp, "run.mjs")
         with open(runner, "w", encoding="utf-8") as handle:
