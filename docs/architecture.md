@@ -35,6 +35,7 @@ Nexo touches these kinds of location:
 | `updates.py`, `migrations.py` | Template updates, conflict resolution, state migrations |
 | `projects.py`, `contracts.py` | Git discovery, project profiles, task contracts, scope checks |
 | `persistence.py`, `agents.py` | Wrap-ups, decision records, agent instructions |
+| `orchestration.py` | Orchestration profiles, worker configuration, runtime capabilities, routing decisions (`nexo orchestrate`) |
 | `privacy.py`, `archives.py` | Privacy scanner, template ZIP |
 | `obsidian.py` | Installs the template's Obsidian plugins and CSS snippet into adopted vaults (`nexo obsidian install`) |
 
@@ -103,6 +104,16 @@ The plugin builds a snapshot (`{ archivos: [{ ruta, tam, mtime, props, enlaces }
 ## Packages and agent skills
 
 `src/nexo/data/catalog.toml` lists the packages users can choose (core, knowledge, academic, development, obsidian, city), their dependencies and their components; `src/nexo/packages.py` validates it, resolves dependencies, plans and applies changes, and is the only code that installs skills (`nexo packages`, which `./install.sh` calls). A skill is copied to `$NEXO_HOME/skills/<id>/`, recorded with the SHA-256 of each file in `$NEXO_HOME/packages.json`, and linked into the skills folder of each selected agent (`~/.claude/skills`, `$CODEX_HOME/skills`). Ownership decides every write: Nexo replaces or deletes only its own unmodified copies and its own links; a folder or link it did not create, a skill the user edited, and a skills folder that is itself a symbolic link are reported and left alone. Obsidian components stay in the vault template (standard vaults) or are copied by `nexo obsidian install --plugins` (adopted vaults); removing them never deletes vault files. The conversation that chooses packages follows [the setup protocol](install/protocol.md); agents never install components themselves.
+
+## Orchestration
+
+Multi-agent work has three layers, and Nexo owns only the first two:
+
+1. **Methodology** — the `nexo-orchestrate` skill (package `orchestration`): the primary model decides whether delegating pays off, splits work, briefs workers with bounded contracts, and integrates and verifies the result itself.
+2. **Policy** — `orchestration.py` with `data/orchestration.toml`: task categories, profiles (Economy, Balanced, Quality First, plus user-defined ones derived from them), verification levels and a static table of runtime capabilities. The user's global file (`~/.config/nexo/orchestration.toml`) and a project's `.nexo/orchestration.toml` (read from the active checkout, else the main one, so worktrees share it) add the active profile, profile overrides and the workers: name, runtime, agent, optional model and effort, cost tier, categories, model family. `route` is a pure function of that policy, a task category, its risk and size, and the detected runtimes: it answers `primary`, `delegate` (with the first usable worker by the profile's tier order, the automation kind and, for Orca, the `worker-start` arguments) or `ask`, plus the verification the result needs.
+3. **Runtime** — what actually starts workers: Orca (`orca orchestration worker-start --agent --model`), an agent's own subagents (Claude Code), or the user by hand. Nexo never launches a model, never stores credentials and never calls a network service; `runtimes --probe` only runs Orca's read-only `agent installed` and `agent models`.
+
+Profiles are policies, not model assignments: no model name appears in the built-in data, the primary model is never changed, and no runtime reports token usage, so budgets are heuristics. Writing configuration follows the projects rule: a file is created exclusively, or only its `profile` line is replaced or one `[workers.*]` table appended, after a re-read check, so the user's comments and tables survive. Workers that write code reuse task contracts and scope checks (below).
 
 ## Transactions
 
