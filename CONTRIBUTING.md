@@ -21,17 +21,25 @@ PYTHONPATH=src python -m nexo privacy scan .
 git diff --check
 ```
 
-### Obsidian plugin
+### Obsidian plugins and CSS snippet
 
-The plugin's sources are in `obsidian-plugin/` ([guide](docs/obsidian.md#development)). After changing them, rebuild the bundled copy in the vault template; the test suite fails if it is out of date:
+Both plugins are built from source into the vault template using only the Python standard library; the test suite fails if either committed bundle is out of date ([Development and testing](docs/development.md)):
 
-```sh
-python scripts/build_obsidian_plugin.py          # write the bundle
-python scripts/build_obsidian_plugin.py --check  # verify it matches the sources
-./install.sh --vault /path/to/a/test/vault       # try it in Obsidian (never a vault with real notes you have not backed up)
-```
+- **Nexo Navigator** (`obsidian-plugin/`, [guide](docs/obsidian.md#development)):
+  ```sh
+  python3 scripts/build_obsidian_plugin.py          # write the bundle
+  python3 scripts/build_obsidian_plugin.py --check  # verify it matches the sources
+  ```
+- **Nexo City** (`city/`, [guide](docs/city.md#development)):
+  ```sh
+  python3 scripts/build_city_plugin.py              # write the bundle
+  python3 scripts/build_city_plugin.py --check      # verify it matches the sources
+  ```
+- **Nexo CSS snippet**: `src/nexo/data/vault-template/.obsidian/snippets/nexo.css`.
 
-The Python suite runs the plugin's logic tests with JavaScriptCore (macOS) or Node.js. For changes to the view or the styles, also run the browser tests: serve the repository root with `python -m http.server` and open `obsidian-plugin/tests/navigator.html` (behavior) and `obsidian-plugin/tests/layout.html` (widths, light and dark, overflow, contrast, CSS leakage); both must report every check passing. Then look at `obsidian-plugin/tests/preview.html` in both themes and at a narrow width, and regenerate the screenshots in `docs/assets/navigator/` when the interface changes ([assets README](docs/assets/README.md#navigator-screenshots)).
+The Python suite runs `tests/test_obsidian_plugin.py` and `tests/test_city.py`, which also execute the JavaScript tests (`obsidian-plugin/tests/focus.test.js`, `city/tests/adapter.test.mjs`, `city/tests/i18n.test.mjs`) with JavaScriptCore (macOS) or Node.js. To test against a synthetic vault without touching personal notes, generate one with `python3 city/tools/demo_vault.py /tmp/nexo-demo --size medium` and inspect it with `python3 city/tools/preview.py /tmp/nexo-demo` or `./install.sh --vault /tmp/nexo-demo --adopt`.
+
+For changes to the views or styles, also check the browser pages by serving the repository root with `python3 -m http.server`: `obsidian-plugin/tests/navigator.html` (behavior), `obsidian-plugin/tests/layout.html` (widths, light/dark, overflow, contrast, CSS leakage), `obsidian-plugin/tests/preview.html`, `obsidian-plugin/tests/snippet.html` (`nexo.css`), and `city/index.html` (standalone City preview against a snapshot of a synthetic demo vault). Regenerate the screenshots in `docs/assets/navigator/` when the Navigator interface changes ([assets README](docs/assets/README.md#navigator-screenshots)).
 
 CI runs the same commands on Linux and macOS with Python 3.11, 3.12, and 3.13, then builds and installs the wheel.
 
@@ -39,7 +47,7 @@ CI runs the same commands on Linux and macOS with Python 3.11, 3.12, and 3.13, t
 
 - Tests use temporary synthetic vaults and repositories; never point them at a real vault or repository.
 - Bug fixes come with a regression test. Do not weaken existing tests to make a change pass.
-- Do not commit personal notes, credentials, local machine paths, third-party Obsidian plugins or themes (Nexo Navigator, in `obsidian-plugin/`, is Nexo's own), or assets you do not have rights to.
+- Do not commit personal notes, credentials, local machine paths, third-party Obsidian plugins or themes (Nexo Navigator in `obsidian-plugin/` and Nexo City in `city/` are Nexo's own), or assets you do not have rights to.
 - Vault writes go through `nexo.transaction` (multi-file changes) or `atomic_write_new` (new files); never overwrite user files.
 - Explain design changes, including any new runtime dependency, in the pull request and in `docs/architecture.md`.
 - Update `CHANGELOG.md` and the affected documentation in the same change.

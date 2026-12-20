@@ -1,58 +1,230 @@
 # Nexo City
 
 <p align="center">
-  <img src="assets/city/city-overview.jpg" alt="Nexo City: overview of the demo vault rendered as islands of buildings connected by viaducts" width="100%">
+  <img src="assets/city/city-demo-vault.jpg" alt="Nexo City: 3D city generated from the synthetic medium demo vault (city/tools/demo_vault.py)" width="100%">
 </p>
 
-Nexo City is a **companion Obsidian plugin** that renders a vault as a 3D city inside an Obsidian tab. It shares Nexo's visual identity, but it is a separate project: it is not part of the `nexo-kit` package, Nexo does not depend on it, and it does not depend on Nexo's CLI. Both simply work on the same Markdown files.
+**Nexo City** (`nexo-city`) is an Obsidian plugin shipped as part of Nexo that renders your vault as an interactive 3D city inside an Obsidian tab. Every island, tower, building, viaduct, and vehicle is generated directly from your vault's real folders, notes, links, and agent skills.
 
-## Status
+- **Included with Nexo:** bundled in the vault template (`.obsidian/plugins/nexo-city/`) and installed automatically by `./install.sh` (and `nexo obsidian install` for adopted vaults).
+- **Read-only:** never creates, edits, moves, or deletes notes.
+- **Bilingual interface:** English by default, Spanish when Obsidian's language starts with `es`.
+- **License:** MIT; bundles `three.js` r160 (MIT, see [`city/vendor/LICENSE-three.txt`](../city/vendor/LICENSE-three.txt)).
 
-| | |
+## Contents
+
+[How your city is generated](#how-your-city-is-generated) · [Vault-to-city mapping](#vault-to-city-mapping) · [Customizing the city](#customizing-the-city) · [Commands, settings, and links](#commands-settings-and-links) · [Previewing outside Obsidian](#previewing-outside-obsidian) · [Privacy](#privacy) · [Performance and limits](#performance-and-limits) · [Development](#development) · [Gallery](#gallery)
+
+## How your city is generated
+
+Nexo City runs one deterministic pipeline from a vault snapshot to the 3D scene:
+
+1. **Snapshot:** inside Obsidian, the plugin reads the file list, file sizes, frontmatter properties, and Obsidian's resolved links (`metadataCache.resolvedLinks`). Outside Obsidian, `city/tools/snapshot.py` builds the same read-only snapshot from disk.
+2. **Adapter (`city/src/adaptador.js`):** applies the active profile (`city/src/perfil.js` plus any JSON overrides in plugin settings) to turn top-level folders, subfolders, notes, links, and `SKILL.md` files into a logical model.
+3. **Layout and architecture (`urbanismo.js`, `arquitectura.js`, `trafico.js`):** computes island footprints, index rings, avenues, viaducts, building silhouettes, and skill vehicle routes.
+4. **Render (`render.js`):** draws the scene in WebGL using instanced meshes.
+
+**Live refresh without reshuffling.** The plugin listens to vault `create`, `delete`, `rename`, and `metadataCache.resolved` events (debounced 750 ms) and rebuilds only when the vault's structural signature changes — ordinary edits to a note's text move nothing unless they change links, status, or size band.
+
+**Memory of places.** Island positions, tower angles, and building lots are stored in the plugin's own `data.json` (`<vault>/.obsidian/plugins/nexo-city/data.json`), never in notes. Adding or removing a file leaves every other building where it stood. Renaming or moving a file in Obsidian moves its remembered slot with it; files moved while Obsidian was closed are matched by filename on open when unambiguous.
+
+## Vault-to-city mapping
+
+| In your vault | In the city |
 |---|---|
-| Version | 2.1.0 (desktop only) |
-| Published | No. It is not in Obsidian's community plugin directory and is not distributed with this repository. |
-| Scope | Built for one personal vault and its folder conventions; the interface is in Spanish. |
-| Writes to the vault | Never. It stores only its own settings and camera memory in its plugin data file. |
-| Support | None. It is documented here because it is part of the same ecosystem and the images show what a Nexo-managed vault can look like. |
+| Top-level folder | An **island**; `Home.md`, `README.md`, `Index.md`, `index.md`, or `<Folder>.md` becomes its index tower |
+| Standard Nexo template folders | `30-Knowledge` (areas), `20-Projects` (projects), `40-References`, `10-Inbox`, `50-Resources`, `90-Archive`, plus root files (`Home`) |
+| Any other top-level folder | With subfolders → **focus island** (one tower per subfolder); flat folder → **support island** |
+| Subfolder (or top-level note in note-child islands) | A **tower** on a podium connected by an avenue to the island's index ring |
+| `AGENTS.md`, `CLAUDE.md`, `GEMINI.md` | Control antenna on the island or tower |
+| `ESTADO.md`, `STATE.md`, `STATUS.md` | Status screen on the island podium |
+| Workshop folder (`00-System`, `99-System`, `System`, `_system`, `99-sistema`, `00-sistema`, or configured) | **Workshop island**, with one component tower per subfolder (`Templates`, `Indexes`, `Skills`, `Agents`, `Extension`, plus root `documents`) |
+| `<workshop>/Skills/<name>/SKILL.md` (or configured `workshop.skills`) | An aerial **vehicle** flying between the skills hangar and the islands it works on |
+| `.md` notes, sources (`.pdf`, `.pptx`, `.docx`, `.epub`, …), data (`.json`, `.base`, `.canvas`, `.csv`) | **Buildings**; height grows with file size; hidden files/folders (starting with `.`) and images are ignored |
+| Frontmatter `type` / `tipo` | Building silhouette (`concept`, `tool`, `research`, `lecture`/`study`, `note`, `reference`/`source`, `document`/`doc`, `template`) |
+| Frontmatter `status` / `estado` | Lighting: `active`/`in-progress` lit; `paused`/`on-hold`, `done`/`finished`/`completed`, `archived`, `inactive` dimmed |
+| Explicit `[[links]]` between notes of two islands | **Viaducts** (between focus islands) or **tube connections** (to support islands); index notes are excluded from viaduct counts |
+| Links of a selected note | Highlighted arcs to outgoing and incoming notes plus a street path to its tower |
 
-Treat it as a showcase, not as a feature of Nexo. The interface labels are in Spanish.
+Darker buildings without a light crown are ambient fill: they give urban scale and are not selectable.
 
-## What the city shows
+## Customizing the city
 
-| In the vault | In the city |
+Any vault — standard or adopted — can customize how folders, towers, skills, and tools are mapped in *Settings › Nexo City › Custom profile (JSON)*. Overrides are stored only in the plugin's `data.json` and merged onto the default profile (`combinarPerfil` in [`city/src/perfil.js`](../city/src/perfil.js)). Invalid JSON is ignored and reported in the settings tab.
+
+Supported top-level keys:
+
+| Key | Purpose |
 |---|---|
-| Top-level folder | An island, with an index tower for its `Home.md` |
-| Subject, area or project folder | A tower on a podium surrounded by its blocks |
-| Note, PDF, reference, template | A building; its height grows with the file's size, and drafts have dark windows |
-| Links between notes of two islands | Viaducts between islands, weighted by the number of links |
-| Links of a selected note | Arcs to the notes it links to and from |
-| The vault's own tooling | A workshop island |
+| `seed` | Integer seed for deterministic geometry and ambient fill |
+| `islands` | Map of `"<top-level folder>"` → `{ name, kind, style, emblem, children, depth, childType, description, state, resource, hidden, layout }` |
+| `workshop` | `{ folder, skills, name }` — override the system folder, skills folder, or workshop island title |
+| `skills` | Map of `"<skill-name>"` → `["<island-id>", "<island-id>:<resource>"]` — explicit routes for skill vehicles |
+| `tools` | Optional informational cards in the bottom *Tools* tab: `[{ id, name, state, skills, details, instructions }]` |
 
-Selecting a building shows its information and opens the note in Obsidian. The city rebuilds itself when files change. Nothing is inferred: every road and arc comes from the folder structure or from links that Obsidian resolved.
+Field values for `islands`:
+- `kind`: `"focus"` or `"support"`
+- `children`: `"folders"`, `"notes"`, `"both"`, or `"none"`
+- `depth`: integer `1`–`4` (folder depth at which towers are created)
+- `style`: `"mercado"`, `"corporativo"`, `"industrial"`, `"archivo"`, `"puerto"`, `"apagado"`, `"infraestructura"`
+- `emblem`: `"indice"`, `"gemelas"`, `"megagrua"`, `"fabrica"`, `"archivo-central"`
+- `state`: `"active"`, `"paused"`, `"done"`, `"inactive"`, `"archived"`
+- `layout`: `{ bearing, gap, elevation, rug, center }`
 
-## Navigator
+### Example 1: Rename an island, set depth 2 for courses, and hide a folder
 
-The sidebar navigator with focus mode is not part of the city: it is Nexo's own [Obsidian plugin](obsidian.md), shipped in the vault template. When the city plugin is enabled, the navigator's note menu offers *Show in Nexo City*, which opens the note's building through the city's `obsidian://nexo` link.
+```json
+{
+  "islands": {
+    "30-Knowledge": {
+      "name": "Library"
+    },
+    "School": {
+      "name": "School",
+      "kind": "focus",
+      "children": "folders",
+      "depth": 2,
+      "childType": "course",
+      "style": "corporativo",
+      "emblem": "gemelas"
+    },
+    "Scratch": {
+      "hidden": true
+    }
+  }
+}
+```
+
+With `depth: 2`, folders like `School/Active/Signals` and `School/Past/Compilers` each become their own tower labeled as a *course*.
+
+### Example 2: Custom workshop and skills folders with explicit vehicle routes
+
+```json
+{
+  "workshop": {
+    "folder": "System",
+    "skills": "System/Skills",
+    "name": "Workshop"
+  },
+  "skills": {
+    "capture": ["inbox", "knowledge", "references"],
+    "review": ["projects", "knowledge:concept"]
+  }
+}
+```
+
+Skills not listed in `skills` still fly automatically to any island whose name appears in their `SKILL.md` description.
+
+### Example 3: Optional tools strip in the bottom panel
+
+```json
+{
+  "tools": [
+    {
+      "id": "AGENT-A",
+      "name": "Local coding agent",
+      "state": "ok",
+      "skills": 3,
+      "details": "capture, research, review",
+      "instructions": "AGENTS.md"
+    }
+  ]
+}
+```
+
+After saving a custom profile, run **Nexo City: Refresh from the vault** to apply it.
+
+## Commands, settings, and links
+
+**Ribbon & commands**
+
+| Action | Command |
+|---|---|
+| Open the city tab | Ribbon building icon, or *Nexo City: Open the city* |
+| Re-read the vault and rebuild if changed | *Nexo City: Refresh from the vault* |
+| Clear remembered places and lay out from scratch | *Nexo City: Rebuild from scratch (forgets remembered places)* |
+| Highlight the active note's building | *Nexo City: Show the current note in the city* |
+
+**Plugin settings** (*Settings › Nexo City*): *Follow the active note* (default on), *Rebuild from scratch*, and *Custom profile (JSON)*. Inside the city view itself, the *Settings* panel controls graphics quality (*High* / *Power saver*), label density, ambient traffic visibility, camera motion (*Smooth* / *Instant*), and whether opening a document uses a new tab or the current tab.
+
+**Obsidian URI & Navigator integration.** Nexo City registers the `obsidian://nexo-city` protocol handler:
+- `obsidian://nexo-city` opens the city tab.
+- `obsidian://nexo-city?file=<vault-relative-path>` opens the city and highlights that file's building.
+
+When both plugins are enabled, [Nexo Navigator](obsidian.md)'s note context menu offers **Show in Nexo City**, which invokes `obsidian://nexo-city?vault=…&file=…`.
+
+## Previewing outside Obsidian
+
+### Command-line summary (`city/tools/preview.py`)
+
+Runs the real City engine (adapter, layout, architecture, traffic — everything except WebGL) without Obsidian, using macOS JavaScriptCore (`jsc`) or `node`:
+
+```sh
+python3 city/tools/preview.py ~/Documents/Nexo
+python3 city/tools/preview.py ~/Documents/Nexo --profile custom-profile.json --json
+```
+
+`preview.py` is strictly read-only: temporary files are written to a system temporary directory and deleted when it exits. `./install.sh` runs this check automatically during stage 8.
+
+### Standalone browser view (`city/index.html`)
+
+For development or inspecting a synthetic demo vault in a browser:
+
+```sh
+python3 city/tools/demo_vault.py /tmp/nexo-demo --size medium
+mkdir -p city/demo
+python3 city/tools/snapshot.py /tmp/nexo-demo --out city/demo/snapshot.json
+python3 -m http.server 8000
+```
+
+Then open `http://localhost:8000/city/index.html` (or pass `?data=<url>`). `city/demo/` is git-ignored; never commit a snapshot of a real vault.
+
+## Privacy
+
+- No data leaves your machine or vault. Nexo City makes no network calls.
+- Nothing is ever written to your Markdown notes or folders. Only `<vault>/.obsidian/plugins/nexo-city/data.json` (settings and place memory) and local `diagnostics.json` (timing/counts) are written inside the plugin directory.
+- Snapshots produced by `city/tools/snapshot.py` include note filenames, paths, and simple frontmatter keys — keep them out of public repositories.
+
+## Performance and limits
+
+- **Desktop only** (`isDesktopOnly: true`, Obsidian 1.4+). Not available on Obsidian mobile.
+- **Requires WebGL.** If WebGL cannot start, the view shows an error message instead of crashing Obsidian.
+- **Large vaults:** buildings, pillars, and vehicles are drawn with instanced meshes and no real-time shadows or post-processing. On very large vaults or slower GPUs, switch *Graphics quality* to **Power saver**, hide *Ambient traffic*, or reduce *Labels* to *Islands and towers only* in the in-view *Settings* panel.
+- **Snapshot parser limit:** `city/tools/snapshot.py` counts notes larger than 2 MB without parsing their frontmatter or wiki links.
+
+## Development
+
+Sources live in [`city/`](../city/):
+
+- `city/src/` — pure ES modules (`adaptador.js`, `perfil.js`, `modelo.js`, `urbanismo.js`, `arquitectura.js`, `trafico.js`, `camara.js`, `render.js`, `interaccion.js`, `plantilla.js`, `i18n.js`, `ciudad.js`, `util.js`, `pagina.js`)
+- `city/plugin/` — Obsidian entry point (`main.js`) and view wrapper CSS (`view.css`)
+- `city/tools/` — `demo_vault.py`, `snapshot.py`, `preview.py`
+- `city/tests/` — `adapter.test.mjs`, `i18n.test.mjs`
+- `city/vendor/` — `three.module.min.js` (r160, MIT)
+
+After editing anything in `city/`, rebuild the committed vault-template bundle with the standard library only (no Node.js required):
+
+```sh
+python3 scripts/build_city_plugin.py          # writes src/nexo/data/vault-template/.obsidian/plugins/nexo-city/
+python3 scripts/build_city_plugin.py --check  # exit 1 if out of date
+PYTHONPATH=src python3 -m unittest tests/test_city.py
+```
+
+See [Development](development.md) for the full test and check workflow.
 
 ## Gallery
 
+The lead image at the top of this page is a WebGL render of the synthetic medium demo vault generated by `city/tools/demo_vault.py --size medium`.
+
+The images below are captures from an earlier synthetic demo vault (~200 invented notes with placeholder text, no personal data), illustrating close-up architectural views, viaducts, and the in-Obsidian interface:
+
 | | |
 |---|---|
-| ![Skyline across several islands](assets/city/city-skyline.jpg) | ![The knowledge island, with its index tower at the center](assets/city/city-knowledge.jpg) |
-| **Skyline.** Islands seen at street level, with towers for each folder's index. | **Knowledge.** The island for synthesized notes, built around its index tower. |
-| ![The workshop island in the foreground and the rest of the vault behind it](assets/city/city-vault-workshop.jpg) | ![The workshop island up close](assets/city/city-workshop.jpg) |
-| **Workshop and vault.** The tooling island in front of the note islands. | **Workshop.** The island that represents the vault's own system files and extension. |
-| ![Top view of all islands and their connections](assets/city/city-map.jpg) | ![The plugin interface in an Obsidian tab](assets/city/city-interface.jpg) |
-| **Map.** Every island and the viaducts between them. | **Interface.** The plugin inside Obsidian, with island labels, map controls and status bar. |
+| ![Skyline across several islands](assets/city/city-skyline.jpg) | ![Knowledge island with its index tower at the center](assets/city/city-knowledge.jpg) |
+| **Skyline.** Islands seen at street level, with index towers and podium towers. | **Knowledge.** Synthesized-notes island built around its index tower. |
+| ![Workshop island in the foreground and note islands behind](assets/city/city-vault-workshop.jpg) | ![Workshop island up close](assets/city/city-workshop.jpg) |
+| **Workshop and vault.** The system island in front of the note islands. | **Workshop.** The island representing the vault's system folders and skills hangar. |
+| ![Top view of all islands and their viaducts](assets/city/city-map.jpg) | ![Plugin interface in an Obsidian tab](assets/city/city-interface.jpg) |
+| **Map.** Overview of islands and explicit-link viaducts between them. | **Interface.** The city inside an Obsidian tab, with labels, camera controls, and status bar. |
 
-## How these images were made
-
-The images are real renders, not mockups or edits:
-
-- They come from the plugin (version 2.1.0) running inside Obsidian on a **demo vault**: about 200 synthetic notes, subjects, areas, projects and references generated by a script, with invented names and placeholder text. No personal vault was used, so nothing had to be hidden.
-- The city layout is the one the plugin computed for that vault. Only the camera position, the fog distance and the render size were set for each shot.
-- Six images are direct renders of the plugin's WebGL canvas at 3200 × 1600 pixels. The interface image is a capture of the Obsidian view's content (not of the screen), cropped to the plugin panel.
-- After capture the images were only resized to 1600 pixels wide and compressed (see [`assets/README.md`](assets/README.md)). No retouching.
-
-The demo-vault generator and the capture tool live with the plugin's source, not in this repository.
+All renders were captured directly from the WebGL canvas on synthetic vaults and only resized and compressed (see [`assets/README.md`](assets/README.md)).

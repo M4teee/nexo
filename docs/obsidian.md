@@ -45,77 +45,49 @@ At any width nothing scrolls sideways or overlaps: names end in an ellipsis (hov
 
 ## Install
 
+Nexo Navigator is installed together with the CLI, [Nexo City](city.md), and the Nexo CSS snippet by the canonical installer (`./install.sh`; see the [installation standard](install/standard.md)):
+
 | Your situation | How |
 |---|---|
-| Any Obsidian vault, from a clone or download of this repository | `./install.sh` (below) |
-| A new vault created with `nexo init` | Nothing to do: the plugin is part of the template |
-| A vault you put under Nexo with `nexo vault adopt` | `./install.sh`, or `nexo obsidian install <vault>` |
-| No terminal | The ZIP, [manual installation](#manual-installation-zip) |
+| New Nexo vault | `./install.sh --vault ~/Documents/Nexo` (see [Fresh install](install/fresh-install.md)) |
+| Existing Obsidian vault | `./install.sh --vault ~/Documents/MyVault --adopt` (see [Existing vault](install/existing-vault.md)) |
+| Already-adopted Nexo vault (plugins & snippet via CLI) | `nexo obsidian install ~/Documents/MyVault` |
+| Manual install (no terminal, or Navigator only on Windows) | The ZIP, [manual installation](#manual-installation-zip) |
 
 ### With the installer (macOS, Linux)
 
-Requirements: Obsidian 1.4 or newer on a desktop computer, and Python 3.8 or newer, which macOS includes once the command line tools are installed (`xcode-select --install`). No Node.js and no npm packages: the plugin is built with Python's standard library.
+Requirements: Obsidian 1.4 or newer on a desktop computer, and Python 3.11 or newer. No Node.js and no npm packages are needed.
 
 ```sh
 git clone https://github.com/M4teee/nexo.git
 cd nexo
-./install.sh
+./install.sh --check --vault ~/Documents/MyVault --adopt
+./install.sh --vault ~/Documents/MyVault --adopt
 ```
 
-The installer:
+When you pass a new or empty path (without `--adopt`), `./install.sh` creates a standard Nexo vault that already includes Nexo Navigator, Nexo City, and `nexo.css`. On an existing vault with `--adopt`, it:
 
-1. checks for Python and builds the plugin from `obsidian-plugin/`;
-2. finds your vault in Obsidian's own list of vaults. With one vault it asks you to confirm it, with several it asks which one, and it never guesses. `--vault PATH` chooses directly; `--yes` skips the question;
-3. checks everything before writing anything: that the folder is an Obsidian vault, that `community-plugins.json` is valid, that nothing on the way is a symbolic link;
-4. backs up an existing installation outside the vault (see [backups](#update-back-up-uninstall));
-5. writes `main.js`, `manifest.json` and `styles.css` to `<vault>/.obsidian/plugins/nexo-navigator/`, keeping the plugin's settings (`data.json`);
-6. enables the plugin in `community-plugins.json`, keeping your other plugins, but only while Obsidian is closed: a running Obsidian rewrites that file from memory. If Obsidian is open, it tells you to enable the plugin in *Settings › Community plugins*;
-7. verifies the installed files against the build (SHA-256) and says what to do next.
+1. checks prerequisites and validates the vault path (refusing symlinks and invalid `community-plugins.json`);
+2. backs up any previous plugin folders, `community-plugins.json`, and `appearance.json` outside the vault (see [backups](#update-back-up-uninstall));
+3. installs `nexo-navigator`, `nexo-city`, and `snippets/nexo.css` into `<vault>/.obsidian/`, preserving each plugin's `data.json` and your other plugins and themes;
+4. enables them in `community-plugins.json` and `appearance.json` **only while Obsidian is closed** (a running Obsidian rewrites those files from memory; if Obsidian is open, enabling is reported as a manual action);
+5. verifies the installed files against the packaged build and prints a full report.
 
-Running it again with nothing to change writes nothing. A real run on a synthetic vault (the backup holds the previous `community-plugins.json`; undoing a first install is an uninstall):
+Running `./install.sh` again is safe and idempotent. For all flags (`--no-enable`, `--no-update`, `--no-cli`, `--restore`, `--list-backups`, `--uninstall`) see [the installation standard](install/standard.md) and [Upgrade and recovery](install/upgrade-and-recovery.md).
 
-```console
-$ ./install.sh --vault "/…/Demo vault"
-Nexo Navigator installer
-  built        version 0.1.0 from obsidian-plugin/ (3 files)
-  vault        /…/Demo vault
-  destination  /…/Demo vault/.obsidian/plugins/nexo-navigator
-  backup       /…/obsidian-plugin-backups/Demo-vault-b23d0c61/20261220-171900-647350
-  installed    main.js, manifest.json, styles.css
-  enabled      added nexo-navigator to community-plugins.json
-  verified     3 files match the build (SHA-256), manifest version 0.1.0
+**Standard Nexo vaults.** In a vault created by `nexo init`, both plugins and the snippet are managed template files updated by `nexo vault update` (run automatically by `./install.sh`).
 
-Next: open the vault in Obsidian. If it asks about restricted mode, choose to trust the vault's plugins; if Obsidian was already open, reload it (Command palette › “Reload app without saving”).
-Undo: ./install.sh --vault "/…/Demo vault" --uninstall
-```
-
-**Windows.** Install Python from python.org, then run `py scripts\install.py` from the repository folder; it takes the same options. The installer reads Obsidian's vault list from `%APPDATA%\obsidian` and checks whether Obsidian is running with `tasklist`. It has been tested on macOS; its Windows and Linux branches (vault list and process detection, including Flatpak and Snap installs on Linux) have not been run on those systems yet.
-
-**Standard Nexo vaults.** In a vault created by `nexo init` the plugin is a template file kept current by `nexo vault update`; the installer refuses to write there and says so, so that Nexo's records stay consistent.
+**Windows.** The `./install.sh` installer does not support Windows (see [Platforms](platforms.md)). To use Nexo Navigator on Windows, use the [manual ZIP installation](#manual-installation-zip) below.
 
 ### With the Nexo CLI (adopted vaults)
 
-Close Obsidian, then:
+Close Obsidian, then run:
 
-```console
-$ nexo obsidian install Mine
-{
-  "enabled": true,
-  "path": "/…/Mine/.obsidian/plugins/nexo-navigator",
-  "plugin": "nexo-navigator",
-  "status": "installed",
-  "transaction": "5f3c5b6bc6524bdc82d22964d7767207",
-  "version": "0.1.0",
-  "written": [
-    ".obsidian/community-plugins.json",
-    ".obsidian/plugins/nexo-navigator/main.js",
-    ".obsidian/plugins/nexo-navigator/manifest.json",
-    ".obsidian/plugins/nexo-navigator/styles.css"
-  ]
-}
+```sh
+nexo obsidian install ~/Documents/MyVault
 ```
 
-It uses the plugin bundled with the installed Nexo package, writes in one transaction, and reports `up_to_date` when nothing changed. `--no-enable` leaves `community-plugins.json` alone. Details: [CLI reference](reference/cli.md#nexo-obsidian-install).
+This installs the packaged plugins (`nexo-navigator` and `nexo-city`) and the `nexo.css` snippet in one journaled transaction, keeping your other plugins and settings intact. Pass `--no-enable` to leave Obsidian's settings files untouched. Details: [CLI reference](reference/cli.md#nexo-obsidian-install).
 
 ### Manual installation (ZIP)
 
@@ -132,7 +104,7 @@ It uses the plugin bundled with the installed Nexo package, writes in one transa
 | Open a note | Click. ⌘-click (Ctrl-click) or middle-click: new tab. File types Obsidian cannot open go to the system's default app |
 | Folder notes | Clicking a folder's name opens its folder note (by default `Home.md`, else `README.md`) and expands the folder; that note is not listed separately. The chevron only expands or collapses |
 | Home note | Click the Nexo mark to open the vault's home note (`Home.md` or `README.md` at the root) |
-| Context menu | Nexo's actions (focus, new tab) plus the usual ones from Obsidian and other plugins (bookmark, rename, delete…) |
+| Context menu | Nexo's actions (focus, new tab, and *Show in Nexo City* when [Nexo City](city.md) is enabled — opens the note's building via `obsidian://nexo-city`) plus the usual ones from Obsidian and other plugins (bookmark, rename, delete…) |
 | Links | Drag a note into another note to insert a link |
 | Keyboard | ↑ ↓ Home End move; → expands or enters; ← collapses or goes up; Enter opens (⌘-Enter: new tab); Space toggles; typing jumps to a name; Shift-F10 opens the context menu |
 | Collapse | The ⌄⌃ tool collapses the folders of the current scope; folders open outside a focus stay as they were |
@@ -210,7 +182,7 @@ Obsidian's file explorer has no public API to filter its tree, and it draws only
 
 Obsidian styles every `<button>` (inline-flex, filled, shadowed). The navigator resets that with Obsidian's own selector plus one class, and each component then sets its look with the same specificity later in the file, so themes that restyle plain buttons do not leak in.
 
-Two calls are not public API and degrade safely: the check for the Nexo City plugin (the *Show in Nexo City* entry is simply not offered) and opening unsupported file types with the system's default app (desktop only).
+Two calls are not public API and degrade safely: the check for the [Nexo City](city.md) plugin (`nexo-city`, which unlocks *Show in Nexo City* via `obsidian://nexo-city?vault=…&file=…`; if unavailable, the entry is simply not offered) and opening unsupported file types with the system's default app (desktop only).
 
 ## Development
 

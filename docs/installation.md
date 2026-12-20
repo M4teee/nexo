@@ -1,19 +1,31 @@
-# Installation and setup
+# Installation
 
-## Requirements
+The single source of truth for installing Nexo — CLI, vault, Nexo Navigator, Nexo City, and the Nexo CSS snippet — is the [installation standard](install/standard.md). Every installation runs through `./install.sh`, whether you run it yourself or ask an AI agent to run it for you.
 
-| Requirement | Version | Needed for |
-|---|---|---|
-| Python | 3.11 or newer | everything (`tomllib` is in the standard library from 3.11) |
-| Git | 2.31 or newer | `nexo project …` commands and `privacy scan` inside a working tree |
-| Operating system | macOS or Linux | crash recovery uses POSIX file operations; Windows is not supported |
-| Obsidian | any; 1.4+ desktop for the plugin | optional: Nexo works on plain folders, Obsidian is just the editor |
+## Quick install
 
-Nexo has no runtime dependencies and makes no network calls.
+```sh
+git clone https://github.com/M4teee/nexo.git
+cd nexo
+./install.sh --check --vault ~/Documents/Nexo      # plan only; writes nothing
+./install.sh --vault ~/Documents/Nexo              # install or upgrade; safe to rerun
+```
 
-## Install from a clone
+Requirements: **Python 3.11+**, **macOS or Linux** (Windows is not supported; see [Platforms](platforms.md)), and **Obsidian 1.4+ desktop** (recommended; downloaded from <https://obsidian.md>). Git 2.31+ is optional and used by `nexo project` commands.
 
-Nexo is not published on PyPI yet. The distribution is called `nexo-kit`; the command and the Python package are both `nexo`.
+## Guides by situation
+
+| Guide | Use when |
+|---|---|
+| [Installation standard](install/standard.md) | Canonical reference: all 12 stages, options, components, safety rules, completion criteria |
+| [Fresh install](install/fresh-install.md) | Setting up Nexo for the first time on macOS or Linux and opening your vault in Obsidian |
+| [Existing vault](install/existing-vault.md) | Adopting an existing Obsidian vault (`--adopt`) or upgrading an existing Nexo vault |
+| [Upgrade and recovery](install/upgrade-and-recovery.md) | Upgrading, resuming after a failure, rolling back updates, restoring backups, uninstalling |
+| [Installing with an AI agent](install/agents.md) | Letting Claude Code, Codex, Gemini, OpenCode, or Cursor run the standard via `AGENTS.md` |
+
+## Manual installation without the installer (advanced)
+
+If you prefer to install only the Python CLI into an environment you manage yourself (note: Nexo is not on PyPI yet; distribution `nexo-kit`, command `nexo`):
 
 ```sh
 git clone https://github.com/M4teee/nexo.git
@@ -21,99 +33,24 @@ cd nexo
 python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install .
+nexo --version && nexo doctor
 ```
 
-Check the installation:
-
-```console
-$ nexo --version
-nexo 0.1.0
-$ nexo doctor
-{
-  "git": "git version 2.54.0 (Apple Git-157)",
-  "network_required": false,
-  "nexo_version": "0.1.0",
-  "ok": true,
-  "platform": "darwin",
-  "platform_supported": true,
-  "python": "3.13.18",
-  "python_supported": true
-}
-```
-
-`doctor` exits with 1 if Python or the platform is unsupported. The Git and Python versions shown depend on your machine.
-
-### Use `nexo` outside the virtual environment
-
-To call `nexo` from any shell without activating the environment, link the launcher into a directory on your `PATH`:
-
-```sh
-mkdir -p "$HOME/.local/bin"
-ln -s "$PWD/.venv/bin/nexo" "$HOME/.local/bin/nexo"
-```
-
-After pulling a newer version of the repository, run `python -m pip install .` again in the same environment.
-
-### Run without installing
-
-From a clone, every command also works as a module:
+You can also run the CLI straight from a checkout without installing:
 
 ```sh
 PYTHONPATH=src python3 -m nexo --version
 ```
 
-## Vault template only
-
-If you only want the vault structure, build the template ZIP from the clone. Nothing is installed:
+Or generate a standalone vault template ZIP (which includes `.nexo/`, both plugins, and `nexo.css`) without installing anything:
 
 ```sh
 PYTHONPATH=src python3 -m nexo template archive nexo-vault-template.zip
 ```
 
-Extract it anywhere and open the folder in Obsidian (*Open folder as vault*). The ZIP includes Nexo's `.nexo/` state, so you can manage the vault with the CLI later. To extract and validate in one step:
-
-```sh
-nexo template extract nexo-vault-template.zip Notes
-```
-
-Once GitHub releases are published, each release will include this ZIP.
-
-## Obsidian plugin only
-
-To use the Nexo Navigator plugin without the CLI, in any Obsidian vault, run the installer from a clone. It needs only Python 3.8 or newer (no Node.js):
-
-```sh
-git clone https://github.com/M4teee/nexo.git && cd nexo
-./install.sh
-```
-
-It finds the vault, backs up a previous installation outside it, installs, enables and verifies the plugin. Windows (`py scripts\install.py`), the ZIP for manual installation, updates, backups and uninstalling are in the [Obsidian plugin guide](obsidian.md#install). Vaults created with `nexo init` already include the plugin.
-
 ## Contributor setup
 
-`./install.sh --dev` creates `.venv`, installs Nexo in editable mode, builds the plugin and runs the test suite (Python 3.11+). See [CONTRIBUTING.md](../CONTRIBUTING.md).
-
-## First configuration
-
-Nexo needs no configuration for vaults created with `nexo init` or for projects. The only user configuration file is optional and is read only by `nexo run`, to find the vault whose extension may run. See [Configuration](reference/configuration.md).
-
-## Optional: agent instructions
-
-To give AI agents Nexo's portable instructions in a repository:
-
-```sh
-nexo agent install path/to/repository
-```
-
-See [AI agents](guides/agents.md).
-
-## Uninstall
-
-```sh
-python -m pip uninstall nexo-kit    # inside the environment used for installation
-```
-
-Uninstalling does not touch your vaults. A vault remains a normal folder of Markdown files; you can delete its `.nexo/` directory if you never want to manage it with Nexo again.
+For developing Nexo itself, run `./install.sh --dev` to create `.venv`, install `nexo` in editable mode, verify plugin builds, and run the test suite. See [Development](development.md) and [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## Next
 

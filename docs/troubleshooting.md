@@ -12,11 +12,57 @@ Start with the exit code. Every command uses the same ones:
 
 With `--json`, errors are also a JSON object: `{"error": "…", "exit_code": 2, "ok": false}`.
 
+## Installation
+
+These cover the most common issues reported by `./install.sh` (see the [installation standard](install/standard.md) and [Upgrade and recovery](install/upgrade-and-recovery.md)):
+
+### Python 3.11+ not found
+
+`install.sh` searches `PATH`, `/opt/homebrew/bin`, and `/usr/local/bin` for Python 3.11 or newer. It never installs Python itself. Install Python using the command printed by the installer (for example `brew install python@3.13` on macOS or your distribution's package manager on Linux), then rerun `./install.sh`.
+
+### Launcher (`nexo`) not on `PATH`
+
+Stage 3 writes the launcher to `~/.local/bin/nexo` (`$NEXO_BIN_DIR/nexo`), and the installer never edits your shell startup files. Add the directory to your `PATH` (for example `export PATH="$HOME/.local/bin:$PATH"` in `~/.zshrc` or `~/.bashrc`), reload your shell, and verify with `nexo --version`.
+
+### Existing launcher not managed by Nexo
+
+If `~/.local/bin/nexo` already exists without the installer's managed marker, stage 3 refuses to overwrite it and reports a `manual` action. Inspect the existing file; if you no longer need it, remove or rename it, or set `NEXO_BIN_DIR` to another directory on `PATH`, then rerun `./install.sh`.
+
+### Folder refused (`--adopt` required, or disallowed path)
+
+Stage 4 refuses any non-empty directory that does not contain `.nexo/config.toml` unless you explicitly pass `--adopt` (see [Existing vault](install/existing-vault.md)). Certain paths are **always** refused: a regular file, `/`, your home directory itself, a symlinked vault root, and any path inside the Nexo checkout. Choose a different path or confirm adoption with `--adopt`.
+
+### Obsidian is running (plugins or snippet not enabled)
+
+A running Obsidian keeps `community-plugins.json` and `appearance.json` in memory and overwrites them on disk, so `./install.sh` copies the plugins and `nexo.css` without editing those JSON files and reports enabling them as a `manual` action. Either enable **Nexo Navigator**, **Nexo City** (*Settings › Community plugins*), and **nexo** (*Settings › Appearance › CSS snippets*) inside Obsidian, or quit Obsidian and rerun `./install.sh`.
+
+### City check skipped (no `jsc` or `node`)
+
+Stage 8 runs `city/tools/preview.py` using macOS JavaScriptCore (`/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc`) or `node`. On Linux without Node.js, stage 8 ends as `skipped`. This is not an error: Nexo City still runs normally inside Obsidian's desktop runtime.
+
+### City check failed
+
+Stage 8 reported an error from `city/tools/preview.py`. Run it directly to inspect the details:
+
+```sh
+python3 city/tools/preview.py ~/Documents/Nexo
+```
+
+If you configured a custom profile in `<vault>/.obsidian/plugins/nexo-city/data.json`, verify that it is valid JSON matching the keys in [Customizing the city](city.md#customizing-the-city).
+
+### Windows is not supported
+
+Stage 1 stops immediately on Windows: Nexo's crash-safe vault transactions require POSIX file operations (`flock`, descriptor-relative ops, `O_NOFOLLOW`, hard links). Use macOS or Linux (see [Platforms](platforms.md)).
+
+### `pip` / `setuptools` download needs network
+
+Nexo itself makes no network calls at runtime, but stage 3 runs `pip install` on the local checkout inside `$NEXO_HOME/venv`, which may need network access the first time to fetch build backend tooling (`setuptools`). Connect to the network and rerun `./install.sh` (or pass `--no-cli` during offline development/testing to run directly from `src/`).
+
 ## Common problems
 
 ### `command not found: nexo`
 
-The launcher is inside the virtual environment you installed into. Activate it (`. .venv/bin/activate`) or link `.venv/bin/nexo` into a directory on your `PATH`; see [Installation](installation.md#use-nexo-outside-the-virtual-environment).
+`./install.sh` installs the launcher into `~/.local/bin/nexo` (`$NEXO_BIN_DIR/nexo`). Add `$HOME/.local/bin` to your `PATH` (see [Fresh install](install/fresh-install.md#3-read-the-report)). If you installed manually into a project virtual environment instead, activate it (`. .venv/bin/activate`).
 
 ### `Nexo requires a POSIX platform (Linux or macOS).`
 
@@ -122,19 +168,19 @@ No. Use Obsidian, `grep`/`rg`, or an extension command.
 No. It protects against interrupted writes and lets you undo updates. See [Backup and recovery](guides/backup-and-recovery.md).
 
 **Is the 3D city part of Nexo?**
-No. [Nexo City](city.md) is a separate, unpublished Obsidian plugin. The [navigator plugin](obsidian.md) is part of Nexo.
+Yes. [Nexo City](city.md) (`nexo-city`) is now shipped in the vault template alongside [Nexo Navigator](obsidian.md) (`nexo-navigator`) and the Nexo CSS snippet, and `./install.sh` installs and verifies it automatically. It is desktop only and read-only.
 
-**The navigator does not appear in Obsidian.**
-Obsidian starts vaults in restricted mode: open *Settings › Community plugins*, turn restricted mode off (or choose *Trust author and enable plugins* when asked) and check that *Nexo Navigator* is enabled. If it is not listed, install it with `./install.sh` from a clone (or `nexo obsidian install <vault>` in an adopted vault) and reload Obsidian. If you closed the navigator's tab, run the command *Nexo Navigator: Open the navigator*.
+**The plugins or snippet do not appear in Obsidian.**
+Obsidian starts new vaults in restricted mode: open *Settings › Community plugins*, turn restricted mode off (or choose *Trust author and enable plugins* when asked), and check that **Nexo Navigator** and **Nexo City** are enabled. Check *Settings › Appearance › CSS snippets* for **nexo**. If they are missing, run `./install.sh --vault <path>` (add `--adopt` for an existing non-Nexo vault) or `nexo obsidian install <vault>` and reload Obsidian.
 
-**`./install.sh` says Obsidian is running and did not enable the plugin.**
-A running Obsidian keeps the list of enabled plugins in memory and writes it back, so the installer does not edit it then. The files are installed: enable *Nexo Navigator* in *Settings › Community plugins*, or quit Obsidian and run `./install.sh` again.
+**`./install.sh` says Obsidian is running and did not enable the plugins.**
+A running Obsidian keeps `community-plugins.json` and `appearance.json` in memory and rewrites them on disk, so the installer leaves them untouched and lists enabling as a manual action. Either enable **Nexo Navigator**, **Nexo City**, and **nexo** in Obsidian's settings, or quit Obsidian and rerun `./install.sh`.
 
-**The navigator looks wrong after an update, or I want the previous version back.**
-Reload Obsidian first (Command palette › *Reload app without saving*). To go back, run `./install.sh --restore`: it puts back the plugin folder saved before the last change, after saving the current one. `./install.sh --list-backups` shows what is available. See [Update, back up, uninstall](obsidian.md#update-back-up-uninstall).
+**A plugin looks wrong after an update, or I want the previous version back.**
+Reload Obsidian first (Command palette › *Reload app without saving*). To go back, run `./install.sh --vault <path> --restore`: it puts back the plugin folders saved before the last change, after backing up the current ones. `./install.sh --vault <path> --list-backups` shows what is available. See [Upgrade and recovery](install/upgrade-and-recovery.md).
 
-**`./install.sh` cannot find my vault, or finds several.**
-It reads the list of vaults Obsidian has opened on this computer. Open the vault once in Obsidian, or pass it explicitly: `./install.sh --vault /path/to/vault`. When it runs without a terminal (a script, CI), add `--yes` to accept the only vault it found.
+**`./install.sh` asks for `--vault` or refuses without a terminal.**
+When run interactively without `--vault`, the installer asks for a path. With `--yes` or without a terminal (scripts, AI agents, CI), `--vault <path>` is required so the installer never guesses which vault you mean.
 
 **`nexo obsidian install` says the vault uses the standard layout.**
 In a vault created by `nexo init` the plugin is a managed template file: `nexo vault update` installs and updates it. The message appears when a plugin file there was edited or removed from `community-plugins.json`; resolve it like any update conflict ([Managed updates](how-to/updates.md)).
