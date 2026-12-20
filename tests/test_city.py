@@ -1,0 +1,157 @@
+"""Nexo City: build, adapter (JavaScript tests), demo vault, snapshot and preview tools. Synthetic data only."""
+import hashlib
+import importlib.util
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+from nexo import __version__
+
+REPO = Path(__file__).resolve().parents[1]
+CITY = REPO / "city"
+BUNDLE = REPO / "src" / "nexo" / "data" / "vault-template" / ".obsidian" / "plugins" / "nexo-city"
+JSC = "/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc"
+JS = [JSC, "-m"] if os.path.exists(JSC) else ([shutil.which("node")] if shutil.which("node") else None)
+
+
+def load(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+sys.path.insert(0, str(CITY / "tools"))
+demo = load("demo_vault", CITY / "tools" / "demo_vault.py")
+snapshot = load("snapshot", CITY / "tools" / "snapshot.py")
+preview = load("preview", CITY / "tools" / "preview.py")
+
+
+def tree_hash(root):
+    digest = hashlib.sha256()
+    for path in sorted(Path(root).rglob("*")):
+        digest.update(str(path.relative_to(root)).encode())
+        if path.is_file() and not path.is_symlink():
+            digest.update(path.read_bytes())
+    return digest.hexdigest()
+
+
+class BuildTests(unittest.TestCase):
+    def test_committed_bundle_is_up_to_date(self):
+        result = subprocess.run([sys.executable, "scripts/build_city_plugin.py", "--check"], cwd=REPO, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_manifest_matches_the_nexo_version(self):
+        manifest = json.loads((CITY / "manifest.json").read_text())
+        self.assertEqual((manifest["id"], manifest["version"]), ("nexo-city", __version__))
+        self.assertTrue(manifest["isDesktopOnly"])
+
+    def test_bundle_has_no_module_syntax_left_and_no_private_paths(self):
+        bundle = (BUNDLE / "main.js").read_text(encoding="utf-8")
+        self.assertNotRegex(bundle, r"(?m)^\s*(import|export)\s")
+        self.assertEqual(sorted(set(__import__("re").findall(r'require\("([^"]+)"\)', bundle))), ["obsidian"])
+        for private in ("Organization", "Facultad", "99-sistema/", "modelos.json", "/Users/"):
+            self.assertFalse(private in bundle, "private string in the bundle: " + private)
+
+    def test_privacy_scan_and_no_snapshots_in_the_source(self):
+        scan = subprocess.run([sys.executable, "-m", "nexo", "privacy", "scan", "city"], cwd=REPO, capture_output=True, text=True,
+                              env=dict(os.environ, PYTHONPATH=str(REPO / "src")))
+        self.assertEqual(scan.returncode, 0, scan.stdout + scan.stderr)
+        self.assertEqual([p for p in CITY.rglob("*.json") if p.name != "manifest.json"], [])
+
+
+@unittest.skipUnless(JS, "no JavaScript runtime (jsc or node)")
+class EngineTests(unittest.TestCase):
+    def test_javascript_tests_pass(self):
+        files = sorted((CITY / "tests").glob("*.test.mjs"))
+        self.assertTrue(files, "no city/tests/*.test.mjs found")
+        for path in files:
+            result = subprocess.run(JS + [str(path)], capture_output=True, text=True, timeout=120)
+            self.assertEqual(result.returncode, 0, "{}:\n{}{}".format(path.name, result.stdout, result.stderr))
+            self.assertIn("ok", result.stdout)
+
+    def test_medium_demo_vault_generates_a_city(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            vault = demo.create(Path(tmp) / "demo", "medium")
+            before = tree_hash(vault)
+            result = preview.generate(str(vault))
+            self.assertTrue(result["ok"], result)
+            self.assertEqual({i["id"] for i in result["islands"]}, {"knowledge", "projects", "references", "inbox", "resources", "archive", "home"})
+            self.assertTrue(result["workshop"]["available"])
+            self.assertGreater(result["buildings"], 0)
+            self.assertGreater(result["relations"], 0)
+            self.assertEqual(result["vehicles"], 3)
+            self.assertEqual(tree_hash(vault), before, "preview never writes into the vault")
+
+    def test_preview_cli_json_and_temporary_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            vault = demo.create(Path(tmp) / "demo")
+            leftovers = lambda: {p for p in os.listdir(tempfile.gettempdir()) if p.startswith("nexo-city-")}
+            before = leftovers()
+            out = subprocess.run([sys.executable, str(CITY / "tools" / "preview.py"), str(vault), "--json"], capture_output=True, text=True)
+            self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+            data = json.loads(out.stdout)
+            self.assertTrue({"ok", "islands", "workshop", "buildings", "warnings"} <= set(data))
+            self.assertEqual(leftovers(), before)
+
+    def test_empty_vault(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            result = preview.generate(tmp)
+            self.assertTrue(result["ok"], result)
+            self.assertEqual(result["islands"], [])
+            self.assertTrue(result["warnings"])
+
+
+class ToolTests(unittest.TestCase):
+    def test_demo_vault_is_deterministic_and_refuses_an_existing_destination(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            a, b = demo.create(Path(tmp) / "a", "medium"), demo.create(Path(tmp) / "b", "medium")
+            self.assertEqual(tree_hash(a), tree_hash(b))
+            self.assertGreater(sum(1 for p in a.rglob("*.md")), 60)
+            with self.assertRaises(FileExistsError):
+                demo.create(a)
+
+    def test_snapshot_reads_properties_and_links_and_never_writes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "A").mkdir()
+            (root / "A" / "One.md").write_text("---\ntags:\n  - sky\n  - stars\nstatus: active\n---\n[[Two]] [[B/Three|alias]] [[Missing]]\n")
+            (root / "A" / "Two.md").write_text("# Two")
+            (root / "B").mkdir()
+            (root / "B" / "Three.md").write_text("# Three")
+            (root / ".hidden").mkdir()
+            (root / ".hidden" / "x.md").write_text("hidden")
+            outside = Path(tempfile.mkdtemp())
+            (outside / "secret.md").write_text("outside")
+            os.symlink(outside / "secret.md", root / "A" / "link.md")
+            before = tree_hash(root)
+            data = snapshot.snapshot(root)
+            paths = [f["ruta"] for f in data["archivos"]]
+            one = next(f for f in data["archivos"] if f["ruta"] == "A/One.md")
+            self.assertEqual(one["props"]["tags"], ["sky", "stars"])
+            self.assertEqual(one["props"]["status"], "active")
+            self.assertEqual(one["enlaces"], ["A/Two.md", "B/Three.md"])
+            self.assertNotIn(".hidden/x.md", paths)
+            self.assertNotIn("A/link.md", paths)
+            self.assertEqual(tree_hash(root), before)
+            shutil.rmtree(outside)
+
+    def test_preview_exit_codes(self):
+        missing = subprocess.run([sys.executable, str(CITY / "tools" / "preview.py"), "/nonexistent/nexo-vault", "--json"], capture_output=True, text=True)
+        self.assertEqual(missing.returncode, 2)
+        original = preview.runtime
+        preview.runtime = lambda: None
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                self.assertEqual(preview.main([tmp, "--json"]), 3)
+        finally:
+            preview.runtime = original
+
+
+if __name__ == "__main__":
+    unittest.main()
