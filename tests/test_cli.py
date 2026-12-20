@@ -54,6 +54,8 @@ class CliLifecycleTests(unittest.TestCase):
         vault = self.tmp / "Notes"
         self.assertEqual(nexo_json("init", vault)[1]["status"], "initialized")
         self.assertEqual(nexo_json("init", vault)[1]["status"], "already_initialized")
+        code, validated = nexo_json("vault", "validate", vault)
+        self.assertEqual((code, validated["ok"], validated["layout"]), (0, True, "standard"))
         code, note = nexo_json("vault", "note", vault, "knowledge", "First idea", "--body", "Body text.")
         self.assertEqual((code, note["path"]), (0, "30-Knowledge/first-idea.md"))
         code, audit = nexo_json("vault", "audit", vault)

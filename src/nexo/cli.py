@@ -50,7 +50,13 @@ def build_parser():
 
     vault = commands.add_parser("vault", help="work with an initialized vault")
     vault_commands = vault.add_subparsers(dest="vault_command", required=True, metavar="ACTION")
-    for name, help_text in (("audit", "report vault consistency problems (read-only)"), ("index", "rebuild the Knowledge and References indexes"), ("context", "print a bounded Markdown context pack"), ("recover", "roll back an interrupted Nexo operation")):
+    for name, help_text in (
+        ("audit", "report vault consistency problems (read-only)"),
+        ("validate", "validate Nexo vault state (read-only)"),
+        ("index", "rebuild the Knowledge and References indexes"),
+        ("context", "print a bounded Markdown context pack"),
+        ("recover", "roll back an interrupted Nexo operation"),
+    ):
         sub = vault_commands.add_parser(name, help=help_text)
         sub.add_argument("path", type=Path)
         _json_flag(sub)
@@ -120,11 +126,19 @@ def build_parser():
     install.add_argument("target", type=Path)
     _json_flag(install)
 
-    obsidian = commands.add_parser("obsidian", help="install Nexo's Obsidian plugin (navigator with focus mode)")
+    obsidian = commands.add_parser("obsidian", help="install Nexo's Obsidian plugins and CSS snippet")
     obsidian_commands = obsidian.add_subparsers(dest="obsidian_command", required=True, metavar="ACTION")
-    oinstall = obsidian_commands.add_parser("install", help="copy the plugin into an adopted vault and enable it")
+    oinstall = obsidian_commands.add_parser(
+        "install",
+        help="copy Nexo's Obsidian plugins and CSS snippet into an adopted vault and enable them",
+    )
     oinstall.add_argument("path", type=Path)
-    oinstall.add_argument("--no-enable", dest="enable", action="store_false", help="do not add it to .obsidian/community-plugins.json")
+    oinstall.add_argument(
+        "--no-enable",
+        dest="enable",
+        action="store_false",
+        help="do not modify .obsidian/community-plugins.json or .obsidian/appearance.json",
+    )
     _json_flag(oinstall)
 
     run = commands.add_parser("run", help="run a command of the configured vault's extension")
@@ -199,6 +213,17 @@ def _run(args):
         if action == "audit":
             from .audit import audit_vault
             return audit_vault(args.path)
+        if action == "validate":
+            from .vault import validate_vault
+            info = validate_vault(args.path)
+            return {
+                "ok": True,
+                "path": str(Path(args.path).expanduser().absolute()),
+                "layout": info["config"].get("layout", "standard"),
+                "product_version": info["config"]["product_version"],
+                "schema_version": info["config"]["schema_version"],
+                "files": len(info["manifest"]["files"]),
+            }
         if action == "index":
             from .indexes import rebuild_indexes
             return rebuild_indexes(args.path)
