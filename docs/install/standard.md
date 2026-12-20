@@ -25,10 +25,15 @@ cd nexo
 | `--open` | open the vault in Obsidian when the installation succeeds |
 | `--yes` | do not ask for confirmation |
 | `--json` | print one machine-readable report instead of the text report |
+| `--catalog` | list the package catalog and detected agents; writes nothing |
+| `--status` | show installed packages, skill integrity, agent links and verification problems; writes nothing |
+| `--packages IDS` | comma-separated package ids to add, or `recommended` (defaults to `recommended` on first install, keeps installed set on rerun) |
+| `--remove IDS` | comma-separated optional package ids to remove (never deletes vault files) |
+| `--agents IDS` | comma-separated agent ids that receive skill links (default: every detected verified agent) |
 | `--restore [NAME]`, `--list-backups`, `--uninstall` | plugin backups and removal (see [upgrade and recovery](upgrade-and-recovery.md)) |
 | `--dev` | contributor environment: `.venv`, editable install, build checks and tests |
 
-Environment overrides (used by the tests): `NEXO_HOME` (default `~/.local/share/nexo`), `NEXO_BIN_DIR` (default `~/.local/bin`), `XDG_CONFIG_HOME`, `NEXO_BACKUP_DIR`, `NEXO_OBSIDIAN_CONFIG`, `NEXO_OBSIDIAN_RUNNING` (`0`/`1`).
+Environment overrides (used by the tests): `NEXO_HOME` (default `~/.local/share/nexo`), `NEXO_BIN_DIR` (default `~/.local/bin`), `CODEX_HOME`, `XDG_CONFIG_HOME`, `NEXO_BACKUP_DIR`, `NEXO_OBSIDIAN_CONFIG`, `NEXO_OBSIDIAN_RUNNING` (`0`/`1`).
 
 ## Components
 
@@ -60,13 +65,13 @@ Every stage is idempotent: it inspects the current state first and only acts on 
    - path with `.nexo/config.toml` → existing Nexo vault: `nexo vault validate`, then `nexo vault update --apply` (files the user edited are never overwritten: the new version is left beside them as `<name>.nexo-new`, a conflict listed as a manual action);
    - any other non-empty folder → refused unless `--adopt` is given; with it, `nexo vault adopt` writes only `.nexo/`;
    - refused always: a file, `/`, the home directory itself, a symbolic-link vault root, a path inside the Nexo checkout.
-5. **Templates, instructions and skills.** Standard vaults get them from the template (`00-System/`, `AGENTS.md`, `Home.md`) and they are verified against the manifest. Adopted vaults keep their own structure; nothing is added.
-6. **Obsidian integration.** Detect the app (missing → manual action, download from <https://obsidian.md>; never downloaded by the installer). Plugins: standard vaults carry them in the template (verified byte for byte); adopted vaults get them through `nexo obsidian install`. Plugins are listed in `community-plugins.json` only while Obsidian is closed, because a running Obsidian rewrites that file; otherwise enabling them is a manual action.
-7. **Aesthetic.** The `nexo.css` snippet is installed and listed in `appearance.json` (`enabledCssSnippets`), under the same rule as plugins. Themes are never changed.
-8. **City.** `city/tools/preview.py` takes a read-only snapshot of the vault and runs the real City engine on it, reporting islands and buildings. Without a JavaScript runtime the check is `skipped`: the city is still generated inside Obsidian.
+5. **Templates, instructions and skills.** Standard vaults verify their template files (`00-System/`, `AGENTS.md`, `Home.md`) against the manifest; adopted vaults keep their own structure. For both layouts, this stage also plans (`--check`) or applies (`nexo packages apply`) the selected packages: copies skills into `$NEXO_HOME/skills/` and links them into each selected agent's skills folder without overwriting user skills or modified files (conflicts are kept and reported).
+6. **Obsidian integration.** Skipped when the `obsidian` package is not selected. Detects the app (missing → manual action, download from <https://obsidian.md>; never downloaded by the installer). Plugins: standard vaults carry them in the template (verified byte for byte; deselected plugins get a manual disable step instead of deleting files); adopted vaults get only the selected plugins through `nexo obsidian install`. Plugins are listed in `community-plugins.json` only while Obsidian is closed, because a running Obsidian rewrites that file; otherwise enabling them is a manual action.
+7. **Aesthetic.** Skipped when the `obsidian` package is not selected. The `nexo.css` snippet is installed and listed in `appearance.json` (`enabledCssSnippets`), under the same rule as plugins. Themes are never changed.
+8. **City.** Skipped when the `city` (or `obsidian`) package is not selected. `city/tools/preview.py` takes a read-only snapshot of the vault and runs the real City engine on it, reporting islands and buildings. Without a JavaScript runtime the check is `skipped`: the city is still generated inside Obsidian.
 9. **Configuration.** Create the user configuration with `vault = "<path>"` if it does not exist. An existing file is never rewritten; if it names another vault, the report says so.
-10. **Validation.** `nexo --version`, `nexo doctor`, `nexo vault validate`, `nexo vault audit`, plugin and snippet hashes against the package, enable state.
-11. **State.** `$NEXO_HOME/install-state.json` (stages, versions, vault) and `$NEXO_HOME/last-install-report.json`. They live outside the vault and the repository.
+10. **Validation.** `nexo --version`, `nexo doctor`, `nexo vault validate`, `nexo vault audit`, `nexo packages verify`, and (when `obsidian` is selected) plugin and snippet hashes against the package and enable state.
+11. **State.** `$NEXO_HOME/install-state.json` (stages, versions, vault, `source`, `packages`), `$NEXO_HOME/packages.json` and `$NEXO_HOME/last-install-report.json`. They live outside the vault and the repository.
 12. **Report.** What was installed, what was configured, every manual action, and how to undo.
 
 ## Data safety rules
