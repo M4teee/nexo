@@ -1,0 +1,61 @@
+# Installing Nexo with an AI agent
+
+You can ask any coding agent that has shell access to install or upgrade Nexo for you. Instead of relying on agent-specific instructions, the repository ships one canonical entry point — [`AGENTS.md`](../../AGENTS.md) — that points every agent to [`docs/install/standard.md`](standard.md) and `./install.sh`.
+
+## How agents discover the instructions
+
+| Agent / tool | Entry file in this repository | How it reaches the standard |
+|---|---|---|
+| Claude Code | [`CLAUDE.md`](../../CLAUDE.md) | Imports `@AGENTS.md` |
+| Gemini | [`GEMINI.md`](../../GEMINI.md) | Points directly to `AGENTS.md` and `docs/install/standard.md` |
+| Codex, OpenCode, Cursor, others | [`AGENTS.md`](../../AGENTS.md) | Reads Part 1 ("Installing Nexo for a user") directly |
+
+Because the workflow is the deterministic script `./install.sh`, the agent does not improvise virtual environments, copy plugin files by hand, or edit Obsidian JSON files itself.
+
+## Recommended prompt
+
+Clone the repository (or open it in your agent) and give this exact prompt:
+
+> Install and configure Nexo completely on my machine, following the official installation standard.
+
+If you already know the vault path you want to use, you can include it in the same message (for example, `Use ~/Documents/Nexo as my vault.`).
+
+## What the agent must ask you
+
+Per [`AGENTS.md`](../../AGENTS.md) and [the installation standard](standard.md):
+
+1. **Your vault path.** The agent must never guess which folder is your vault. If you did not provide a path, it must ask.
+2. **Approval before adopting an existing folder.** When `./install.sh --check --vault <path>` reports a non-empty folder that is not yet a Nexo vault, the installer refuses it. The agent must ask whether you want to adopt it (`--adopt`, which keeps all existing notes and structure) or pick a new path.
+3. **Permission before installing system software.** If a prerequisite such as Python 3.11+ is missing, the agent must ask before running any package-manager install command. **Obsidian** is never downloaded by the installer or an agent — you always download it yourself from <https://obsidian.md>.
+
+## What the agent must do and report
+
+The standard sequence the agent follows:
+
+1. Inspect the environment (`uname -s`, `command -v nexo`, `~/.config/nexo/config.toml`) without reading your vault's notes.
+2. Run `./install.sh --check --vault <path>` and show you the plan.
+3. Run `./install.sh --vault <path> --yes` (adding `--adopt` only after your approval).
+4. If a stage fails, fix the reported cause and rerun the same command (or use only the documented recovery commands: `nexo vault recover`, `nexo vault rollback`, `./install.sh --restore`).
+5. Present the complete report:
+   - what was installed;
+   - what was configured;
+   - the vault path;
+   - **every manual action, word for word** (for example, adding `~/.local/bin` to `PATH`, enabling plugins while Obsidian was open, or reviewing `.nexo-new` conflicts).
+
+The agent may say Nexo is "installed" only when no stage in the report has status `failed`.
+
+## Safety rules the agent must obey
+
+During installation, `AGENTS.md` forbids the agent from:
+
+- deleting, moving, renaming, or editing your notes or attachments;
+- overwriting an existing vault or configuration file;
+- touching other Obsidian plugins, themes, or their settings;
+- running destructive shortcuts (`--force`-style flags, `rm -rf`, `git reset --hard`, `git clean`);
+- reading secrets (`.env*`, `~/.ssh`, keychains, tokens) or printing private note contents;
+- deleting `.nexo-new` conflict files (those are for you to review and resolve).
+
+## Limitations
+
+- Individual AI agents (Claude Code, Codex, Gemini, OpenCode, Cursor, etc.) were **not** all tested end-to-end against this guide.
+- What is tested is the deterministic installer (`./install.sh`) and its test suite. Any agent that reads `AGENTS.md` and can run shell commands can drive the same standard workflow; if an agent skips `--check` or tries to bypass `./install.sh`, stop it and point it back to `docs/install/standard.md`.

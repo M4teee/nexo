@@ -7,11 +7,12 @@
 </p>
 
 <p align="center">
+  <a href="docs/install/fresh-install.md">Install</a> ·
   <a href="docs/getting-started.md">Getting started</a> ·
-  <a href="docs/installation.md">Install</a> ·
+  <a href="docs/city.md">Nexo City</a> ·
+  <a href="docs/obsidian.md">Navigator</a> ·
   <a href="docs/features.md">Features</a> ·
   <a href="docs/reference/cli.md">CLI reference</a> ·
-  <a href="docs/architecture.md">Architecture</a> ·
   <a href="docs/README.md">All documentation</a>
 </p>
 
@@ -23,7 +24,7 @@
 - **Safe writes.** Every multi-file change runs as a locked, journaled transaction that rolls back after a crash, a Ctrl-C, or a concurrent edit.
 - **Bounded agent work.** A task contract fixes the base commit and the paths a worker may touch; `nexo project scope` checks the result before you merge.
 - **Portable agent instructions.** `AGENTS.md` and three skills (contracts, reviews, wrap-ups) that any agent can read, from any provider.
-- **A focused navigator in Obsidian.** Nexo Navigator, an Obsidian plugin built from Nexo City's interface components, narrows the sidebar to one folder, such as a course or a project, and switches between recent focuses in one click. It installs into any vault with `./install.sh`.
+- **A focused navigator and 3D city in Obsidian.** The vault template ships **Nexo Navigator** (sidebar focus mode), **Nexo City** (a read-only 3D city generated from your vault), and the **Nexo CSS snippet**, all installed together by `./install.sh`.
 
 ## Philosophy
 
@@ -38,7 +39,7 @@
   <img src="docs/assets/diagrams/ecosystem.png" alt="Diagram: you, AI agents and automation call the nexo CLI, which manages an Obsidian vault through transactions, reads Git projects, and runs an optional vault extension. Obsidian, with the Nexo Navigator plugin from the template, reads the same files; Nexo City is a separate companion." width="100%">
 </p>
 
-The repository contains the `nexo` CLI and the Nexo Navigator Obsidian plugin that its vault template ships. The CLI works on three kinds of location: vaults (Obsidian folders with a `.nexo/` state directory), Git projects (which never need Nexo to work), and an optional user configuration that names the one vault whose extension `nexo run` may execute. Obsidian and the companion city plugin are separate programs that read the same Markdown files.
+The repository contains the `nexo` CLI, the vault template, two Obsidian plugins (**Nexo Navigator** and **Nexo City**), the **Nexo CSS snippet**, and the canonical installer (`./install.sh`). The CLI works on three kinds of location: vaults (Obsidian folders with a `.nexo/` state directory), Git projects (which never need Nexo to work), and an optional user configuration that names the one vault whose extension `nexo run` may execute. Obsidian reads the same Markdown files.
 
 ## Features
 
@@ -53,10 +54,11 @@ The repository contains the `nexo` CLI and the Nexo Navigator Obsidian plugin th
 | Task contracts | Base commit, path rules, scope checks across commits, index, working tree, Git config and hooks | Available |
 | Agent skills | `nexo-task-contract`, `nexo-review`, `nexo-wrapup`, plus a project `AGENTS.md` | Available |
 | Privacy scan | Heuristic scan for credentials, personal paths and sensitive files, including inside archives | Available (heuristic) |
-| Obsidian navigator | Sidebar plugin with focus mode, shipped in the template; `obsidian install` for adopted vaults | Available (desktop) |
+| Obsidian navigator | Sidebar plugin with focus mode, shipped in the template; installed by `./install.sh` and `nexo obsidian install` | Available (desktop) |
+| Nexo City | Interactive 3D city generated from your vault, bilingual EN/ES, customizable via JSON profile, read-only | Available (desktop) |
+| Nexo CSS snippet | Restrained dark/light Obsidian theme snippet (`nexo.css`) enabled in the template | Available |
 | Vault extension | `nexo run` calls your own Python commands, trusted only for the vault in your configuration | Optional |
 | Search, backups, scheduling | Not in the core; can be written as extension commands | Not included |
-| Nexo City | 3D view of a vault inside Obsidian | Separate companion, unpublished |
 
 Details and examples: [Features](docs/features.md).
 
@@ -68,50 +70,50 @@ Details and examples: [Features](docs/features.md).
 
 A vault navigator for Obsidian's left sidebar, drawn with the components of the Nexo City interface: the top bar with `VAULT · FOCUS` tabs, a focus card with registration corners and a status chip, white and outlined action buttons, numbered section labels. Its **focus mode** narrows the tree to one folder (right-click a folder, *Focus in Nexo*), shows where you are, follows the folder if you rename or move it, switches between recent focuses in one click, and gives the whole vault back with the `VAULT` tab. It adapts to any sidebar width, in light and dark mode, and never writes your notes.
 
-Install it into any Obsidian vault from a clone of this repository (macOS or Linux; Python 3.8+, no Node.js):
-
-```sh
-git clone https://github.com/M4teee/nexo.git && cd nexo
-./install.sh
-```
-
-The installer finds your vault, backs up any previous version outside it, verifies the files and tells you what to do next. Vaults created by `nexo init` already include the plugin. Windows, manual installation from the ZIP, updates and uninstalling: [Obsidian plugin](docs/obsidian.md).
+Installed together with the CLI, Nexo City, and `nexo.css` via `./install.sh --vault <path>` (add `--adopt` for an existing Obsidian vault). Manual ZIP installation, settings, updates, and backups: [Obsidian plugin](docs/obsidian.md).
 
 ## Nexo City
 
-The city is a **separate, optional Obsidian plugin**, not part of this package. It renders a vault as a 3D city: each top-level folder is an island, each note a building, and links between notes become viaducts and arcs. The images below are real captures of the plugin running in Obsidian on a demo vault filled with synthetic notes.
+**Nexo City** (`nexo-city`) is included in Nexo and shipped in the vault template. It generates an interactive 3D city directly from your vault: each top-level folder becomes an island, each project/area/subfolder a tower, each note or file a building scaled by size, explicit links between islands become viaducts, and agent skills fly as vehicles. It is read-only, bilingual (English by default, Spanish when Obsidian is set to Spanish), and customizable via a JSON profile in plugin settings.
+
+<p align="center">
+  <img src="docs/assets/city/city-demo-vault.jpg" alt="Nexo City: 3D city generated from the synthetic medium demo vault" width="100%">
+</p>
+
+Additional captures from an earlier synthetic demo vault:
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/assets/city/city-skyline.jpg" alt="Nexo City: skyline across several islands of the demo vault"></td>
-    <td width="50%"><img src="docs/assets/city/city-workshop.jpg" alt="Nexo City: the workshop island, which represents the vault's own tooling"></td>
+    <td width="50%"><img src="docs/assets/city/city-skyline.jpg" alt="Nexo City: skyline across several islands of an earlier demo vault"></td>
+    <td width="50%"><img src="docs/assets/city/city-workshop.jpg" alt="Nexo City: the workshop island, representing the vault's system folder"></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/assets/city/city-map.jpg" alt="Nexo City: top view of all islands connected by viaducts"></td>
-    <td width="50%"><img src="docs/assets/city/city-knowledge.jpg" alt="Nexo City: the knowledge island and its index tower"></td>
+    <td width="50%"><img src="docs/assets/city/city-map.jpg" alt="Nexo City: top view of islands connected by viaducts"></td>
+    <td width="50%"><img src="docs/assets/city/city-interface.jpg" alt="Nexo City: the plugin interface inside an Obsidian tab"></td>
   </tr>
 </table>
 
-<p align="center">
-  <img src="docs/assets/city/city-interface.jpg" alt="Nexo City: the plugin interface inside Obsidian, with island labels, map controls and status bar" width="100%">
-</p>
-
-The plugin reads the vault and never writes notes. It was built for one specific vault layout and is not published. See [Nexo City](docs/city.md) for what it shows, its status, and how these images were captured.
+See [Nexo City](docs/city.md) for the vault-to-city mapping, JSON customization examples, CLI/browser previews, and limits.
 
 ## Install
 
-Nexo is not on PyPI yet. Install it from a clone (distribution `nexo-kit`, command `nexo`):
+Clone the repository and run the canonical installer (Python 3.11+, macOS or Linux; see the [installation standard](docs/install/standard.md)):
 
 ```sh
 git clone https://github.com/M4teee/nexo.git && cd nexo
-python3 -m venv .venv
-. .venv/bin/activate
-python -m pip install .
-nexo --version        # nexo 0.1.0
-nexo doctor
+./install.sh --check --vault ~/Documents/Nexo      # plan only; writes nothing
+./install.sh --vault ~/Documents/Nexo              # install CLI, vault, plugins and CSS snippet
 ```
 
-Requirements: Python 3.11+, Git 2.31+ for project commands, macOS or Linux. Other options, including a vault-only ZIP that needs no installation, are in [Installation](docs/installation.md).
+To adopt an existing Obsidian vault without touching its notes, add `--adopt`. Guides: [Fresh install](docs/install/fresh-install.md), [Existing vault](docs/install/existing-vault.md), [Upgrade and recovery](docs/install/upgrade-and-recovery.md), and [manual options](docs/installation.md).
+
+### Install with an AI agent
+
+[`AGENTS.md`](AGENTS.md) (imported by [`CLAUDE.md`](CLAUDE.md) and linked from [`GEMINI.md`](GEMINI.md)) instructs coding agents (Claude Code, Codex, Gemini, OpenCode, Cursor, …) to run the same standard workflow through `./install.sh`. Open this repository in your agent and prompt:
+
+> Install and configure Nexo completely on my machine, following the official installation standard.
+
+The agent will ask for your vault path (and explicit approval before adopting an existing folder) and report every manual step. See [Installing with an AI agent](docs/install/agents.md).
 
 ## Quick start
 
@@ -148,13 +150,14 @@ Nexo is a single Python package with no runtime dependencies. The CLI dispatches
 
 | Start here | Reference | Guides |
 |---|---|---|
-| [Installation](docs/installation.md) | [CLI reference](docs/reference/cli.md) | [Existing vaults](docs/how-to/existing-vaults.md) |
-| [Getting started](docs/getting-started.md) | [Configuration](docs/reference/configuration.md) | [Extensions](docs/guides/extensions.md) |
-| [Features](docs/features.md) | [Architecture](docs/architecture.md) | [AI agents](docs/guides/agents.md) |
-| [Troubleshooting and FAQ](docs/troubleshooting.md) | [Security](SECURITY.md) | [Projects and task contracts](docs/how-to/projects.md) |
-| [Roadmap](docs/roadmap.md) | [Changelog](CHANGELOG.md) | [Managed updates](docs/how-to/updates.md) |
-| [Obsidian plugin](docs/obsidian.md) | [Contributing](CONTRIBUTING.md) | [Backup and recovery](docs/guides/backup-and-recovery.md) |
-| [Nexo City](docs/city.md) | | |
+| [Installation](docs/installation.md) | [Installation standard](docs/install/standard.md) | [Fresh install](docs/install/fresh-install.md) |
+| [Getting started](docs/getting-started.md) | [CLI reference](docs/reference/cli.md) | [Existing vault](docs/install/existing-vault.md) |
+| [Features](docs/features.md) | [Configuration](docs/reference/configuration.md) | [Upgrade and recovery](docs/install/upgrade-and-recovery.md) |
+| [Obsidian plugin](docs/obsidian.md) | [Architecture](docs/architecture.md) | [Install with an AI agent](docs/install/agents.md) |
+| [Nexo City](docs/city.md) | [Platforms](docs/platforms.md) | [Managed updates](docs/how-to/updates.md) |
+| [Troubleshooting and FAQ](docs/troubleshooting.md) | [Development](docs/development.md) | [Projects and task contracts](docs/how-to/projects.md) |
+| [Roadmap](docs/roadmap.md) | [Security](SECURITY.md) | [AI agents](docs/guides/agents.md) |
+| [Changelog](CHANGELOG.md) | [Contributing](CONTRIBUTING.md) | [Extensions](docs/guides/extensions.md) · [Backups](docs/guides/backup-and-recovery.md) |
 
 ## Status
 
@@ -162,12 +165,11 @@ Nexo is a single Python package with no runtime dependencies. The CLI dispatches
 
 ## Limitations
 
-- Windows is not supported: crash recovery relies on POSIX file operations.
-- The privacy scanner is heuristic; a clean result does not prove that nothing private is present.
-- Transactions protect against interrupted writes, not against disk failure. Keep your own backups ([Backup and recovery](docs/guides/backup-and-recovery.md)).
-- Nexo has no search, scheduler, or backup command of its own; these belong in an optional extension.
-- Adopted vaults keep their own layout, so the template commands `note` and `index` do not apply to them.
-- The Obsidian plugin is desktop only, and its focus mode applies to its own navigator, not to Obsidian's file explorer (which has no public filtering API). Its automated tests run against a simulated Obsidian API in a browser engine, not inside Obsidian.
+- **Windows is not supported:** crash recovery relies on POSIX file operations; `./install.sh` stops at stage 1. Linux is supported by design and tested in CI, but the full installer has not been run on a physical Linux desktop with Obsidian ([Platforms](docs/platforms.md)).
+- **Desktop Obsidian only for plugins:** both Nexo Navigator and Nexo City are desktop only (`isDesktopOnly: true`); Nexo City also requires WebGL. Navigator's automated tests run against a simulated Obsidian API, not inside a live Obsidian app.
+- **AI agents:** individual coding agents were not all tested end-to-end; compatibility comes from the deterministic `./install.sh` workflow.
+- **Privacy scanner:** heuristic only; a clean result does not prove nothing private is present.
+- **Backups and scope:** transactions protect against interrupted writes, not disk failure ([Backup and recovery](docs/guides/backup-and-recovery.md)); search, scheduling, and backups belong in an optional extension; adopted vaults (`layout = "custom"`) do not use `note` or `index`.
 
 ## Tests
 

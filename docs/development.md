@@ -1,0 +1,107 @@
+# Development and testing
+
+Nexo uses only the Python standard library at runtime (Python 3.11+) and requires no Node.js or npm packages to build or test. macOS includes JavaScriptCore (`jsc`), which runs the JavaScript test suites; on Linux, `node` is used when available.
+
+## Quick setup
+
+```sh
+./install.sh --dev
+. .venv/bin/activate
+```
+
+`./install.sh --dev` creates `.venv`, installs Nexo in editable mode (`pip install -e .`), verifies both Obsidian plugin builds, and runs the test suite. Rerunning it is safe.
+
+## Test suite
+
+```sh
+PYTHONPATH=src python3 -m unittest discover -s tests
+```
+
+The Python suite requires Git and runs exclusively against temporary synthetic vaults and repositories. It includes:
+
+- CLI, vault transactions, updates, migrations, projects, contracts, privacy scanner, and installer tests (`tests/test_*.py`);
+- `tests/test_obsidian_plugin.py` — checks the committed Nexo Navigator bundle, version sync, and runs `obsidian-plugin/tests/focus.test.js` via `jsc` or `node`;
+- `tests/test_city.py` — checks the committed Nexo City bundle, manifest version, privacy rules, demo vault, snapshot/preview tools, and runs `city/tests/*.test.mjs` via `jsc` or `node`.
+
+### Running JavaScript tests directly
+
+With macOS JavaScriptCore:
+
+```sh
+JSC=/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc
+$JSC -m obsidian-plugin/tests/focus.test.js
+$JSC -m city/tests/adapter.test.mjs
+$JSC -m city/tests/i18n.test.mjs
+```
+
+Or with Node.js (`node <file>`).
+
+## Plugin builds and committed bundles
+
+Because `nexo-kit` has no build step at install time, the built Obsidian plugin bundles are committed under `src/nexo/data/vault-template/.obsidian/plugins/`. Tests fail if a committed bundle drifts from its sources.
+
+| Plugin | Sources | Build script | Output in vault template |
+|---|---|---|---|
+| Nexo Navigator | `obsidian-plugin/` | `python3 scripts/build_obsidian_plugin.py` | `.obsidian/plugins/nexo-navigator/` |
+| Nexo City | `city/` | `python3 scripts/build_city_plugin.py` | `.obsidian/plugins/nexo-city/` |
+
+Both scripts accept `--check` (exits 1 if the committed copy is stale). `build_obsidian_plugin.py` also accepts `--zip <path>` to package a standalone manual-install archive.
+
+```sh
+python3 scripts/build_obsidian_plugin.py --check
+python3 scripts/build_city_plugin.py --check
+```
+
+## Browser previews and visual tests
+
+Serve the repository root over HTTP:
+
+```sh
+python3 -m http.server 8000
+```
+
+Then open:
+
+| Page | Purpose |
+|---|---|
+| `http://localhost:8000/obsidian-plugin/tests/navigator.html` | Automated behavior tests for Nexo Navigator against a simulated Obsidian API |
+| `http://localhost:8000/obsidian-plugin/tests/layout.html` | Responsive layout, light/dark contrast, hover stability, and CSS-leakage checks |
+| `http://localhost:8000/obsidian-plugin/tests/preview.html` | Visual preview of Nexo Navigator (`?theme=light`, `?layout=widths`) |
+| `http://localhost:8000/obsidian-plugin/tests/snippet.html` | Side-by-side dark and light visual check of `.obsidian/snippets/nexo.css` |
+| `http://localhost:8000/city/index.html` | Standalone WebGL preview of Nexo City (loads `city/demo/snapshot.json` or `?data=<url>`) |
+
+## Synthetic demo vault
+
+Never use personal vaults, real paths, or private notes in tests, screenshots, or previews. Generate a deterministic synthetic vault instead:
+
+```sh
+python3 city/tools/demo_vault.py /tmp/nexo-demo --size medium
+python3 city/tools/preview.py /tmp/nexo-demo
+```
+
+To view it in `city/index.html`:
+
+```sh
+mkdir -p city/demo
+python3 city/tools/snapshot.py /tmp/nexo-demo --out city/demo/snapshot.json
+```
+
+`city/demo/` is git-ignored; `tests/test_city.py` fails if any JSON snapshot is left tracked inside `city/`.
+
+## Privacy scan and diff hygiene
+
+Run before committing or opening a pull request:
+
+```sh
+PYTHONPATH=src python3 -m nexo privacy scan .
+git diff --check
+```
+
+## Continuous integration
+
+[`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs on every push to `main` and every pull request:
+
+1. **Test matrix** (`ubuntu-latest` and `macos-latest`, Python 3.11, 3.12, and 3.13): full unit test suite, `nexo privacy scan .`, and `git diff --check`.
+2. **Package job** (`ubuntu-latest`, Python 3.11): builds sdist and wheel (`python -m build`), verifies `tests/` is not inside the wheel, installs the wheel into a fresh venv and runs the sdist test suite against it, runs CLI smoke tests (`doctor`, `init`, `vault audit`, `template archive`, `template extract`), and runs `nexo privacy scan dist`.
+
+See [CONTRIBUTING.md](../CONTRIBUTING.md) for contribution guidelines and release steps.

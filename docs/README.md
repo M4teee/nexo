@@ -11,38 +11,45 @@
 
 | Document | For |
 |---|---|
-| [Installation](installation.md) | Requirements, installing from a clone, the template ZIP, uninstalling |
-| [Getting started](getting-started.md) | A tested, step-by-step tutorial from install to recovery |
+| [Installation](installation.md) | Quick install overview and links to every install path |
+| [Installation standard](install/standard.md) | Canonical specification: stages, flags, components, safety, completion criteria |
+| [Fresh install](install/fresh-install.md) | Step-by-step setup on macOS or Linux and first look in Obsidian |
+| [Existing vault](install/existing-vault.md) | Adopting an existing Obsidian vault (`--adopt`) or upgrading a standard vault |
+| [Upgrade and recovery](install/upgrade-and-recovery.md) | Rerunning `./install.sh`, resuming, `recover`, `rollback`, backups, uninstall |
+| [Installing with an AI agent](install/agents.md) | How `AGENTS.md` drives Claude Code, Codex, Gemini, OpenCode, or Cursor |
+| [Getting started](getting-started.md) | A tested, step-by-step tutorial from vault creation to recovery |
 | [Features](features.md) | Everything Nexo does, with its status |
 
-## Guides
+## Obsidian & guides
 
 | Document | For |
 |---|---|
-| [Existing vaults](how-to/existing-vaults.md) | Adopting a vault you already have |
-| [Managed updates](how-to/updates.md) | Updating a vault, resolving conflicts, rolling back, recovery messages |
-| [Projects and task contracts](how-to/projects.md) | Profiles, contracts and scope checks for parallel work |
+| [Obsidian plugin: Nexo Navigator](obsidian.md) | Sidebar navigator, focus mode, settings, installation, compatibility |
+| [Nexo City](city.md) | 3D city plugin shipped in the vault template: mapping, customization, preview, privacy |
+| [Existing vaults](how-to/existing-vaults.md) | Working with custom-layout adopted vaults |
+| [Managed updates](how-to/updates.md) | Updating a vault, resolving `.nexo-new` conflicts, rolling back, recovery messages |
+| [Projects and task contracts](how-to/projects.md) | Profiles, contracts, and scope checks for parallel work |
 | [AI agents](guides/agents.md) | Instructions, skills, context packs, the contract-review-wrap-up workflow |
 | [Extensions](guides/extensions.md) | Writing personal commands for `nexo run`, with a working example |
 | [Backup and recovery](guides/backup-and-recovery.md) | What Nexo protects, what you should add, restoring |
-| [Obsidian plugin](obsidian.md) | The Nexo Navigator plugin: design, focus mode, settings, `./install.sh`, updates, backups, uninstalling, compatibility |
 
 ## Reference
 
 | Document | For |
 |---|---|
-| [CLI reference](reference/cli.md) | Every command, option, output and exit code |
-| [Configuration](reference/configuration.md) | Vault, user and project configuration files; limits |
+| [CLI reference](reference/cli.md) | Every command, option, output, and exit code |
+| [Configuration](reference/configuration.md) | Vault, user, and project configuration files; limits |
 | [Architecture](architecture.md) | Modules, ownership, transactions, extensions, scope checks |
+| [Platforms and limitations](platforms.md) | Supported operating systems, Obsidian desktop vs mobile, agent compatibility |
 | [Security](../SECURITY.md) | Threat model and the privacy scanner |
 
 ## Project
 
 | Document | For |
 |---|---|
-| [Troubleshooting and FAQ](troubleshooting.md) | Error messages and common questions |
+| [Troubleshooting and FAQ](troubleshooting.md) | Installer issues, error messages, and common questions |
+| [Development and testing](development.md) | `./install.sh --dev`, Python & JS test suites, plugin builds, demo vault, CI |
 | [Roadmap and status](roadmap.md) | What is done, what is next, what stays out |
-| [Nexo City](city.md) | The separate 3D companion plugin |
-| [Contributing](../CONTRIBUTING.md) | Development setup, checks, releases, documentation assets |
+| [Contributing](../CONTRIBUTING.md) | Contribution guidelines, checks, releases, documentation assets |
 | [Changelog](../CHANGELOG.md) | Changes by version |
-| [Documentation assets](assets/README.md) | How the banner, diagrams and screenshots are produced |
+| [Documentation assets](assets/README.md) | How the banner, diagrams, and screenshots are produced |

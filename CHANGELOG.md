@@ -2,6 +2,21 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- **Canonical installation standard and installer:** [`docs/install/standard.md`](docs/install/standard.md) defines the 12-stage idempotent installation workflow (`./install.sh`) covering the CLI, vault creation/adoption/upgrade, Obsidian plugins, CSS snippet, City verification, user configuration, and recovery (`--check`, `--adopt`, `--no-update`, `--no-enable`, `--no-cli`, `--reinstall`, `--open`, `--yes`, `--json`, `--restore`, `--list-backups`, `--uninstall`, `--dev`).
+- **Agent installation entry points:** [`AGENTS.md`](AGENTS.md) drives any coding agent through the standard installer, with [`CLAUDE.md`](CLAUDE.md) (`@AGENTS.md`) and [`GEMINI.md`](GEMINI.md) pointers.
+- **Nexo City included (`nexo-city`):** the 3D city Obsidian plugin is now shipped in the vault template with sources in `city/`, a generic default vault profile (`city/src/perfil.js`), JSON profile customization in plugin settings, bilingual English/Spanish UI (`city/src/i18n.js`), read-only snapshot/preview/demo tools (`city/tools/`), standalone browser preview (`city/index.html`), and standard-library bundler (`scripts/build_city_plugin.py`).
+- **Nexo CSS snippet (`nexo.css`):** restrained light and dark Obsidian theme snippet enabled in the vault template (`appearance.json`), plus a static visual check page (`obsidian-plugin/tests/snippet.html`).
+- **`nexo obsidian install`:** installs all bundled plugins (`nexo-navigator` and `nexo-city`) and the `nexo.css` snippet into adopted vaults in one journaled transaction.
+
+### Documentation
+
+- Added installation guides (`docs/install/fresh-install.md`, `docs/install/existing-vault.md`, `docs/install/upgrade-and-recovery.md`, `docs/install/agents.md`), `docs/development.md`, and `docs/platforms.md`.
+- Rewrote `docs/city.md` for the public, customizable Nexo City plugin with a new synthetic demo vault lead render (`docs/assets/city/city-demo-vault.jpg`), and updated `README.md`, `CONTRIBUTING.md`, `docs/README.md`, `docs/installation.md`, `docs/obsidian.md`, and `docs/troubleshooting.md`.
+
 ## 0.1.0 - unreleased
 
 First public version.
