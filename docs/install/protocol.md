@@ -19,7 +19,7 @@ All operations print one JSON object with `--json` and exit with Nexo's codes (0
 | 7 | Upgrade | `git pull`, then `./install.sh --vault PATH --yes` | — | yes |
 | 8 | Recover | see [recovery](standard.md#recovery) | `nexo vault recover PATH` | yes |
 
-`IDS` is a comma-separated list of package ids (`knowledge,academic`) or `recommended`. `--packages` only adds: packages already installed stay installed. Without `--packages`, a first installation uses the recommended selection and a later run keeps the installed set. `--agents` names the agents whose skill folders get the skills (`claude,codex`); by default, every detected agent with a verified skills folder.
+`IDS` is a comma-separated list of package ids (`knowledge,academic`) or `recommended`. `--packages` only adds: packages already installed stay installed. Without `--packages`, a first installation uses the recommended selection and a later run keeps the installed set. `--packages` replaces that default, so a first installation that wants the starter set plus academic workflows passes `--packages recommended,academic`. `--agents` names the agents whose skill folders get the skills (`claude,codex`); by default, every detected agent with a verified skills folder.
 
 ## The conversation
 
