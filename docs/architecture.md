@@ -12,7 +12,8 @@ Nexo touches these kinds of location:
 - **Vaults**: directories created by `nexo init`, extracted from the template ZIP, or adopted with `nexo vault adopt`. Notes belong to the user; Nexo keeps its state in `.nexo/`.
 - **User configuration** (optional): `$HOME/.config/nexo/config.toml` names the one vault whose extension `nexo run` may execute, plus machine-specific settings for it.
 - **Projects**: Git repositories. Nexo reads their Git state and, on request, creates new files (a profile, a decision record, agent skills). It never writes locks or journals into them, and they work without Nexo.
-- **Companions** (optional): Obsidian and the [Nexo City](city.md) plugin read the same vault files. The package contains no code for them and does not depend on them.
+- **Obsidian plugin**: the vault template ships [Nexo Navigator](obsidian.md) (`.obsidian/plugins/nexo-navigator/`), built from `obsidian-plugin/` into package data. The CLI never runs it; Obsidian does.
+- **Companions** (optional): Obsidian and the [Nexo City](city.md) plugin read the same vault files. The package contains no code for the city and does not depend on it.
 
 ## Modules
 
@@ -35,6 +36,7 @@ Nexo touches these kinds of location:
 | `projects.py`, `contracts.py` | Git discovery, project profiles, task contracts, scope checks |
 | `persistence.py`, `agents.py` | Wrap-ups, decision records, agent instructions |
 | `privacy.py`, `archives.py` | Privacy scanner, template ZIP |
+| `obsidian.py` | Installs the template's Obsidian plugin into adopted vaults (`nexo obsidian install`) |
 
 ## Vault ownership
 
@@ -61,6 +63,16 @@ A vault's `.nexo/config.toml` has `layout = "standard"` (the default, the packag
 </p>
 
 A custom vault may declare `extension`, a vault-relative `.py` file. `nexo run` imports it with `importlib` and calls `main(context, argv)` with the vault path and the `[extension]` settings from the user configuration. Loading an extension executes code, so the trust rule is fixed: Nexo loads only the extension of the vault named in the user's configuration file, and only from a regular, symlink-free path inside that vault. A vault found on disk, cloned, or passed on the command line is never executed. `nexo run` holds no vault lock; an extension that writes several files must provide its own safety. This keeps personal and platform-specific workflows (backups, schedulers, document tools) out of the public package while the vault stays the single source of data.
+
+## Obsidian plugin
+
+The plugin source lives in `obsidian-plugin/` as ES modules: `focus.js` (pure logic: rows, focus state, renames, keyboard), `navigator.js` (the view and the focus picker), `main.js` (commands, events, settings) and `i18n.js`. `scripts/build_obsidian_plugin.py` bundles them into one CommonJS `main.js` with the standard library only, in a fixed order, and writes it with `styles.css` and `manifest.json` into `src/nexo/data/vault-template/.obsidian/plugins/nexo-navigator/`. The bundle is committed because the package has no build step; a test rebuilds it and fails if the committed copy differs, and another requires the plugin's version to equal Nexo's.
+
+The template also contains `.obsidian/community-plugins.json` listing the plugin, so `nexo init` produces a vault where Obsidian offers to enable it. All four files are ordinary `managed` template files.
+
+Adopted vaults own every file, so `nexo obsidian install` copies the plugin on request. It takes the vault lock, compares the three files with the packaged ones, adds the plugin id to `community-plugins.json` unless `--no-enable` is given (refusing a file that is not a JSON list of strings), and writes everything that differs in one journaled transaction whose expected states are the files as read. The manifest stays empty, the plugin's `data.json` is never touched, and a second run with nothing to change writes nothing. On a standard vault the command only confirms the template copy and defers any change to `nexo vault update`.
+
+The plugin itself uses only Obsidian's public API and never writes notes. Obsidian's file explorer offers no public way to filter its tree and renders it virtually, so focus mode lives in the plugin's own view; the explorer only receives an optional CSS restyle based on public CSS variables. Focus and recent focuses are stored in the plugin's `data.json`; open folders in the view state that Obsidian keeps in `workspace.json`.
 
 ## Transactions
 

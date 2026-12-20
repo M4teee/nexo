@@ -22,6 +22,15 @@ Every feature below is implemented in Nexo 0.1.0 and covered by the test suite u
 | Read-only audit of Nexo state, folders, indexes and conflicts | Available | `nexo vault audit`, `nexo doctor --vault` |
 | Bounded context pack for agents | Available | `nexo vault context` |
 
+## Obsidian
+
+| Feature | Status | Commands |
+|---|---|---|
+| Nexo Navigator plugin in the template, enabled on first open: a sidebar navigator in Nexo's visual language | Available (desktop) | `nexo init` |
+| Focus mode: the navigator shows only one folder; breadcrumb, recent focuses, follows renames and moves, recovers when a missing folder returns | Available (desktop) | in Obsidian; [guide](obsidian.md) |
+| Optional CSS restyle of Obsidian's file explorer | Available, on by default | plugin setting |
+| Installing or updating the plugin in an adopted vault | Available | `nexo obsidian install [--no-enable]` |
+
 ### Ownership
 
 Nexo owns only the files it installed, each with an ownership kind recorded in `.nexo/manifest.json`:
@@ -99,4 +108,5 @@ Trust is explicit: only the vault named in your configuration file can run code.
 | Backups and restores | Not included | your backup tool, optionally wrapped in an extension ([guide](guides/backup-and-recovery.md)) |
 | Scheduled tasks | Not included | your system scheduler calling `nexo` or `nexo run` |
 | 3D visualization of a vault | Companion | [Nexo City](city.md), a separate Obsidian plugin |
+| Filtering Obsidian's own file explorer | Not possible | Obsidian has no public API for it; focus mode works in the [navigator](obsidian.md) |
 | Windows | Not supported | see [roadmap](roadmap.md) |

@@ -25,6 +25,7 @@
 | [AI agents](guides/agents.md) | Instructions, skills, context packs, the contract-review-wrap-up workflow |
 | [Extensions](guides/extensions.md) | Writing personal commands for `nexo run`, with a working example |
 | [Backup and recovery](guides/backup-and-recovery.md) | What Nexo protects, what you should add, restoring |
+| [Obsidian plugin](obsidian.md) | The Nexo Navigator plugin: navigator, focus mode, settings, installing |
 
 ## Reference
 

@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nexo Navigator · integration test</title>
+<link rel="stylesheet" href="../../src/nexo/data/vault-template/.obsidian/plugins/nexo-navigator/styles.css">
+<style>:root{color-scheme:dark;--text-normal:#e6e6e6;--text-muted:#a9a9a9;--text-faint:#6d6d6d;--background-modifier-border:#333;--background-modifier-hover:#ffffff12;--font-monospace:ui-monospace,Menlo,monospace;--font-ui-small:13px;--font-ui-smaller:12px;--font-ui-medium:14px}body{margin:0;padding:20px;background:#151617;color:#e6e6e6;font:13px/1.45 ui-monospace,Menlo,monospace}td{padding:5px 9px;border-bottom:1px solid #2c2c2c;vertical-align:top}.ok{color:#7fd18c}.bad{color:#ff8a7a}.sidebar{width:280px;height:520px;border:1px solid #333;margin-top:14px;background:#1b1b1b;font-family:-apple-system,system-ui,sans-serif}</style>
+</head>
+<body>
+<h1>Nexo Navigator · built plugin against a simulated Obsidian API</h1>
+<p>Loads the built <code>main.js</code> from the vault template as Obsidian would, with a synthetic vault, and exercises the navigator: tree, focus, persistence, renames, deletions, keyboard and context menus. It also runs the logic tests of <code>focus.test.js</code>. Serve the repository root over HTTP (for example <code>python3 -m http.server</code>) and open <code>obsidian-plugin/tests/navigator.html</code>.</p>
+<p id="result">Running…</p>
+<table><tbody id="t"></tbody></table>
+<div class="sidebar workspace-leaf-content" data-type="nexo-navigator"><div class="view-content" id="vc"></div></div>
+<script type="module">
+import { runTests } from "./focus.test.js";
+const results = [], check = (n, ok, d = "") => results.push({ n, ok: !!ok, d });
+const wait = (ms) => new Promise(r => setTimeout(r, ms));
+const frame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
+for (const r of runTests()) check("logic · " + r.n, r.ok, r.d);
+
+/* ---------- element helpers Obsidian adds ---------- */
+const P = HTMLElement.prototype;
+P.empty = function () { this.innerHTML = ""; };
+P.addClass = function (...c) { this.classList.add(...c); };
+P.removeClass = function (...c) { this.classList.remove(...c); };
+P.toggleClass = function (c, v) { this.classList.toggle(c, v); };
+P.setAttr = function (k, v) { this.setAttribute(k, v); };
+P.createEl = function (tag, o = {}) { const e = document.createElement(tag); if (o.cls) e.className = o.cls; if (o.text != null) e.textContent = o.text; for (const [k, v] of Object.entries(o.attr || {})) e.setAttribute(k, v); this.appendChild(e); return e; };
+P.createDiv = function (o = {}) { return this.createEl("div", o); };
+P.createSpan = function (o = {}) { return this.createEl("span", o); };
+
+/* ---------- synthetic vault ---------- */
+class TFolder { constructor(path) { this.path = path; this.name = path === "/" ? "" : path.split("/").pop(); this.children = []; this.parent = null; } isRoot() { return this.path === "/"; } }
+class TFile { constructor(path) { this.path = path; this.name = path.split("/").pop(); this.extension = this.name.includes(".") ? this.name.split(".").pop() : ""; this.basename = this.name.replace(/\.[^.]+$/, ""); this.parent = null; } }
+const root = new TFolder("/"), index = new Map([["/", root]]);
+const folder = (p) => { if (index.has(p)) return index.get(p); const up = p.includes("/") ? folder(p.slice(0, p.lastIndexOf("/"))) : root; const f = new TFolder(p); f.parent = up; up.children.push(f); index.set(p, f); return f; };
+const file = (p) => { const up = p.includes("/") ? folder(p.slice(0, p.lastIndexOf("/"))) : root; const f = new TFile(p); f.parent = up; up.children.push(f); index.set(p, f); return f; };
+["Home.md", "README.md", "10-Inbox/loose idea.md", "20-Courses/README.md", "20-Courses/Active/Signals/Home.md", "20-Courses/Active/Signals/theory/01 - Introduction.md",
+ "20-Courses/Active/Signals/theory/02 - Sampling.md", "20-Courses/Active/Signals/theory/slides.pdf", "20-Courses/Active/Signals/practice/Lab 1.md", "20-Courses/Active/Signals/exams/Midterm 2025.md",
+ "20-Courses/Active/Signals/practice/guide.pptx", "20-Courses/Active/Compilers/Home.md", "20-Courses/Active/Compilers/theory/Lexer.md", "30-Knowledge/README.md", "30-Knowledge/Networks/README.md", "30-Knowledge/Networks/TCP.md",
+ "90-Archive/tools/script.py"].forEach(file);
+folder("40-References");
+const move = (from, to) => {
+  const f = index.get(from); f.parent.children.splice(f.parent.children.indexOf(f), 1);
+  const up = to.includes("/") ? folder(to.slice(0, to.lastIndexOf("/"))) : root; f.parent = up; up.children.push(f);
+  for (const [k, v] of [...index]) if (k === from || k.startsWith(from + "/")) { index.delete(k); v.path = to + k.slice(from.length); v.name = v.path.split("/").pop(); if (v instanceof TFile) v.basename = v.name.replace(/\.[^.]+$/, ""); index.set(v.path, v); }
+  return f;
+};
+const remove = (p) => { const f = index.get(p); f.parent.children.splice(f.parent.children.indexOf(f), 1); for (const k of [...index.keys()]) if (k === p || k.startsWith(p + "/")) index.delete(k); return f; };
+
+/* ---------- simulated Obsidian API ---------- */
+class FileSystemAdapter {}
+const listeners = {}, emit = (ev, ...a) => (listeners[ev] || []).forEach(f => f(...a));
+const opened = [], external = [], urls = [], notices = [], menus = [], writes = [];
+let saved = null, active = null, icons = 0, locale = "en", pendingLayout = [];
+const leaves = [], views = {};
+const newLeaf = (side) => { const l = { side, type: null, view: null, async setViewState({ type }) { l.type = type; l.view = views[type](l); await l.view.onOpen(); }, openFile: async (f) => opened.push([f.path, l.mode]), updateHeader() {} }; leaves.push(l); return l; };
+const app = {
+  vault: {
+    getName: () => "Test vault", configDir: ".obsidian", getRoot: () => root,
+    getAbstractFileByPath: (p) => index.get(p) || null,
+    on: (ev, f) => { (listeners["vault:" + ev] ||= []).push(f); return { ev }; },
+    // any vault write is a navigator bug: record it
+    create: (...a) => writes.push(["create", ...a]), modify: (...a) => writes.push(["modify", ...a]), delete: (...a) => writes.push(["delete", ...a]),
+    rename: (...a) => writes.push(["rename", ...a]), trash: (...a) => writes.push(["trash", ...a]), createFolder: (...a) => writes.push(["createFolder", ...a]),
+    adapter: Object.assign(new FileSystemAdapter(), { getBasePath: () => "/tmp/vault" })
+  },
+  fileManager: { generateMarkdownLink: (f) => `[[${f.basename}]]`, renameFile: (...a) => writes.push(["renameFile", ...a]) },
+  plugins: { enabledPlugins: new Set(["nexo"]) },
+  workspace: {
+    getLeavesOfType: (t) => leaves.filter(l => l.type === t),
+    getLeftLeaf: () => newLeaf("left"),
+    getLeaf: (mode) => { const l = newLeaf("center"); l.mode = mode; return l; },
+    revealLeaf: () => {},
+    on: (ev, f) => { (listeners["ws:" + ev] ||= []).push(f); return { ev }; },
+    trigger: (ev, ...a) => emit("ws:" + ev, ...a),
+    onLayoutReady: (f) => { if (app.workspace.layoutReady) f(); else pendingLayout.push(f); },
+    requestSaveLayout: () => {}, getActiveFile: () => active
+  }
+};
+const layoutReady = () => { app.workspace.layoutReady = true; pendingLayout.splice(0).forEach(f => f()); };
+class Menu { constructor() { this.items = []; menus.push(this); } addItem(fn) { const it = { title: "", click: null, setTitle(t) { it.title = t; return it; }, setIcon() { return it; }, setSection() { return it; }, onClick(f) { it.click = f; return it; } }; fn(it); this.items.push(it); return this; } addSeparator() { return this; } showAtMouseEvent() {} showAtPosition() {} item(t) { return this.items.find(i => i.title === t); } }
+class FuzzySuggestModal { constructor(a) { this.app = a; } setPlaceholder() {} setInstructions() {} open() { window.__picker = this; } }
+const obsidian = {
+  Plugin: class { constructor() { this.app = app; this.manifest = { id: "nexo-navigator" }; } async loadData() { return saved && JSON.parse(JSON.stringify(saved)); } async saveData(d) { saved = JSON.parse(JSON.stringify(d)); }
+    registerView(t, f) { views[t] = f; } addCommand(c) { (this.commands ||= []).push(c); } addSettingTab() {} registerEvent() {} },
+  ItemView: class { constructor(l) { this.leaf = l; this.app = app; this.contentEl = document.querySelector("#vc"); } getState() { return {}; } async setState() {} },
+  FileSystemAdapter, Notice: class { constructor(m) { notices.push(m); } }, PluginSettingTab: class {}, Setting: class {},
+  TFolder, TFile, Menu, FuzzySuggestModal, Platform: { isDesktopApp: true }, moment: { locale: () => locale },
+  Keymap: { isModEvent: (e) => (e.metaKey || e.ctrlKey) ? "tab" : false },
+  setIcon: (el, name) => { icons++; el.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M9 6l6 6-6 6"/></svg>`; el.dataset.icon = name; }
+};
+const requireStub = (m) => {
+  if (m === "obsidian") return obsidian;
+  if (m === "electron") return { shell: { openPath: (p) => external.push(p), openExternal: (u) => urls.push(u) } };
+  if (m === "path") return { join: (...a) => a.join("/") };
+  throw new Error("require not simulated: " + m);
+};
+
+/* ---------- test helpers ---------- */
+const vc = document.querySelector("#vc");
+const visible = () => [...vc.querySelectorAll(".nexo-nav-row")].map(e => e.dataset.path);
+const rowEl = (p) => vc.querySelector(`.nexo-nav-row[data-path="${CSS.escape(p)}"]`);
+const click = (el, mods = {}) => el.dispatchEvent(new MouseEvent("click", { bubbles: true, ...mods }));
+const press = (el, key) => el.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+const same = (n, a, b) => check(n, JSON.stringify(a) === JSON.stringify(b), JSON.stringify(a));
+const S = "20-Courses/Active/Signals";
+
+try {
+  const code = await fetch("../../src/nexo/data/vault-template/.obsidian/plugins/nexo-navigator/main.js", { cache: "no-store" }).then(r => r.text());
+  const module = { exports: {} };
+  new Function("require", "module", "exports", code)(requireStub, module, module.exports);
+  const Plugin = module.exports;
+
+  // 1. load and first run
+  let p = new Plugin(); await p.onload();
+  const ids = p.commands.map(c => c.id);
+  check("Registers the navigator view and its commands", !!views["nexo-navigator"] && ["open", "focus-choose", "focus-active-folder", "focus-toggle", "focus-leave", "focus-widen", "reveal-active"].every(i => ids.includes(i)), ids.join(" · "));
+  check("The native explorer restyle is on by default (body class)", document.body.classList.contains("nexo-explorer"));
+  layoutReady(); await wait(30);
+  const nav = () => leaves.find(l => l.type === "nexo-navigator")?.view;
+  check("On first run it is added to the left sidebar", nav() && leaves.find(l => l.type === "nexo-navigator").side === "left" && p.settings.installed === true);
+
+  // 2. tree without focus
+  same("No focus: vault sections and root files; the home note is not listed", visible(), ["10-Inbox", "20-Courses", "30-Knowledge", "40-References", "90-Archive", "README.md"]);
+  check("Sections show their number apart", rowEl("20-Courses").querySelector(".nexo-nav-index")?.textContent === "20" && rowEl("20-Courses").querySelector(".nexo-nav-name").textContent === "Courses");
+  check("Accessibility: tree, treeitems, levels and a single tabbable row", vc.querySelector('[role="tree"]') && rowEl("20-Courses").getAttribute("role") === "treeitem" && rowEl("20-Courses").getAttribute("aria-level") === "1" && rowEl("20-Courses").getAttribute("aria-expanded") === "false" && vc.querySelectorAll('.nexo-nav-row[tabindex="0"]').length === 1);
+  check("An empty folder has no chevron and no aria-expanded", rowEl("40-References").classList.contains("is-empty") && !rowEl("40-References").hasAttribute("aria-expanded"));
+  check("Interface in English with an English Obsidian", vc.querySelector(".nexo-nav-scope").textContent === "VAULT");
+
+  // 3. clicks
+  click(rowEl("10-Inbox")); await frame();
+  check("Clicking a folder without a note expands it", visible().includes("10-Inbox/loose idea.md") && rowEl("10-Inbox").getAttribute("aria-expanded") === "true");
+  click(rowEl("20-Courses").querySelector(".nexo-nav-name")); await frame();
+  check("Clicking the name of a folder with a note (README) opens it and expands the folder", opened.at(-1)?.[0] === "20-Courses/README.md" && visible().includes("20-Courses/Active"));
+  click(rowEl("20-Courses").querySelector(".nexo-nav-chevron")); await frame();
+  check("Clicking the chevron only collapses", !visible().includes("20-Courses/Active") && opened.length === 1);
+  click(rowEl("10-Inbox/loose idea.md")); await frame();
+  same("Clicking a note opens it in the current tab", opened.at(-1), ["10-Inbox/loose idea.md", false]);
+  click(rowEl("10-Inbox/loose idea.md"), { metaKey: true }); await frame();
+  check("⌘-click opens it in a new tab", opened.at(-1)?.[1] === "tab");
+  active = index.get("10-Inbox/loose idea.md"); emit("ws:file-open", active); await frame();
+  check("The active note is marked (aria-current)", rowEl("10-Inbox/loose idea.md")?.getAttribute("aria-current") === "page");
+
+  // 4. focus from the native explorer's context menu
+  const nativeMenu = new Menu(); emit("ws:file-menu", nativeMenu, index.get(S), "file-explorer");
+  check("The native explorer's folder menu offers “Focus in Nexo”", !!nativeMenu.item("Focus in Nexo"));
+  const fileMenu = new Menu(); emit("ws:file-menu", fileMenu, index.get("README.md"), "file-explorer");
+  check("…but not on files", !fileMenu.item("Focus in Nexo"));
+  nativeMenu.item("Focus in Nexo").click(); await wait(30);
+  same("With a focus: only the course's contents; its sections expand by themselves", visible(), [S + "/exams", S + "/exams/Midterm 2025.md", S + "/practice", S + "/practice/guide.pptx", S + "/practice/Lab 1.md", S + "/theory", S + "/theory/01 - Introduction.md", S + "/theory/02 - Sampling.md", S + "/theory/slides.pdf"]);
+  check("Nothing outside the focus is visible", visible().every(r => r.startsWith(S + "/")));
+  const card = vc.querySelector(".nexo-nav-focus");
+  check("The focus card shows the name and the path", card.classList.contains("is-visible") && card.querySelector(".nexo-nav-focus-name").textContent === "Signals" && [...card.querySelectorAll(".nexo-nav-crumb")].map(b => b.textContent).join("/") === "Test vault/20-Courses/Active");
+  check("The header says FOCUS and the focus button is active", vc.querySelector(".nexo-nav-scope").textContent === "FOCUS" && vc.querySelector(".nexo-nav-button.is-active"));
+  check("Attachments show their extension once (name without it, tag with it)", rowEl(S + "/theory/slides.pdf").querySelector(".nexo-nav-name").textContent === "slides" && rowEl(S + "/theory/slides.pdf").querySelector(".nexo-nav-ext")?.textContent === "pdf");
+  await wait(500);
+  check("Focus and recent focuses are saved in data.json", saved?.focus === S && saved.recent[0] === S);
+  check("Open folders live in the view state (workspace), not in data.json", nav().getState().open.includes(S + "/theory") && !("open" in saved));
+
+  // 5. opening inside the focus; unsupported types
+  click(rowEl(S + "/theory/02 - Sampling.md")); await frame();
+  check("Notes inside the focus open normally", opened.at(-1)?.[0] === S + "/theory/02 - Sampling.md");
+  const before = opened.length; click(rowEl(S + "/practice/guide.pptx")); await frame();
+  check("A type Obsidian cannot open goes to the system's default app", opened.length === before && external.at(-1)?.endsWith("practice/guide.pptx"));
+
+  // 6. keyboard
+  const first = rowEl(S + "/exams"); first.focus(); nav().cursor = 0;
+  press(first, "ArrowLeft"); await frame();
+  check("← collapses the section", !visible().includes(S + "/exams/Midterm 2025.md"));
+  press(rowEl(S + "/exams"), "ArrowDown"); await frame();
+  check("↓ moves keyboard focus to the next row", document.activeElement === rowEl(S + "/practice"));
+  press(document.activeElement, "l"); await frame();
+  check("Typing jumps to the row starting with those letters", document.activeElement?.dataset.path === S + "/practice/Lab 1.md");
+  press(document.activeElement, "Enter"); await frame();
+  check("Enter opens the note", opened.at(-1)?.[0] === S + "/practice/Lab 1.md");
+
+  // 7. own context menu: Nexo actions + Obsidian's and other plugins' (file-menu)
+  let others = 0; (listeners["ws:file-menu"] ||= []).push((m, f, source) => { if (source === "nexo-navigator") others++; });
+  rowEl(S + "/theory").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, clientX: 10, clientY: 10 }));
+  check("A folder's menu offers to focus it and emits file-menu for everyone else", !!menus.at(-1).item("Focus this folder") && !menus.at(-1).item("Focus in Nexo") && others === 1);
+  rowEl(S + "/theory/01 - Introduction.md").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, clientX: 10, clientY: 10 }));
+  check("A note's menu offers new tab, focus its folder and, with Nexo City enabled, show in the city", ["Open in new tab", "Focus its folder", "Show in Nexo City"].every(t => menus.at(-1).item(t)));
+  menus.at(-1).item("Show in Nexo City").click();
+  check("“Show in Nexo City” uses the city plugin's obsidian:// link", urls.at(-1) === "obsidian://nexo?vault=Test%20vault&archivo=" + encodeURIComponent(S + "/theory/01 - Introduction.md"));
+  app.plugins.enabledPlugins.delete("nexo");
+  rowEl(S + "/theory/01 - Introduction.md").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, clientX: 10, clientY: 10 }));
+  check("Without the city plugin, the city entry is not offered", !menus.at(-1).item("Show in Nexo City"));
+
+  // 8. dragging a note carries a link
+  const dt = new DataTransfer(); rowEl(S + "/theory/01 - Introduction.md").dispatchEvent(new DragEvent("dragstart", { bubbles: true, dataTransfer: dt }));
+  check("Dragging a note carries a link as text", dt.getData("text/plain") === "[[01 - Introduction]]");
+
+  // 9. switching focus directly and widening through the breadcrumb
+  await p.setFocus("30-Knowledge"); await wait(30);
+  check("Focus switches without leaving first", p.focus() === "30-Knowledge" && visible()[0] === "30-Knowledge/Networks");
+  p.chooseFocus(); const picker = window.__picker, items = picker.getItems();
+  check("The picker offers leaving, then recent focuses, then every folder", items[0].leave && items[1].path === S && items[1].recent && items.some(i => i.path === "90-Archive/tools") && !items.some(i => i.path === "30-Knowledge" && !i.leave));
+  picker.onChooseItem(items.find(i => i.path === S)); await wait(30);
+  click([...vc.querySelectorAll(".nexo-nav-crumb")].find(b => b.textContent === "Active")); await wait(30);
+  check("A breadcrumb widens the focus to that folder", p.focus() === "20-Courses/Active" && visible().includes("20-Courses/Active/Compilers"));
+  await p.setFocus(S); await wait(30);
+
+  // 10. renaming or moving the focused folder
+  const moved = "20-Courses/Past/Signal Processing";
+  const fMoved = move(S, moved); emit("vault:rename", fMoved, S); await frame();
+  check("When the focused folder is moved or renamed, the focus follows it", p.focus() === moved && card.querySelector(".nexo-nav-focus-name").textContent === "Signal Processing" && visible().every(r => r.startsWith(moved + "/")));
+  check("…and so do open folders", nav().getState().open.includes(moved + "/theory") && visible().includes(moved + "/theory/01 - Introduction.md"));
+  check("…and recent focuses", p.settings.recent[0] === moved && !p.settings.recent.includes(S));
+
+  // 11. deleting the focused folder: empty state, focus kept; if it comes back, it recovers
+  const gone = remove(moved); emit("vault:delete", gone); await frame();
+  check("If the focused folder disappears, it says so without breaking anything", vc.querySelector(".nexo-nav-empty") && card.classList.contains("is-missing") && visible().length === 0 && p.focus() === moved);
+  same("The empty state offers another focus or the whole vault", [...vc.querySelectorAll(".nexo-nav-empty-actions button")].map(b => b.textContent), ["Choose another focus", "Back to the vault"]);
+  const up = folder("20-Courses/Past"); up.children.push(gone); gone.parent = up; const reinsert = (x) => { index.set(x.path, x); (x.children || []).forEach(reinsert); }; reinsert(gone);
+  emit("vault:create", gone); await frame();
+  check("If the folder exists again, the focus recovers by itself", !vc.querySelector(".nexo-nav-empty") && visible().length > 0 && !card.classList.contains("is-missing"));
+
+  // 12. leaving and returning
+  p.toggleFocus(); await frame();
+  check("Leaving the focus restores the full tree", p.focus() === null && visible()[0] === "10-Inbox" && !card.classList.contains("is-visible") && vc.querySelector(".nexo-nav-scope").textContent === "VAULT");
+  check("Folders that were open stay open", visible().includes("10-Inbox/loose idea.md"));
+  p.toggleFocus(); await wait(30);
+  check("Toggling returns to the last focus", p.focus() === moved);
+
+  // 13. revealing the active note
+  active = index.get("10-Inbox/loose idea.md");
+  await p.commands.find(c => c.id === "reveal-active").callback(); await frame();
+  check("Revealing a note outside the focus warns instead of changing the focus", notices.at(-1)?.includes("outside the focus") && p.focus() === moved);
+  const focusActive = p.commands.find(c => c.id === "focus-active-folder"); active = index.get(moved + "/theory/02 - Sampling.md");
+  check("“Focus the folder of the active note” is available with a note open", focusActive.checkCallback(true) === true);
+  focusActive.checkCallback(false); await wait(30);
+  check("…and focuses its folder", p.focus() === moved + "/theory");
+  const leaveCmd = p.commands.find(c => c.id === "focus-leave");
+  p.leaveFocus(); await frame();
+  check("“Leave focus” is hidden from the palette without a focus", leaveCmd.checkCallback(true) === false);
+  await p.setFocus(moved); await wait(500);
+
+  // 14. restarting Obsidian: the focus persists
+  const viewState = nav().getState();
+  await nav().onClose(); leaves.length = 0; vc.innerHTML = ""; pendingLayout = []; app.workspace.layoutReady = false;
+  p.onunload();
+  check("Unloading removes the body classes", !document.body.classList.contains("nexo-explorer"));
+  p = new Plugin(); await p.onload();
+  const l2 = newLeaf("left"); await l2.setViewState({ type: "nexo-navigator" }); await l2.view.setState(viewState, {}); layoutReady(); await wait(30);
+  check("After a restart, focus and open folders are restored", p.focus() === moved && visible().includes(moved + "/theory/01 - Introduction.md") && vc.querySelector(".nexo-nav-focus.is-visible"));
+  check("After a restart no second navigator tab is added", leaves.filter(l => l.type === "nexo-navigator").length === 1);
+
+  // 15. corrupt data.json
+  const keep = saved; saved = { focus: 42, recent: "x", density: [], restyleExplorer: null };
+  const p3 = new Plugin(); await p3.onload();
+  check("A corrupt data.json falls back to safe values without failing", p3.focus() === null && Array.isArray(p3.settings.recent) && p3.settings.density === "comfortable" && p3.settings.restyleExplorer === true);
+  p3.onunload(); saved = keep; document.body.classList.add("nexo-explorer");
+
+  // 16. settings
+  p.set("density", "compact"); await frame();
+  check("Compact density applies to the navigator and to the native explorer", vc.classList.contains("is-compact") && document.body.classList.contains("nexo-compact"));
+  p.set("restyleExplorer", false);
+  check("The native explorer restyle can be turned off", !document.body.classList.contains("nexo-explorer"));
+  p.set("folderNotes", ""); await frame();
+  check("Without folder notes, Home.md is listed as a regular file", visible().includes(moved + "/Home.md"));
+  p.set("folderNotes", "Home, README"); p.set("density", "comfortable"); p.set("restyleExplorer", true);
+
+  // 17. language
+  locale = "es-AR"; const p4 = new Plugin(); await p4.onload();
+  check("With Obsidian in Spanish, the interface is in Spanish", p4.commands.find(c => c.id === "focus-leave").name === "Salir del foco");
+  p4.onunload(); locale = "en"; document.body.classList.add("nexo-explorer");
+
+  // 18. navigation never writes to the vault
+  check("Navigating, focusing, renaming and restarting wrote nothing to the vault", writes.length === 0, JSON.stringify(writes));
+  check("Obsidian icons were used (setIcon)", icons > 0);
+} catch (err) { check("Run", false, String(err.stack || err)); }
+
+const ok = results.filter(r => r.ok).length;
+document.querySelector("#result").textContent = `${ok} of ${results.length} checks pass`; document.querySelector("#result").className = ok === results.length ? "ok" : "bad";
+document.querySelector("#t").innerHTML = results.map(r => `<tr><td>${r.n}</td><td class="${r.ok ? "ok" : "bad"}">${r.ok ? "pass" : "FAIL"}</td><td>${String(r.ok ? "" : r.d).replace(/</g, "&lt;")}</td></tr>`).join("");
+window.__navigator = { ok, total: results.length, filas: results };
+</script>
+</body>
+</html>

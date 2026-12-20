@@ -23,6 +23,7 @@
 - **Safe writes.** Every multi-file change runs as a locked, journaled transaction that rolls back after a crash, a Ctrl-C, or a concurrent edit.
 - **Bounded agent work.** A task contract fixes the base commit and the paths a worker may touch; `nexo project scope` checks the result before you merge.
 - **Portable agent instructions.** `AGENTS.md` and three skills (contracts, reviews, wrap-ups) that any agent can read, from any provider.
+- **A focused navigator in Obsidian.** The template ships the Nexo Navigator plugin: a quiet sidebar tree whose focus mode shows only one folder, such as a course or a project.
 
 ## Philosophy
 
@@ -34,10 +35,10 @@
 ## How it works
 
 <p align="center">
-  <img src="docs/assets/diagrams/ecosystem.png" alt="Diagram: you, AI agents and automation call the nexo CLI, which manages an Obsidian vault through transactions, reads Git projects, and runs an optional vault extension. Obsidian and the Nexo City plugin read the same files." width="100%">
+  <img src="docs/assets/diagrams/ecosystem.png" alt="Diagram: you, AI agents and automation call the nexo CLI, which manages an Obsidian vault through transactions, reads Git projects, and runs an optional vault extension. Obsidian, with the Nexo Navigator plugin from the template, reads the same files; Nexo City is a separate companion." width="100%">
 </p>
 
-The `nexo` CLI is the only component in this repository. It works on three kinds of location: vaults (Obsidian folders with a `.nexo/` state directory), Git projects (which never need Nexo to work), and an optional user configuration that names the one vault whose extension `nexo run` may execute. Obsidian and the companion city plugin are separate programs that read the same Markdown files.
+The repository contains the `nexo` CLI and the Nexo Navigator Obsidian plugin that its vault template ships. The CLI works on three kinds of location: vaults (Obsidian folders with a `.nexo/` state directory), Git projects (which never need Nexo to work), and an optional user configuration that names the one vault whose extension `nexo run` may execute. Obsidian and the companion city plugin are separate programs that read the same Markdown files.
 
 ## Features
 
@@ -52,11 +53,16 @@ The `nexo` CLI is the only component in this repository. It works on three kinds
 | Task contracts | Base commit, path rules, scope checks across commits, index, working tree, Git config and hooks | Available |
 | Agent skills | `nexo-task-contract`, `nexo-review`, `nexo-wrapup`, plus a project `AGENTS.md` | Available |
 | Privacy scan | Heuristic scan for credentials, personal paths and sensitive files, including inside archives | Available (heuristic) |
+| Obsidian navigator | Sidebar plugin with focus mode, shipped in the template; `obsidian install` for adopted vaults | Available (desktop) |
 | Vault extension | `nexo run` calls your own Python commands, trusted only for the vault in your configuration | Optional |
 | Search, backups, scheduling | Not in the core; can be written as extension commands | Not included |
 | Nexo City | 3D view of a vault inside Obsidian | Separate companion, unpublished |
 
 Details and examples: [Features](docs/features.md).
+
+## Nexo Navigator
+
+Open a vault created by `nexo init` in Obsidian and accept *Trust author and enable plugins*: the navigator appears in the left sidebar. Its **focus mode** narrows the tree to one folder (right-click a folder, *Focus in Nexo*), shows where you are in a small card with the folder's path, follows the folder if you rename or move it, and leaves with one click. For a vault you adopted, run `nexo obsidian install <vault>` with Obsidian closed. See [Obsidian plugin](docs/obsidian.md).
 
 ## Nexo City
 
@@ -103,6 +109,7 @@ nexo vault note Notes reference "Make It Stick" --source "https://example.org/bo
 nexo vault index Notes                                     # rebuild the generated indexes
 nexo vault audit Notes                                     # {"findings": [], "ok": true}
 nexo vault context Notes                                   # a context pack for an agent
+nexo obsidian install MyVault                              # the navigator plugin, for a vault you adopted
 ```
 
 For a Git project:
@@ -122,7 +129,7 @@ The [getting-started tutorial](docs/getting-started.md) walks through every step
   <img src="docs/assets/diagrams/transaction.png" alt="Diagram: a vault transaction takes the lock, recovers interrupted work, stages before-images, journals, applies, validates and commits; any failure rolls back to the previous state." width="100%">
 </p>
 
-Nexo is a single Python package with no runtime dependencies. The CLI dispatches to small modules for vaults, updates, projects, agents, privacy and extensions, all built on one transaction layer and on strict path validation. [Architecture](docs/architecture.md) explains ownership, transactions, recovery and scope checks.
+Nexo is a single Python package with no runtime dependencies. The CLI dispatches to small modules for vaults, updates, projects, agents and the Obsidian plugin, privacy and extensions, all built on one transaction layer and on strict path validation. [Architecture](docs/architecture.md) explains ownership, transactions, recovery and scope checks.
 
 ## Documentation
 
@@ -133,7 +140,8 @@ Nexo is a single Python package with no runtime dependencies. The CLI dispatches
 | [Features](docs/features.md) | [Architecture](docs/architecture.md) | [AI agents](docs/guides/agents.md) |
 | [Troubleshooting and FAQ](docs/troubleshooting.md) | [Security](SECURITY.md) | [Projects and task contracts](docs/how-to/projects.md) |
 | [Roadmap](docs/roadmap.md) | [Changelog](CHANGELOG.md) | [Managed updates](docs/how-to/updates.md) |
-| [Nexo City](docs/city.md) | [Contributing](CONTRIBUTING.md) | [Backup and recovery](docs/guides/backup-and-recovery.md) |
+| [Obsidian plugin](docs/obsidian.md) | [Contributing](CONTRIBUTING.md) | [Backup and recovery](docs/guides/backup-and-recovery.md) |
+| [Nexo City](docs/city.md) | | |
 
 ## Status
 
@@ -146,6 +154,7 @@ Nexo is a single Python package with no runtime dependencies. The CLI dispatches
 - Transactions protect against interrupted writes, not against disk failure. Keep your own backups ([Backup and recovery](docs/guides/backup-and-recovery.md)).
 - Nexo has no search, scheduler, or backup command of its own; these belong in an optional extension.
 - Adopted vaults keep their own layout, so the template commands `note` and `index` do not apply to them.
+- The Obsidian plugin is desktop only, and its focus mode applies to its own navigator, not to Obsidian's file explorer (which has no public filtering API).
 
 ## Tests
 
@@ -154,7 +163,7 @@ PYTHONPATH=src python -m unittest discover -s tests
 PYTHONPATH=src python -m nexo privacy scan .
 ```
 
-The suite needs Git and uses only temporary, synthetic vaults and repositories. [CONTRIBUTING.md](CONTRIBUTING.md) covers the other checks.
+The suite needs Git and uses only temporary, synthetic vaults and repositories. On macOS it also runs the Obsidian plugin's JavaScript tests with the system's JavaScriptCore. [CONTRIBUTING.md](CONTRIBUTING.md) covers the other checks.
 
 ## License
 

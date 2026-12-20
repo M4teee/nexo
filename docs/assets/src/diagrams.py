@@ -133,13 +133,13 @@ class Diagram:
 
 
 def ecosystem():
-    d = Diagram("ecosystem", "01", "How Nexo fits together", 800, "local · no network")
+    d = Diagram("ecosystem", "01", "How Nexo fits together", 840, "local · no network")
     for i, (key, title, sub) in enumerate([("you", "You", "terminal or scripts"),
                                            ("agents", "AI agents", "any provider, read AGENTS.md"),
                                            ("ci", "Automation", "CI jobs · --json · exit codes")]):
         d.box(key, 80 + i * 360, 112, 320, 78, title, sub, "actor")
     d.box("cli", 80, 262, 1040, 110, "<code>nexo</code> command-line tool",
-          "init · vault · project · agent · run · doctor · privacy · template\n"
+          "init · vault · project · agent · obsidian · run · doctor · privacy · template\n"
           "Python standard library only · deterministic · one JSON object per command with --json", "core", "core · nexo-kit 0.1.0")
     d.box("vault", 80, 450, 330, 156, "Obsidian vault",
           "your notes, owned by you\n.nexo/ config · manifest · base\nlock · transaction journals\nAGENTS.md · Home.md · indexes",
@@ -149,8 +149,10 @@ def ecosystem():
     d.box("ext", 790, 450, 330, 156, "Vault extension",
           "one .py file in an adopted vault\nyour personal commands\nloaded only for the vault named\nin your user configuration",
           "opt", "<b>optional</b> · nexo run")
-    d.box("obs", 80, 668, 685, 92, "Obsidian · Nexo City plugin",
-          "separate apps read the same Markdown files; Nexo does not depend on them", "ext", "<b>companions</b> · not part of nexo-kit")
+    d.box("obs", 80, 668, 685, 122, "Obsidian · Nexo Navigator plugin",
+          "ships in the vault template: sidebar navigator with focus mode;\nreads the same files and never writes notes", "", "plugin · nexo obsidian install")
+    d.box("city", 790, 668, 330, 122, "Nexo City",
+          "separate 3D plugin;\nnot part of nexo-kit", "ext", "<b>companion</b>")
     for key in ("you", "agents", "ci"):
         d.edge(key, "b", "cli", "t", at_b={"you": 160 / 1040, "agents": 520 / 1040, "ci": 880 / 1040}[key])
     d.edge("cli", "b", "vault", "t", "transactions", at_a=165 / 1040)
@@ -167,7 +169,7 @@ def modules():
     cols = [("Vault", "vault.py\nnotes.py\nindexes.py\ncontext.py\naudit.py"),
             ("Updates", "updates.py\nmigrations.py"),
             ("Projects", "projects.py\ncontracts.py\npersistence.py"),
-            ("Agents", "agents.py\n+ skills"),
+            ("Integrations", "agents.py\n+ skills\nobsidian.py\n+ plugin"),
             ("Privacy", "privacy.py\narchives.py"),
             ("Extensions", "extensions.py\nnexo run")]
     for i, (title, sub) in enumerate(cols):
@@ -180,7 +182,7 @@ def modules():
           "ownership records · hashes\nTOML schema validation", "", "foundation")
     d.box("paths", 790, 520, 330, 110, "<code>paths.py</code>",
           "relative-path validation\nsymlink-free containment", "", "foundation")
-    d.raw('<div class="el" style="left:600px;top:680px;letter-spacing:.12em">package data: vault template · agent skills · project AGENTS.md</div>')
+    d.raw('<div class="el" style="left:600px;top:680px;letter-spacing:.12em">package data: vault template (with the Obsidian plugin) · agent skills · project AGENTS.md</div>')
     d.edge("cli", "b", "grp", "t", "dispatch")
     d.edge("grp", "b", "mf", "t", "", at_b=160 / 330)
     return d

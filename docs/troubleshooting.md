@@ -122,7 +122,13 @@ No. Use Obsidian, `grep`/`rg`, or an extension command.
 No. It protects against interrupted writes and lets you undo updates. See [Backup and recovery](guides/backup-and-recovery.md).
 
 **Is the 3D city part of Nexo?**
-No. [Nexo City](city.md) is a separate, unpublished Obsidian plugin.
+No. [Nexo City](city.md) is a separate, unpublished Obsidian plugin. The [navigator plugin](obsidian.md) is part of Nexo.
+
+**The navigator does not appear in Obsidian.**
+Obsidian starts vaults in restricted mode: open *Settings › Community plugins*, turn restricted mode off (or choose *Trust author and enable plugins* when asked) and check that *Nexo Navigator* is enabled. In an adopted vault, run `nexo obsidian install <vault>` with Obsidian closed, then reopen it. If you closed the navigator's tab, run the command *Nexo Navigator: Open the navigator*.
+
+**`nexo obsidian install` says the vault uses the standard layout.**
+In a vault created by `nexo init` the plugin is a managed template file: `nexo vault update` installs and updates it. The message appears when a plugin file there was edited or removed from `community-plugins.json`; resolve it like any update conflict ([Managed updates](how-to/updates.md)).
 
 **Does `nexo project` change my repository?**
 Only when you ask it to create a file: a profile (`init`), a decision record, or agent instructions. It never writes locks or journals into a repository, and the repository works without Nexo.

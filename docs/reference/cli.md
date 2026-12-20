@@ -2,7 +2,7 @@
 
 ## Contents
 
-- [Global behavior](#global-behavior) · [Synopsis](#synopsis) · [Vault](#vault) · [Extension](#extension) · [Projects](#projects) · [Contract format](#contract-format) · [Other commands](#other-commands) · [Output examples](#output-examples)
+- [Global behavior](#global-behavior) · [Synopsis](#synopsis) · [Vault](#vault) · [Extension](#extension) · [Projects](#projects) · [Contract format](#contract-format) · [Other commands](#other-commands) · [nexo obsidian install](#nexo-obsidian-install) · [Output examples](#output-examples)
 
 ## Global behavior
 
@@ -49,6 +49,7 @@ nexo project wrapup --task TASK --objective OBJECTIVE --completed TEXT --tests T
                     --integration-updates TEXT [--files PATH] --next-action NEXT_ACTION VAULT
 
 nexo agent install TARGET
+nexo obsidian install [--no-enable] PATH
 nexo doctor [--vault VAULT]
 nexo privacy scan [--denylist DENYLIST] PATH
 nexo template archive [--force] OUTPUT
@@ -131,6 +132,10 @@ Path rules: `src` matches `src` and everything below it; `src/` matches only pat
 | `nexo template archive OUTPUT [--force]` | Write the reproducible template ZIP. |
 | `nexo template extract ARCHIVE DESTINATION` | Extract a template ZIP into a new directory and verify it is a valid vault. |
 
+### nexo obsidian install
+
+`nexo obsidian install PATH [--no-enable]` copies the bundled Nexo Navigator plugin into `PATH/.obsidian/plugins/nexo-navigator/` and, unless `--no-enable` is given, adds `nexo-navigator` to `.obsidian/community-plugins.json`, keeping the plugins already listed. It runs as one transaction and changes nothing when the plugin is already current (`"status": "up_to_date"`). Vaults created with `nexo init` already include the plugin; on a standard vault, a newer plugin arrives with `nexo vault update`, so the command refuses and says so. Edit `.obsidian` while Obsidian is closed, or reload it afterwards. See [Obsidian](../obsidian.md).
+
 ## Output examples
 
 Real output from Nexo 0.1.0; ids, dates and paths differ on every machine. The [getting-started tutorial](../getting-started.md) shows these commands in context.
@@ -138,7 +143,7 @@ Real output from Nexo 0.1.0; ids, dates and paths differ on every machine. The [
 `nexo init Notes`
 
 ```json
-{"files": 12, "path": "/…/Notes", "status": "initialized", "transaction": "c0c3d2d20a5c411f9c7700788826142c"}
+{"files": 16, "path": "/…/Notes", "status": "initialized", "transaction": "c0c3d2d20a5c411f9c7700788826142c"}
 ```
 
 `nexo vault note Notes inbox "Call the dentist"`
@@ -222,8 +227,8 @@ Real output from Nexo 0.1.0; ids, dates and paths differ on every machine. The [
 `nexo template archive t.zip` and `nexo template extract t.zip X`
 
 ```json
-{"bytes": 7408, "files": 26, "path": "/…/t.zip"}
-{"files": 26, "path": "/…/X"}
+{"bytes": 41312, "files": 34, "path": "/…/t.zip"}
+{"files": 34, "path": "/…/X"}
 ```
 
 An error with `--json` (exit code 2)

@@ -28,7 +28,7 @@ Without `--json`, results are printed as indented JSON (or Markdown, for context
 ```console
 $ nexo init Notes
 {
-  "files": 12,
+  "files": 16,
   "path": "/…/nexo-tutorial/Notes",
   "status": "initialized",
   "transaction": "c0c3d2d20a5c411f9c7700788826142c"
@@ -327,7 +327,9 @@ usage: nexo run [-h] {count,greet} ...
 
 Nexo executes an extension only for the vault named in that file, never for a vault it merely finds on disk. See [Extensions](guides/extensions.md).
 
-## 9. Optional: see the vault as a city
+## 9. Open the vault in Obsidian
+
+Open `Notes` in Obsidian and enable community plugins when asked: the vault already includes [Nexo Navigator](obsidian.md), a sidebar explorer with a focus mode. For a vault you adopted, `nexo obsidian install Notes` adds it.
 
 [Nexo City](city.md) is a separate Obsidian plugin that renders a vault as a 3D city. It is not part of this package and has not been published; Nexo works the same with or without it.
 

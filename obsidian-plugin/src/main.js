@@ -1,0 +1,111 @@
+/* Nexo navigator · Obsidian plugin entry point. Built into a single CommonJS main.js by scripts/build_obsidian_plugin.py.
+   Registers the navigator view, its commands, the "Focus in Nexo" entry of folder context menus and the settings tab.
+   It only writes its own data.json: never a note. */
+import { NavigatorView, FocusPicker, VIEW_TYPE } from "./navigator.js";
+import { sanitize, remember, followRename, normalizePath, parent, parseNoteNames } from "./focus.js";
+import { t, setLanguage } from "./i18n.js";
+
+const { Plugin, Notice, PluginSettingTab, Setting, TFolder, TFile, FileSystemAdapter, moment } = require("obsidian");
+const CITY_PLUGIN = "nexo";   // optional companion plugin (Nexo City); only used when it is enabled
+
+module.exports = class NexoNavigatorPlugin extends Plugin {
+  async onload() {
+    setLanguage(moment?.locale?.());
+    this.settings = sanitize(await this.loadData());
+    this.views = new Set();
+    this.registerView(VIEW_TYPE, (leaf) => new NavigatorView(leaf, this));
+    this.applyBodyClasses();
+    this.addSettingTab(new NavigatorSettings(this.app, this));
+
+    const cmd = (id, name, fn, when) => this.addCommand(when ? { id, name, checkCallback: (check) => { if (!when()) return false; if (!check) fn(); return true; } } : { id, name, callback: fn });
+    cmd("open", t("cmdOpen"), () => this.openNavigator(true));
+    cmd("focus-choose", t("cmdChoose"), () => this.chooseFocus());
+    cmd("focus-active-folder", t("cmdFocusActive"), () => this.setFocus(parent(this.app.workspace.getActiveFile().path)),
+      () => { const f = this.app.workspace.getActiveFile?.(); return !!f && parent(f.path) !== ""; });
+    cmd("focus-toggle", t("cmdToggle"), () => this.toggleFocus());
+    cmd("focus-leave", t("cmdLeave"), () => this.leaveFocus(), () => !!this.focus());
+    cmd("focus-widen", t("cmdWiden"), () => { const p = parent(this.focus()); p ? this.setFocus(p) : this.leaveFocus(); }, () => !!this.focus());
+    cmd("reveal-active", t("cmdReveal"), async () => { const f = this.app.workspace.getActiveFile?.(); await this.openNavigator(true); this.views.forEach(v => v.reveal(f?.path, true)); });
+
+    // folder context menus of the native explorer (and of any view that emits file-menu)
+    this.registerEvent(this.app.workspace.on("file-menu", (menu, file, source) => {
+      if (source === VIEW_TYPE || !(file instanceof TFolder) || file.isRoot?.()) return;
+      menu.addItem(it => it.setTitle(t("menuFocusNexo")).setIcon("crosshair").setSection?.("view").onClick(() => this.setFocus(file.path)));
+    }));
+    // vault changes: focus, recent focuses and open folders follow renames; anything else only re-renders
+    const redraw = () => this.views.forEach(v => v.schedule());
+    this.registerEvent(this.app.vault.on("create", redraw));
+    this.registerEvent(this.app.vault.on("delete", redraw));
+    this.registerEvent(this.app.vault.on("rename", (file, oldPath) => {
+      const changed = followRename(this.settings, null, oldPath, file.path);
+      this.views.forEach(v => { if (followRename({ focus: null, recent: [] }, v.open, oldPath, file.path)) v.saveState(); });
+      if (changed) this.save();
+      redraw();
+    }));
+    this.registerEvent(this.app.workspace.on("file-open", (f) => this.views.forEach(v => v.markActive(f?.path))));
+    // first run: the navigator becomes a tab of the left sidebar (afterwards Obsidian remembers where it is)
+    this.app.workspace.onLayoutReady?.(async () => {
+      if (this.settings.installed) return;
+      this.settings.installed = true; this.save();
+      if (!this.app.workspace.getLeavesOfType(VIEW_TYPE).length) await this.openNavigator(false);
+    });
+  }
+  onunload() { clearTimeout(this.saveTimer); document.body.classList.remove("nexo-explorer", "nexo-compact"); }
+
+  focus() { return this.settings.focus; }
+  noteNames() { return parseNoteNames(this.settings.folderNotes); }
+  /* the folder note of a folder ("" = vault root), or null */
+  noteOf(folder) {
+    for (const n of this.noteNames()) { const p = (folder ? folder + "/" : "") + n + ".md"; if (this.app.vault.getAbstractFileByPath(p) instanceof TFile) return p; }
+    return null;
+  }
+  setFocus(path) {
+    path = normalizePath(path);
+    if (!path) return this.leaveFocus();
+    if (!(this.app.vault.getAbstractFileByPath(path) instanceof TFolder)) { new Notice(t("notAFolder", { path })); return; }
+    this.settings.focus = path; this.settings.recent = remember(this.settings.recent, path); this.save();
+    return this.openNavigator(true).then(() => this.views.forEach(v => { v.onFocus(path); v.render(); }));
+  }
+  leaveFocus() { this.settings.focus = null; this.save(); this.views.forEach(v => { v.entering = true; v.render(); }); }
+  toggleFocus() {
+    if (this.focus()) return this.leaveFocus();
+    const last = this.settings.recent.find(r => this.app.vault.getAbstractFileByPath(r) instanceof TFolder);
+    last ? this.setFocus(last) : this.chooseFocus();
+  }
+  chooseFocus() { new FocusPicker(this.app, this).open(); }
+  async openNavigator(reveal) {
+    const ws = this.app.workspace;
+    let leaf = ws.getLeavesOfType(VIEW_TYPE)[0];
+    if (!leaf) { leaf = ws.getLeftLeaf(false); await leaf.setViewState({ type: VIEW_TYPE, active: !!reveal }); }
+    if (reveal) ws.revealLeaf(leaf);
+  }
+  basePath() { const a = this.app.vault.adapter; return a instanceof FileSystemAdapter ? a.getBasePath() : ""; }
+  /* Nexo City is an optional companion plugin; Obsidian has no public API to list enabled plugins, so this degrades to false. */
+  cityAvailable() { try { return !!this.app.plugins?.enabledPlugins?.has?.(CITY_PLUGIN); } catch (_) { return false; } }
+  showInCity(path) {
+    const url = `obsidian://${CITY_PLUGIN}?vault=${encodeURIComponent(this.app.vault.getName())}&archivo=${encodeURIComponent(path)}`;
+    try { require("electron").shell.openExternal(url); } catch (_) { window.open(url); }
+  }
+  applyBodyClasses() {
+    document.body.classList.toggle("nexo-explorer", this.settings.restyleExplorer);
+    document.body.classList.toggle("nexo-compact", this.settings.density === "compact");
+  }
+  set(key, value) { this.settings[key] = value; this.save(); this.applyBodyClasses(); this.views.forEach(v => v.render()); }
+  save() { clearTimeout(this.saveTimer); this.saveTimer = setTimeout(() => this.saveData(this.settings), 400); }
+};
+
+class NavigatorSettings extends PluginSettingTab {
+  constructor(app, plugin) { super(app, plugin); this.plugin = plugin; }
+  display() {
+    const { containerEl } = this; containerEl.empty();
+    const p = this.plugin, s = p.settings;
+    new Setting(containerEl).setName(t("setFolderNotes")).setDesc(t("setFolderNotesDesc"))
+      .addText(x => x.setPlaceholder("Home, README").setValue(s.folderNotes).onChange(v => p.set("folderNotes", parseNoteNames(v).join(", "))));
+    new Setting(containerEl).setName(t("setDensity")).setDesc(t("setDensityDesc"))
+      .addDropdown(d => d.addOption("comfortable", t("comfortable")).addOption("compact", t("compact")).setValue(s.density).onChange(v => p.set("density", v)));
+    new Setting(containerEl).setName(t("setReveal")).setDesc(t("setRevealDesc"))
+      .addToggle(x => x.setValue(s.revealActive).onChange(v => p.set("revealActive", v)));
+    new Setting(containerEl).setName(t("setRestyle")).setDesc(t("setRestyleDesc"))
+      .addToggle(x => x.setValue(s.restyleExplorer).onChange(v => p.set("restyleExplorer", v)));
+  }
+}

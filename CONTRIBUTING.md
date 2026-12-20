@@ -20,13 +20,20 @@ PYTHONPATH=src python -m nexo privacy scan .
 git diff --check
 ```
 
+The Obsidian plugin's sources are in `obsidian-plugin/src/`. After changing them, rebuild the bundled copy in the vault template; the test suite fails if it is out of date:
+
+```sh
+python scripts/build_obsidian_plugin.py          # write the bundle
+python scripts/build_obsidian_plugin.py --check  # verify it matches the sources
+```
+
 CI runs the same commands on Linux and macOS with Python 3.11, 3.12, and 3.13, then builds and installs the wheel.
 
 ## Guidelines
 
 - Tests use temporary synthetic vaults and repositories; never point them at a real vault or repository.
 - Bug fixes come with a regression test. Do not weaken existing tests to make a change pass.
-- Do not commit personal notes, credentials, local machine paths, third-party Obsidian plugins or themes, or assets you do not have rights to.
+- Do not commit personal notes, credentials, local machine paths, third-party Obsidian plugins or themes (Nexo Navigator, in `obsidian-plugin/`, is Nexo's own), or assets you do not have rights to.
 - Vault writes go through `nexo.transaction` (multi-file changes) or `atomic_write_new` (new files); never overwrite user files.
 - Explain design changes, including any new runtime dependency, in the pull request and in `docs/architecture.md`.
 - Update `CHANGELOG.md` and the affected documentation in the same change.

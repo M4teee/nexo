@@ -1,0 +1,2 @@
+graft obsidian-plugin
+include scripts/*.py

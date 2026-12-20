@@ -20,6 +20,16 @@ nexo vault audit /data/Notes
 
 Commit `.nexo/config.toml` and `.nexo/manifest.json` with the vault.
 
+## Add the Obsidian navigator
+
+Adoption leaves `.obsidian/` alone. To add [Nexo Navigator](../obsidian.md), close Obsidian and run:
+
+```sh
+nexo obsidian install /data/Notes
+```
+
+It copies the plugin into `.obsidian/plugins/nexo-navigator/` and enables it, keeping your other plugins. Use `--no-enable` to copy it without enabling it. Run the same command after upgrading Nexo to get a newer plugin.
+
 ## Add personal commands
 
 Workflows that only make sense for your vault, such as a folder convention, a backup schedule, or an import script, go in an extension: a Python file inside the vault.
@@ -71,5 +81,5 @@ nexo run hello
 
 - `audit` checks Nexo state, unfinished transactions, and `.nexo-new` files, not the template folders or indexes.
 - `note` and `index` refuse to run: their folders belong to the template.
-- `update` never adds template files; it only records the new product version.
+- `update` never adds template files, the Obsidian plugin included; it only records the new product version.
 - `context` includes `AGENTS.md` and `Home.md` when the vault has them.

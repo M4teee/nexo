@@ -1,0 +1,151 @@
+/* Nexo navigator. Nexo's visual language (the one of Nexo City and of these docs' images) in Obsidian's sidebar:
+   letter-spaced monospace labels, dimmed section numbers, square markers, registration corners and one mark color
+   (the text color) for selection and focus. Colors come from Obsidian's theme variables, so light and dark modes work;
+   only states use Nexo's status palette. No shadows, gradients or large radii. */
+.nexo-nav {
+  --nx-mono: var(--font-monospace);
+  --nx-text: var(--text-normal);
+  --nx-text-2: var(--text-muted);
+  --nx-text-3: var(--text-faint);
+  --nx-mark: var(--text-normal);
+  --nx-line: var(--background-modifier-border);
+  --nx-guide: color-mix(in srgb, var(--text-faint) 22%, transparent);
+  --nx-hover: var(--background-modifier-hover);
+  --nx-active: var(--background-modifier-active-hover, var(--background-modifier-hover));
+  --nx-bad: #ff4433;
+  --nx-row: 26px;
+  --nx-indent: 14px;
+  --nx-radius: 2px;
+  padding: 0 !important;
+  display: flex; flex-direction: column;
+  overflow: hidden !important;
+  font-size: var(--font-ui-small);
+}
+.nexo-nav.is-compact { --nx-row: 22px; --nx-indent: 12px; }
+.nexo-nav button { font: inherit; color: inherit; background: none; border: 0; box-shadow: none; padding: 0; margin: 0; height: auto; cursor: pointer; }
+
+/* Header: brand, scope and three actions */
+.nexo-nav-header { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 6px; height: 36px; padding: 0 6px 0 12px; }
+.nexo-nav-title { display: flex; align-items: baseline; gap: 8px; min-width: 0; font: 600 10px/1 var(--nx-mono); letter-spacing: .16em; }
+.nexo-nav-brand { color: var(--nx-text); }
+.nexo-nav .nexo-nav-scope { color: var(--nx-text-3); font-weight: 500; letter-spacing: .16em; padding: 3px 0; }
+.nexo-nav .nexo-nav-scope::before { content: "/"; margin-right: 8px; color: var(--nx-text-3); }
+.nexo-nav .nexo-nav-scope:hover { color: var(--nx-text); }
+.nexo-nav.is-focused .nexo-nav-scope { color: var(--nx-text-2); }
+.nexo-nav-actions { display: flex; gap: 1px; }
+.nexo-nav .nexo-nav-button { --icon-size: 14px; --icon-stroke: 1.6px; width: 24px; height: 24px; display: grid; place-items: center; color: var(--nx-text-3); border-radius: var(--nx-radius); transition: color .12s, background-color .12s; }
+.nexo-nav .nexo-nav-button:hover { color: var(--nx-text); background: var(--nx-hover); }
+.nexo-nav .nexo-nav-button.is-active { color: var(--nx-text); }
+.nexo-nav .nexo-nav-button svg { width: 14px; height: 14px; }
+
+/* Focus card: registration corners, square marker, name and breadcrumb */
+.nexo-nav-focus { display: none; flex: none; margin: 2px 8px 8px; padding: 8px 6px 8px 10px; position: relative;
+  --c: var(--nx-mark); --l: 7px; --t: 1px;
+  background:
+    linear-gradient(var(--c), var(--c)) left top / var(--l) var(--t) no-repeat,
+    linear-gradient(var(--c), var(--c)) left top / var(--t) var(--l) no-repeat,
+    linear-gradient(var(--c), var(--c)) right top / var(--l) var(--t) no-repeat,
+    linear-gradient(var(--c), var(--c)) right top / var(--t) var(--l) no-repeat,
+    linear-gradient(var(--c), var(--c)) left bottom / var(--l) var(--t) no-repeat,
+    linear-gradient(var(--c), var(--c)) left bottom / var(--t) var(--l) no-repeat,
+    linear-gradient(var(--c), var(--c)) right bottom / var(--l) var(--t) no-repeat,
+    linear-gradient(var(--c), var(--c)) right bottom / var(--t) var(--l) no-repeat;
+  outline: 1px solid var(--nx-line); outline-offset: -1px; }
+.nexo-nav-focus.is-visible { display: block; animation: nexo-nav-appear .18s ease-out; }
+.nexo-nav-focus-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.nexo-nav-marker { flex: none; width: 9px; height: 9px; border: 1px solid var(--nx-mark); position: relative; }
+.nexo-nav-marker::after { content: ""; position: absolute; inset: 2px; background: var(--nx-mark); }
+.nexo-nav-marker.is-bad { border-color: var(--nx-bad); }
+.nexo-nav-marker.is-bad::after { background: var(--nx-bad); }
+.nexo-nav .nexo-nav-focus-name { flex: 1; min-width: 0; text-align: left; font-weight: 600; font-size: var(--font-ui-medium); color: var(--nx-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nexo-nav .nexo-nav-focus-name:hover { text-decoration: underline; text-decoration-color: var(--nx-text-3); text-underline-offset: 3px; }
+.nexo-nav-crumbs { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 5px; margin: 4px 0 0 17px; font: 10.5px/1.5 var(--nx-mono); color: var(--nx-text-3); min-width: 0; }
+.nexo-nav .nexo-nav-crumb { color: var(--nx-text-2); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nexo-nav .nexo-nav-crumb:hover { color: var(--nx-text); }
+.nexo-nav-status { margin: 6px 0 0 17px; font: 600 9.5px/1 var(--nx-mono); letter-spacing: .14em; color: var(--nx-bad); }
+
+/* Tree */
+.nexo-nav-tree { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 2px 6px 24px; outline: none; }
+.nexo-nav-tree.is-entering { animation: nexo-nav-enter .2s ease-out; }
+.nexo-nav-row {
+  position: relative; display: flex; align-items: center; gap: 2px; min-height: var(--nx-row);
+  padding: 0 8px 0 calc(6px + var(--level) * var(--nx-indent)); border-radius: var(--nx-radius);
+  color: var(--nx-text-2); cursor: pointer; user-select: none; outline: none;
+  /* indentation guides: a 1 px line under the chevron of each ancestor */
+  background-image: repeating-linear-gradient(to right, transparent 0 calc(var(--nx-indent) - 1px), var(--nx-guide) calc(var(--nx-indent) - 1px) var(--nx-indent));
+  background-position: calc(15px - var(--nx-indent)) 0; background-size: calc(var(--level) * var(--nx-indent)) 100%; background-repeat: no-repeat;
+}
+.nexo-nav-row:hover { background-color: var(--nx-hover); color: var(--nx-text); }
+.nexo-nav-row:focus-visible { box-shadow: inset 0 0 0 1px var(--nx-mark); }
+.nexo-nav-row.is-folder { color: var(--nx-text); font-weight: 500; }
+.nexo-nav-row.is-empty { color: var(--nx-text-3); }
+.nexo-nav-row.is-active { background-color: var(--nx-active); color: var(--nx-text); }
+.nexo-nav-row.is-active::before { content: ""; position: absolute; left: 0; top: 50%; width: 2px; height: 12px; margin-top: -6px; background: var(--nx-mark); }
+.nexo-nav-chevron { flex: none; width: 16px; height: 16px; display: grid; place-items: center; color: var(--nx-text-3); }
+.nexo-nav-chevron svg { width: 10px; height: 10px; stroke-width: 2.5px; transition: transform .12s ease-out; }
+.nexo-nav-row.is-open > .nexo-nav-chevron svg { transform: rotate(90deg); }
+.nexo-nav-row:hover > .nexo-nav-chevron { color: var(--nx-text-2); }
+.nexo-nav-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nexo-nav-ext { flex: none; margin-left: 6px; padding: 0 4px; font: 9px/14px var(--nx-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--nx-text-3); border: 1px solid var(--nx-line); border-radius: var(--nx-radius); }
+
+/* Sections (first-level folders of the scope): monospace label with its index */
+.nexo-nav-row.is-section { min-height: calc(var(--nx-row) + 2px); font: 500 10.5px/1 var(--nx-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--nx-text-2); }
+.nexo-nav-row.is-section:not(:first-child) { margin-top: 8px; }
+.nexo-nav-row.is-section:hover, .nexo-nav-row.is-section.is-active { color: var(--nx-text); }
+.nexo-nav-row.is-section .nexo-nav-chevron { opacity: .7; }
+.nexo-nav-index { flex: none; min-width: 2.4ch; margin-right: 6px; color: var(--nx-text-3); font-variant-numeric: tabular-nums; letter-spacing: .04em; }
+
+/* Empty states and unavailable focus */
+.nexo-nav-empty { padding: 20px 10px; display: grid; gap: 6px; }
+.nexo-nav-empty-title { color: var(--nx-text-2); }
+.nexo-nav-empty-detail { color: var(--nx-text-3); font-size: var(--font-ui-smaller); line-height: 1.45; }
+.nexo-nav-empty-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.nexo-nav .nexo-nav-empty-actions button { padding: 4px 8px; font: 10.5px/1.2 var(--nx-mono); letter-spacing: .04em; color: var(--nx-text-2); border: 1px solid var(--nx-line); border-radius: var(--nx-radius); }
+.nexo-nav .nexo-nav-empty-actions button:hover { color: var(--nx-text); background: var(--nx-hover); }
+
+/* Focus picker */
+.nexo-nav-suggestion { display: grid; gap: 2px; }
+.nexo-nav-suggestion-name { color: var(--text-normal); }
+.nexo-nav-suggestion-path { display: flex; align-items: center; gap: 8px; font: 11px/1.3 var(--font-monospace); color: var(--text-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nexo-nav-suggestion-tag { font-size: 9px; letter-spacing: .14em; color: var(--text-muted); border: 1px solid var(--background-modifier-border); padding: 0 4px; border-radius: 2px; }
+
+@keyframes nexo-nav-appear { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+@keyframes nexo-nav-enter { from { opacity: 0; transform: translateX(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .nexo-nav-focus.is-visible, .nexo-nav-tree.is-entering { animation: none; }
+  .nexo-nav-chevron svg, .nexo-nav .nexo-nav-button { transition: none; }
+}
+
+/* ---------- Restyled native file explorer (setting "Restyle the native file explorer") ----------
+   Only public Obsidian CSS variables and long-standing explorer classes (.nav-*, data-path). Nothing is hidden or
+   reordered: if an Obsidian update renames these classes, the explorer simply looks as usual. */
+body.nexo-explorer .workspace-leaf-content[data-type="file-explorer"] {
+  --nav-item-color: var(--text-muted);
+  --nav-item-color-hover: var(--text-normal);
+  --nav-item-color-active: var(--text-normal);
+  --nav-item-background-active: var(--background-modifier-hover);
+  --nav-item-weight-active: 500;
+  --nav-item-radius: 2px;
+  --nav-collapse-icon-color: var(--text-faint);
+  --nav-collapse-icon-color-collapsed: var(--text-faint);
+  --nav-indentation-guide-color: color-mix(in srgb, var(--text-faint) 22%, transparent);
+  --nav-tag-color: var(--text-faint);
+  --nav-tag-background: transparent;
+  --nav-tag-radius: 2px;
+}
+body.nexo-explorer.nexo-compact .workspace-leaf-content[data-type="file-explorer"] { --nav-item-padding: 2px 8px 2px 24px; --nav-item-parent-padding: 2px 8px 2px 24px; }
+body.nexo-explorer .workspace-leaf-content[data-type="file-explorer"] .nav-folder-title { color: var(--text-normal); }
+/* first-level folders: monospace sections, as in the navigator */
+body.nexo-explorer .workspace-leaf-content[data-type="file-explorer"] .nav-folder-title[data-path]:not([data-path*="/"]) .nav-folder-title-content {
+  font: 500 10.5px/1.6 var(--font-monospace); letter-spacing: .12em; text-transform: uppercase; color: var(--text-muted);
+}
+body.nexo-explorer .workspace-leaf-content[data-type="file-explorer"] .nav-folder-title[data-path]:not([data-path*="/"]):hover .nav-folder-title-content { color: var(--text-normal); }
+/* active note: the vertical mark */
+body.nexo-explorer .workspace-leaf-content[data-type="file-explorer"] .nav-file-title.is-active { box-shadow: inset 2px 0 0 var(--text-normal); }
+body.nexo-explorer .workspace-leaf-content[data-type="file-explorer"] .nav-file-tag { font: 9px/1.4 var(--font-monospace); letter-spacing: .06em; border: 1px solid var(--background-modifier-border); padding: 0 4px; }
+/* button bar: compact, right-aligned and quiet until hover */
+body.nexo-explorer .workspace-leaf-content[data-type="file-explorer"] .nav-header { padding: 4px 6px 2px; }
+body.nexo-explorer .workspace-leaf-content[data-type="file-explorer"] .nav-buttons-container { justify-content: flex-end; gap: 1px; }
+body.nexo-explorer .workspace-leaf-content[data-type="file-explorer"] .nav-action-button { --icon-size: 14px; padding: 5px; color: var(--text-faint); border-radius: 2px; }
+body.nexo-explorer .workspace-leaf-content[data-type="file-explorer"] .nav-action-button:hover,
+body.nexo-explorer .workspace-leaf-content[data-type="file-explorer"] .nav-action-button.is-active { color: var(--text-normal); }

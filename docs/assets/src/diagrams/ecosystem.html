@@ -2,12 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="size" content="1200x800">
+<meta name="size" content="1200x840">
 <meta name="output" content="diagrams/ecosystem.png">
 <title>How Nexo fits together</title>
 <link rel="stylesheet" href="../brand.css">
 <style>
-body { width: 1200px; height: 800px; overflow: hidden; background: #161616; position: relative; }
+body { width: 1200px; height: 840px; overflow: hidden; background: #161616; position: relative; }
 .frame { position: absolute; inset: 14px; --bg: transparent; border: 0; }
 .head { position: absolute; left: 44px; top: 34px; right: 44px; display: flex; align-items: baseline; gap: 16px; }
 .head .mk { width: 15px; height: 15px; align-self: center; }
@@ -52,12 +52,13 @@ svg.wires { position: absolute; left: 0; top: 0; }
 <div class="n actor" style="left:80px;top:112px;width:320px;height:78px"><div class="t">You</div><div class="s">terminal or scripts</div></div>
 <div class="n actor" style="left:440px;top:112px;width:320px;height:78px"><div class="t">AI agents</div><div class="s">any provider, read AGENTS.md</div></div>
 <div class="n actor" style="left:800px;top:112px;width:320px;height:78px"><div class="t">Automation</div><div class="s">CI jobs · --json · exit codes</div></div>
-<div class="n core" style="left:80px;top:262px;width:1040px;height:110px"><div class="k">core · nexo-kit 0.1.0</div><div class="t"><code>nexo</code> command-line tool</div><div class="s">init · vault · project · agent · run · doctor · privacy · template<br>Python standard library only · deterministic · one JSON object per command with --json</div></div>
+<div class="n core" style="left:80px;top:262px;width:1040px;height:110px"><div class="k">core · nexo-kit 0.1.0</div><div class="t"><code>nexo</code> command-line tool</div><div class="s">init · vault · project · agent · obsidian · run · doctor · privacy · template<br>Python standard library only · deterministic · one JSON object per command with --json</div></div>
 <div class="n" style="left:80px;top:450px;width:330px;height:156px"><div class="k">data</div><div class="t">Obsidian vault</div><div class="s">your notes, owned by you<br>.nexo/ config · manifest · base<br>lock · transaction journals<br>AGENTS.md · Home.md · indexes</div></div>
 <div class="n" style="left:435px;top:450px;width:330px;height:156px"><div class="k">data</div><div class="t">Git projects</div><div class="s">.nexo-project.toml (optional)<br>task contracts · scope checks<br>decision records<br>AGENTS.md + .nexo/skills/</div></div>
 <div class="n opt" style="left:790px;top:450px;width:330px;height:156px"><div class="k"><b>optional</b> · nexo run</div><div class="t">Vault extension</div><div class="s">one .py file in an adopted vault<br>your personal commands<br>loaded only for the vault named<br>in your user configuration</div></div>
-<div class="n ext" style="left:80px;top:668px;width:685px;height:92px"><div class="k"><b>companions</b> · not part of nexo-kit</div><div class="t">Obsidian · Nexo City plugin</div><div class="s">separate apps read the same Markdown files; Nexo does not depend on them</div></div>
-<svg class="wires" width="1200" height="800"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 1 L9 5 L0 9 z" fill="#b0b0b0"/></marker></defs><g fill="none" stroke="#8c8c8c" stroke-width="1.4"><path d="M240.0 190.0 L240.0 226.0 L240.0 226.0 L240.0 262.0" marker-end="url(#arrow)"/><path d="M600.0 190.0 L600.0 226.0 L600.0 226.0 L600.0 262.0" marker-end="url(#arrow)"/><path d="M960.0 190.0 L960.0 226.0 L960.0 226.0 L960.0 262.0" marker-end="url(#arrow)"/><path d="M245.0 372.0 L245.0 411.0 L245.0 411.0 L245.0 450.0" marker-end="url(#arrow)"/><path d="M600.0 372.0 L600.0 411.0 L600.0 411.0 L600.0 450.0" marker-end="url(#arrow)"/><path d="M955.0 372.0 L955.0 411.0 L955.0 411.0 L955.0 450.0" stroke-dasharray="5 4" marker-end="url(#arrow)"/><path d="M245.0 606.0 L245.0 637.0 L245.0 637.0 L245.0 668.0" stroke-dasharray="5 4" marker-end="url(#arrow)"/></g></svg>
+<div class="n" style="left:80px;top:668px;width:685px;height:122px"><div class="k">plugin · nexo obsidian install</div><div class="t">Obsidian · Nexo Navigator plugin</div><div class="s">ships in the vault template: sidebar navigator with focus mode;<br>reads the same files and never writes notes</div></div>
+<div class="n ext" style="left:790px;top:668px;width:330px;height:122px"><div class="k"><b>companion</b></div><div class="t">Nexo City</div><div class="s">separate 3D plugin;<br>not part of nexo-kit</div></div>
+<svg class="wires" width="1200" height="840"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 1 L9 5 L0 9 z" fill="#b0b0b0"/></marker></defs><g fill="none" stroke="#8c8c8c" stroke-width="1.4"><path d="M240.0 190.0 L240.0 226.0 L240.0 226.0 L240.0 262.0" marker-end="url(#arrow)"/><path d="M600.0 190.0 L600.0 226.0 L600.0 226.0 L600.0 262.0" marker-end="url(#arrow)"/><path d="M960.0 190.0 L960.0 226.0 L960.0 226.0 L960.0 262.0" marker-end="url(#arrow)"/><path d="M245.0 372.0 L245.0 411.0 L245.0 411.0 L245.0 450.0" marker-end="url(#arrow)"/><path d="M600.0 372.0 L600.0 411.0 L600.0 411.0 L600.0 450.0" marker-end="url(#arrow)"/><path d="M955.0 372.0 L955.0 411.0 L955.0 411.0 L955.0 450.0" stroke-dasharray="5 4" marker-end="url(#arrow)"/><path d="M245.0 606.0 L245.0 637.0 L245.0 637.0 L245.0 668.0" stroke-dasharray="5 4" marker-end="url(#arrow)"/></g></svg>
 <div class="el" style="left:245px;top:391px">transactions</div>
 <div class="el" style="left:600px;top:391px">reads git</div>
 <div class="el" style="left:955px;top:391px">nexo run</div>

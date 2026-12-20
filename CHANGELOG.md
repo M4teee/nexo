@@ -18,11 +18,14 @@ First public version.
 - `nexo vault adopt` puts an existing vault with its own folder layout under Nexo management without touching its notes.
 - `nexo run` executes commands of an optional vault extension, trusted only for the vault named in `$HOME/.config/nexo/config.toml`.
 - `nexo doctor` and JSON output with stable exit codes for every command.
+- Nexo Navigator, a first-party Obsidian plugin shipped in the vault template: a minimal sidebar explorer with a persistent focus mode that limits the tree to one folder, plus an optional restyle of the native file explorer. It never writes notes.
+- `nexo obsidian install` adds the plugin to an adopted vault, keeping the other enabled plugins.
 
 ### Documentation
 
 - New README with banner, feature overview, diagrams and screenshots of the Nexo City companion plugin.
 - New guides: installation, a tested getting-started tutorial, features with status labels, configuration reference, extensions, AI agents, backup and recovery, troubleshooting and FAQ, roadmap, and Nexo City.
 - CLI reference with exact synopses and real output examples; architecture document with diagrams.
+- New Obsidian guide for Nexo Navigator.
 - Brand assets (mark, logos, banner, social preview) and reproducible diagram sources in `docs/assets/`. Screenshots are captured from a synthetic demo vault.
 - `scripts/absolute_readme_links.py` builds a PyPI description with absolute image links.

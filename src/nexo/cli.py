@@ -120,6 +120,13 @@ def build_parser():
     install.add_argument("target", type=Path)
     _json_flag(install)
 
+    obsidian = commands.add_parser("obsidian", help="install Nexo's Obsidian plugin (navigator with focus mode)")
+    obsidian_commands = obsidian.add_subparsers(dest="obsidian_command", required=True, metavar="ACTION")
+    oinstall = obsidian_commands.add_parser("install", help="copy the plugin into an adopted vault and enable it")
+    oinstall.add_argument("path", type=Path)
+    oinstall.add_argument("--no-enable", dest="enable", action="store_false", help="do not add it to .obsidian/community-plugins.json")
+    _json_flag(oinstall)
+
     run = commands.add_parser("run", help="run a command of the configured vault's extension")
     run.add_argument("arguments", nargs=argparse.REMAINDER, metavar="COMMAND [ARGS...]")
 
@@ -257,6 +264,9 @@ def _run(args):
     if command == "agent":
         from .agents import install_agents
         return install_agents(args.target)
+    if command == "obsidian":
+        from .obsidian import install_plugin
+        return install_plugin(args.path, enable=args.enable)
     if command == "doctor":
         return _doctor(args.vault)
     if command == "privacy":
