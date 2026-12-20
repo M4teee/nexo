@@ -3,6 +3,10 @@
 Usage:
     python3 scripts/build_obsidian_plugin.py           # write the plugin into the template
     python3 scripts/build_obsidian_plugin.py --check   # exit 1 if the committed build is out of date
+    python3 scripts/build_obsidian_plugin.py --zip OUT.zip   # also write a ZIP for manual installation
+
+The ZIP holds one folder, nexo-navigator/, with main.js, manifest.json and styles.css: extract it into
+<vault>/.obsidian/plugins/. Its bytes depend only on the sources (fixed timestamps and order).
 
 Source: obsidian-plugin/{src/*.js, styles.css, manifest.json}.
 Output: src/nexo/data/vault-template/.obsidian/plugins/nexo-navigator/{main.js, manifest.json, styles.css}.
@@ -17,6 +21,7 @@ Any other form stops the build with an error instead of producing a broken bundl
 import os
 import re
 import sys
+import zipfile
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 SOURCE = os.path.join(ROOT, "obsidian-plugin")
@@ -142,8 +147,38 @@ def build():
     return files
 
 
+PLUGIN_ID = "nexo-navigator"
+
+
+def write_zip(files, path):
+    """Write a deterministic ZIP with the folder nexo-navigator/ and the plugin files."""
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    tmp = path + ".tmp"
+    with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as archive:
+        folder = zipfile.ZipInfo(PLUGIN_ID + "/", date_time=(2000, 1, 1, 0, 0, 0))
+        folder.external_attr = (0o40755 << 16) | 0x10
+        archive.writestr(folder, b"")
+        for name in sorted(files):
+            info = zipfile.ZipInfo(PLUGIN_ID + "/" + name, date_time=(2000, 1, 1, 0, 0, 0))
+            info.external_attr = 0o100644 << 16
+            info.compress_type = zipfile.ZIP_DEFLATED
+            archive.writestr(info, files[name])
+    os.replace(tmp, path)
+    return path
+
+
 def main(argv):
     files = build()
+    if "--zip" in argv:
+        i = argv.index("--zip")
+        if i + 1 >= len(argv):
+            print("usage: build_obsidian_plugin.py --zip OUT.zip")
+            return 2
+        out = write_zip(files, argv[i + 1])
+        print("{} ({} bytes): {}".format(out, os.path.getsize(out), ", ".join(PLUGIN_ID + "/" + n for n in sorted(files))))
+        argv = argv[:i] + argv[i + 2:]
+        if not argv:
+            return 0
     if "--check" in argv:
         stale = []
         for name, data in files.items():

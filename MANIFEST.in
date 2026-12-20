@@ -1,2 +1,3 @@
 graft obsidian-plugin
 include scripts/*.py
+include install.sh
