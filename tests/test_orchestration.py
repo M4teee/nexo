@@ -159,23 +159,23 @@ class OrchestrationTests(unittest.TestCase):
 
     def test_probed_orca_agents_and_models_filter_workers(self):
         with self.subTest(reason="agent not installed"):
-            self.add_worker_config("orca_worker", "orca", "low", agent="codex")
+            self.add_worker_config("orca-worker", "orca", "low", agent="codex")
             result = orch.route("explore", size="large", runtimes=[{"id": "orca", "available": True, "agents": ["other"]}])
             self.assertNotEqual(result["decision"], "delegate")
             self.assertFalse(result["alternatives"][0]["usable"])
         with self.subTest(reason="model not offered"):
             self.set_global('profile = "balanced"\n')
-            self.add_worker_config("orca_worker", "orca", "low", agent="codex", model="missing")
+            self.add_worker_config("orca-worker", "orca", "low", agent="codex", model="missing")
             result = orch.route("explore", size="large", runtimes=[{"id": "orca", "available": True, "agents": ["codex"], "models": {"codex": ["listed"]}}])
             self.assertNotEqual(result["decision"], "delegate")
             self.assertFalse(result["alternatives"][0]["usable"])
 
     def test_orca_runtime_arguments_and_default_model_note(self):
-        self.add_worker_config("orca_worker", "orca", "low", agent="codex", model="model-x", effort="high")
+        self.add_worker_config("orca-worker", "orca", "low", agent="codex", model="model-x", effort="high")
         result = orch.route("explore", size="large", runtimes=[{"id": "orca", "available": True}])
         self.assertEqual(result["automation"], "orca")
         self.assertEqual(result["runtime_args"], ["--agent", "codex", "--model", "model-x", "--effort", "high"])
-        self.set_global('profile = "balanced"\n[workers.orca_worker]\nruntime = "orca"\ntier = "low"\nagent = "codex"\n')
+        self.set_global('profile = "balanced"\n[workers.orca-worker]\nruntime = "orca"\ntier = "low"\nagent = "codex"\n')
         result = orch.route("explore", size="large", runtimes=[{"id": "orca", "available": True}])
         self.assertEqual(result["runtime_args"], ["--agent", "codex"])
         self.assertTrue(any("default model" in note for note in result["notes"]))
@@ -224,7 +224,7 @@ class OrchestrationTests(unittest.TestCase):
             '\n[profiles.mine]\nbase = "economy"\nmax_parallel = 1\n'
         )
         original = path.read_bytes()
-        expected = original.replace(b'profile = "economy"', b'profile = "quality"', 1)
+        expected = original.replace(b'profile = "economy"  # note', b'profile = "quality" # note', 1)
         result = orch.set_profile("quality", yes=True)
         self.assertEqual(result["action"], "update")
         self.assertEqual(path.read_bytes(), expected)
