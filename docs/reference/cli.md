@@ -2,7 +2,7 @@
 
 ## Contents
 
-- [Global behavior](#global-behavior) · [Synopsis](#synopsis) · [Vault](#vault) · [Extension](#extension) · [Projects](#projects) · [Contract format](#contract-format) · [Other commands](#other-commands) · [nexo obsidian install](#nexo-obsidian-install) · [Output examples](#output-examples)
+- [Global behavior](#global-behavior) · [Synopsis](#synopsis) · [Vault](#vault) · [Extension](#extension) · [Projects](#projects) · [Contract format](#contract-format) · [Other commands](#other-commands) · [nexo packages](#nexo-packages) · [nexo orchestrate](#nexo-orchestrate) · [nexo obsidian install](#nexo-obsidian-install) · [Output examples](#output-examples)
 
 ## Global behavior
 
@@ -54,6 +54,16 @@ nexo packages catalog|status|verify [--vault VAULT]
 nexo packages plan [--add IDS] [--remove IDS] [--agents IDS] [--vault VAULT]
 nexo packages add|remove IDS [--agents IDS] [--vault VAULT] --yes
 nexo packages apply [--add IDS] [--remove IDS] [--agents IDS] [--vault VAULT] --yes
+nexo orchestrate profiles [--project PROJECT]
+nexo orchestrate show [--project PROJECT]
+nexo orchestrate runtimes [--probe] [--project PROJECT]
+nexo orchestrate route [--risk {low,medium,high}] [--size {trivial,small,medium,large}]
+                       [--project PROJECT] [--probe] CATEGORY
+nexo orchestrate set [--profile PROFILE] [--add-worker NAME]
+                     [--runtime {orca,claude-code,manual}] [--agent AGENT]
+                     [--model MODEL] [--effort EFFORT]
+                     [--tier {free,low,standard,strong}] [--categories IDS]
+                     [--family FAMILY] [--yes] [--project PROJECT]
 nexo vault validate PATH
 nexo doctor [--vault VAULT]
 nexo privacy scan [--denylist DENYLIST] PATH
@@ -132,7 +142,7 @@ Path rules: `src` matches `src` and everything below it; `src/` matches only pat
 
 | Command | Effect |
 |---|---|
-| `nexo agent install DIR` | Create `AGENTS.md` if absent and `.nexo/skills/{nexo-review,nexo-task-contract,nexo-wrapup}/SKILL.md`. Identical files are skipped; a differing skill aborts the install before anything is written. |
+| `nexo agent install DIR` | Create `AGENTS.md` if absent and `.nexo/skills/{nexo-orchestrate,nexo-review,nexo-task-contract,nexo-wrapup}/` (including `nexo-orchestrate/references/`). Identical files are skipped; a differing skill aborts the install before anything is written. |
 | `nexo doctor [--vault PATH]` | Python, platform, and Git support, plus an optional vault audit. |
 | `nexo privacy scan PATH [--denylist FILE]` | Scan a directory, file, or archive. In a Git working tree, only files Git would publish are scanned. Findings name a path and a rule, never the matched value. `FILE` lists relative paths that must not be published, one per line. |
 | `nexo template archive OUTPUT [--force]` | Write the reproducible template ZIP. |
@@ -151,6 +161,21 @@ Packages are defined in `src/nexo/data/catalog.toml` and described in [Packages]
 | `add IDS`, `remove IDS`, `apply` | Execute the plan; require `--yes`. `IDS` is a comma-separated list or `recommended`; dependencies are added automatically, required packages cannot be removed, and removing a package that another one needs is refused. `apply` without ids repairs missing links and updates unmodified skills. |
 
 `--agents IDS` chooses the agents that get skill links (default: those used before plus every detected agent with a verified skills folder). Skills are copied to `$NEXO_HOME/skills/<id>/` and linked into the agent folders; existing items Nexo did not create, skills edited by the user and symbolically linked skills folders are reported, never changed.
+
+### nexo orchestrate
+
+Built-in orchestration profiles, task categories, verification levels, and runtime capabilities are defined in `src/nexo/data/orchestration.toml` and explained in [AI orchestration](../orchestration.md). None of these commands launches a model or a worker.
+
+| Command | Effect |
+|---|---|
+| `profiles [--project DIR]` | List all profiles (built-in and custom), which one is active, where it came from, and what profiles do and do not change. Writes nothing. |
+| `show [--project DIR]` | Show the effective merged policy, configured workers (with layer source), config file paths, categories, and verification levels. Writes nothing. |
+| `runtimes [--probe] [--project DIR]` | Report runtime capabilities (`orca`, `claude-code`, `manual`) and local availability. With `--probe`, asks Orca (read-only) for installed agents (`orca agent installed`) and models (`orca agent models`) for configured Orca workers. Writes nothing. |
+| `route CATEGORY [--risk {low,medium,high}] [--size {trivial,small,medium,large}] [--project DIR] [--probe]` | Deterministically decide `primary`, `delegate`, or `ask` under the active policy, along with `worker`, `automation` (`orca`, `subagent`, `manual`, `none`), `runtime_args` (for Orca), `verification`, `limits`, `alternatives`, and `notes`. `--risk` and `--size` default to `medium`. Launches nothing. |
+| `set --profile ID [--project DIR] [--yes]` | Preview (without `--yes`) or apply (`--yes`) a profile change to the global or project `orchestration.toml`, preserving other settings. |
+| `set --add-worker NAME --runtime {orca,claude-code,manual} --tier {free,low,standard,strong} [--agent ID] [--model ID] [--effort LEVEL] [--categories IDS] [--family NAME] [--project DIR] [--yes]` | Preview (without `--yes`) or append (`--yes`) a `[workers.NAME]` table. `--runtime orca` requires `--agent`; `--effort` requires `--model`. Refuses to overwrite an existing worker name (exit code 3). |
+
+Configuration lookup order (later layers win): built-in defaults, global file (`$NEXO_ORCHESTRATION_CONFIG`, else `$XDG_CONFIG_HOME/nexo/orchestration.toml`, else `~/.config/nexo/orchestration.toml`), and project file (`<checkout>/.nexo/orchestration.toml`, read from the active checkout else the Git main checkout so linked worktrees share it). `--project` writes to the active checkout's `.nexo/orchestration.toml`.
 
 ### nexo obsidian install
 
