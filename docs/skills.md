@@ -18,6 +18,7 @@ Nexo ships provider-independent agent skills defined in [`src/nexo/data/catalog.
 | `nexo-task-contract` | `development` | Create a task contract (`base_revision`, allowed/forbidden paths) and verify scope before integration | Git checkout, task objective, contract output path outside checkout | Task contract JSON + `nexo project scope` pass/fail report | `development`, `core` (`nexo`, `git`) | Any agent with file & shell tools |
 | `nexo-review` | `development` | Independently review a change against its task contract without editing files | Task contract, diff from base, `nexo project review-context` | Classified findings (Blocking / Important / Minor) + `APPROVED` / `OBSERVED` verdict | `development`, `core` (`nexo`, `git`) | Any agent with read & shell tools |
 | `nexo-wrapup` | `development` | Persist the verified outcome, tests, decisions, risks, and next action of a completed task | Vault path (optional) and task summary fields | Structured wrap-up note in the vault via `nexo project wrapup` (or final report) | `development`, `core` (`nexo`, `git`) | Any agent with shell tools |
+| `nexo-orchestrate` | `orchestration` | Orchestrate as the primary model: delegate bounded subtasks by profile, brief workers with contracts, integrate, and verify by risk | Project checkout, task objective, `nexo orchestrate` policy & worker configuration | Routing decisions, worker briefs, verified integration, per-subtask report (and profile/worker updates on approval) | `orchestration`, `development`, `core` (`nexo`, `git`); optional `orca` | Any agent with file & shell tools (auto-launches via Orca or Claude Code subagents; manual handoff otherwise) |
 
 All skills target the standard Nexo layout (`00-System/`, `10-Inbox/`, `20-Projects/`, `25-Courses/`, `30-Knowledge/`, `40-References/`, `50-Resources/`, `90-Archive/`). On adopted vaults (`layout = "custom"`), skills ask where notes and folders belong instead of assuming standard paths.
 
@@ -38,7 +39,7 @@ Safety guarantees:
 - Skills edited by the user after installation are never replaced on update (new versions are left beside them) and never deleted on package removal.
 - Start a new agent session after installing or updating skills so the agent discovers them.
 
-For Git projects that want repository-local development skills (`nexo-task-contract`, `nexo-review`, `nexo-wrapup`), `nexo agent install <repo>` also installs them under `<repo>/.nexo/skills/`.
+For Git projects that want repository-local development and orchestration skills (`nexo-task-contract`, `nexo-review`, `nexo-wrapup`, `nexo-orchestrate`), `nexo agent install <repo>` also installs them under `<repo>/.nexo/skills/`.
 
 ## Contributing a new skill
 
