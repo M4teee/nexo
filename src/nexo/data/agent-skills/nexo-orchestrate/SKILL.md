@@ -60,7 +60,7 @@ When the user asks to change the profile or the workers, preview first and apply
 
 - `nexo orchestrate profiles --json` — explain each profile: what it changes (delegation, worker tiers, parallelism, verification, review) and what it does not (the primary model, the agent, runtime settings).
 - `nexo orchestrate set --profile <id> [--project <checkout>] --json`, then the same with `--yes`.
-- `nexo orchestrate set --add-worker <name> --runtime orca|claude-code|manual --tier free|low|standard|strong [--agent <id>] [--model <id>] [--categories ...] [--project <checkout>] --json`, then with `--yes`. For Orca, take agent ids from `orca agent installed` and model ids from `orca agent models`; never invent them.
+- `nexo orchestrate set --add-worker <name> --runtime orca|claude-code|manual --tier free|low|standard|strong [--agent <id>] [--model <id> [--effort <level>]] [--categories ...] [--family <provider>] [--project <checkout>] --json`, then with `--yes`. For Orca, take agent ids from `orca agent installed` and model ids from `orca agent models`; never invent them.
 - `nexo orchestrate runtimes --probe --json` — what this machine can actually automate.
 
 Without `--project` the change is global (`~/.config/nexo/orchestration.toml`); with it, it applies to that project and its worktrees (`.nexo/orchestration.toml`). A project file overrides the global one.

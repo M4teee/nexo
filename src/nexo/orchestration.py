@@ -358,6 +358,7 @@ def route(category, risk="medium", size="medium", start=None, probe=False, runti
                          "review_family": prof["review_family"],
                          "scope_check": base["category"][category]["writes"]},
         "limits": {"max_parallel": prof["max_parallel"], "max_depth": prof["max_depth"]},
+        "on_worker_failure": prof["on_worker_failure"],
         "alternatives": [],
         "notes": [],
     }
@@ -387,7 +388,8 @@ def route(category, risk="medium", size="medium", start=None, probe=False, runti
             problem = "model {} is not offered by {} here".format(worker["model"], worker["agent"])
         rank = (prof["worker_tiers"].index(worker["tier"]),)
         if category == "review" and prof["review_family"] == "different" and policy["primary_family"]:
-            rank = (worker.get("family") == policy["primary_family"],) + rank
+            family = worker.get("family")
+            rank = ((2 if family == policy["primary_family"] else 0) if family else 1,) + rank
         candidates.append((problem is not None, rank, worker, problem))
     candidates.sort(key=lambda item: (item[0], item[1]))
     for unusable, _, worker, problem in candidates:
@@ -419,7 +421,9 @@ def route(category, risk="medium", size="medium", start=None, probe=False, runti
         result["notes"].append("Start it with `orca orchestration worker-start --environment local --spec-file <brief> "
                                "--worktree {} {}` as the Orca orchestration guide describes.".format(
                                    "new-child --name <name>" if result["writes"] else "current", " ".join(args)))
-        if "models" not in runtime:
+        if runtime.get("probe_error"):
+            result["notes"].append("Probing Orca failed ({}); the agent and model were not checked.".format(runtime["probe_error"]))
+        elif "models" not in runtime:
             result["notes"].append("Not probed: run `nexo orchestrate route ... --probe` to check the agent and model "
                                    "against `orca agent models`.")
     elif worker["runtime"] == "claude-code":
