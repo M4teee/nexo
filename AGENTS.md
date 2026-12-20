@@ -1,18 +1,27 @@
-# Nexo contributor instructions
+# Nexo — instructions for AI agents
 
-Nexo is a provider-independent CLI and clean Obsidian vault template. Keep user vaults outside this repository. Never copy personal notes, credentials, private machine paths, or academic materials into product artifacts.
+Nexo is a provider-independent CLI, an Obsidian vault template, two Obsidian plugins (Nexo Navigator and Nexo City, the 3D city of a vault) and a CSS snippet. This file is the entry point for any coding agent (Claude Code, Codex, Gemini, OpenCode, Cursor…). It has two parts: **installing Nexo for a user**, and **contributing to this repository**.
 
-- Instalar: `python -m pip install -e .`
-- Plugin de Obsidian: tras editar `obsidian-plugin/`, `python scripts/build_obsidian_plugin.py`; para cambios visuales, también `obsidian-plugin/tests/navigator.html` y `layout.html` (ver `CONTRIBUTING.md`).
-- Entorno de desarrollo en un paso: `./install.sh --dev`.
-- Verificar: `PYTHONPATH=src python -m unittest discover -s tests && PYTHONPATH=src python -m nexo privacy scan .`
+## Part 1 · Installing Nexo for a user
 
-## Before editing
+When the user asks to install, set up, upgrade or repair Nexo, follow the official standard in [`docs/install/standard.md`](docs/install/standard.md). Do not improvise another setup: no hand-made venvs, no copying plugin files, no editing Obsidian's settings by hand. The executable workflow is `./install.sh`; it implements every stage of the standard and is safe to rerun.
 
-- Read `docs/architecture.md`. If `.agents/local/` exists (maintainer notes, not versioned), read its `estado.md` and `decisiones.md` too.
-- Follow `CONTRIBUTING.md`: synthetic temporary fixtures only, standard library only at runtime, Python 3.11+.
-- Preserve unrelated changes. Do not commit, publish, or install globally unless asked.
+1. **Inspect before acting.** Read `docs/install/standard.md`. Check the OS (`uname -s`), whether `nexo` already exists (`command -v nexo && nexo --version`), whether `~/.config/nexo/config.toml` exists, and which vault the user means. Never guess a vault: ask for its path if the user did not give one. Do not read the vault's notes; the installer does what is needed.
+2. **Plan.** Run `./install.sh --check --vault <path>` and show the user what it will do. If the path is an existing folder that is not a Nexo vault, the installer refuses it: ask the user whether to adopt it (`--adopt` keeps all its notes and structure) or to choose a new path. Adoption is the user's decision, never yours.
+3. **Install.** Run `./install.sh --vault <path> --yes` (add `--adopt` only with the user's approval). Prerequisite failures name the exact fix; installing system software (Python, Obsidian) needs the user's permission, and Obsidian is always downloaded by the user from <https://obsidian.md>.
+4. **Recover, don't work around.** If a stage fails, read its message, fix the cause, and run the same command again: every stage is idempotent and resumes. Use only the recovery paths in the standard (`nexo vault recover`, `nexo vault rollback`, `./install.sh --restore`). If something cannot be fixed safely, stop and explain.
+5. **Report.** Finish with the installer's report, in your own words but complete: what was installed, what was configured, every manual action (word for word), and the vault path. Say "installed" only when the report has no failed stage; otherwise say what is missing.
 
-## After editing
+Never, during an installation: delete, move, rename or rewrite the user's notes or attachments; overwrite an existing vault or configuration file; touch other Obsidian plugins, themes or their settings; run `--force`-style flags, `rm -rf`, `git reset --hard` or `git clean`; read secrets (`.env*`, `~/.ssh`, keychains, tokens); upload or publish anything; print private note contents in your answer. A `.nexo-new` file is a conflict for the user to review, not something to delete.
 
-Report the actual results of the verification command. Update `docs/architecture.md` when a change alters the design, and `CHANGELOG.md` for user-visible changes.
+## Part 2 · Contributing to this repository
+
+Keep user vaults outside this repository. Never copy personal notes, credentials, private machine paths, real vault structures or academic materials into product artifacts; use synthetic fixtures (`city/tools/demo_vault.py`, temporary directories).
+
+- Development environment: `./install.sh --dev` (or `python -m pip install -e .`).
+- Plugins: after editing `obsidian-plugin/` run `python scripts/build_obsidian_plugin.py`; after editing `city/` run `python scripts/build_city_plugin.py`. Both bundles are committed and tests fail when they are stale. Visual changes: `obsidian-plugin/tests/*.html` (see `CONTRIBUTING.md`).
+- Verify: `PYTHONPATH=src python -m unittest discover -s tests && PYTHONPATH=src python -m nexo privacy scan .`
+
+Before editing: read `docs/architecture.md`; if `.agents/local/` exists (maintainer notes, not versioned), read its `estado.md` and `decisiones.md`. Follow `CONTRIBUTING.md`: standard library only at runtime, Python 3.11+. Preserve unrelated changes. Do not commit, publish or install globally unless asked.
+
+After editing: report the actual results of the verification command. Update `docs/architecture.md` when a change alters the design, `docs/install/standard.md` when it changes installation, and `CHANGELOG.md` for user-visible changes.
