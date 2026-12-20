@@ -162,11 +162,23 @@ def _appearance_data(root):
     return value
 
 
-def install_plugin(vault, enable=True):
-    """Copy all packaged plugins and the CSS snippet into the vault and optionally enable them. Idempotent."""
+def install_plugin(vault, enable=True, plugin_ids=None, snippet=True):
+    """Copy the packaged plugins (all, or `plugin_ids`) and the CSS snippet into the vault and optionally enable them.
+
+    Idempotent. Plugins that are not selected are neither copied nor enabled; nothing is ever removed.
+    """
     root = Path(vault).expanduser().absolute()
     plugins = packaged_plugins()
-    files = {**plugin_files(), **snippet_files()}
+    if plugin_ids is not None:
+        unknown = sorted(set(plugin_ids) - set(plugins))
+        if unknown:
+            raise ValidationError("Unknown packaged Obsidian plugin: {}".format(", ".join(unknown)))
+        plugins = {pid: files for pid, files in plugins.items() if pid in plugin_ids}
+    files = {}
+    for plugin in plugins.values():
+        files.update(plugin)
+    if snippet:
+        files.update(snippet_files())
     with vault_lock(root):
         recover_unfinished(root)
         info = validate_vault(root)
@@ -186,7 +198,9 @@ def install_plugin(vault, enable=True):
                 changes[COMMUNITY_PLUGINS] = (
                     json.dumps(existing_plugins + missing_plugins, indent=2) + "\n"
                 ).encode("utf-8")
-            if appearance_before is None:
+            if not snippet:
+                pass
+            elif appearance_before is None:
                 changes[APPEARANCE] = (
                     json.dumps({"enabledCssSnippets": [SNIPPET_ID]}, indent=2) + "\n"
                 ).encode("utf-8")

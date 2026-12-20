@@ -15,7 +15,7 @@ import warnings
 from pathlib import Path
 
 from . import __version__
-from .errors import NexoError
+from .errors import NexoError, ValidationError
 
 CHECK_FAILED = 1
 USAGE_ERROR = 2
@@ -140,6 +140,28 @@ def build_parser():
         help="do not modify .obsidian/community-plugins.json or .obsidian/appearance.json",
     )
     _json_flag(oinstall)
+
+    packages = commands.add_parser("packages", help="list, add, remove and verify Nexo packages and agent skills")
+    package_commands = packages.add_subparsers(dest="packages_command", required=True, metavar="ACTION")
+    pcat = package_commands.add_parser("catalog", help="show the package catalog and the detected agents")
+    pstatus = package_commands.add_parser("status", help="show installed packages, skills and their links")
+    pverify = package_commands.add_parser("verify", help="check installed skills and agent links")
+    pplan = package_commands.add_parser("plan", help="show what adding or removing packages would do (writes nothing)")
+    papply = package_commands.add_parser("apply", help="add and remove packages, and repair or update installed ones")
+    padd = package_commands.add_parser("add", help="install packages (with their dependencies)")
+    padd.add_argument("ids", help="comma-separated package ids, or `recommended`")
+    premove = package_commands.add_parser("remove", help="remove optional packages")
+    premove.add_argument("ids", help="comma-separated package ids")
+    for sub in (pplan, papply):
+        sub.add_argument("--add", default="", metavar="IDS", help="comma-separated package ids, or `recommended`")
+        sub.add_argument("--remove", default="", metavar="IDS", help="comma-separated package ids")
+    for sub in (pplan, papply, padd, premove):
+        sub.add_argument("--agents", metavar="IDS", help="agents that get skill links (default: every detected one)")
+    for sub in (papply, padd, premove):
+        sub.add_argument("--yes", action="store_true", help="confirm the change (review `nexo packages plan` first)")
+    for sub in (pcat, pstatus, pverify, pplan, papply, padd, premove):
+        sub.add_argument("--vault", type=Path, help="vault for Obsidian components (default: the configured vault)")
+        _json_flag(sub)
 
     run = commands.add_parser("run", help="run a command of the configured vault's extension")
     run.add_argument("arguments", nargs=argparse.REMAINDER, metavar="COMMAND [ARGS...]")
@@ -289,6 +311,22 @@ def _run(args):
     if command == "agent":
         from .agents import install_agents
         return install_agents(args.target)
+    if command == "packages":
+        from . import packages as pkgs
+        action = args.packages_command
+        if action == "catalog":
+            return pkgs.catalog_report()
+        if action == "status":
+            return pkgs.status(args.vault)
+        if action == "verify":
+            return pkgs.verify()
+        add = args.ids if action == "add" else getattr(args, "add", "")
+        remove = args.ids if action == "remove" else getattr(args, "remove", "")
+        if action == "plan":
+            return pkgs.plan(add, remove, args.agents, args.vault)
+        if not args.yes:
+            raise ValidationError("This changes your installation: review `nexo packages plan` with the user, then add --yes.")
+        return pkgs.apply(add, remove, args.agents, args.vault)
     if command == "obsidian":
         from .obsidian import install_plugin
         return install_plugin(args.path, enable=args.enable)
