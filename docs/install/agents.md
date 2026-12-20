@@ -41,8 +41,8 @@ Per [`AGENTS.md`](../../AGENTS.md) and [the installation standard](standard.md):
 The standard sequence the agent follows:
 
 1. Inspect the environment (`uname -s`, `command -v nexo`, `~/.config/nexo/config.toml`) without reading your vault's notes.
-2. Run `./install.sh --check --vault <path>` and show you the plan.
-3. Run `./install.sh --vault <path> --yes` (adding `--adopt` only after your approval).
+2. Present the packages (`./install.sh --catalog`), ask what you need a few questions at a time, run `./install.sh --check --vault <path> --packages <ids>` and show you the plan.
+3. After your approval, run `./install.sh --vault <path> --packages <ids> --yes` (adding `--adopt` only after your approval).
 4. If a stage fails, fix the reported cause and rerun the same command (or use only the documented recovery commands: `nexo vault recover`, `nexo vault rollback`, `./install.sh --restore`).
 5. Present the complete report:
    - what was installed;
@@ -63,7 +63,20 @@ During installation, `AGENTS.md` forbids the agent from:
 - reading secrets (`.env*`, `~/.ssh`, keychains, tokens) or printing private note contents;
 - deleting `.nexo-new` conflict files (those are for you to review and resolve).
 
+## Skills and later changes
+
+The conversation itself follows the [conversational setup protocol](protocol.md). Packages bring agent skills; Nexo installs them where each agent discovers user skills:
+
+| Agent | Skills folder | Verified |
+|---|---|---|
+| Claude Code | `~/.claude/skills/<skill>/` | yes (folder used by Claude Code for personal skills) |
+| OpenAI Codex | `$CODEX_HOME/skills/<skill>/`, default `~/.codex/skills/` | yes (folder used by Codex for user skills) |
+| Gemini CLI, OpenCode, Cursor, others | none | they follow `AGENTS.md` / `GEMINI.md`; no skills are installed for them |
+
+Start a new agent session after installing skills. Later, ask your agent to add, remove or update Nexo packages: the `nexo-setup` skill runs `nexo packages` with the same plan-and-approve steps.
+
 ## Limitations
 
 - Individual AI agents (Claude Code, Codex, Gemini, OpenCode, Cursor, etc.) were **not** all tested end-to-end against this guide.
+- "Verified" means the skills folder matches the agent's own discovery rules on a real installation; whether the agent then chooses a skill for a request is up to the agent.
 - What is tested is the deterministic installer (`./install.sh`) and its test suite. Any agent that reads `AGENTS.md` and can run shell commands can drive the same standard workflow; if an agent skips `--check` or tries to bypass `./install.sh`, stop it and point it back to `docs/install/standard.md`.

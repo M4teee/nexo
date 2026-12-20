@@ -49,7 +49,11 @@ nexo project wrapup --task TASK --objective OBJECTIVE --completed TEXT --tests T
                     --integration-updates TEXT [--files PATH] --next-action NEXT_ACTION VAULT
 
 nexo agent install TARGET
-nexo obsidian install [--no-enable] PATH
+nexo obsidian install [--no-enable] [--plugins IDS] [--no-snippet] PATH
+nexo packages catalog|status|verify [--vault VAULT]
+nexo packages plan [--add IDS] [--remove IDS] [--agents IDS] [--vault VAULT]
+nexo packages add|remove IDS [--agents IDS] [--vault VAULT] --yes
+nexo packages apply [--add IDS] [--remove IDS] [--agents IDS] [--vault VAULT] --yes
 nexo vault validate PATH
 nexo doctor [--vault VAULT]
 nexo privacy scan [--denylist DENYLIST] PATH
@@ -134,9 +138,23 @@ Path rules: `src` matches `src` and everything below it; `src/` matches only pat
 | `nexo template archive OUTPUT [--force]` | Write the reproducible template ZIP. |
 | `nexo template extract ARCHIVE DESTINATION` | Extract a template ZIP into a new directory and verify it is a valid vault. |
 
+### nexo packages
+
+Packages are defined in `src/nexo/data/catalog.toml` and described in [Packages](../packages.md); how agents use these commands with a user is the [conversational setup protocol](../install/protocol.md).
+
+| Command | Effect |
+|---|---|
+| `catalog` | Packages (with `installed` and `installed_version`), components, categories and detected agents. Writes nothing. |
+| `status` | Installed packages and versions, the vault, the detected agents, each installed skill's integrity and links, problems, and `source` (the clone `./install.sh` ran from). Writes nothing. |
+| `verify` | Integrity of each installed skill (`ok`, `modified`, `missing`) and of its link per agent (`ok`, `missing`, `foreign`, `manual`). Exit 1 when something needs repair. |
+| `plan` | What `apply` with the same options would do: `packages` (`selected`, `already_installed`, `to_install`, `added_by_dependency`, `to_remove`), `actions`, `conflicts`, `manual`. Writes nothing. |
+| `add IDS`, `remove IDS`, `apply` | Execute the plan; require `--yes`. `IDS` is a comma-separated list or `recommended`; dependencies are added automatically, required packages cannot be removed, and removing a package that another one needs is refused. `apply` without ids repairs missing links and updates unmodified skills. |
+
+`--agents IDS` chooses the agents that get skill links (default: those used before plus every detected agent with a verified skills folder). Skills are copied to `$NEXO_HOME/skills/<id>/` and linked into the agent folders; existing items Nexo did not create, skills edited by the user and symbolically linked skills folders are reported, never changed.
+
 ### nexo obsidian install
 
-`nexo obsidian install PATH [--no-enable]` copies the bundled plugins (Nexo Navigator and Nexo City) into `PATH/.obsidian/plugins/<id>/` and the `nexo.css` snippet into `PATH/.obsidian/snippets/`. Unless `--no-enable` is given, it adds the plugin ids to `.obsidian/community-plugins.json` and `nexo` to `enabledCssSnippets` in `.obsidian/appearance.json`, keeping every entry and key already there (a file that is not the expected JSON is refused before anything is written). Plugins' `data.json` is never touched. It runs as one transaction and changes nothing when everything is current (`"status": "up_to_date"`). Vaults created with `nexo init` already include all of this; on a standard vault, newer versions arrive with `nexo vault update`, so the command refuses and says so. Edit `.obsidian` while Obsidian is closed (the installer checks this), or reload it afterwards. See [Obsidian](../obsidian.md) and [Nexo City](../city.md).
+`nexo obsidian install PATH [--no-enable] [--plugins IDS] [--no-snippet]` copies the bundled plugins (Nexo Navigator and Nexo City, or only the comma-separated `IDS`) into `PATH/.obsidian/plugins/<id>/` and the `nexo.css` snippet into `PATH/.obsidian/snippets/`. Unless `--no-enable` is given, it adds the plugin ids to `.obsidian/community-plugins.json` and `nexo` to `enabledCssSnippets` in `.obsidian/appearance.json`, keeping every entry and key already there (a file that is not the expected JSON is refused before anything is written). Plugins' `data.json` is never touched. It runs as one transaction and changes nothing when everything is current (`"status": "up_to_date"`). Vaults created with `nexo init` already include all of this; on a standard vault, newer versions arrive with `nexo vault update`, so the command refuses and says so. Edit `.obsidian` while Obsidian is closed (the installer checks this), or reload it afterwards. See [Obsidian](../obsidian.md) and [Nexo City](../city.md).
 
 ## Output examples
 

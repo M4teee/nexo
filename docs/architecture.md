@@ -100,6 +100,10 @@ The plugin builds a snapshot (`{ archivos: [{ ruta, tam, mtime, props, enlaces }
 
 `install.sh` only finds Python 3.11+ and runs `scripts/install.py`, which drives the stages of the [installation standard](install/standard.md). It changes vaults only through the `nexo` CLI (so every vault change is a journaled transaction), except for the plugin and snippet copies and the backups it takes of them before any change, which follow the rules of the navigator installer described above. Each stage checks the current state before acting, so a rerun after a failure resumes; the state and the last report are kept in `$NEXO_HOME`, outside the vault and the repository.
 
+## Packages and agent skills
+
+`src/nexo/data/catalog.toml` lists the packages users can choose (core, knowledge, academic, development, obsidian, city), their dependencies and their components; `src/nexo/packages.py` validates it, resolves dependencies, plans and applies changes, and is the only code that installs skills (`nexo packages`, which `./install.sh` calls). A skill is copied to `$NEXO_HOME/skills/<id>/`, recorded with the SHA-256 of each file in `$NEXO_HOME/packages.json`, and linked into the skills folder of each selected agent (`~/.claude/skills`, `$CODEX_HOME/skills`). Ownership decides every write: Nexo replaces or deletes only its own unmodified copies and its own links; a folder or link it did not create, a skill the user edited, and a skills folder that is itself a symbolic link are reported and left alone. Obsidian components stay in the vault template (standard vaults) or are copied by `nexo obsidian install --plugins` (adopted vaults); removing them never deletes vault files. The conversation that chooses packages follows [the setup protocol](install/protocol.md); agents never install components themselves.
+
 ## Transactions
 
 <p align="center">
