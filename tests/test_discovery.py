@@ -113,7 +113,18 @@ class ParsingTests(unittest.TestCase):
 
     def test_trailing_punctuation_and_www(self):
         entries = self.parse("Look at www.example.com/tool. And (https://example.org/x).\n")["entries"]
-        self.assertEqual([e["url"] for e in entries[:1]], ["https://www.example.com/tool"])
+        self.assertEqual([e["url"] for e in entries], ["https://www.example.com/tool"])
+        self.assertEqual(entries[0]["related"], ["https://example.org/x"])
+        entries = self.parse("- backup_www.tar.gz next to https://example.com/a\n")["entries"]
+        self.assertEqual([e["url"] for e in entries], ["https://example.com/a"])
+
+    def test_credentials_stay_hidden_next_to_another_invalid_link(self):
+        result = self.parse("- https://user:" + "TOPSECRET@example.com/a ftp://bad.example/b\n")
+        self.assertEqual(len(result["invalid"]), 2)
+        self.assertFalse(any("TOPSECRET" in item["text"] for item in result["invalid"]))
+
+    def test_quoted_list_items_keep_their_commas(self):
+        self.assertEqual(d._scalar('["a, b", "c, d", e]'), ["a, b", "c, d", "e"])
 
     def test_url_keys_collapse_equivalent_links(self):
         same = ["https://github.com/Example/Tool.git", "http://www.github.com/example/tool/", "https://github.com/example/tool#readme"]
@@ -372,6 +383,11 @@ class SettingsAndPlanTests(DiscoveryCase):
         self.assertFalse(result["ok"])
         self.assertEqual(len(result["settings"]["errors"]), 3)
         self.assertEqual((result["settings"]["proactive"], result["settings"]["max_candidates"]), (False, 5))
+        env = dict(os.environ, PYTHONPATH=SRC, PYTHONDONTWRITEBYTECODE="1")
+        for extra in ([], ["--json"]):  # same exit code with and without --json
+            run = subprocess.run([sys.executable, "-m", "nexo", "discover", "status", "--vault", str(self.root), *extra],
+                                 env=env, capture_output=True, text=True)
+            self.assertEqual(run.returncode, 1, run.stderr)
 
     def test_plan_limits_candidates_resumes_research_first_and_one_candidate_per_task(self):
         self.write_settings("max_candidates: 2\ndepth: quick\n")
@@ -426,6 +442,31 @@ class SettingsAndPlanTests(DiscoveryCase):
 
 class ReviewRegressionTests(DiscoveryCase):
     """Cases found by the independent review of the first version."""
+
+    def test_captured_ideas_read_back_as_written(self):
+        first = d.add("a weekly digest", note="for stale projects", vault=self.root)
+        self.assertTrue(first["added"])
+        self.assertFalse(d.add("a weekly digest", note="for stale projects", vault=self.root)["added"])
+        self.assertEqual([e["key"] for e in self.entries() if e["kind"] == "idea"], [first["key"]])
+        for text, note in (("idea:   ", None), ("my idea", "see https://example.com/x"), ("my idea", "ftp://bad.example/b")):
+            with self.assertRaises(ValidationError):
+                d.add(text, note=note, vault=self.root)
+
+    def test_record_for_an_inbox_idea_named_by_its_text_keeps_its_origin(self):
+        d.add("offline search", vault=self.root)
+        created = d.record("offline search", vault=self.root)
+        self.assertEqual(created["origin"], "inbox")
+
+    def test_init_keeps_the_version_of_a_vault_not_yet_updated(self):
+        other = self.tmp / "old"
+        initialize_vault(other)
+        current = validate_vault(other)["config"]["product_version"]
+        for relative in (CONFIG_PATH, ".nexo/manifest.json"):
+            path = other / relative
+            path.write_text(path.read_text(encoding="utf-8").replace(current, "0.0.9"), encoding="utf-8")
+        d.init(other, yes=True)
+        config = validate_vault(other)["config"]
+        self.assertEqual((config["product_version"], config["discovery"]), ("0.0.9", d.DEFAULT_FOLDER))
 
     def test_colliding_ids_get_distinct_records(self):
         self.paste("https://github.com/foo/bar\nhttps://github.com/foo-bar\n- C++\n- C")

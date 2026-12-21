@@ -45,9 +45,9 @@ def ownership_for(relative):
     return "managed"
 
 
-def config_bytes(config=None):
+def config_bytes(config=None, version=None):
     """Render .nexo/config.toml, keeping the layout and discovery keys of ``config``."""
-    text = 'schema_version = 1\nproduct_version = "{}"\n'.format(__version__)
+    text = 'schema_version = 1\nproduct_version = "{}"\n'.format(version or __version__)
     if config and is_custom(config):
         text += 'layout = "custom"\n'
         if "extension" in config:

@@ -263,6 +263,15 @@ def build_parser():
     return parser
 
 
+class _Report(str):
+    """Plain-text output that still carries the command's ok flag, so the exit code matches --json."""
+
+    def __new__(cls, text, ok):
+        report = super().__new__(cls, text)
+        report.ok = ok
+        return report
+
+
 def _emit(result, as_json):
     if as_json:
         print(json.dumps(result, ensure_ascii=True, sort_keys=True))
@@ -432,7 +441,7 @@ def _run(args):
             return discovery.add(args.text, args.title, args.note, args.vault)
         if action == "status":
             result = discovery.status(args.vault, args.state)
-            return result if args.json else discovery.render_status(result)
+            return result if args.json else _Report(discovery.render_status(result), result.get("ok", True))
         if action == "lookup":
             return discovery.lookup(args.text, args.vault)
         if action == "record":
@@ -509,7 +518,7 @@ def main(argv=None):
             print("nexo: {}".format(message), file=sys.stderr)
         return USAGE_ERROR
     _emit(result, as_json)
-    if isinstance(result, dict) and result.get("ok") is False:
+    if (isinstance(result, dict) and result.get("ok") is False) or getattr(result, "ok", True) is False:
         return CHECK_FAILED
     return 0
 

@@ -63,7 +63,7 @@ CODE_HOSTS = ("github.com", "gitlab.com", "codeberg.org", "bitbucket.org", "sr.h
 TRACKING_PARAMS = {"fbclid", "gclid", "dclid", "msclkid", "mc_cid", "mc_eid", "igshid", "si", "ref", "ref_src",
                    "ref_url", "feature", "spm"}
 
-_URL = re.compile(r"(?:https?://|www\.)[^\s<>\"'`]+", re.I)
+_URL = re.compile(r"(?<![A-Za-z0-9_.@/-])(?:https?://|www\.)[^\s<>\"'`]+", re.I)
 _SCHEME = re.compile(r"\b[a-z][a-z0-9+.-]*://\S*", re.I)
 _MD_LINK = re.compile(r"\[([^\]\n]*)\]\(\s*(?:<((?:https?://|www\.)[^>\s]*)>|((?:https?://|www\.)(?:[^()\s]|\([^()\s]*\))*))"
                       r"(?:\s+\"[^\"]*\")?\s*\)", re.I)
@@ -226,10 +226,11 @@ def _entry_from(text, line_no, captured, is_list):
         return segment
 
     entries, invalid, valid = [], [], []
-    for link in links:
-        url, problem = check_url(link[2])
+    checked = [(link, *check_url(link[2])) for link in links]
+    secret = any(problem == "contains credentials" for _, _, problem in checked)
+    for link, url, problem in checked:
         if problem:
-            shown = "[link hidden]" if problem == "contains credentials" else _clean(text)[:200]
+            shown = "[link hidden]" if secret else _clean(text)[:200]
             invalid.append({"line": line_no, "reason": problem, "text": shown})
         else:
             valid.append((link, url))
@@ -304,7 +305,7 @@ def _scalar(value):
         return int(value)
     if value.startswith("[") and value.endswith("]"):
         inner = value[1:-1].strip()
-        return [_scalar(part) for part in re.findall(r'"(?:[^"\\]|\\.)*"|\'[^\']*\'|[^,]+', inner)] if inner else []
+        return [_scalar(part) for part in re.findall(r'\s*("(?:[^"\\]|\\.)*"|\'[^\']*\'|[^,]+)', inner)] if inner else []
     if value.startswith('"'):
         try:
             return json.loads(value)
@@ -708,7 +709,7 @@ def init(vault=None, folder=None, yes=False):
             changes[relative] = text.encode("utf-8")
             expected[relative] = {"exists": False, "sha256": None, "mode": None}
         if current != chosen:
-            changes[CONFIG_PATH] = config_bytes(new_config)
+            changes[CONFIG_PATH] = config_bytes(new_config, version=config["product_version"])
             expected[CONFIG_PATH] = _file_state(root, CONFIG_PATH)
         result = {"ok": True, "vault": str(root), "folder": chosen, "create": sorted(p for p in changes if p != CONFIG_PATH),
                   "keep": kept, "config": CONFIG_PATH in changes, "applied": False, "transaction": None}
@@ -744,14 +745,19 @@ def _inbox_line(text, title, note):
             title = title.replace("[", "(").replace("]", ")")
         target = "<{}>".format(url) if "(" in url or ")" in url else url
         line = "- [{}]({})".format(title, target) if title else "- " + url
-        key = url_key(url)
     else:
-        idea = re.sub(r"^idea\s*:\s*", "", text, flags=re.I)
-        line, key = "- idea: " + idea, "idea:" + _clean(idea).casefold()
-        if title:
-            line = "- idea: {} - {}".format(title, idea)
-            key = "idea:" + _clean("{} - {}".format(title, idea)).casefold()
-    return line + (" - " + note if note else ""), key
+        idea = re.sub(r"^idea\s*:\s*", "", text, flags=re.I).strip()
+        if not idea:
+            raise ValidationError("Nothing to capture: the idea is empty.")
+        line = "- idea: " + ("{} - {}".format(title, idea) if title else idea)
+    line += " - " + note if note else ""
+    # The key is what the inbox parser will read back, so a second capture of the same entry is recognized.
+    parsed = parse_inbox(line + "\n")
+    entries = parsed["entries"]
+    if parsed["invalid"] or not entries or entries[0]["kind"] != ("link" if links else "idea"):
+        raise ValidationError("This entry would not read back as one {}: keep links out of an idea's text and note, "
+                              "or capture the link itself with the idea as its note.".format("link" if links else "idea"))
+    return line, entries[0]["key"]
 
 
 def add(text, title=None, note=None, vault=None, today=None):
@@ -825,7 +831,13 @@ def record(target, vault=None, title=None, resource=None, origin=None, today=Non
     target = _single(target, "Candidate")
     if not target:
         raise ValidationError("Name an inbox entry id, a link or an idea.")
-    result = status(vault)
+    root = resolve_vault(vault)
+    with vault_lock(root):  # read and write under one lock, after finishing any interrupted transaction
+        recover_unfinished(root)
+        return _record(status(root), target, title, resource, origin, today)
+
+
+def _record(result, target, title, resource, origin, today):
     root, folder = Path(result["vault"]), result["folder"]
     entry = next((e for e in result["entries"] if e["id"] == target and e["duplicate_of"] is None), None)
     url = _link_in(target) if entry is None else None
@@ -835,6 +847,9 @@ def record(target, vault=None, title=None, resource=None, origin=None, today=Non
             {"id": make_id(key), "line": None, "url": url, "key": key, "title": "", "note": "", "captured": None, "related": []}
     if entry is None:
         idea = _idea(target)
+        entry = next((e for e in result["entries"] if e["key"] == "idea:" + idea.casefold() and e["duplicate_of"] is None),
+                     None)
+    if entry is None:
         entry = {"id": "idea-" + make_id(idea), "line": None, "url": None, "key": "idea:" + idea.casefold(),
                  "title": idea, "note": "", "captured": None, "related": []}
     known = next((r for r in result["records"] if r["key"] == entry["key"]), None)
@@ -849,10 +864,7 @@ def record(target, vault=None, title=None, resource=None, origin=None, today=Non
         entry["id"] = "{}-{}".format(entry["id"], _tag(entry["key"]))  # another candidate has this name
     relative = "{}/{}/{}.md".format(folder, RECORDS, entry["id"])
     text = _record_text(entry, resource, origin, today or date.today().isoformat())
-    with vault_lock(root):
-        recover_unfinished(root)
-        validate_vault(root)
-        atomic_write_new(root, relative, text.encode("utf-8"))
+    atomic_write_new(root, relative, text.encode("utf-8"))
     return {"ok": True, "path": relative, "id": entry["id"], "status": "researching", "url": entry.get("url"),
             "title": entry["title"], "origin": origin}
 
@@ -899,7 +911,13 @@ def mark(target, state, reason, vault=None, recommendation=None, confidence=None
         raise ValidationError("recommendation must be one of: " + ", ".join(RECOMMENDATIONS))
     if confidence is not None and confidence not in CONFIDENCE:
         raise ValidationError("confidence must be one of: " + ", ".join(CONFIDENCE))
-    result = status(vault)
+    root = resolve_vault(vault)
+    with vault_lock(root):  # read and write under one lock, after finishing any interrupted transaction
+        recover_unfinished(root)
+        return _mark(status(root), target, state, reason, recommendation, confidence, today)
+
+
+def _mark(result, target, state, reason, recommendation, confidence, today):
     root = Path(result["vault"])
     found = [r for r in result["records"] if r["id"] == target or r["path"] == target]
     if not found:
@@ -932,17 +950,16 @@ def mark(target, state, reason, vault=None, recommendation=None, confidence=None
     if recommendation:
         detail = "recommendation {}{}: {}".format(recommendation, " ({} confidence)".format(confidence) if confidence else "", reason)
     history = "- {} · {} → {} · {}".format(today, previous, state, detail)
-    with vault_lock(root):
-        recover_unfinished(root)
-        validate_vault(root)
-        path = checked_target(root, rec["path"], allow_missing=False)
-        before = _file_state(root, rec["path"])
-        text = _read(path, rec["path"], strict=True)
-        if front_matter(text)[0].get("status") != previous:  # changed since it was checked above
-            raise ConflictError("{} changed while it was being updated; run the command again.".format(rec["path"]))
-        updated = _append_history(_set_props(text, values), history)
-        apply_transaction(root, {rec["path"]: updated.encode("utf-8")}, "discovery",
-                          validator=lambda: validate_vault(root), expected={rec["path"]: before})
+    path = checked_target(root, rec["path"], allow_missing=False)
+    before = _file_state(root, rec["path"])
+    text = _read(path, rec["path"], strict=True)
+    props = front_matter(text)[0]
+    if any((props.get(key) or None) != (rec[key] or None) for key in ("status", "recommendation", "confidence")):
+        # Obsidian does not take Nexo's lock: the record was edited after it was read above.
+        raise ConflictError("{} changed while it was being updated; run the command again.".format(rec["path"]))
+    updated = _append_history(_set_props(text, values), history)
+    apply_transaction(root, {rec["path"]: updated.encode("utf-8")}, "discovery",
+                      validator=lambda: validate_vault(root), expected={rec["path"]: before})
     return {"ok": True, "path": rec["path"], "id": rec["id"], "from": previous, "to": state, "history": history,
             "decision": state in DECISIONS, "reconsidered": previous in ("rejected", "deferred") and state == "researching"}
 
