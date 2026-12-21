@@ -9,8 +9,8 @@ from .paths import safe_relative
 # "standard" vaults follow the packaged template; "custom" vaults keep the
 # user's own folder structure and only use Nexo state, audit, and extensions.
 LAYOUTS = ("standard", "custom")
-# Folders of optional features, recorded in .nexo/config.toml: discovery inbox, degree roadmap.
-FOLDER_KEYS = ("discovery", "degree")
+# Folders of optional features, recorded in .nexo/config.toml: discovery inbox, degree roadmap, study calendar.
+FOLDER_KEYS = ("discovery", "degree", "calendar")
 
 _LINE_BREAKS = "\r\n\x85\u2028\u2029"
 

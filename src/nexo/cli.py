@@ -332,6 +332,70 @@ def build_parser():
                 gcondition, gextra, gedit, gopen, gapi, gbatch):
         _json_flag(sub)
 
+    cal = commands.add_parser("calendar", help="academic calendar and adaptive study plan (classes, exams, sessions)")
+    cal_commands = cal.add_subparsers(dest="calendar_command", required=True, metavar="ACTION")
+    cinit = cal_commands.add_parser("init", help="create the calendar folder; --yes writes")
+    cinit.add_argument("--folder", help="vault-relative folder (default on standard vaults: 25-Courses/Calendar)")
+    cstatus = cal_commands.add_parser("status", help="subjects, upcoming exams, today, plan version, what needs attention (read-only)")
+    cagenda = cal_commands.add_parser("agenda", help="classes, exams, deadlines and study sessions between dates (read-only)")
+    cagenda.add_argument("--from", dest="first", help="first day, YYYY-MM-DD (default today)")
+    cagenda.add_argument("--to", dest="last", help="last day, YYYY-MM-DD")
+    cagenda.add_argument("--days", type=int, help="number of days when --to is not given (default 7)")
+    cagenda.add_argument("--subject", action="append", default=[], help="only this subject id (repeatable)")
+    cagenda.add_argument("--type", action="append", default=[], dest="types",
+                         help="classes, exams, finals, deadlines, study, theory, practice, reviews, events (repeatable)")
+    cagenda.add_argument("--status", action="append", default=[], dest="statuses",
+                         help="completed, pending, missed, partial, rescheduled (repeatable)")
+    cagenda.add_argument("--search", help="text in titles, subjects or units")
+    cagenda.add_argument("--auto-only", action="store_true", help="only subjects in automatic planning")
+    cagenda.add_argument("--version", type=int, dest="plan_version", help="show plan version N as it was planned")
+    cchange = cal_commands.add_parser("change", help="one change as JSON: subject, item, class, exam, event, availability, "
+                                      "exception, settings, remove, archive, log, study, amend, void, move, lock, unlock, add")
+    cchange.add_argument("op", help="the change, for example '{\"action\": \"exam\", \"id\": ...}' (see docs/calendar.md)")
+    cchange.add_argument("--expected", help="the calendar's revision as last read; refuses if it changed")
+    cbatch = cal_commands.add_parser("batch", help="many changes at once, all or nothing (a syllabus, a term's classes "
+                                     "and exams): a JSON list from a file or - for stdin")
+    cbatch.add_argument("file", help="JSON file with a list of changes, or - to read it from stdin")
+    cbatch.add_argument("--expected", help="the calendar's revision as last read; refuses if it changed")
+    cplan = cal_commands.add_parser("plan", help="generate the study plan (preview); --yes accepts it as a new version")
+    cplan.add_argument("--from", dest="first", help="first day to plan, YYYY-MM-DD (default today)")
+    cplan.add_argument("--full", action="store_true", help="re-place every pending session (default: keep valid ones)")
+    cplan.add_argument("--reason", help="why this revision (one line, kept with the version)")
+    cplan.add_argument("--allow-conflicts", action="store_true",
+                       help="accept a plan where required work does not fit (the conflicts are kept with it)")
+    cplan.add_argument("--expected", help="the calendar's revision as last read; refuses if it changed")
+    clog = cal_commands.add_parser("log", help="record what happened to a session")
+    clog.add_argument("session")
+    clog.add_argument("status", choices=("completed", "partial", "missed", "cancelled", "deferred", "in-progress"))
+    clog.add_argument("--minutes", type=int, help="actual minutes studied")
+    clog.add_argument("--remaining", type=int, help="minutes of this content still left, in your estimate")
+    clog.add_argument("--done", action="store_true", help="the whole content item is finished")
+    clog.add_argument("--understanding", type=int, choices=range(1, 6), metavar="1-5")
+    clog.add_argument("--difficulty", type=int, choices=range(1, 6), metavar="1-5")
+    clog.add_argument("--until", help="deferred: not before this date")
+    clog.add_argument("--date", help="when it happened (default: the session's date)")
+    clog.add_argument("--note")
+    cmove = cal_commands.add_parser("move", help="move a planned session to another day or time (it becomes locked)")
+    cmove.add_argument("session")
+    cmove.add_argument("--date", required=True)
+    cmove.add_argument("--start", help="HH:MM (default: the first free time that day)")
+    cmove.add_argument("--minutes", type=int)
+    chistory = cal_commands.add_parser("history", help="plan versions: when, why and what changed (read-only)")
+    cexplain = cal_commands.add_parser("explain", help="why a session is where it is (read-only)")
+    cexplain.add_argument("session")
+    csources = cal_commands.add_parser("sources", help="academic data already in the vault: degree subjects, course folders "
+                                       "(read-only)")
+    capi = cal_commands.add_parser("api", help="answer one request of the calendar page as JSON, read from stdin "
+                                   "(the Obsidian plugin's interface)")
+    copen = cal_commands.add_parser("open", help="open the calendar (local web app; Ctrl-C stops it)")
+    copen.add_argument("--port", type=int, default=0, help="local port (default: any free port)")
+    copen.add_argument("--no-browser", action="store_true", help="print the address instead of opening a browser")
+    for sub in (cinit, cchange, cbatch, cplan, clog, cmove):
+        sub.add_argument("--yes", action="store_true", help="write the change (preview it without --yes first)")
+    for sub in (cinit, cstatus, cagenda, cchange, cbatch, cplan, clog, cmove, chistory, cexplain, csources, capi, copen):
+        sub.add_argument("--vault", type=Path, help="vault (default: the one in your user configuration)")
+        _json_flag(sub)
+
     run = commands.add_parser("run", help="run a command of the configured vault's extension")
     run.add_argument("arguments", nargs=argparse.REMAINDER, metavar="COMMAND [ARGS...]")
 
@@ -550,6 +614,8 @@ def _run(args):
         return discovery.plan(args.vault, args.project)
     if command == "degree":
         return _degree(args)
+    if command == "calendar":
+        return _calendar(args)
     if command == "obsidian":
         from .obsidian import install_plugin
         plugin_ids = [item.strip() for item in args.plugins.split(",") if item.strip()] if args.plugins else None
@@ -654,6 +720,81 @@ def _degree(args):
             if value is not None:
                 op[key] = value
     return degree.change(op, args.vault, args.yes)
+
+
+def _read_request(max_body):
+    data = sys.stdin.read(max_body + 1)
+    if len(data) > max_body:
+        raise ValidationError("The request is too large.")
+    try:
+        return json.loads(data or "null")
+    except ValueError as exc:
+        raise ValidationError("The request must be JSON: {}".format(exc)) from exc
+
+
+def _json_list(source):
+    if source == "-":
+        text = sys.stdin.read()
+    else:
+        path = Path(source).expanduser()
+        if not path.is_file():
+            raise ValidationError("No file {}.".format(path))
+        text = path.read_text(encoding="utf-8")
+    try:
+        return json.loads(text)
+    except ValueError as exc:
+        raise ValidationError("The changes must be a JSON list: {}".format(exc)) from exc
+
+
+def _calendar(args):
+    from . import academic_calendar as cal
+    action = args.calendar_command
+    if action == "init":
+        return cal.init(args.vault, args.folder, args.yes)
+    if action == "status":
+        result = cal.status(args.vault)
+        return result if args.json else _Report(cal.render_status(result), result.get("ok", True))
+    if action == "agenda":
+        result = cal.agenda(args.vault, args.first, args.last, args.days, version=args.plan_version,
+                            subjects=args.subject, types=args.types, statuses=args.statuses, search=args.search,
+                            auto_only=args.auto_only)
+        return result if args.json else _Report(cal.render_agenda(result), True)
+    if action == "change":
+        try:
+            op = json.loads(args.op)
+        except ValueError as exc:
+            raise ValidationError("The change must be JSON: {}".format(exc)) from exc
+        return cal.change(op, args.vault, args.yes, args.expected)
+    if action == "batch":
+        return cal.change_batch(_json_list(args.file), args.vault, args.yes, args.expected)
+    if action == "plan":
+        result = cal.plan(args.vault, args.yes, args.first, args.full, args.reason, args.allow_conflicts, args.expected)
+        return result if args.json else _Report(cal.render_plan(result), result.get("ok", True))
+    if action == "log":
+        op = {"action": "log", "session": args.session, "status": args.status}
+        for key in ("minutes", "remaining", "understanding", "difficulty", "until", "date", "note"):
+            if getattr(args, key) is not None:
+                op[key] = getattr(args, key)
+        if args.done:
+            op["item_done"] = True
+        return cal.change(op, args.vault, args.yes)
+    if action == "move":
+        op = {"action": "move", "session": args.session, "date": args.date}
+        if args.start:
+            op["start"] = args.start
+        if args.minutes:
+            op["minutes"] = args.minutes
+        return cal.change(op, args.vault, args.yes)
+    if action == "history":
+        return cal.history(args.vault)
+    if action == "explain":
+        return cal.explain(args.session, args.vault)
+    if action == "sources":
+        return cal.sources(args.vault)
+    from . import calendar_app
+    if action == "api":
+        return calendar_app.api(_read_request(calendar_app.MAX_BODY), args.vault)
+    return calendar_app.serve(args.vault, args.port, not args.no_browser, args.json)
 
 
 def _run_extension(arguments):
