@@ -1,6 +1,6 @@
 ---
 name: nexo-setup
-description: Configure Nexo with the user through conversation - show what is installed, recommend and add packages (knowledge management, discovery and research, academic, degree roadmap, study calendar, development, AI orchestration, Obsidian, City), choose or change the orchestration profile and workers, remove them, update Nexo or repair it, always through Nexo's installer. Use when the user asks to set up, change, extend, update, repair or inspect their Nexo installation, or asks which Nexo skills or tools exist.
+description: Configure Nexo with the user through conversation - show what is installed, recommend and add packages (knowledge management, discovery and research, academic, degree roadmap, study calendar, development, project workspace, AI orchestration, Obsidian, City), choose or change the orchestration profile and workers, remove them, update Nexo or repair it, always through Nexo's installer. Use when the user asks to set up, change, extend, update, repair or inspect their Nexo installation, or asks which Nexo skills or tools exist.
 ---
 
 # Configure Nexo
@@ -32,6 +32,8 @@ What the user wants, in their words. Everything else comes from Nexo's own repor
 **Degree roadmap** (package `degree`). Offer it to students, especially when they choose `academic`: "Would you like to import your degree plan and enable the interactive academic roadmap?" It is optional and needs neither Obsidian nor City. After installing it the folder is set up by the installer (standard vaults: `25-Courses/Degree`; adopted vaults: `--degree-folder`), or preview `nexo degree init [--folder <folder>] --json` and apply with `--yes`. Then continue with the `nexo-degree` skill: import the plan, review it with the user, confirm it, and `nexo degree open`.
 
 **Study calendar** (package `calendar`). Offer it to students: "Would you like a study calendar that plans your study sessions around your classes and exams?" It is optional and needs neither the degree roadmap, Obsidian nor City. The installer sets up its folder (standard vaults: `25-Courses/Calendar`; adopted vaults: `--calendar-folder`), or preview `nexo calendar init [--folder <folder>] --json` and apply with `--yes`. Then continue with the `nexo-calendar` skill, a few questions at a time: subjects to plan, next exams, classes, availability, then a previewed first plan.
+
+**Project workspace** (package `work`). Offer it to users who build software or run multi-step projects with AI agents: "Would you like a project workspace that keeps tasks, specifications, prompts and verified results for your projects?" The installer sets up its folder (standard vaults: `20-Projects/Workspace`; adopted vaults: `--work-folder`), or preview `nexo work init [--folder <folder>] --json` and apply with `--yes`. Then continue with the `nexo-work` skill: create the first project from a conversation, previewed before it is written.
 
 Updating Nexo itself: in the `source` repository, run `git pull` and then `./install.sh --vault <vault> --yes` after the user approves. Repairs: `nexo vault recover <vault>`, or rerun the installer.
 

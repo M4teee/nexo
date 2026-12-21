@@ -1176,6 +1176,7 @@ FOLDER_FEATURES = (
     ("discovery", "discovery", "discover", "discovery_folder", "60-Discovery", "discovery inbox"),
     ("degree", "degree", "degree", "degree_folder", "25-Courses/Degree", "degree roadmap"),
     ("calendar", "calendar", "calendar", "calendar_folder", "25-Courses/Calendar", "study calendar"),
+    ("work", "work", "work", "work_folder", "20-Projects/Workspace", "project workspace"),
 )
 
 
@@ -1190,7 +1191,8 @@ def _configured_folder(vault, key):
 
 
 def _setup_feature_folder(feature, args, vault, layout, cli_cmd, cli_env, selected):
-    """Create a feature folder (discovery inbox, degree roadmap, study calendar) when its package is selected.
+    """Create a feature folder (discovery inbox, degree roadmap, study calendar, project workspace) when its package
+    is selected.
 
     Returns (note, manual step or None, error or None); the check plans exactly what the run will do.
     """
@@ -2640,6 +2642,12 @@ def build_parser():
         default=None,
         metavar="FOLDER",
         help="vault-relative folder for the study calendar (package `calendar`; default 25-Courses/Calendar on standard vaults)",
+    )
+    parser.add_argument(
+        "--work-folder",
+        default=None,
+        metavar="FOLDER",
+        help="vault-relative folder for the project workspace (package `work`; default 20-Projects/Workspace on standard vaults)",
     )
     parser.add_argument("--yes", "-y", action="store_true", help="do not ask for confirmation")
     parser.add_argument("--json", action="store_true", help="print one machine-readable JSON report")

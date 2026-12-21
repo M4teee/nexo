@@ -1,0 +1,102 @@
+# Change format (`nexo work change` / `batch`)
+
+A change is a JSON object with `"action"`. `nexo work change '<json>' --project <id> --json` previews it; add `--yes` to write. `nexo work batch <file> --project <id>` applies a JSON list in order, all or nothing (`project.create` must come first when it is in the list, and then `--project` is not needed). `"by"` is `"agent"` by default; send `"user"` only for decisions the user made in the conversation. Ids are assigned by Nexo: tasks `T-n`, milestones `M-n`, requirements `REQ-n`, other specifications `SPEC-n`, decisions `ADR-n`, knowledge `K-n`, risks `RISK-n`, evidence `E-n`, prompts `P-n`, sessions `S-n`, runs `W-n`.
+
+## Project
+
+```json
+{"action": "project.create", "id": "notes-api", "name": "Notes API", "type": "software", "stage": "requirements",
+ "rigor": "standard", "repository": "<absolute path>", "objectives": ["..."], "stack": ["python"],
+ "instructions": "Project rules for every prompt", "target": "2027-03-26"}
+{"action": "project.update", "stage": "implementation", "approvals": ["push", "merge", "release", "deploy"]}
+```
+
+Types: software, research, academic, infrastructure, automation, personal, other. Stages: idea, discovery, requirements, design, implementation, verification, delivery, maintenance, closed. `status: "completed"` needs no open tasks and `"by": "user"`. `accept_reported: true` lets reported (not captured) results verify tasks; leave it off.
+
+## Tasks
+
+```json
+{"action": "task.add", "title": "Implement GET /export", "description": "...", "priority": "high", "kind": "feature",
+ "role": "developer", "milestone": "M-1", "depends_on": ["T-1"], "requirements": ["REQ-1"],
+ "acceptance": ["Returns CSV with a header row"], "paths": ["src/notes/export.py"], "checks": ["test"],
+ "estimate": 4, "due": "2027-02-05", "labels": ["api"]}
+{"action": "task.update", "id": "T-2", "assignee": "sam"}
+{"action": "task.move", "id": "T-2", "to": "in_progress"}
+{"action": "task.move", "id": "T-2", "to": "blocked", "reason": "waiting for credentials"}
+{"action": "task.criteria", "id": "T-2", "criterion": "c1", "met": true}
+{"action": "task.comment", "id": "T-2", "text": "..."}
+{"action": "task.waive", "id": "T-2", "reason": "...", "by": "user"}
+{"action": "task.archive", "id": "T-9", "reason": "duplicate"}
+```
+
+States and moves: backlog → ready, in_progress, cancelled; ready → backlog, in_progress, blocked, cancelled; in_progress → ready, blocked, in_review, verification, cancelled; blocked → ready, in_progress, cancelled; in_review → in_progress, verification, done, cancelled; verification → in_progress, in_review, done, cancelled; done → in_progress (reason); cancelled → backlog (reason). `in_progress` needs every dependency done. `done` needs: criteria met (required unless rigor is light), verification passed or waived, subtasks closed. Priorities: urgent, high, medium, low, none.
+
+## Milestones
+
+```json
+{"action": "milestone.add", "title": "Export released", "target": "2027-02-12", "criteria": ["..."], "deliverables": ["..."]}
+{"action": "milestone.update", "id": "M-1", "criterion": "c1", "met": true}
+{"action": "milestone.update", "id": "M-1", "deliverable": "d1", "done": true, "artifact": "K-3"}
+{"action": "milestone.update", "id": "M-1", "close": true, "by": "user"}
+```
+
+## Artifacts (specifications, decisions, knowledge, risks)
+
+```json
+{"action": "artifact.add", "kind": "requirement", "title": "Export notes as CSV", "body": "...", "links": ["SPEC-1"],
+ "run": "W-1", "task": "T-2", "private": false}
+{"action": "artifact.update", "id": "REQ-1", "body": "...", "note": "why"}
+{"action": "artifact.status", "id": "REQ-1", "to": "approved", "by": "user"}
+{"action": "artifact.status", "id": "ADR-1", "to": "superseded", "superseded_by": "ADR-2"}
+```
+
+Kinds — specification: problem, vision, story, requirement, nfr, use-case, constraint, assumption, acceptance, architecture, api, data-model, security, threat-model, test-strategy, plan, dod; decision: decision; knowledge: overview, conventions, environment, current-state, limitation, open-question, tech-debt, integration, research, review, note, changelog; risk (with `meta`: likelihood, impact, mitigation). Specifications and decisions start as draft and are approved by the user; changing an approved one makes it `proposed` again with the old version kept. States: draft, proposed, approved, superseded, rejected.
+
+## Evidence
+
+Prefer `nexo work evidence run` (captured). Manual and review results, or results Nexo cannot run, are recorded as:
+
+```json
+{"action": "evidence.add", "kind": "review", "status": "passed", "summary": "no blocking findings", "tasks": ["T-2"], "run": "W-1"}
+{"action": "evidence.add", "kind": "manual", "status": "passed", "summary": "export opened in a spreadsheet", "tasks": ["T-2"], "by": "user"}
+{"action": "evidence.add", "kind": "test", "status": "needs_infra", "summary": "needs the staging database", "tasks": ["T-2"]}
+```
+
+Kinds: test, build, lint, typecheck, scope, review, security, performance, manual, other. Statuses: passed, failed, skipped, not_applicable, needs_infra, not_run.
+
+## Prompts and sessions
+
+```json
+{"action": "prompt.generate", "type": "feature", "task": "T-2", "intent": "...", "files": ["docs/api.md"], "max_chars": 48000}
+{"action": "prompt.generate", "id": "P-1"}
+{"action": "prompt.edit", "id": "P-1", "from": 2, "text": "...", "note": "added logging requirement"}
+{"action": "prompt.approve", "id": "P-1", "version": 3, "by": "user"}
+{"action": "prompt.supersede", "id": "P-1", "version": 1, "reason": "..."}
+{"action": "session.start", "kind": "ideation", "title": "Export design"}
+{"action": "session.start", "kind": "implementation", "prompt": "P-1", "runtime": "claude-code", "parent": "S-1"}
+{"action": "session.report", "id": "S-2", "summary": "...", "implemented": [], "files": [], "decisions": [], "tests": [],
+ "limitations": [], "blockers": [], "followups": [], "artifacts": [], "state": "reported"}
+```
+
+## Workflow runs and assignments
+
+```json
+{"action": "run.start", "template": "feature", "task": "T-2", "risk": "medium", "size": "medium", "rigor": "standard", "flags": ["ui"]}
+{"action": "run.complete", "run": "W-1", "outputs": ["REQ-1"], "note": "..."}
+{"action": "run.fail", "run": "W-1", "note": "2 tests fail"}
+{"action": "run.approve", "run": "W-1", "by": "user"}
+{"action": "run.rerun", "run": "W-1", "stage": "architecture", "note": "new constraint"}
+{"action": "assignment", "run": "W-1", "id": "W-1-A1", "status": "reported", "report": {"files": [], "tests": []}}
+```
+
+Other run actions: run.reject, run.input (request input; `note`), run.resume, run.pause, run.cancel (`note`), run.retry, run.skip (optional stages, `note`). Assignment states: planned, started, reported, accepted (writing roles need a passed scope check for the task), rejected (`note`).
+
+## Library
+
+```json
+{"action": "template.save", "definition": {"id": "team-feature", "base": "feature", "name": "...", "stage": [...]}}
+{"action": "role.save", "definition": {"id": "arch-critic", "name": "Architecture critic", "category": "review",
+ "writes": false, "responsibilities": ["..."], "forbidden": ["modify code"], "capability": "strong"}}
+```
+
+Get a definition to start from with `nexo work templates --show <id> --json`. Each save is a new version; runs keep the version they started with.

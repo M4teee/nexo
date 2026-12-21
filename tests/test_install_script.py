@@ -764,7 +764,7 @@ class InstallScriptTests(unittest.TestCase):
         self.assertEqual(r_cat.returncode, 0, r_cat.stdout + r_cat.stderr)
         self.assertTrue(catalog["ok"])
         pkg_ids = [p["id"] for p in catalog["packages"]]
-        self.assertEqual(pkg_ids, ["core", "knowledge", "discovery", "academic", "degree", "calendar", "development", "orchestration", "obsidian", "city"])
+        self.assertEqual(pkg_ids, ["core", "knowledge", "discovery", "academic", "degree", "calendar", "development", "work", "orchestration", "obsidian", "city"])
         self.assertFalse(self.nexo_home.exists())
         self.assertFalse(self.xdg_config.exists())
         self.assertFalse((self.home / ".claude" / "skills").exists())
@@ -999,6 +999,32 @@ class InstallScriptTests(unittest.TestCase):
         r2, _ = self.run_installer_json("--vault", target, "--calendar-folder", "uni/calendar", "--no-cli", "--yes")
         self.assertEqual(r2.returncode, 0, r2.stdout + r2.stderr)
         self.assertTrue((target / "uni" / "calendar" / "Inputs.json").is_file())
+
+    def test_work_package_sets_up_its_workspace_and_keeps_projects(self):
+        (self.home / ".claude").mkdir(parents=True, exist_ok=True)
+        target = self.tmp / "WorkVault"
+        r_plan, plan = self.run_installer_json("--check", "--vault", target, "--packages", "work", "--no-cli")
+        self.assertEqual(r_plan.returncode, 0, r_plan.stdout + r_plan.stderr)
+        self.assertIn("would set up the project workspace in 20-Projects/Workspace",
+                      self.stage_by_name(plan, "templates")["summary"])
+        r1, rep1 = self.run_installer_json("--vault", target, "--packages", "recommended,work", "--no-cli", "--yes")
+        self.assertEqual(r1.returncode, 0, r1.stdout + r1.stderr)
+        folder = target / "20-Projects/Workspace"
+        self.assertTrue((folder / "Library.json").is_file())
+        self.assertIn('work = "20-Projects/Workspace"', (target / ".nexo" / "config.toml").read_text(encoding="utf-8"))
+        self.assertTrue((self.nexo_home / "skills" / "nexo-work" / "references" / "workflows.md").is_file())
+        project = folder / "demo" / "Project.json"
+        project.parent.mkdir()
+        project.write_text('{"schema": 1}\n', encoding="utf-8")
+        before = project.read_bytes()
+        r2, rep2 = self.run_installer_json("--vault", target, "--remove", "work", "--no-cli", "--yes")
+        self.assertEqual(r2.returncode, 0, r2.stdout + r2.stderr)
+        self.assertFalse((self.nexo_home / "skills" / "nexo-work").exists())
+        self.assertEqual(project.read_bytes(), before)
+        r3, rep3 = self.run_installer_json("--vault", target, "--packages", "work", "--no-cli", "--yes")
+        self.assertEqual(r3.returncode, 0, r3.stdout + r3.stderr)
+        self.assertIn("project workspace: 20-Projects/Workspace", self.stage_by_name(rep3, "templates")["summary"])
+        self.assertEqual(project.read_bytes(), before)
 
     def test_add_and_remove_development_package_leaves_vault_untouched(self):
         (self.home / ".claude").mkdir(parents=True, exist_ok=True)

@@ -135,6 +135,25 @@ prerequisites = [{ program = "git", why = "nexo project commands read Git state"
 platforms = ["darwin", "linux"]
 
 [[package]]
+id = "work"
+name = "Project workspace"
+category = "development"
+recommended = false
+summary = "Projects, tasks and milestones, specifications, implementation prompts and engineering workflows with verified progress."
+description = """A project workspace in your vault for software and any other complex project: tasks with dependencies, \
+milestones and acceptance criteria on a board, table and plan; requirements, decisions and project knowledge that persist \
+across AI sessions and providers; a prompt studio that turns a discussion into a grounded implementation prompt you \
+review, version and approve; and workflow templates (small task, bug fix, feature, security-sensitive feature, refactor, \
+research, migration, documentation, onboarding, release, paper) whose stages have contracts, gates, approvals and bounded \
+retries. A task is done only with its criteria met and checks that Nexo ran itself, never because an agent said so. \
+Delegation follows your orchestration profile when the orchestration package is installed. Opens in Obsidian (Nexo: \
+Projects, with the Obsidian package) or in your browser with `nexo work open`."""
+requires = ["core"]
+components = ["nexo-work"]
+prerequisites = [{ program = "git", why = "repository context, scope checks and worktrees (optional for projects without a repository)", optional = true }]
+platforms = ["darwin", "linux"]
+
+[[package]]
 id = "orchestration"
 name = "AI orchestration"
 category = "agents"
@@ -156,9 +175,9 @@ id = "obsidian"
 name = "Obsidian integration"
 category = "obsidian"
 recommended = true
-summary = "Nexo Navigator (sidebar with focus mode, degree plan and study calendar tabs) and the Nexo CSS snippet."
-description = """Nexo Navigator, an Obsidian file navigator with focus mode that also opens the degree plan and the study \
-calendar in tabs (with the degree and calendar packages), and a restrained light and dark CSS snippet with Nexo's look. Standard vaults include them in their template; adopted vaults get them copied and enabled (only while \
+summary = "Nexo Navigator (sidebar with focus mode, degree plan, study calendar and projects tabs) and the Nexo CSS snippet."
+description = """Nexo Navigator, an Obsidian file navigator with focus mode that also opens the degree plan, the study \
+calendar and the project workspace in tabs (with the degree, calendar and work packages), and a restrained light and dark CSS snippet with Nexo's look. Standard vaults include them in their template; adopted vaults get them copied and enabled (only while \
 Obsidian is closed). Your other plugins, themes and settings are never touched."""
 requires = ["core"]
 components = ["nexo-navigator", "nexo-snippet"]
@@ -252,6 +271,11 @@ summary = "Import and verify a degree plan, record academic history, plan the ne
 kind = "skill"
 path = "skills/nexo-calendar"
 summary = "Set up the study calendar, build subjects' content, generate and revise the study plan, record sessions."
+
+[component.nexo-work]
+kind = "skill"
+path = "skills/nexo-work"
+summary = "Set up projects, turn ideas into specifications and prompts, run engineering workflows, record verified progress."
 
 [component.nexo-task-contract]
 kind = "skill"
