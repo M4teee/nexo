@@ -8,6 +8,7 @@ docs/assets/
 ├── brand/      nexo-mark.svg, nexo-logo-dark.png, nexo-logo-light.png
 ├── city/       screenshots of the Nexo City companion plugin (1600 px JPEG)
 ├── navigator/  screenshots of the Nexo Navigator plugin (PNG, 2x)
+├── degree/     screenshot of the degree graph on the synthetic demo (scripts/degree_demo.py)
 ├── diagrams/   architecture and workflow diagrams (PNG)
 └── src/        sources and tools to regenerate everything above
 ```

@@ -14,6 +14,7 @@ Nexo touches these kinds of location:
 - **Projects**: Git repositories. Nexo reads their Git state and, on request, creates new files (a profile, a decision record, agent skills). It never writes locks or journals into them, and they work without Nexo.
 - **Obsidian plugins**: the vault template ships [Nexo Navigator](obsidian.md) (`.obsidian/plugins/nexo-navigator/`, built from `obsidian-plugin/`) and [Nexo City](city.md) (`.obsidian/plugins/nexo-city/`, built from `city/`), plus the `nexo.css` snippet. The CLI never runs them; Obsidian does.
 - **Installer**: `./install.sh` (`scripts/install.py`) implements the [installation standard](install/standard.md): CLI in `$NEXO_HOME/venv`, vault creation, upgrade or adoption through the CLI, plugins and snippet, City check, user configuration, validation and a report.
+- **Local degree app** (optional): `nexo degree open` serves the [degree graph](degree.md) on `127.0.0.1` while it runs; it reads and writes the vault only through the `degree` module.
 
 ## Modules
 
@@ -37,6 +38,7 @@ Nexo touches these kinds of location:
 | `persistence.py`, `agents.py` | Wrap-ups, decision records, agent instructions |
 | `packages.py` | Package catalog, dependency resolution, skill installation and agent links (`nexo packages`) |
 | `discovery.py` | Discovery inbox parsing, link normalization, research records and their states, research plans (`nexo discover`) |
+| `degree.py`, `degree_app.py` | Degree plans, requirement validation and reachability, academic history and computed status, plan migrations (`nexo degree`); the local degree graph server (`nexo degree open`) |
 | `orchestration.py` | Orchestration profiles, worker configuration, runtime capabilities, routing decisions (`nexo orchestrate`) |
 | `privacy.py`, `archives.py` | Privacy scanner, template ZIP |
 | `obsidian.py` | Installs the template's Obsidian plugins and CSS snippet into adopted vaults (`nexo obsidian install`) |
@@ -105,7 +107,7 @@ The plugin builds a snapshot (`{ archivos: [{ ruta, tam, mtime, props, enlaces }
 
 ## Packages and agent skills
 
-`src/nexo/data/catalog.toml` lists the packages users can choose (core, knowledge, discovery, academic, development, orchestration, obsidian, city), their dependencies and their components; `src/nexo/packages.py` validates it, resolves dependencies, plans and applies changes, and is the only code that installs skills (`nexo packages`, which `./install.sh` calls). A skill is copied to `$NEXO_HOME/skills/<id>/`, recorded with the SHA-256 of each file in `$NEXO_HOME/packages.json`, and linked into the skills folder of each selected agent (`~/.claude/skills`, `$CODEX_HOME/skills`). Ownership decides every write: Nexo replaces or deletes only its own unmodified copies and its own links; a folder or link it did not create, a skill the user edited, and a skills folder that is itself a symbolic link are reported and left alone. Obsidian components stay in the vault template (standard vaults) or are copied by `nexo obsidian install --plugins` (adopted vaults); removing them never deletes vault files. The conversation that chooses packages follows [the setup protocol](install/protocol.md); agents never install components themselves.
+`src/nexo/data/catalog.toml` lists the packages users can choose (core, knowledge, discovery, academic, degree, development, orchestration, obsidian, city), their dependencies and their components; `src/nexo/packages.py` validates it, resolves dependencies, plans and applies changes, and is the only code that installs skills (`nexo packages`, which `./install.sh` calls). A skill is copied to `$NEXO_HOME/skills/<id>/`, recorded with the SHA-256 of each file in `$NEXO_HOME/packages.json`, and linked into the skills folder of each selected agent (`~/.claude/skills`, `$CODEX_HOME/skills`). Ownership decides every write: Nexo replaces or deletes only its own unmodified copies and its own links; a folder or link it did not create, a skill the user edited, and a skills folder that is itself a symbolic link are reported and left alone. Obsidian components stay in the vault template (standard vaults) or are copied by `nexo obsidian install --plugins` (adopted vaults); removing them never deletes vault files. The conversation that chooses packages follows [the setup protocol](install/protocol.md); agents never install components themselves.
 
 ## Orchestration
 
@@ -126,13 +128,24 @@ The [discovery pipeline](discovery.md) is a CLI module (`discovery.py`), a skill
 - **Records.** One note per candidate (`Records/<id>.md`, created exclusively), identified by `type: discovery-record`. State lives in the `status` property; `mark` enforces `TRANSITIONS`, rewrites only the property lines it owns and appends a `History` line, again through a transaction with an expected state. `pending` is derived from inbox entries without a record, so the inbox is never rewritten by research.
 - **Research.** `plan` is read-only: it selects candidates by settings and turns each into subtasks with an orchestration category, risk and size, then calls `orchestration.route` for each. Fetching, judging and writing record contents are the agent's work under the skill; the module imports no network or process code.
 
+## Degree roadmap
+
+The [degree roadmap](degree.md) is a CLI module (`degree.py`), a local web app (`degree_app.py` and `data/degree-app/`), a skill (`nexo-degree`, package `degree`) and plain files in the vault. It is independent of Obsidian and of City: it shares their tokens and components, not their code or lifecycle.
+
+- **Location.** `nexo degree init` writes `degree = "<folder>"` into `.nexo/config.toml` (default `26-Degree` on standard vaults; adopted vaults choose) with `README.md`, an empty `Progress.json`, `Plans/` and `Sources/`, in one transaction (missing files only). Like discovery, the files are the user's: not in the manifest, never touched by `vault update`, kept on package removal. `config_bytes` keeps the key (`FOLDER_KEYS` in `config.py`).
+- **Two data sets.** `Plans/<id>.json` is the official curriculum, one file per version: imported as `draft`, replaceable while a draft, `confirmed` after the user's review and never rewritten afterwards. `Progress.json` is the student's: active plan, planning per subject, conditions, subjects outside the plan, migrations and an append-only list of events (course, final, equivalence). Events are amended with their previous values kept, or voided with a reason; none is deleted. JSON keeps both readable and writable with the standard library on both sides; `Roadmap.md` is a generated Markdown summary with a hash marker so a hand-edited copy is left alone.
+- **One engine.** `normalize_plan` validates requirement trees (subject at `course` or `passed` level, `all`, `any`, credits, counts, whole years, conditions), references and reachability: a monotone fixpoint over "course approved" and "passed" decides which subjects any trajectory can reach, and an iterative search on the two-level dependency graph names the cycle when there is one, so cross-level dependencies are not reported as cycles. `Evaluation` derives each subject's status from all its events (order-independent: any pass is a pass, failures stay counted), checks requirements against the history and lists what is missing; availability is computed separately from status and from planning. `check_event` returns errors (inconsistencies that need an explicit exception) and warnings. The CLI, the agent and the web app all call `status` and `change`; the page holds no academic rules.
+- **Versions.** `use` maps the old plan's subjects to the new one (explicit, same id, same name), records the map in `migrations`, moves planning and changes the active plan; events keep their original plan and subject and are resolved through the migrations made after their plan was last active.
+- **Writes.** Every change takes the vault lock, checks an optional client revision (a hash of `Progress.json`) and writes `Progress.json` and `Roadmap.md` in one journaled transaction with the files as read as expected states. `Progress.json` that does not validate is never rewritten.
+- **Local app.** A `ThreadingHTTPServer` on `127.0.0.1` serves three static files and two JSON endpoints. API requests need a random token passed to the page in the URL fragment, a loopback `Host` (against DNS rebinding), no foreign `Origin`, JSON bodies up to 256 KiB; responses carry a strict Content Security Policy (no inline styles or scripts, no external resources). The server runs only while `nexo degree open` runs.
+
 ## Transactions
 
 <p align="center">
   <img src="assets/diagrams/transaction.png" alt="Diagram: a transaction locks, recovers, stages, journals, applies, validates and commits; any failure rolls back to the previous vault state." width="100%">
 </p>
 
-Every change to several vault files (`init`, `adopt`, `index`, `update`, `resolve`, `migrate`, `rollback`, `obsidian install`, `discover init`, `discover add`, `discover mark`) is a transaction:
+Every change to several vault files (`init`, `adopt`, `index`, `update`, `resolve`, `migrate`, `rollback`, `obsidian install`, `discover init`, `discover add`, `discover mark`, `degree init`, `degree import`, `degree confirm`, `degree use`, and every `degree` change) is a transaction:
 
 1. Take the vault lock (`flock` on `.nexo/lock`, waiting at most 10 seconds). The OS releases it if the process dies.
 2. Roll back any interrupted transaction.

@@ -5,7 +5,7 @@ Nexo reads four kinds of TOML file. All are validated strictly; an invalid file 
 | File | Location | Written by | Read by |
 |---|---|---|---|
 | [Vault configuration](#vault-configuration) | `<vault>/.nexo/config.toml` | `nexo init`, `nexo vault adopt`, updates | every vault command |
-| [User configuration](#user-configuration) | see lookup order below | `./install.sh` or you | `nexo run`, and as the default `--vault` of `nexo packages` and `nexo discover` |
+| [User configuration](#user-configuration) | see lookup order below | `./install.sh` or you | `nexo run`, and as the default `--vault` of `nexo packages`, `nexo discover` and `nexo degree` |
 | [Project profile](#project-profile) | `<checkout>/.nexo-project.toml` | `nexo project init` | project commands |
 | Orchestration policy | `~/.config/nexo/orchestration.toml` and `<checkout>/.nexo/orchestration.toml` | `nexo orchestrate set` or you | `nexo orchestrate`, `nexo discover plan`; see [AI orchestration](../orchestration.md) |
 
@@ -31,6 +31,7 @@ product_version = "0.1.0"
 layout = "custom"                 # optional; "standard" when absent
 extension = "tools/nexo_ext.py"   # optional; only with layout = "custom"
 discovery = "60-Discovery"        # optional; written by `nexo discover init`
+degree = "26-Degree"              # optional; written by `nexo degree init`
 ```
 
 | Key | Type | Required | Meaning |
@@ -40,6 +41,7 @@ discovery = "60-Discovery"        # optional; written by `nexo discover init`
 | `layout` | `"standard"` or `"custom"` | no | `standard`: the packaged template (default). `custom`: an adopted vault that keeps its own structure. |
 | `extension` | string | no | Vault-relative path to a `.py` file that `nexo run` may load. Requires `layout = "custom"`. Absolute paths, `..`, and symlinks are rejected. |
 | `discovery` | string | no | Vault-relative folder of the [discovery inbox](../discovery.md), set by `nexo discover init`. Absolute paths, `..` and hidden folders are rejected. Updates keep it. |
+| `degree` | string | no | Vault-relative folder of the [degree roadmap](../degree.md), set by `nexo degree init`. Same rules as `discovery`. |
 
 Do not edit `manifest.json` or `.nexo/base/` by hand: they record which files Nexo owns and the version it installed.
 
@@ -55,7 +57,7 @@ Do not edit `manifest.json` or `.nexo/base/` by hand: they record which files Ne
 
 ## User configuration
 
-Optional. It names the **one** vault whose extension `nexo run` may execute, and holds machine-specific settings for that extension. Other commands read only its `vault`, as the default when `--vault` is omitted (`nexo packages`, `nexo discover`).
+Optional. It names the **one** vault whose extension `nexo run` may execute, and holds machine-specific settings for that extension. Other commands read only its `vault`, as the default when `--vault` is omitted (`nexo packages`, `nexo discover`, `nexo degree`).
 
 Lookup order (the first that is set wins; the file must exist):
 

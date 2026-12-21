@@ -13,7 +13,7 @@ Running `./install.sh --vault ~/Documents/Nexo` on a new setup (or passing `--pa
 - **`obsidian`** (Nexo Navigator plugin and Nexo CSS snippet)
 - **`city`** (Nexo City 3D vault plugin; requires `obsidian`)
 
-Optional packages (`discovery`, `academic`, `development`, and `orchestration`) can be added during initial setup or at any time later:
+Optional packages (`discovery`, `academic`, `degree`, `development`, and `orchestration`) can be added during initial setup or at any time later:
 
 ```sh
 # During installation from a clone
@@ -62,6 +62,12 @@ Courses, class notes from slides and PDFs, study sessions, exercises, and exam p
 - **Components:** `nexo-course`, `nexo-process-class`, `nexo-study` (skills)
 - **Prerequisites:** `pdftotext` (optional — extracts text from PDFs via poppler; PPTX and DOCX need nothing)
 
+#### `degree` — Degree roadmap *(optional)*
+The [degree roadmap](degree.md): import your official degree plan (PDF, web page, spreadsheet or by hand), review every subject, year and prerequisite with your agent before it is confirmed, record course results, promotions, finals, grades, failed attempts and equivalencies, plan your own path, move to new curriculum versions without losing history, and explore it all in an interactive graph (`nexo degree open`, a local web app; no Obsidian or City needed). The installer creates the degree folder (`26-Degree/` on standard vaults; `--degree-folder` on adopted ones). Offered to students together with `academic`, but independent of it.
+- **Requires:** `core`
+- **Components:** `nexo-degree` (skill, with `references/plan-format.md`)
+- **Prerequisites:** `pdftotext` (optional — reads plans published as PDF when the agent cannot read PDFs itself)
+
 ### Development (`category = "development"`)
 
 #### `development` — Software development *(optional)*
@@ -103,7 +109,7 @@ Nexo and AI agents following `AGENTS.md` **never install system software silentl
 | `python3` (3.11+) | `core` | **Required** | `brew install python@3.13` (or from <https://www.python.org>) | Debian/Ubuntu: `sudo apt install python3 python3-venv`<br>Fedora: `sudo dnf install python3` |
 | `git` (2.31+) | `development` (and `orchestration`) | **Required** for `development` / `orchestration`; optional otherwise | `xcode-select --install` or `brew install git` | Debian/Ubuntu: `sudo apt install git`<br>Fedora: `sudo dnf install git` |
 | `orca` | `orchestration` | **Optional** (launches workers with chosen agent/model; works without it via subagents or manual sessions) | Installed separately by the user if desired (Nexo does not install Orca) | Installed separately by the user if desired (Nexo does not install Orca) |
-| `pdftotext` (poppler) | `academic` (`nexo-process-class`, `extract.py`) | **Optional** (needed for PDFs; PPTX/DOCX need nothing) | `brew install poppler` | Debian/Ubuntu: `sudo apt install poppler-utils`<br>Fedora: `sudo dnf install poppler-utils` |
+| `pdftotext` (poppler) | `academic` (`nexo-process-class`, `extract.py`), `degree` (PDF plans) | **Optional** (needed for PDFs; PPTX/DOCX need nothing) | `brew install poppler` | Debian/Ubuntu: `sudo apt install poppler-utils`<br>Fedora: `sudo dnf install poppler-utils` |
 | Obsidian (1.4+ desktop) | `obsidian`, `city` | **Optional** (recommended editor; required to run plugins) | Download directly from <https://obsidian.md> | Download directly from <https://obsidian.md> |
 
 See [Skills](skills.md) for every skill included in these packages and [Conversational setup protocol](install/protocol.md) for how agents present and apply package selections.

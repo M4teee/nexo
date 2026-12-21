@@ -73,6 +73,23 @@ nexo discover lookup [--vault VAULT] TEXT
 nexo discover record [--title TITLE] [--resource TYPE] [--origin {inbox,agent,conversation}] [--vault VAULT] TARGET
 nexo discover mark --reason REASON [--recommendation ID] [--confidence {low,medium,high}] [--vault VAULT] TARGET STATE
 nexo discover plan [--project PROJECT] [--vault VAULT]
+nexo degree init [--folder FOLDER] [--yes] [--vault VAULT]
+nexo degree check FILE
+nexo degree convert TABLE --output FILE --id ID --degree NAME [--institution NAME] [--version V] [--duration YEARS]
+nexo degree import [--replace] [--yes] [--vault VAULT] FILE
+nexo degree confirm [--activate] [--yes] [--vault VAULT] PLAN
+nexo degree use [--map OLD=NEW ...] [--note NOTE] [--yes] [--vault VAULT] PLAN
+nexo degree status [--vault VAULT]
+nexo degree show [--vault VAULT] SUBJECT
+nexo degree record [--grade G] [--period P] [--date D] [--free] [--source S] [--note N] [--exception E] [--yes]
+                   [--vault VAULT] SUBJECT {course,final,equivalence} OUTCOME
+nexo degree amend --reason R [--outcome O] [--grade G] [--period P] [--date D] [--free {yes,no}] [--source S]
+                  [--note N] [--exception E] [--yes] [--vault VAULT] EVENT
+nexo degree void --reason R [--yes] [--vault VAULT] EVENT
+nexo degree schedule [--period P] [--note N] [--yes] [--vault VAULT] SUBJECT {planned,deferred,none}
+nexo degree condition [--date D] [--note N] [--yes] [--vault VAULT] CONDITION {met,unmet}
+nexo degree extra --name NAME [--credits N] [--counts] [--institution I] [--note N] [--yes] [--vault VAULT] ID
+nexo degree open [--port PORT] [--no-browser] [--vault VAULT]
 nexo vault validate PATH
 nexo doctor [--vault VAULT]
 nexo privacy scan [--denylist DENYLIST] PATH
@@ -202,6 +219,28 @@ The discovery inbox and research records, explained in [Discovery](../discovery.
 | `nexo discover plan [--project DIR]` | Candidates for this session (records `researching`, then pending entries, up to `max_candidates`), each with its research subtasks and the `nexo orchestrate route` decision for each; `remaining`, `awaiting_decision`, `invalid`, `proactive` settings, `criteria` and the delegation `rules`. Launches nothing; writes nothing. |
 
 States: `researching`, `evaluated`, `accepted`, `rejected`, `deferred`, `implemented` (`pending` is derived). Recommendations: `adopt`, `adopt-subset`, `build-native`, `use-externally`, `already-covered`, `better-alternative`, `not-worth-it`, `unsafe`, `insufficient-evidence`, `revisit-later`.
+
+### nexo degree
+
+The degree plan, academic history and degree graph, explained in [Degree roadmap](../degree.md). `--vault` defaults to the vault in the user configuration. Changing commands preview without `--yes` and write with it, through a journaled transaction that also regenerates `Roadmap.md` (unless it was edited by hand). They never fetch a URL or call a model.
+
+| Command | Effect |
+|---|---|
+| `nexo degree init [--folder FOLDER] [--yes]` | Plan or create the degree folder (`README.md`, `Progress.json`, `Plans/`, `Sources/`) and `degree = "FOLDER"` in `.nexo/config.toml`. Default on standard vaults: `26-Degree`; adopted vaults need `--folder`. Existing files are kept. Exit 3 if it is set up in another folder. |
+| `nexo degree check FILE` | Validate a draft plan anywhere on disk: `errors` (unknown subjects or conditions, duplicates, self-references, prerequisite cycles, unreachable subjects), `warnings`, the `review` items, a `plan` summary and every subject's requirements in words. Exit 1 with errors. Writes nothing. |
+| `nexo degree convert TABLE --output FILE --id ID --degree NAME` | Build a draft plan from a CSV/TSV table (columns in the plan format reference) and validate it. The output is created exclusively (exit 3 if it exists). |
+| `nexo degree import FILE [--replace]` | Store a valid draft as `Plans/<id>.json` with status `draft`. An existing draft needs `--replace`; a confirmed plan is never replaced (exit 3). Invalid drafts are refused (exit 1). |
+| `nexo degree confirm PLAN [--activate]` | Mark a draft as confirmed (immutable afterwards) and lists its open review items; it becomes the active plan when none is active. Exit 2 when another plan is active and `--activate` is given: use `use`. |
+| `nexo degree use PLAN [--map OLD=NEW ...]` | Make a confirmed plan the active one. With a previous active plan, preview the subject mapping (`given`, `same id`, `same name`, `no equivalent`), subjects with history and no equivalent, and subjects merged into one; apply records the migration. Events are never rewritten. |
+| `nexo degree status` | Plans, the active plan and its content, the progress file, every subject's `state`, `academic` dimensions, `enroll` and `final` availability with what is missing, `planning`, `unlocks` and `remaining`, a `summary` (progress, credits, years, groups, conditions, `enroll_open`, `final_open`, `in_progress`, `complete`), planning conflicts and other `warnings`, history outside the plan, and the data `revision`. Without `--json`, a short summary. Writes nothing. |
+| `nexo degree show SUBJECT` | One subject: its plan entry, status, requirements and what is missing in words, and its history. |
+| `nexo degree record SUBJECT KIND OUTCOME` | Add an event. Kinds and outcomes: `course` (`in-progress`, `passed`, `promoted`, `failed`, `withdrawn`), `final` (`passed`, `failed`, `absent`; `--free` for a free exam), `equivalence` (`passed`, `course`; `--source`). Inconsistencies come back as `errors` with `status: refused` and exit 1 unless `--exception` explains them; `warnings` never block. |
+| `nexo degree amend EVENT --reason R ...` | Change an event's outcome, grade, period, date, free flag, source or note; the previous values and the reason are kept in its `revisions`. Same checks as `record`. |
+| `nexo degree void EVENT --reason R` | Mark an event as a mistake. It stays in the file and the summary. |
+| `nexo degree schedule SUBJECT {planned,deferred,none} [--period P]` | Personal planning; `--period ""` clears the period. A passed subject cannot be planned. |
+| `nexo degree condition ID {met,unmet}` | Mark a plan condition. |
+| `nexo degree extra ID --name NAME [--credits N --counts]` | Add a subject outside the plan; record its events like any other. |
+| `nexo degree open [--port PORT] [--no-browser]` | Serve the degree graph on `127.0.0.1` until Ctrl-C. Prints the address with its access token first (one JSON line with `--json`) and opens the browser unless `--no-browser`. |
 
 ### nexo obsidian install
 

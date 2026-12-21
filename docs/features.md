@@ -85,6 +85,22 @@ See [AI agents](guides/agents.md).
 
 See [Packages](packages.md) and [Orchestration](orchestration.md).
 
+## Degree roadmap
+
+| Feature | Status | Command |
+|---|---|---|
+| Degree folder with plans, progress and a generated summary | Available | `nexo degree init` |
+| Plan validation: references, prerequisite cycles, unreachable subjects, review items; CSV/TSV conversion | Available | `nexo degree check`, `nexo degree convert` |
+| Draft import, review, confirmation; confirmed plans immutable | Available | `nexo degree import`, `nexo degree confirm` |
+| Academic history (course, final, equivalence; failures kept), corrections and voids with reasons, exceptions | Available | `nexo degree record`, `amend`, `void` |
+| Status, enrollment and final availability, what remains, what unlocks | Available | `nexo degree status`, `nexo degree show` |
+| Personal planning by period, conditions, subjects outside the plan | Available | `nexo degree schedule`, `condition`, `extra` |
+| Curriculum version changes with subject mapping, history never rewritten | Available | `nexo degree use` |
+| Interactive graph, list, roadmap and history in a local web app | Available | `nexo degree open` |
+| Plan extraction from PDFs and web pages and its review with the user | Available (skill `nexo-degree`, package `degree`); accuracy depends on the agent and the source | — |
+
+See [Degree roadmap](degree.md).
+
 ## Discovery and research
 
 | Feature | Status | Commands |
