@@ -1168,54 +1168,62 @@ def _default_package_add(args):
     return ""
 
 
-DISCOVERY_DEFAULT_FOLDER = "60-Discovery"
+# Optional features that live in a vault folder recorded in .nexo/config.toml. Each is set up by its own
+# `nexo <command> init` when its package is selected; adopted vaults need the folder from the user.
+FOLDER_FEATURES = (
+    # package, config key, CLI command, installer flag (attribute), default folder, label
+    ("discovery", "discovery", "discover", "discovery_folder", "60-Discovery", "discovery inbox"),
+    ("degree", "degree", "degree", "degree_folder", "26-Degree", "degree roadmap"),
+)
 
 
-def _configured_discovery(vault):
-    """The `discovery` folder recorded in the vault's .nexo/config.toml, or None."""
+def _configured_folder(vault, key):
+    """The folder recorded under `key` in the vault's .nexo/config.toml, or None."""
     try:
         with open(os.path.join(vault, ".nexo", "config.toml"), "rb") as handle:
-            value = tomllib.load(handle).get("discovery")
+            value = tomllib.load(handle).get(key)
     except (OSError, tomllib.TOMLDecodeError):
         return None
     return value if isinstance(value, str) and value else None
 
 
-def _setup_discovery(args, vault, layout, cli_cmd, cli_env, selected):
-    """Create the discovery inbox when the `discovery` package is selected.
+def _setup_feature_folder(feature, args, vault, layout, cli_cmd, cli_env, selected):
+    """Create a feature folder (discovery inbox, degree roadmap) when its package is selected.
 
     Returns (note, manual step or None, error or None); the check plans exactly what the run will do.
     """
-    if "discovery" not in selected or not vault:
+    package, key, command, attribute, default, label = feature
+    flag = "--" + attribute.replace("_", "-")
+    if package not in selected or not vault:
         return None, None, None
-    folder = args.discovery_folder
+    folder = getattr(args, attribute, None)
     if folder is not None:
         parts = folder.strip().strip("/").split("/")
         if not folder.strip() or folder.startswith(("/", "~", "\\")) or any(p in ("", ".", "..") for p in parts):
-            return None, None, "--discovery-folder must be a folder inside the vault, such as 60-Discovery"
-    current = _configured_discovery(vault)
+            return None, None, "{} must be a folder inside the vault, such as {}".format(flag, default)
+    current = _configured_folder(vault, key)
     if current and folder and folder.strip().strip("/") != current:
-        return None, None, ("discovery is already set up in {}; move it by hand and edit `discovery` in "
-                            ".nexo/config.toml, or drop --discovery-folder".format(current))
+        return None, None, ("{} is already set up in {}; move it by hand and edit `{}` in "
+                            ".nexo/config.toml, or drop {}".format(label, current, key, flag))
     if layout == "custom" and not folder and not current:
-        # An adopted vault has no default folder: the user chooses where the inbox lives.
-        return "discovery inbox: needs a folder (adopted vault)", (
-            "Choose where the discovery inbox lives in your vault: ask your agent to set it up, or rerun ./install.sh "
-            "with --discovery-folder <vault-relative folder>."), None
+        # An adopted vault has no default folder: the user chooses where the feature lives.
+        return "{}: needs a folder (adopted vault)".format(label), (
+            "Choose where the {} lives in your vault: ask your agent to set it up, or rerun ./install.sh "
+            "with {} <vault-relative folder>.".format(label, flag)), None
     if args.check:
         if current:
-            return "discovery inbox: {}".format(current), None, None
-        return "would set up the discovery inbox in {}".format(folder or DISCOVERY_DEFAULT_FOLDER), None, None
-    cmd_args = ["discover", "init", "--vault", vault, "--yes", "--json"]
+            return "{}: {}".format(label, current), None, None
+        return "would set up the {} in {}".format(label, folder or default), None, None
+    cmd_args = [command, "init", "--vault", vault, "--yes", "--json"]
     if folder:
         cmd_args[4:4] = ["--folder", folder]
     proc, payload = run_cli(cli_cmd, cli_env, *cmd_args)
     if proc.returncode != 0 or not isinstance(payload, dict) or payload.get("ok") is False:
-        err = (payload or {}).get("error") or proc.stderr.strip() or "nexo discover init failed"
-        return None, None, "could not set up the discovery inbox: {}".format(err)
+        err = (payload or {}).get("error") or proc.stderr.strip() or "nexo {} init failed".format(command)
+        return None, None, "could not set up the {}: {}".format(label, err)
     if payload.get("status") == "already_set_up":
-        return "discovery inbox: {}".format(payload["folder"]), None, None
-    return "discovery inbox created in {}".format(payload["folder"]), None, None
+        return "{}: {}".format(label, payload["folder"]), None, None
+    return "{} created in {}".format(label, payload["folder"]), None, None
 
 
 def _stage_templates(runner, args, vault, layout, cli_cmd, cli_env):
@@ -1303,18 +1311,20 @@ def _stage_templates(runner, args, vault, layout, cli_cmd, cli_env):
         stage_manual.append(step)
         runner.add_manual(step)
 
-    discovery_note, discovery_manual, discovery_error = _setup_discovery(
-        args, vault, layout, cli_cmd, cli_env, pkg_summary["selected"])
-    if discovery_error:
-        runner.record(5, "templates", "failed", discovery_error, details)
-        return False, None
-    if discovery_manual:
-        stage_manual.append(discovery_manual)
-        runner.add_manual(discovery_manual)
-    if discovery_note:
-        details["discovery"] = discovery_note
-        if discovery_note.startswith("discovery inbox created"):
-            runner.configured.append(discovery_note)
+    feature_notes = []
+    for feature in FOLDER_FEATURES:
+        note, manual, error = _setup_feature_folder(feature, args, vault, layout, cli_cmd, cli_env, pkg_summary["selected"])
+        if error:
+            runner.record(5, "templates", "failed", error, details)
+            return False, None
+        if manual:
+            stage_manual.append(manual)
+            runner.add_manual(manual)
+        if note:
+            details[feature[1]] = note
+            feature_notes.append(note)
+            if " created in " in note:
+                runner.configured.append(note)
 
     if not args.check:
         if pkg_summary["to_install"]:
@@ -1329,8 +1339,7 @@ def _stage_templates(runner, args, vault, layout, cli_cmd, cli_env):
     parts.append("{}: {}".format(verb, ", ".join(pkg_summary["selected"]) or "none"))
     if pkg_summary["to_remove"]:
         parts.append("remove: {}".format(", ".join(pkg_summary["to_remove"])))
-    if discovery_note:
-        parts.append(discovery_note)
+    parts.extend(feature_notes)
     if pkg_summary["conflicts"]:
         kept_names = []
         for conflict in pkg_summary["conflicts"]:
@@ -2589,6 +2598,12 @@ def build_parser():
         default=None,
         metavar="FOLDER",
         help="vault-relative folder for the discovery inbox (package `discovery`; default 60-Discovery on standard vaults)",
+    )
+    parser.add_argument(
+        "--degree-folder",
+        default=None,
+        metavar="FOLDER",
+        help="vault-relative folder for the degree roadmap (package `degree`; default 26-Degree on standard vaults)",
     )
     parser.add_argument("--yes", "-y", action="store_true", help="do not ask for confirmation")
     parser.add_argument("--json", action="store_true", help="print one machine-readable JSON report")

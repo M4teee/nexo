@@ -19,6 +19,10 @@ Use this skill to initialize a new course in the vault, add or update its syllab
 1. **Check the vault layout.** Run `nexo vault validate <vault> --json`.
    - On a **standard** vault, courses live under `25-Courses/<Course>/` (create `25-Courses/` if it does not exist yet).
    - On an **adopted** (`custom`) vault, ask the user where courses live before creating any folder.
+   - **Degree roadmap.** When this is the first course, or the user is setting up their academic environment, offer the
+     degree roadmap once: "Would you like to import your degree plan and enable the interactive academic roadmap?" If
+     `nexo packages status --json` does not list the `degree` package, add it with the user's approval through `nexo-setup`;
+     then follow the `nexo-degree` skill. If they decline, do not ask again in this conversation.
 2. **Create a new course** (if it does not exist yet):
    - Create `25-Courses/<Course>/` with subfolders `theory/`, `practice/`, `exams/`, and `sources/`.
    - Create `25-Courses/<Course>/Home.md` with frontmatter (`type: course`, `status: active`) and sections: **Overview**, **Units & Notes**, **Bibliography**, and **Sources**.
@@ -54,7 +58,7 @@ Use this skill to initialize a new course in the vault, add or update its syllab
 
 - Package: `academic` (requires `knowledge` and `core`).
 - Programs: `nexo` CLI (`vault validate`, `vault audit`, `vault index`); optional `pdftotext` (poppler) for PDF syllabi.
-- Related skills: `nexo-process-class`, `nexo-study`, `nexo-capture`.
+- Related skills: `nexo-process-class`, `nexo-study`, `nexo-capture`, `nexo-degree` (degree plan and academic history, package `degree`).
 
 ## Agents
 

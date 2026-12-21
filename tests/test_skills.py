@@ -36,6 +36,7 @@ PUBLIC_SKILL_IDS = (
     "nexo-process-class",
     "nexo-study",
     "nexo-discover",
+    "nexo-degree",
 )
 
 PRIVATE_PATTERNS = (

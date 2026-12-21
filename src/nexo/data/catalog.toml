@@ -85,6 +85,23 @@ prerequisites = [{ program = "pdftotext", why = "extracts text from PDFs (popple
 platforms = ["darwin", "linux"]
 
 [[package]]
+id = "degree"
+name = "Degree roadmap"
+category = "academic"
+recommended = false
+summary = "Your official degree plan as an interactive graph, your academic history and your own study roadmap."
+description = """Import your university's official degree plan (from its PDF, web page, spreadsheet or by hand), review \
+every subject, year and prerequisite with your agent before it is confirmed, and see it as an interactive graph grouped \
+by official year. Record course results, promotions, final exams, grades, failed attempts and equivalencies without \
+losing any history; see what you can enroll in or take a final for, and plan your own path (earlier, later, mixed years) \
+without changing the official plan. Curriculum changes are new plan versions your history moves to. Opens in your \
+browser with `nexo degree open`; it needs neither Obsidian nor City."""
+requires = ["core"]
+components = ["nexo-degree"]
+prerequisites = [{ program = "pdftotext", why = "reads official plans published as PDF (poppler); not needed when your agent reads PDFs itself", optional = true }]
+platforms = ["darwin", "linux"]
+
+[[package]]
 id = "development"
 name = "Software development"
 category = "development"
@@ -206,6 +223,11 @@ summary = "Turn class material (slides, PDF, DOCX) into a complete, verified stu
 kind = "skill"
 path = "skills/nexo-study"
 summary = "Study sessions: explain theory, guide assignments, check attempts, exercises, mock exams, formula sheets."
+
+[component.nexo-degree]
+kind = "skill"
+path = "skills/nexo-degree"
+summary = "Import and verify a degree plan, record academic history, plan the next periods, open the degree graph."
 
 [component.nexo-task-contract]
 kind = "skill"
