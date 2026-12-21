@@ -33,6 +33,7 @@
 | [Projects and task contracts](how-to/projects.md) | Profiles, contracts, and scope checks for parallel work |
 | [AI agents](guides/agents.md) | Instructions, skills, context packs, the contract-review-wrap-up workflow |
 | [AI orchestration](orchestration.md) | Primary-model orchestration, profiles (Economy, Balanced, Quality First), workers, runtimes, Orca integration |
+| [Discovery and research](discovery.md) | Discovery inbox, research records, recommendations and decisions, proactive discovery |
 | [Extensions](guides/extensions.md) | Writing personal commands for `nexo run`, with a working example |
 | [Backup and recovery](guides/backup-and-recovery.md) | What Nexo protects, what you should add, restoring |
 

@@ -2,6 +2,8 @@
 
 Nexo's orchestration capability lets the model running your main session act as the **primary model** — orchestrator, technical lead, and final authority — while delegating bounded subtasks to configured workers under an explicit policy profile.
 
+The [discovery research pipeline](discovery.md) uses this same policy: `nexo discover plan` routes each candidate's research subtasks through `nexo orchestrate route`.
+
 Nexo never launches models, calls an AI provider, or tracks tokens. It provides a deterministic policy engine (`nexo orchestrate`) and a provider-independent skill (`nexo-orchestrate`) that work with Orca workers, Claude Code subagents, or manual worker sessions in any agent.
 
 Install it through the optional `orchestration` package (which also installs `development` and `core`):

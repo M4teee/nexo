@@ -53,6 +53,7 @@ The repository contains the `nexo` CLI, the vault template, two Obsidian plugins
 | Agent context | Bounded Markdown context packs for a vault or a project | Available |
 | Task contracts | Base commit, path rules, scope checks across commits, index, working tree, Git config and hooks | Available |
 | Agent skills | `nexo-task-contract`, `nexo-review`, `nexo-wrapup`, plus a project `AGENTS.md` | Available |
+| Discovery inbox | Paste links and ideas without sorting; your agent later researches, challenges and recommends each one; you decide (`nexo discover`, package `discovery`) | Optional |
 | Privacy scan | Heuristic scan for credentials, personal paths and sensitive files, including inside archives | Available (heuristic) |
 | Obsidian navigator | Sidebar plugin with focus mode, shipped in the template; installed by `./install.sh` and `nexo obsidian install` | Available (desktop) |
 | Nexo City | Interactive 3D city generated from your vault, bilingual EN/ES, customizable via JSON profile, read-only | Available (desktop) |

@@ -11,7 +11,7 @@ Running `./install.sh --vault ~/Documents/Nexo` on a new setup (or passing `--pa
 - **`obsidian`** (Nexo Navigator plugin and Nexo CSS snippet)
 - **`city`** (Nexo City 3D vault plugin; requires `obsidian`)
 
-Optional packages (`academic`, `development`, and `orchestration`) can be added during initial setup or at any time later:
+Optional packages (`discovery`, `academic`, `development`, and `orchestration`) can be added during initial setup or at any time later:
 
 ```sh
 # During installation from a clone
@@ -45,6 +45,12 @@ Skills to capture, research, organize, resume, and close work in your vault.
 - **Requires:** `core`
 - **Components:** `nexo-capture`, `nexo-research`, `nexo-audit`, `nexo-resume`, `nexo-close` (skills)
 - **Prerequisites:** none
+
+#### `discovery` — Discovery and research pipeline *(optional)*
+A [discovery inbox](discovery.md) where you paste links and ideas without sorting them, and a research skill that later verifies, compares, tries to refute and recommends each one; you accept, reject or defer, and the reasons are kept. Optional proactive discovery. Set up the inbox with `nexo discover init` after installing.
+- **Requires:** `core`
+- **Components:** `nexo-discover` (skill, with `references/research-method.md` and `references/worker-brief.md`)
+- **Prerequisites:** none (research needs an agent with web access)
 
 ### Academic (`category = "academic"`)
 

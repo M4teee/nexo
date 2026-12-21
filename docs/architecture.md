@@ -35,6 +35,7 @@ Nexo touches these kinds of location:
 | `updates.py`, `migrations.py` | Template updates, conflict resolution, state migrations |
 | `projects.py`, `contracts.py` | Git discovery, project profiles, task contracts, scope checks |
 | `persistence.py`, `agents.py` | Wrap-ups, decision records, agent instructions |
+| `discovery.py` | Discovery inbox parsing, link normalization, research records and their states, research plans (`nexo discover`) |
 | `orchestration.py` | Orchestration profiles, worker configuration, runtime capabilities, routing decisions (`nexo orchestrate`) |
 | `privacy.py`, `archives.py` | Privacy scanner, template ZIP |
 | `obsidian.py` | Installs the template's Obsidian plugins and CSS snippet into adopted vaults (`nexo obsidian install`) |
@@ -114,6 +115,15 @@ Multi-agent work has three layers, and Nexo owns only the first two:
 3. **Runtime** — what actually starts workers: Orca (`orca orchestration worker-start --agent --model`), an agent's own subagents (Claude Code), or the user by hand. Nexo never launches a model, never stores credentials and never calls a network service; `runtimes --probe` only runs Orca's read-only `agent installed` and `agent models`.
 
 Profiles are policies, not model assignments: no model name appears in the built-in data, the primary model is never changed, and no runtime reports token usage, so budgets are heuristics. Writing configuration follows the projects rule: a file is created exclusively, or only its `profile` line is replaced or one `[workers.*]` table appended, after a re-read check, so the user's comments and tables survive. Workers that write code reuse task contracts and scope checks (below).
+
+## Discovery
+
+The [discovery pipeline](discovery.md) is a CLI module (`discovery.py`), a skill (`nexo-discover`, package `discovery`) and plain Markdown in the vault; it adds no state store and no new runtime.
+
+- **Location.** `nexo discover init` writes `discovery = "<folder>"` into `.nexo/config.toml` together with `Inbox.md`, `Settings.md` and `Records/README.md`, in one journaled transaction (missing files only). `config_bytes` keeps the key on updates. The files are not in the manifest: they belong to the user, so `nexo vault update` never touches them, and they work on standard and adopted vaults alike.
+- **Inbox.** `parse_inbox` is a line parser that never raises on content: links (bare, `www.`, Markdown), ideas (list items without a link), date headings, indented continuations; prose, quotes, code fences, HTML comments and front matter are skipped. `check_url` accepts only public `http(s)` hosts without credentials; `url_key` is the comparison key for duplicates (host without `www.`/`m.`, no tracking parameters or fragment, sorted query, `youtu.be` and Git-host rules), while the original link is kept. `nexo discover add` appends under a date heading through a transaction whose expected state is the file as read, so a concurrent edit is never overwritten.
+- **Records.** One note per candidate (`Records/<id>.md`, created exclusively), identified by `type: discovery-record`. State lives in the `status` property; `mark` enforces `TRANSITIONS`, rewrites only the property lines it owns and appends a `History` line, again through a transaction with an expected state. `pending` is derived from inbox entries without a record, so the inbox is never rewritten by research.
+- **Research.** `plan` is read-only: it selects candidates by settings and turns each into subtasks with an orchestration category, risk and size, then calls `orchestration.route` for each. Fetching, judging and writing record contents are the agent's work under the skill; the module imports no network or process code.
 
 ## Transactions
 

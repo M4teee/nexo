@@ -73,6 +73,17 @@ Everything else is yours. Adopted vaults own nothing: their manifest is empty.
 
 See [AI agents](guides/agents.md).
 
+## Discovery and research
+
+| Feature | Status | Commands |
+|---|---|---|
+| Discovery inbox: paste links and ideas without sorting; append-only capture with dates and duplicate detection | Available | `nexo discover init`, `nexo discover add` |
+| Inbox parsing, invalid-link reports, research records with states and history | Available | `nexo discover status`, `record`, `mark`, `lookup` |
+| Research plan routed through the orchestration profile | Available | `nexo discover plan` |
+| Agent research, refutation, recommendations and proactive discovery | Available (skill `nexo-discover`, package `discovery`); quality depends on the agent and its web access | — |
+
+See [Discovery](discovery.md).
+
 ## Privacy
 
 | Feature | Status | Commands |
