@@ -5,7 +5,7 @@ Nexo reads four kinds of TOML file. All are validated strictly; an invalid file 
 | File | Location | Written by | Read by |
 |---|---|---|---|
 | [Vault configuration](#vault-configuration) | `<vault>/.nexo/config.toml` | `nexo init`, `nexo vault adopt`, updates | every vault command |
-| [User configuration](#user-configuration) | see lookup order below | `./install.sh` or you | `nexo run`, and as the default `--vault` of `nexo packages`, `nexo discover` and `nexo degree` |
+| [User configuration](#user-configuration) | see lookup order below | `./install.sh` or you | `nexo run`, and as the default `--vault` of `nexo packages`, `nexo discover`, `nexo degree` and `nexo calendar` |
 | [Project profile](#project-profile) | `<checkout>/.nexo-project.toml` | `nexo project init` | project commands |
 | Orchestration policy | `~/.config/nexo/orchestration.toml` and `<checkout>/.nexo/orchestration.toml` | `nexo orchestrate set` or you | `nexo orchestrate`, `nexo discover plan`; see [AI orchestration](../orchestration.md) |
 
@@ -32,6 +32,7 @@ layout = "custom"                 # optional; "standard" when absent
 extension = "tools/nexo_ext.py"   # optional; only with layout = "custom"
 discovery = "60-Discovery"        # optional; written by `nexo discover init`
 degree = "25-Courses/Degree"              # optional; written by `nexo degree init`
+calendar = "25-Courses/Calendar"          # optional; written by `nexo calendar init`
 ```
 
 | Key | Type | Required | Meaning |
@@ -42,6 +43,7 @@ degree = "25-Courses/Degree"              # optional; written by `nexo degree in
 | `extension` | string | no | Vault-relative path to a `.py` file that `nexo run` may load. Requires `layout = "custom"`. Absolute paths, `..`, and symlinks are rejected. |
 | `discovery` | string | no | Vault-relative folder of the [discovery inbox](../discovery.md), set by `nexo discover init`. Absolute paths, `..` and hidden folders are rejected. Updates keep it. |
 | `degree` | string | no | Vault-relative folder of the [degree roadmap](../degree.md), set by `nexo degree init`. Same rules as `discovery`. |
+| `calendar` | string | no | Vault-relative folder of the [study calendar](../calendar.md), set by `nexo calendar init`. Same rules as `discovery`. |
 
 Do not edit `manifest.json` or `.nexo/base/` by hand: they record which files Nexo owns and the version it installed.
 
@@ -57,7 +59,7 @@ Do not edit `manifest.json` or `.nexo/base/` by hand: they record which files Ne
 
 ## User configuration
 
-Optional. It names the **one** vault whose extension `nexo run` may execute, and holds machine-specific settings for that extension. Other commands read only its `vault`, as the default when `--vault` is omitted (`nexo packages`, `nexo discover`, `nexo degree`).
+Optional. It names the **one** vault whose extension `nexo run` may execute, and holds machine-specific settings for that extension. Other commands read only its `vault`, as the default when `--vault` is omitted (`nexo packages`, `nexo discover`, `nexo calendar`, `nexo degree`).
 
 Lookup order (the first that is set wins; the file must exist):
 

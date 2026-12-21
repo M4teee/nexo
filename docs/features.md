@@ -104,6 +104,26 @@ See [Packages](packages.md) and [Orchestration](orchestration.md).
 
 See [Degree roadmap](degree.md).
 
+## Study calendar
+
+| Feature | Status | Command |
+|---|---|---|
+| Calendar folder with inputs, plan versions, study log and a generated agenda | Available | `nexo calendar init` |
+| Subjects in or out of automatic planning; content items (theory, practice, assignments, projects, readings, exercises, custom) with estimates, due dates, prerequisites | Available | `nexo calendar change`, `batch` |
+| Weekly classes with cancellations, exams and finals with coverage, deadlines, personal events and milestones | Available | `nexo calendar change` |
+| Weekly availability, exceptions, daily and per-subject limits, session lengths, breaks, consecutive-study limit | Available | `nexo calendar change` (`availability`, `exception`, `settings`) |
+| Deterministic study plan: pace-based distribution before deadlines, priorities, theory/practice balance, reviews, exam preparation, buffer | Available | `nexo calendar plan` |
+| Overload detection with missing minutes and alternatives; explicit acceptance of conflicts | Available | `nexo calendar plan` |
+| Session log (completed, partial, missed, cancelled, deferred), amendments and voids; measured-pace estimates | Available | `nexo calendar log`, `change` (`amend`, `void`) |
+| Adaptive revisions keeping valid sessions, locked and moved sessions, plan versions never rewritten | Available | `nexo calendar plan`, `move`, `history` |
+| Explanation of each session | Available | `nexo calendar explain` |
+| Month, week and agenda views, filters, session panel, drag and drop, plan preview, version history | Available | In Obsidian: *Nexo: Study calendar* (package `obsidian`); in a browser: `nexo calendar open` |
+| Subjects from the degree roadmap and course folders as starting points | Available | `nexo calendar sources` |
+| Topic extraction from syllabi and workload estimates | Available (skill `nexo-calendar`); accuracy depends on the agent and the document | — |
+| Sync with external calendars (iCal, Google Calendar) | Not available | — |
+
+See [Study calendar](calendar.md).
+
 ## Discovery and research
 
 | Feature | Status | Commands |

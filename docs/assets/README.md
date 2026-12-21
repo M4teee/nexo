@@ -62,6 +62,10 @@ Put the PNGs in `navigator/` and run `python3 docs/assets/src/optimize.py docs/a
 
 `degree/graph.png` is a capture of the degree graph served by `nexo degree open` on the synthetic demo vault, never on a real student's data: build it with `PYTHONPATH=src python scripts/degree_demo.py /tmp/degree-demo`, run `PYTHONPATH=src python -m nexo degree open --vault /tmp/degree-demo --no-browser`, open the printed address at a 1440 × 900 viewport (1x), select *Operating Systems* and capture the page with any browser screenshot tool.
 
+## Calendar screenshots
+
+`calendar/month.png` and `calendar/week.png` are captures of the study calendar served by `nexo calendar open` on the synthetic demo vault, never on real data: build it with `PYTHONPATH=src python scripts/calendar_demo.py /tmp/calendar-demo` (dates move to the current semester), run `PYTHONPATH=src python -m nexo calendar open --vault /tmp/calendar-demo --no-browser`, open the printed address at a 1440 × 900 viewport (1x), and capture the month view and the week view with today's first study session selected.
+
 ## City screenshots
 
 The `city/` images are real captures of the Nexo City plugin running in Obsidian on a demo vault of synthetic notes. The demo-vault generator and the capture tool live with the plugin's source: the tool sets a camera position, renders the WebGL canvas at 3200 × 1600, and restores the previous view. Never capture a personal vault for public images. `src/city/banner-backdrop.jpg` is a 1600 × 500 render made the same way for the banner.

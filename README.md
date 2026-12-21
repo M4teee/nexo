@@ -28,6 +28,7 @@
 - **Portable agent instructions.** `AGENTS.md` and four project skills (contracts, reviews, wrap-ups, orchestration) that any agent can read, from any provider, plus vault skills grouped in optional packages.
 - **A discovery inbox.** Paste links and ideas without sorting them; your agent researches each one, tries to refute it, and recommends; you decide.
 - **A degree roadmap.** Your official degree plan as an interactive graph by year, in Obsidian (*Nexo: Degree plan*) or your browser, that you can also build and edit yourself, every course, final and failed attempt kept, what you can enroll in or take a final for, and your own study plan.
+- **A study calendar that plans for you.** Classes, exams and deadlines in one calendar, and study sessions planned around them by a deterministic scheduler; tell your agent what you studied or missed and the plan adapts, keeping its history (*Nexo: Study calendar* in Obsidian, or your browser).
 - **Orchestration you do not have to manage.** Your main agent decides on its own when delegating to cheaper or specialized workers pays off, under the profile you chose.
 - **A focused navigator and 3D city in Obsidian.** The vault template ships **Nexo Navigator** (sidebar focus mode), **Nexo City** (a read-only 3D city generated from your vault), and the **Nexo CSS snippet**, all installed together by `./install.sh`.
 
@@ -58,10 +59,11 @@ The repository contains the `nexo` CLI, the vault template, two Obsidian plugins
 | Agent context | Bounded Markdown context packs for a vault or a project | Available |
 | Task contracts | Base commit, path rules, scope checks across commits, index, working tree, Git config and hooks | Available |
 | Agent skills | `nexo-task-contract`, `nexo-review`, `nexo-wrapup`, `nexo-orchestrate`, plus a project `AGENTS.md` | Available |
-| Packages | Optional groups of skills and components (knowledge, discovery, academic, degree, development, orchestration, Obsidian, City) that your agent adds or removes for you (`nexo packages`) | Available |
+| Packages | Optional groups of skills and components (knowledge, discovery, academic, degree, calendar, development, orchestration, Obsidian, City) that your agent adds or removes for you (`nexo packages`) | Available |
 | AI orchestration | Profiles (Economy, Balanced, Quality First) and workers; the primary agent decides when to delegate (`nexo orchestrate`, package `orchestration`) | Optional |
 | Discovery inbox | Paste links and ideas without sorting; your agent later researches, challenges and recommends each one; you decide (`nexo discover`, package `discovery`) | Optional |
 | Degree roadmap | Your official degree plan as an interactive graph, your full academic history and your own study plan (`nexo degree`, package `degree`) | Optional |
+| Study calendar | Classes, exams, deadlines and study sessions in one calendar; deterministic planning, adaptive replanning, study log and plan history (`nexo calendar`, package `calendar`) | Optional |
 | Privacy scan | Heuristic scan for credentials, personal paths and sensitive files, including inside archives | Available (heuristic) |
 | Obsidian navigator | Sidebar plugin with focus mode, shipped in the template; installed by `./install.sh` (and `nexo obsidian install` for adopted vaults) | Available (desktop) |
 | Nexo City | Interactive 3D city generated from your vault, bilingual EN/ES, customizable via JSON profile, read-only | Available (desktop) |
@@ -114,6 +116,16 @@ The optional `degree` package turns your university's official degree plan into 
 
 See [Degree roadmap](docs/degree.md) for setup, prerequisite rules, academic history and curriculum changes.
 
+## Study calendar
+
+The optional `calendar` package puts classes, exams, deadlines and study sessions in one calendar. Tell your agent your subjects, their content and when you can study; Nexo's deterministic scheduler spreads the work before each exam, and when you miss a session or finish early, the next revision repairs the plan and keeps its history.
+
+<p align="center">
+  <img src="docs/assets/calendar/week.png" alt="The study calendar's week view with the session panel open on a Calculus practical" width="100%">
+</p>
+
+See [Study calendar](docs/calendar.md) for setup, how plans are made and revised, and storage.
+
 ## Install
 
 The easiest way is to ask your AI agent. [`AGENTS.md`](AGENTS.md) (imported by [`CLAUDE.md`](CLAUDE.md) and linked from [`GEMINI.md`](GEMINI.md)) tells coding agents (Claude Code, Codex, Gemini, OpenCode, Cursor, …) how to install Nexo with the official installer. Give your agent this prompt, from any folder:
@@ -145,6 +157,7 @@ Once Nexo is installed, ask your agent in plain language. For example:
 | "Save this link for later: https://example.org/tool" | `nexo discover add` |
 | "Research my discovery inbox" | the `nexo-discover` skill (`nexo discover plan`, `record`, `mark`) |
 | "Import my degree plan", "fill my history from my transcript", "I passed the Calculus I final with a 7", "what can I enroll in?" | the `nexo-degree` skill (`nexo degree check`, `import`, `confirm`, `batch`, `record`, `status`, `open`) |
+| "Plan my study for the Calculus final", "I missed yesterday's session", "I finished unit 3 in 50 minutes", "I'm free Saturday morning" | the `nexo-calendar` skill (`nexo calendar change`, `log`, `plan`) |
 | "Set up this repository for agents" | `nexo agent install .` |
 | "Fix the parser, but only touch `src/parser/`" | a task contract and `nexo project scope` before merging |
 | "Install the academic package" / "use cheaper workers" | the `nexo-setup` skill (`./install.sh --packages …`, `nexo orchestrate set`) |
@@ -180,7 +193,7 @@ The [getting-started tutorial](docs/getting-started.md) walks through every step
   <img src="docs/assets/diagrams/transaction.png" alt="Diagram: a vault transaction takes the lock, recovers interrupted work, stages before-images, journals, applies, validates and commits; any failure rolls back to the previous state." width="100%">
 </p>
 
-Nexo is a single Python package with no runtime dependencies. The CLI dispatches to small modules for vaults, updates, projects, agents, packages, orchestration, discovery, the degree roadmap, the Obsidian plugins, privacy and extensions, all built on one transaction layer and on strict path validation. [Architecture](docs/architecture.md) explains ownership, transactions, recovery and scope checks.
+Nexo is a single Python package with no runtime dependencies. The CLI dispatches to small modules for vaults, updates, projects, agents, packages, orchestration, discovery, the degree roadmap, the study calendar, the Obsidian plugins, privacy and extensions, all built on one transaction layer and on strict path validation. [Architecture](docs/architecture.md) explains ownership, transactions, recovery and scope checks.
 
 ## Documentation
 
@@ -194,7 +207,7 @@ Nexo is a single Python package with no runtime dependencies. The CLI dispatches
 | [Troubleshooting and FAQ](docs/troubleshooting.md) | [Platforms](docs/platforms.md) · [Development](docs/development.md) | [Projects and task contracts](docs/how-to/projects.md) |
 | [Roadmap](docs/roadmap.md) | [Security](SECURITY.md) | [AI agents](docs/guides/agents.md) |
 | [Changelog](CHANGELOG.md) | [Contributing](CONTRIBUTING.md) | [Extensions](docs/guides/extensions.md) · [Backups](docs/guides/backup-and-recovery.md) |
-| [Setup protocol](docs/install/protocol.md) | [Orchestration](docs/orchestration.md) | [Discovery inbox](docs/discovery.md) · [Degree roadmap](docs/degree.md) · [Existing vaults](docs/how-to/existing-vaults.md) |
+| [Setup protocol](docs/install/protocol.md) | [Orchestration](docs/orchestration.md) | [Discovery inbox](docs/discovery.md) · [Degree roadmap](docs/degree.md) · [Study calendar](docs/calendar.md) · [Existing vaults](docs/how-to/existing-vaults.md) |
 
 ## Status
 

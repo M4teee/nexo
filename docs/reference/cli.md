@@ -95,6 +95,21 @@ nexo degree edit [--expected REV] [--yes] [--vault VAULT] OP_JSON
 nexo degree open [--port PORT] [--no-browser] [--vault VAULT]
 nexo degree batch [--expected REV] [--yes] [--vault VAULT] FILE|-   # many changes at once (a transcript)
 nexo degree api [--vault VAULT]            # one JSON request on stdin (the Obsidian plugin's interface)
+nexo calendar init [--folder FOLDER] [--yes] [--vault VAULT]
+nexo calendar status [--vault VAULT]
+nexo calendar agenda [--from DATE] [--to DATE | --days N] [--subject ID ...] [--type T ...] [--status S ...]
+                     [--search TEXT] [--auto-only] [--version N] [--vault VAULT]
+nexo calendar change [--expected REV] [--yes] [--vault VAULT] OP_JSON
+nexo calendar batch [--expected REV] [--yes] [--vault VAULT] FILE|-   # many changes at once, all or nothing
+nexo calendar plan [--from DATE] [--full] [--reason R] [--allow-conflicts] [--expected REV] [--yes] [--vault VAULT]
+nexo calendar log [--minutes M] [--remaining M] [--done] [--understanding 1-5] [--difficulty 1-5] [--until DATE]
+                  [--date DATE] [--note N] [--yes] [--vault VAULT] SESSION {completed,partial,missed,cancelled,deferred,in-progress}
+nexo calendar move --date DATE [--start HH:MM] [--minutes M] [--yes] [--vault VAULT] SESSION
+nexo calendar history [--vault VAULT]
+nexo calendar explain [--vault VAULT] SESSION
+nexo calendar sources [--vault VAULT]
+nexo calendar open [--port PORT] [--no-browser] [--vault VAULT]
+nexo calendar api [--vault VAULT]          # one JSON request on stdin (the Obsidian plugin's interface)
 nexo vault validate PATH
 nexo doctor [--vault VAULT]
 nexo privacy scan [--denylist DENYLIST] PATH
@@ -250,6 +265,10 @@ The degree plan, academic history and degree graph, explained in [Degree roadmap
 | `nexo degree edit OP_JSON [--expected REV]` | The graph's plan editor as a command. `OP_JSON` is one change: `create` (degree, institution, version, duration_years; only with no active plan), `revise` (a draft `<id>-rN` copying the active plan, or the existing one), `meta`, `subject` (add or replace one subject; `"new": true` refuses an id in use), `every` (`promotion`, `final_exam`, `free_exam`: true, false or null on every subject, or on the ids in `subjects`), `remove`, `link`/`unlink` (`subject`, `requires`, `which`: enroll or final, `level`: course or passed), `reset`, `apply` (confirm the draft and make it active, moving the history as `use` does). Only drafts change. Returns the plan's remaining `issues`; `--expected` refuses if the draft changed since that revision (exit 3). `status --json` lists the draft under `draft` only from the graph. |
 | `nexo degree batch FILE [--expected REV]` | Many history changes at once, all or nothing: `FILE` (or `-` for stdin) holds a JSON list of the changes `record`, `amend`, `void`, `schedule`, `condition` and `extra` take, as objects with an `action` (for example a transcript, oldest first). Each change is checked against the history after the ones before it. The preview lists every change with its errors and warnings; nothing is written if any has errors without an `exception`. With `--yes`, everything is written in one transaction. Up to 500 changes. |
 | `nexo degree open [--port PORT] [--no-browser]` | Serve the degree graph on `127.0.0.1` until Ctrl-C. Prints the address with its access token first (one JSON line with `--json`) and opens the browser unless `--no-browser`. |
+
+### nexo calendar
+
+The [study calendar](../calendar.md). `init` creates the calendar folder (`25-Courses/Calendar` on standard vaults, `--folder` on adopted ones) and records it as `calendar` in `.nexo/config.toml`. `change` applies one change given as JSON and `batch` a list of them, all or nothing: inputs (`subject`, `item`, `class`, `exam`, `event`, `availability`, `exception`, `settings`, `remove`, `archive`), the study log (`log`, `study`, `amend`, `void`) and the active plan (`move`, `lock`, `unlock`, `add`); the fields are in [the change reference](../../src/nexo/data/skills/nexo-calendar/references/changes.md). `plan` previews the study plan from `--from` (default today), keeping still-valid sessions of the active version unless `--full`, and accepts it as a new version with `--yes`; a plan where required work does not fit is accepted only with `--allow-conflicts`. `log` and `move` are shortcuts for the `log` and `move` changes. `status`, `agenda`, `history`, `explain` and `sources` are read-only; `agenda` filters by subject, type (`classes`, `exams`, `finals`, `deadlines`, `study`, `theory`, `practice`, `reviews`, `events`) and status (`completed`, `pending`, `missed`, `partial`, `rescheduled`), and `--version N` shows a plan version as it was planned. Every write previews without `--yes`; `--expected` refuses the write when the calendar changed since that revision was read (exit code 3). `open` serves the calendar page on `127.0.0.1` until Ctrl-C; `api` answers one request of that page read from stdin (Nexo Navigator's *Study calendar* tab).
 
 ### nexo obsidian install
 

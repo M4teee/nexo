@@ -13,7 +13,7 @@ Running `./install.sh --vault ~/Documents/Nexo` on a new setup (or passing `--pa
 - **`obsidian`** (Nexo Navigator plugin and Nexo CSS snippet)
 - **`city`** (Nexo City 3D vault plugin; requires `obsidian`)
 
-Optional packages (`discovery`, `academic`, `degree`, `development`, and `orchestration`) can be added during initial setup or at any time later:
+Optional packages (`discovery`, `academic`, `degree`, `calendar`, `development`, and `orchestration`) can be added during initial setup or at any time later:
 
 ```sh
 # During installation from a clone
@@ -68,6 +68,12 @@ The [degree roadmap](degree.md): import your official degree plan (PDF, web page
 - **Components:** `nexo-degree` (skill, with `references/plan-format.md`)
 - **Prerequisites:** `pdftotext` (optional — reads plans published as PDF when the agent cannot read PDFs itself)
 
+#### `calendar` — Study calendar *(optional)*
+The [study calendar](calendar.md): classes, exams, finals and deadlines in one calendar, and a daily study plan made by Nexo's deterministic scheduler from each subject's content (theory units, practical work, assignments), your availability and your deadlines; it adapts when sessions are missed, take longer or exams move, keeping every plan version and every record. Month, week and agenda views with filters and drag-and-drop rescheduling in Obsidian (*Nexo: Study calendar*, with the `obsidian` package) or in your browser (`nexo calendar open`). The installer creates the calendar folder (`25-Courses/Calendar/` on standard vaults; `--calendar-folder` on adopted ones). Independent of `degree` and `academic`; uses the degree roadmap's subjects when it is there. Removing it keeps the calendar folder and its history.
+- **Requires:** `core`
+- **Components:** `nexo-calendar` (skill, with `references/changes.md`)
+- **Prerequisites:** none
+
 ### Development (`category = "development"`)
 
 #### `development` — Software development *(optional)*
@@ -87,7 +93,7 @@ Task contracts, scope checks, independent reviews, and wrap-ups for Git projects
 ### Obsidian (`category = "obsidian"`)
 
 #### `obsidian` — Obsidian integration *(recommended)*
-[Nexo Navigator](obsidian.md) (sidebar file navigator with focus mode; with `degree`, also the degree plan tab) and the restrained light/dark Nexo CSS snippet (`nexo.css`). Standard vaults include them in the template; adopted vaults get them copied and enabled only while Obsidian is closed.
+[Nexo Navigator](obsidian.md) (sidebar file navigator with focus mode; with `degree` and `calendar`, also the degree plan and study calendar tabs) and the restrained light/dark Nexo CSS snippet (`nexo.css`). Standard vaults include them in the template; adopted vaults get them copied and enabled only while Obsidian is closed.
 - **Requires:** `core`
 - **Components:** `nexo-navigator` (obsidian-plugin), `nexo-snippet` (`nexo`, obsidian-snippet)
 - **Prerequisites:** `obsidian` (optional — the desktop editor that runs the plugins)
