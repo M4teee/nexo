@@ -764,7 +764,7 @@ class InstallScriptTests(unittest.TestCase):
         self.assertEqual(r_cat.returncode, 0, r_cat.stdout + r_cat.stderr)
         self.assertTrue(catalog["ok"])
         pkg_ids = [p["id"] for p in catalog["packages"]]
-        self.assertEqual(pkg_ids, ["core", "knowledge", "discovery", "academic", "degree", "development", "orchestration", "obsidian", "city"])
+        self.assertEqual(pkg_ids, ["core", "knowledge", "discovery", "academic", "degree", "calendar", "development", "orchestration", "obsidian", "city"])
         self.assertFalse(self.nexo_home.exists())
         self.assertFalse(self.xdg_config.exists())
         self.assertFalse((self.home / ".claude" / "skills").exists())
@@ -934,6 +934,49 @@ class InstallScriptTests(unittest.TestCase):
         self.assertEqual(r2.returncode, 0, r2.stdout + r2.stderr)
         self.assertTrue((target / "uni" / "degree" / "Progress.json").is_file())
         self.assertEqual((target / "uni" / "a.md").read_text(encoding="utf-8"), "# A\n")
+
+    def test_calendar_package_sets_up_its_folder_and_keeps_study_data(self):
+        (self.home / ".claude").mkdir(parents=True, exist_ok=True)
+        target = self.tmp / "CalendarVault"
+        r_plan, plan = self.run_installer_json("--check", "--vault", target, "--packages", "calendar", "--no-cli")
+        self.assertEqual(r_plan.returncode, 0, r_plan.stdout + r_plan.stderr)
+        self.assertIn("would set up the study calendar in 25-Courses/Calendar", self.stage_by_name(plan, "templates")["summary"])
+        r1, rep1 = self.run_installer_json("--vault", target, "--packages", "recommended,calendar", "--no-cli", "--yes")
+        self.assertEqual(r1.returncode, 0, r1.stdout + r1.stderr)
+        self.assertIn("calendar", rep1["packages"]["selected"])
+        folder = target / "25-Courses/Calendar"
+        for name in ("Inputs.json", "Plan.json", "Log.json", "README.md"):
+            self.assertTrue((folder / name).is_file(), name)
+        self.assertIn('calendar = "25-Courses/Calendar"', (target / ".nexo" / "config.toml").read_text(encoding="utf-8"))
+        self.assertTrue((self.nexo_home / "skills" / "nexo-calendar" / "references" / "changes.md").is_file())
+        log = folder / "Log.json"
+        log.write_text(json.dumps({"schema": 1, "records": [{"id": "l00001", "session": "x@1", "status": "completed",
+                                                             "date": "2027-03-01"}]}), encoding="utf-8")
+        before = log.read_bytes()
+        # reinstall / upgrade keeps the study history; removal takes the skill away and never touches the vault
+        r2, rep2 = self.run_installer_json("--vault", target, "--no-cli", "--yes")
+        self.assertEqual(r2.returncode, 0, r2.stdout + r2.stderr)
+        self.assertIn("study calendar: 25-Courses/Calendar", self.stage_by_name(rep2, "templates")["summary"])
+        self.assertEqual(log.read_bytes(), before)
+        r3, _ = self.run_installer_json("--vault", target, "--remove", "calendar", "--no-cli", "--yes")
+        self.assertEqual(r3.returncode, 0, r3.stdout + r3.stderr)
+        self.assertFalse((self.nexo_home / "skills" / "nexo-calendar").exists())
+        self.assertEqual(log.read_bytes(), before)
+        # adding it again finds the existing folder and its history
+        r4, rep4 = self.run_installer_json("--vault", target, "--packages", "calendar", "--no-cli", "--yes")
+        self.assertEqual(r4.returncode, 0, r4.stdout + r4.stderr)
+        self.assertIn("study calendar: 25-Courses/Calendar", self.stage_by_name(rep4, "templates")["summary"])
+        self.assertEqual(log.read_bytes(), before)
+
+    def test_calendar_on_an_adopted_vault_asks_for_a_folder(self):
+        target = self.tmp / "AdoptedCalendar"
+        (target / "uni").mkdir(parents=True)
+        r1, rep1 = self.run_installer_json("--vault", target, "--adopt", "--packages", "calendar", "--no-cli", "--yes")
+        self.assertEqual(r1.returncode, 0, r1.stdout + r1.stderr)
+        self.assertTrue(any("--calendar-folder" in step for step in rep1["manual_actions"]), rep1["manual_actions"])
+        r2, _ = self.run_installer_json("--vault", target, "--calendar-folder", "uni/calendar", "--no-cli", "--yes")
+        self.assertEqual(r2.returncode, 0, r2.stdout + r2.stderr)
+        self.assertTrue((target / "uni" / "calendar" / "Inputs.json").is_file())
 
     def test_add_and_remove_development_package_leaves_vault_untouched(self):
         (self.home / ".claude").mkdir(parents=True, exist_ok=True)

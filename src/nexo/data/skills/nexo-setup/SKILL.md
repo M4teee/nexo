@@ -1,6 +1,6 @@
 ---
 name: nexo-setup
-description: Configure Nexo with the user through conversation - show what is installed, recommend and add packages (knowledge management, discovery and research, academic, degree roadmap, development, AI orchestration, Obsidian, City), choose or change the orchestration profile and workers, remove them, update Nexo or repair it, always through Nexo's installer. Use when the user asks to set up, change, extend, update, repair or inspect their Nexo installation, or asks which Nexo skills or tools exist.
+description: Configure Nexo with the user through conversation - show what is installed, recommend and add packages (knowledge management, discovery and research, academic, degree roadmap, study calendar, development, AI orchestration, Obsidian, City), choose or change the orchestration profile and workers, remove them, update Nexo or repair it, always through Nexo's installer. Use when the user asks to set up, change, extend, update, repair or inspect their Nexo installation, or asks which Nexo skills or tools exist.
 ---
 
 # Configure Nexo
@@ -30,6 +30,8 @@ What the user wants, in their words. Everything else comes from Nexo's own repor
 **Discovery inbox** (package `discovery`). After installing it, offer to set up the inbox: ask where it should live (standard vaults default to `60-Discovery`; adopted vaults need a folder the user chooses), preview `nexo discover init [--folder <folder>] --json`, get approval, then repeat with `--yes`. Its settings (`Settings.md` in that folder) are the user's to edit: proactive discovery is off by default.
 
 **Degree roadmap** (package `degree`). Offer it to students, especially when they choose `academic`: "Would you like to import your degree plan and enable the interactive academic roadmap?" It is optional and needs neither Obsidian nor City. After installing it the folder is set up by the installer (standard vaults: `25-Courses/Degree`; adopted vaults: `--degree-folder`), or preview `nexo degree init [--folder <folder>] --json` and apply with `--yes`. Then continue with the `nexo-degree` skill: import the plan, review it with the user, confirm it, and `nexo degree open`.
+
+**Study calendar** (package `calendar`). Offer it to students: "Would you like a study calendar that plans your study sessions around your classes and exams?" It is optional and needs neither the degree roadmap, Obsidian nor City. The installer sets up its folder (standard vaults: `25-Courses/Calendar`; adopted vaults: `--calendar-folder`), or preview `nexo calendar init [--folder <folder>] --json` and apply with `--yes`. Then continue with the `nexo-calendar` skill, a few questions at a time: subjects to plan, next exams, classes, availability, then a previewed first plan.
 
 Updating Nexo itself: in the `source` repository, run `git pull` and then `./install.sh --vault <vault> --yes` after the user approves. Repairs: `nexo vault recover <vault>`, or rerun the installer.
 

@@ -102,6 +102,25 @@ prerequisites = [{ program = "pdftotext", why = "reads official plans published 
 platforms = ["darwin", "linux"]
 
 [[package]]
+id = "calendar"
+name = "Study calendar"
+category = "academic"
+recommended = false
+summary = "Classes, exams and deadlines in one calendar, and a daily study plan that adapts when things change."
+description = """An academic calendar with your classes, exams, finals and deadlines, and an automatic study planner: \
+choose which subjects take part, give their content (theory units, practical work, assignments) and when you can study, \
+and Nexo's deterministic scheduler spreads the work across your free time before each deadline, with breaks, daily \
+limits, reviews and exam preparation, and says clearly when the work does not fit. Mark sessions as done, partial or \
+missed and the plan is revised without losing history: every plan version and every record is kept. Month, week and \
+agenda views with filters and drag-and-drop rescheduling, in Obsidian (Nexo: Study calendar, with the Obsidian \
+package) or in your browser with `nexo calendar open`. Works on its own; uses the degree roadmap's subjects when it is \
+installed."""
+requires = ["core"]
+components = ["nexo-calendar"]
+prerequisites = []
+platforms = ["darwin", "linux"]
+
+[[package]]
 id = "development"
 name = "Software development"
 category = "development"
@@ -137,9 +156,9 @@ id = "obsidian"
 name = "Obsidian integration"
 category = "obsidian"
 recommended = true
-summary = "Nexo Navigator (sidebar with focus mode, degree plan tab) and the Nexo CSS snippet."
-description = """Nexo Navigator, an Obsidian file navigator with focus mode that also opens the degree plan in a tab \
-(with the degree package), and a restrained light and dark CSS snippet with Nexo's look. Standard vaults include them in their template; adopted vaults get them copied and enabled (only while \
+summary = "Nexo Navigator (sidebar with focus mode, degree plan and study calendar tabs) and the Nexo CSS snippet."
+description = """Nexo Navigator, an Obsidian file navigator with focus mode that also opens the degree plan and the study \
+calendar in tabs (with the degree and calendar packages), and a restrained light and dark CSS snippet with Nexo's look. Standard vaults include them in their template; adopted vaults get them copied and enabled (only while \
 Obsidian is closed). Your other plugins, themes and settings are never touched."""
 requires = ["core"]
 components = ["nexo-navigator", "nexo-snippet"]
@@ -228,6 +247,11 @@ summary = "Study sessions: explain theory, guide assignments, check attempts, ex
 kind = "skill"
 path = "skills/nexo-degree"
 summary = "Import and verify a degree plan, record academic history, plan the next periods, open the degree graph."
+
+[component.nexo-calendar]
+kind = "skill"
+path = "skills/nexo-calendar"
+summary = "Set up the study calendar, build subjects' content, generate and revise the study plan, record sessions."
 
 [component.nexo-task-contract]
 kind = "skill"
