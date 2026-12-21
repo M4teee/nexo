@@ -27,7 +27,7 @@
 - **Bounded agent work.** A task contract fixes the base commit and the paths a worker may touch; `nexo project scope` checks the result before you merge.
 - **Portable agent instructions.** `AGENTS.md` and four project skills (contracts, reviews, wrap-ups, orchestration) that any agent can read, from any provider, plus vault skills grouped in optional packages.
 - **A discovery inbox.** Paste links and ideas without sorting them; your agent researches each one, tries to refute it, and recommends; you decide.
-- **A degree roadmap.** Your official degree plan as an interactive graph by year, every course, final and failed attempt kept, what you can enroll in or take a final for, and your own study plan.
+- **A degree roadmap.** Your official degree plan as an interactive graph by year that you can also build and edit yourself, every course, final and failed attempt kept, what you can enroll in or take a final for, and your own study plan.
 - **Orchestration you do not have to manage.** Your main agent decides on its own when delegating to cheaper or specialized workers pays off, under the profile you chose.
 - **A focused navigator and 3D city in Obsidian.** The vault template ships **Nexo Navigator** (sidebar focus mode), **Nexo City** (a read-only 3D city generated from your vault), and the **Nexo CSS snippet**, all installed together by `./install.sh`.
 

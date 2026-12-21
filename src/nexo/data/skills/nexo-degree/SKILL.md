@@ -25,7 +25,7 @@ Not for course notes, classes or study sessions (`nexo-course`, `nexo-process-cl
 
 ### 1. Set up (once)
 
-If `nexo degree status --json` says `set_up: false`, preview `nexo degree init --json` (on adopted vaults ask the user which folder, `--folder <path>`), explain what it creates, and run it with `--yes` after they agree.
+If `nexo degree status --json` says `set_up: false`, preview `nexo degree init --json` (on adopted vaults ask the user which folder, `--folder <path>`), explain what it creates, and run it with `--yes` after they agree. If the user wants to type the plan themselves, stop here and open the graph (step 6): it asks for the degree and lets them add subjects and requirements.
 
 ### 2. Import the official plan
 
@@ -69,7 +69,7 @@ Import the new plan with a new id and `"supersedes": "<old id>"`, review and con
 
 ### 6. Open the graph
 
-`nexo degree open` serves the interactive graph on this machine and opens the browser (`--no-browser` prints the address; run it in the background and give the user the address). It stops with Ctrl-C. Everything the user changes there goes through the same validation.
+`nexo degree open` serves the interactive graph on this machine and opens the browser (`--no-browser` prints the address; run it in the background and give the user the address). It stops with Ctrl-C. Everything the user changes there goes through the same validation. The user can do everything there without you: record results (double-click a subject), plan periods, and edit the plan (**Edit plan**: add, change or delete subjects, drag ◆ to connect requirements, then apply; it revises the plan as a draft and moves the history like `use`). Complex requirements, group minimums, conditions and rules are yours: `nexo degree edit '<json>'` runs the editor's operations (`docs/degree.md`), or import a new version.
 
 ## Outputs
 

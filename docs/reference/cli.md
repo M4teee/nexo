@@ -89,6 +89,7 @@ nexo degree void --reason R [--yes] [--vault VAULT] EVENT
 nexo degree schedule [--period P] [--note N] [--yes] [--vault VAULT] SUBJECT {planned,deferred,none}
 nexo degree condition [--date D] [--note N] [--yes] [--vault VAULT] CONDITION {met,unmet}
 nexo degree extra --name NAME [--credits N] [--counts] [--institution I] [--note N] [--yes] [--vault VAULT] ID
+nexo degree edit [--expected REV] [--yes] [--vault VAULT] OP_JSON
 nexo degree open [--port PORT] [--no-browser] [--vault VAULT]
 nexo vault validate PATH
 nexo doctor [--vault VAULT]
@@ -240,6 +241,7 @@ The degree plan, academic history and degree graph, explained in [Degree roadmap
 | `nexo degree schedule SUBJECT {planned,deferred,none} [--period P]` | Personal planning; `--period ""` clears the period. A passed subject cannot be planned. |
 | `nexo degree condition ID {met,unmet}` | Mark a plan condition. |
 | `nexo degree extra ID --name NAME [--credits N --counts]` | Add a subject outside the plan; record its events like any other. |
+| `nexo degree edit OP_JSON [--expected REV]` | The graph's plan editor as a command. `OP_JSON` is one change: `create` (degree, institution, version, duration_years; only with no active plan), `revise` (a draft `<id>-rN` copying the active plan, or the existing one), `meta`, `subject` (add or replace one subject; `"new": true` refuses an id in use), `remove`, `link`/`unlink` (`subject`, `requires`, `which`: enroll or final, `level`: course or passed), `reset`, `apply` (confirm the draft and make it active, moving the history as `use` does). Only drafts change. Returns the plan's remaining `issues`; `--expected` refuses if the draft changed since that revision (exit 3). `status --json` lists the draft under `draft` only from the graph. |
 | `nexo degree open [--port PORT] [--no-browser]` | Serve the degree graph on `127.0.0.1` until Ctrl-C. Prints the address with its access token first (one JSON line with `--json`) and opens the browser unless `--no-browser`. |
 
 ### nexo obsidian install
