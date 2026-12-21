@@ -59,6 +59,7 @@ nexo packages apply [--add IDS] [--remove IDS] [--agents IDS] [--no-obsidian] [-
 nexo orchestrate profiles [--project PROJECT]
 nexo orchestrate show [--project PROJECT]
 nexo orchestrate runtimes [--probe] [--project PROJECT]
+nexo orchestrate enable [--agents IDS] [--project PROJECT] [--disable] [--yes]
 nexo orchestrate route [--risk {low,medium,high}] [--size {trivial,small,medium,large}]
                        [--project PROJECT] [--probe] CATEGORY
 nexo orchestrate set [--profile PROFILE] [--add-worker NAME] [--primary MODEL] [--primary-family FAMILY]
@@ -204,6 +205,7 @@ Built-in orchestration profiles, task categories, verification levels, and runti
 | `route CATEGORY [--risk {low,medium,high}] [--size {trivial,small,medium,large}] [--project DIR] [--probe]` | Deterministically decide `primary`, `delegate`, or `ask` under the active policy, along with `worker`, `automation` (`orca`, `subagent`, `manual`, `none`), `runtime_args` (for Orca), `verification`, `limits`, `alternatives`, and `notes`. `--risk` and `--size` default to `medium`. Launches nothing. |
 | `set --profile ID [--project DIR] [--yes]` | Preview (without `--yes`) or apply (`--yes`) a profile change to the global or project `orchestration.toml`, preserving other settings. |
 | `set --primary MODEL [--primary-family FAMILY] [--project DIR] [--yes]` | Preview or record the primary model and its family as top-level `primary` and `primary_family` lines, keeping every other line. Informational: the primary is the model of the orchestrating session. |
+| `enable [--agents IDS \| --project DIR] [--disable] [--yes]` | Preview, add, update or (with `--disable`) remove the standing orchestration instruction, a block between `<!-- nexo:begin orchestration -->` and `<!-- nexo:end orchestration -->`, in the always-loaded instruction file of each agent (`claude`: `~/.claude/CLAUDE.md`, `codex`: `$CODEX_HOME/AGENTS.md` or `~/.codex/AGENTS.md`, `gemini`: `~/.gemini/GEMINI.md`; default: every agent whose folder exists) or in a project's `AGENTS.md`. Everything outside the block is kept byte for byte; symbolic links are followed; damaged markers stop it (exit code 3). |
 | `set --orca-worktree {child,shared} [--project DIR] [--yes]` | Preview or record `orca_worktree`: `child` (default) makes `route` give every Orca worker in a Git project its own child worktree (`--worktree new-child`), which Orca shows nested under the coordinating chat; `shared` keeps read-only workers in the coordinator's workspace (`--worktree current`). |
 | `set --add-worker NAME --runtime {orca,claude-code,manual} --tier {free,low,standard,strong} [--agent ID] [--model ID] [--effort LEVEL] [--categories IDS] [--family NAME] [--project DIR] [--yes]` | Preview (without `--yes`) or append (`--yes`) a `[workers.NAME]` table. `--runtime orca` requires `--agent`; `--effort` requires `--model`. Refuses to overwrite an existing worker name (exit code 3). |
 
