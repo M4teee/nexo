@@ -10,7 +10,7 @@ You talk to your agent; the agent runs Nexo. The feature has three parts:
 
 - the `nexo-degree` skill (package `degree`): how your agent imports and verifies a plan with you, records your history and answers questions;
 - the `nexo degree` commands (part of the core CLI), which the agent runs: they validate plans, compute every subject's status and availability, and write every change through a journaled vault transaction;
-- the degree graph (`nexo degree open`): a local web app in your browser, its own application with its own lifecycle, where you do everything yourself without a terminal — build or correct the plan, record grades, plan periods. It needs neither Obsidian nor [Nexo City](city.md); it shares their visual language only.
+- the degree graph, where you do everything yourself without a terminal — build or correct the plan, record grades, plan periods. It opens inside Obsidian (command *Nexo: Degree plan*, with the [Obsidian package](obsidian.md)) or, without Obsidian, in your browser (`nexo degree open`). It is the same page in both places, in Nexo City's visual language.
 
 ## Six different things
 
@@ -38,7 +38,7 @@ When you install or initialize the academic workflows, the agent offers it: *"Wo
 3. writes a draft and checks it (`nexo degree check`): unknown subjects, duplicates, prerequisite cycles, subjects no student could ever reach, suspicious requirements;
 4. **reviews it with you** before anything is confirmed: subjects year by year, every requirement in words, what came from the source, what it assumed, and open questions; you correct it;
 5. imports the draft (`nexo degree import`) and, when you agree it matches the official source, confirms it (`nexo degree confirm`); the first confirmed plan becomes the active plan;
-6. opens the graph if you want (`nexo degree open`).
+6. opens the graph if you want (in Obsidian, *Nexo: Degree plan*; otherwise `nexo degree open`).
 
 Without an official document, or to type the plan yourself, ask instead: *"Set up my degree roadmap empty and open the graph."* The graph then asks for the degree's name and lets you add subjects and requirements (see [Editing the plan in the graph](#editing-the-plan-in-the-graph)).
 
@@ -142,13 +142,15 @@ Subjects are mapped by explicit `--map OLD=NEW` (from the official equivalence t
 
 ## The graph
 
-Ask your agent: *"Open my degree graph."* It runs `nexo degree open` in the background: a small server on `127.0.0.1` (any free port, or `--port`) that prints the address and opens your browser (`--no-browser` only prints it). The address carries a one-time token, so bookmark nothing; ask again whenever you want it. Every change is saved when you make it; closing the tab loses nothing, and stopping the server (the agent, or Ctrl-C) closes the app.
+**In Obsidian.** Run *Nexo: Degree plan* from the command palette (⌘P / Ctrl-P), or click the graduation cap in the left ribbon. The graph opens in an Obsidian tab, following Obsidian's language and its light or dark theme. It needs the `obsidian` package (Nexo Navigator) next to `degree`; there is nothing to start or stop: each change runs `nexo degree api` and is saved when you make it. When your agent records something while the tab is open, the tab shows it. If Obsidian cannot find the `nexo` command, the tab says so; repair Nexo with your agent, or set its path in *Settings › Nexo Navigator › Nexo command*.
 
-- **Graph.** Columns by official year, rows by term, one card per subject with its status (green passed, amber final pending, white in progress, outlined available, dashed locked, red to retake), grade, failed attempts and plan. Select a subject to light up its full prerequisite chain (white) and everything it unlocks (amber); connections are hidden otherwise so large plans stay readable (toggle *Show every connection*). Enrollment requirements are solid lines, final-exam requirements dashed. Drag to pan, Ctrl/⌘ + wheel or the buttons to zoom, `/` to search, Esc to clear, `f` to fit.
+**In a browser.** Ask your agent: *"Open my degree graph."* It runs `nexo degree open` in the background: a small server on `127.0.0.1` (any free port, or `--port`) that prints the address and opens your browser (`--no-browser` only prints it). The address carries a one-time token, so bookmark nothing; ask again whenever you want it. Every change is saved when you make it; closing the tab loses nothing, and stopping the server (the agent, or Ctrl-C) closes the app.
+
+- **Graph.** Columns by official year (entry or admission courses, year `0`, first; subjects without an official year last), rows by term, one card per subject with its status (green passed, amber final pending, white in progress, outlined available, dashed locked, red to retake), grade, failed attempts and plan. Select a subject to light up its full prerequisite chain (white) and everything it unlocks (amber); connections are hidden otherwise so large plans stay readable (toggle *Show every connection*). Enrollment requirements are solid lines, final-exam requirements dashed. Drag to pan, Ctrl/⌘ + wheel or the buttons to zoom, `/` to search, Esc to clear, `f` to fit.
 - **Filters** by status, final open or planned; search by name or code; a progress card by year, credits, groups and conditions.
 - **Detail panel**: status by dimension, requirements with what is met, what remains, what it unlocks, the full history, and actions: record a course result, a final exam, an equivalence; plan; correct or void any record; mark conditions. Double-click a subject to record its next result directly. Each change is checked first; errors ask for an explanation to record an exception, warnings ask for a second click.
 - **List**, **Roadmap** and **History** tabs.
-- English or Spanish (from the browser's language), dark or light theme, usable on narrow screens.
+- English or Spanish (from Obsidian's or the browser's language), dark or light theme, usable on narrow screens.
 
 ### Editing the plan in the graph
 
@@ -160,7 +162,7 @@ Ask your agent: *"Open my degree graph."* It runs `nexo degree open` in the back
 
 Requirements with options or counts (`any`, `count`, credits, whole years, conditions), group minimums, plan conditions and rules are shown but changed through your agent. Agents use the same operations with `nexo degree edit '<json>'`.
 
-The page loads nothing from the internet. Its API accepts only requests with the random token from the printed address, from the loopback address, as JSON; a change made elsewhere since the page last read your data is refused ("reload and try again") instead of being overwritten.
+The page loads nothing from the internet. In Obsidian it talks only to the `nexo` command, through the Nexo Navigator plugin; in the browser, its API accepts only requests with the random token from the printed address, from the loopback address, as JSON; a change made elsewhere since the page last read your data is refused ("reload and try again") instead of being overwritten.
 
 ## Data storage, backup and recovery
 
@@ -179,6 +181,8 @@ Plans and progress are plain JSON and the summary is Markdown, inside your vault
 | "Roadmap.md was edited by hand" | Nexo left your edits alone; delete or rename the file to get the generated summary back |
 | "Progress.json has problems" | the file was edited by hand into an invalid state; fix the reported field or restore it from a backup |
 | The graph does not open | ask your agent to open it again; it runs `nexo degree open --no-browser` and gives you the address (the token is part of it) |
+| "Nexo's command line was not found" (Obsidian) | ask your agent to repair Nexo, or set the path of `nexo` in *Settings › Nexo Navigator › Nexo command* (the installer puts it in `~/.local/bin`) |
+| "The installed nexo is older than this plugin" (Obsidian) | ask your agent to update Nexo |
 | "Missing or wrong token" in the page | the server was restarted; use the new address |
 | *Apply changes* lists problems | the draft has a cycle, an unknown reference or no subjects; fix them in the editor (they are listed in the detail panel) |
 | "This draft has errors the editor cannot fix" | a draft written by hand or by an agent is invalid; ask your agent to correct `Plans/<id>.json` |
@@ -189,14 +193,13 @@ Plans and progress are plain JSON and the summary is Markdown, inside your vault
 - One degree per degree folder. Two degrees at once need two folders (a second vault, or set the other one up with `--folder` in another vault).
 - Free exams are supported per subject; plan-wide policies about them are text.
 - Checking that a plan was extracted correctly from a PDF is the agent's work with you; Nexo can only check that it is consistent.
-- The graph runs in a desktop or mobile browser on the same machine as Nexo; it is not an Obsidian plugin and does not run inside Obsidian mobile. `Roadmap.md` is readable anywhere your vault syncs.
-- Messages computed by the CLI (warnings, refusals) are in English; the interface itself follows the browser's language (English or Spanish).
+- The graph runs in Obsidian on the desktop, or in a browser on the same machine as Nexo; it does not run in Obsidian mobile. `Roadmap.md` is readable anywhere your vault syncs.
+- Messages computed by the CLI (warnings, refusals) are in English; the interface itself follows Obsidian's or the browser's language (English or Spanish).
 - The graph's editor changes subjects and simple requirements; complex requirements, group minimums, conditions and rules go through the agent. A subject's code cannot change once it exists (history refers to it): delete it and add it again, or ask the agent for a plan change with a mapping.
-- The graph is opened through the agent (or `nexo degree open`); there is no Obsidian command or desktop shortcut for it yet.
 
 ## What is tested
 
-Deterministic tests (`tests/test_degree.py`, `tests/test_install_script.py`) use synthetic plans only: plan validation (unknown references, duplicates, self-references, enrollment and final cycles, cross-level dependencies that are not cycles, impossible requirements, `any`, `count`, `year`, deep nesting), table conversion, import, replacement and confirmation, immutability of confirmed plans, every history scenario (course then final, promotion, failed course and retake, several failed finals then a pass, absent, free exam, equivalence, partial records, exceptions, amendments and voids), unlock logic for enrollment and finals separately, credits and conditions, planning conflicts and natural period order, plan migration with renamed, merged-by-name and unmapped subjects and chained migrations, the generated summary and its protection, a 240-subject plan, the local server's token, host and origin checks and its change round trip with stale-revision detection, the plan editor (creating a plan from nothing, adding, editing and deleting subjects, linking and unlinking requirements, discarding, applying with the history moved and kept, stale edits refused), the CLI end to end, and installation, reinstallation, removal and adopted vaults. The graph's layout, readability, filters, recording, the editor (drag to connect included), light theme and narrow screens were checked visually on the synthetic demo (`scripts/degree_demo.py`); they have no automated visual test.
+Deterministic tests (`tests/test_degree.py`, `tests/test_install_script.py`) use synthetic plans only: plan validation (unknown references, duplicates, self-references, enrollment and final cycles, cross-level dependencies that are not cycles, impossible requirements, `any`, `count`, `year`, deep nesting), table conversion, import, replacement and confirmation, immutability of confirmed plans, every history scenario (course then final, promotion, failed course and retake, several failed finals then a pass, absent, free exam, equivalence, partial records, exceptions, amendments and voids), unlock logic for enrollment and finals separately, credits and conditions, planning conflicts and natural period order, plan migration with renamed, merged-by-name and unmapped subjects and chained migrations, the generated summary and its protection, a 240-subject plan, entry courses (year 0) ordered before year 1 and unlocking it, the local server's token, host and origin checks and its change round trip with stale-revision detection, `nexo degree api` (the Obsidian plugin's interface: state, page, editor and changes), the plan editor (creating a plan from nothing, adding, editing and deleting subjects, linking and unlinking requirements, discarding, applying with the history moved and kept, stale edits refused), the CLI end to end, and installation, reinstallation, removal and adopted vaults. The graph's layout, readability, filters, recording, the editor (drag to connect included), light theme and narrow screens were checked visually on the synthetic demo (`scripts/degree_demo.py`); they have no automated visual test. The Obsidian tab (opening it, the entry-courses column, the editor) was checked by hand in Obsidian 1.15; the plugin bundle is tested for its build and for running nothing but `nexo degree api`.
 
 ## For developers
 

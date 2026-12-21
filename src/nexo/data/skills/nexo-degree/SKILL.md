@@ -32,7 +32,7 @@ If `nexo degree status --json` says `set_up: false`, preview `nexo degree init -
 Ask where the plan comes from and offer every route: the official document or URL (preferred), a local file, a spreadsheet, a plan already in `Plans/` (adopt or correct it), or building it by hand from what the user knows.
 
 1. **Read the source.** PDFs: `pdftotext -layout <file> -` when available, otherwise read it yourself. Web pages: fetch them. Spreadsheets: export to CSV and run `nexo degree convert <table.csv> --output <draft.json> --id <id> --degree "<name>" --version <year>` (columns in [the plan format](references/plan-format.md)). Keep the original document in the degree folder's `Sources/` (never overwrite a file there).
-2. **Write a draft** (outside the vault or in a temporary file) following [the plan format](references/plan-format.md): degree, institution, version, duration, subjects with official year, term, credits or hours, and for each subject the enrollment requirements and the final-exam requirements as separate expressions. Record `sources` (title, URL or path, pages, retrieved date) and, per subject, the page or table it came from.
+2. **Write a draft** (outside the vault or in a temporary file) following [the plan format](references/plan-format.md): degree, institution, version, duration, subjects with official year (entry or admission courses before year 1 go in year `0`, shown first), term, credits or hours, and for each subject the enrollment requirements and the final-exam requirements as separate expressions. Record `sources` (title, URL or path, pages, retrieved date) and, per subject, the page or table it came from.
 3. **Never invent.** When the source does not say something (a prerequisite, whether promotion exists, credits), leave it `null` and add a `review` item of kind `missing`. When you interpret ("approved" read as "course approved"), add an `assumption`. When the source contradicts itself or is unclear, add an `ambiguity`. Rules you cannot express (course approval expires, attempts limits) go to `rules` as text.
 4. **Check.** `nexo degree check <draft.json> --json` reports errors (unknown subjects, duplicates, prerequisite cycles, subjects no trajectory can reach) and warnings (requirements on later years, missing sources). A cycle almost always means a misread table: go back to the source.
 5. **Review with the user** before anything is confirmed: the subjects year by year, every requirement in words (the check output has them as `enroll` and `final` text), what is confirmed from the source, what you assumed, and the open questions. Ask a few questions at a time. Correct the draft with their answers and check again.
@@ -69,7 +69,7 @@ Import the new plan with a new id and `"supersedes": "<old id>"`, review and con
 
 ### 6. Open the graph
 
-`nexo degree open` serves the interactive graph on this machine and opens the browser (`--no-browser` prints the address; run it in the background and give the user the address). It stops with Ctrl-C. Everything the user changes there goes through the same validation. The user can do everything there without you: record results (double-click a subject), plan periods, and edit the plan (**Edit plan**: add, change or delete subjects, drag ◆ to connect requirements, then apply; it revises the plan as a draft and moves the history like `use`). Complex requirements, group minimums, conditions and rules are yours: `nexo degree edit '<json>'` runs the editor's operations (`docs/degree.md`), or import a new version.
+If the user has Obsidian with Nexo Navigator (package `obsidian`), tell them to run **Nexo: Degree plan** from the command palette (or the graduation cap in the ribbon): the graph opens in an Obsidian tab, nothing to start. Otherwise `nexo degree open` serves it on this machine and opens the browser (`--no-browser` prints the address; run it in the background and give the user the address); it stops with Ctrl-C. Everything the user changes there goes through the same validation. The user can do everything there without you: record results (double-click a subject), plan periods, and edit the plan (**Edit plan**: add, change or delete subjects, drag ◆ to connect requirements, then apply; it revises the plan as a draft and moves the history like `use`). Complex requirements, group minimums, conditions and rules are yours: `nexo degree edit '<json>'` runs the editor's operations (`docs/degree.md`), or import a new version.
 
 ## Outputs
 
@@ -84,7 +84,7 @@ A confirmed plan in `Plans/`, the student's records in `Progress.json`, the summ
 
 ## Limitations
 
-Prerequisites are expressions over subjects, credits, counts, whole years and named conditions; rules that depend on dates (course approval expiry, attempt limits, correlatives that change by term) are kept as text, not enforced. One degree per degree folder. The graph runs in a local browser, not on mobile Obsidian.
+Prerequisites are expressions over subjects, credits, counts, whole years and named conditions; rules that depend on dates (course approval expiry, attempt limits, correlatives that change by term) are kept as text, not enforced. One degree per degree folder. The graph runs in Obsidian on the desktop or in a local browser, not on mobile Obsidian.
 
 ## Dependencies
 

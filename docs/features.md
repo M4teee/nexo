@@ -96,8 +96,9 @@ See [Packages](packages.md) and [Orchestration](orchestration.md).
 | Status, enrollment and final availability, what remains, what unlocks | Available | `nexo degree status`, `nexo degree show` |
 | Personal planning by period, conditions, subjects outside the plan | Available | `nexo degree schedule`, `condition`, `extra` |
 | Curriculum version changes with subject mapping, history never rewritten | Available | `nexo degree use` |
-| Interactive graph, list, roadmap and history in a local web app; recording and planning from the graph | Available | `nexo degree open` |
-| Plan editor in the graph: create a plan, add, change and delete subjects, drag to connect requirements, apply as a new plan revision | Available | `nexo degree open`, `nexo degree edit` |
+| Interactive graph, list, roadmap and history; recording and planning from the graph | Available | In Obsidian: *Nexo: Degree plan* (package `obsidian`); in a browser: `nexo degree open` |
+| Entry or admission courses (year 0) shown before year 1 | Available | plan format, editor |
+| Plan editor in the graph: create a plan, add, change and delete subjects, drag to connect requirements, apply as a new plan revision | Available | the graph (Obsidian or browser), `nexo degree edit` |
 | Plan extraction from PDFs and web pages and its review with the user | Available (skill `nexo-degree`, package `degree`); accuracy depends on the agent and the source | — |
 
 See [Degree roadmap](degree.md).

@@ -27,7 +27,7 @@
 - **Bounded agent work.** A task contract fixes the base commit and the paths a worker may touch; `nexo project scope` checks the result before you merge.
 - **Portable agent instructions.** `AGENTS.md` and four project skills (contracts, reviews, wrap-ups, orchestration) that any agent can read, from any provider, plus vault skills grouped in optional packages.
 - **A discovery inbox.** Paste links and ideas without sorting them; your agent researches each one, tries to refute it, and recommends; you decide.
-- **A degree roadmap.** Your official degree plan as an interactive graph by year that you can also build and edit yourself, every course, final and failed attempt kept, what you can enroll in or take a final for, and your own study plan.
+- **A degree roadmap.** Your official degree plan as an interactive graph by year, in Obsidian (*Nexo: Degree plan*) or your browser, that you can also build and edit yourself, every course, final and failed attempt kept, what you can enroll in or take a final for, and your own study plan.
 - **Orchestration you do not have to manage.** Your main agent decides on its own when delegating to cheaper or specialized workers pays off, under the profile you chose.
 - **A focused navigator and 3D city in Obsidian.** The vault template ships **Nexo Navigator** (sidebar focus mode), **Nexo City** (a read-only 3D city generated from your vault), and the **Nexo CSS snippet**, all installed together by `./install.sh`.
 
@@ -77,7 +77,7 @@ Details and examples: [Features](docs/features.md).
   <img src="docs/assets/navigator/navigator-dark.png" alt="Nexo Navigator in Obsidian's sidebar: on the left the whole vault with numbered section labels and the active note marked by registration corners; on the right a focus on one course, with the focus card, its Change and Up buttons, and the quick switch between recent focuses" width="70%">
 </p>
 
-A vault navigator for Obsidian's left sidebar, drawn with the components of the Nexo City interface: the top bar with `VAULT · FOCUS` tabs, a focus card with registration corners and a status chip, white and outlined action buttons, numbered section labels. Its **focus mode** narrows the tree to one folder (right-click a folder, *Focus in Nexo*), shows where you are, follows the folder if you rename or move it, switches between recent focuses in one click, and gives the whole vault back with the `VAULT` tab. It adapts to any sidebar width, in light and dark mode, and never writes your notes.
+A vault navigator for Obsidian's left sidebar, drawn with the components of the Nexo City interface: the top bar with `VAULT · FOCUS` tabs, a focus card with registration corners and a status chip, white and outlined action buttons, numbered section labels. It also opens your degree plan in an Obsidian tab (*Nexo: Degree plan*). Its **focus mode** narrows the tree to one folder (right-click a folder, *Focus in Nexo*), shows where you are, follows the folder if you rename or move it, switches between recent focuses in one click, and gives the whole vault back with the `VAULT` tab. It adapts to any sidebar width, in light and dark mode, and never writes your notes. Every Nexo command in the palette starts with *Nexo:*.
 
 Installed together with the CLI, Nexo City, and `nexo.css` via `./install.sh --vault <path>` (add `--adopt` for an existing Obsidian vault). Manual ZIP installation, settings, updates, and backups: [Obsidian plugin](docs/obsidian.md).
 

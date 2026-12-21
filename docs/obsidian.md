@@ -1,14 +1,16 @@
 # Obsidian plugin: Nexo Navigator
 
-**Nexo Navigator** (`nexo-navigator`) is Nexo's Obsidian plugin: a vault navigator for the left sidebar, drawn with the components of Nexo's interface, with a **focus mode** that narrows the tree to one folder, such as a course, an area or a project, and switches between recent focuses in one click.
+**Nexo Navigator** (`nexo-navigator`) is Nexo's Obsidian plugin: a vault navigator for the left sidebar, drawn with the components of Nexo's interface, with a **focus mode** that narrows the tree to one folder, such as a course, an area or a project, and switches between recent focuses in one click. It also opens your [degree plan](degree.md) as an interactive graph in an Obsidian tab (*Nexo: Degree plan*), where you view and edit it.
 
-It works in any Obsidian vault, not only in vaults managed by Nexo. It reads the vault through Obsidian's public plugin API and never creates, moves or deletes files. The interface is in English, or in Spanish when Obsidian is set to Spanish.
+The navigator works in any Obsidian vault, not only in vaults managed by Nexo. It reads the vault through Obsidian's public plugin API and never creates, moves or deletes files; the degree plan writes only through the `nexo` command (see [The degree plan](#the-degree-plan)).
+
+**Commands.** Every Nexo command in the command palette starts with **Nexo:** and names what it opens or does, from Nexo Navigator and [Nexo City](city.md) alike: *Nexo: Navigator*, *Nexo: Degree plan*, *Nexo: City*, *Nexo: Choose focus…*, and so on. The interface is in English, or in Spanish when Obsidian is set to Spanish.
 
 ![Nexo Navigator in dark mode: the whole vault on the left, a focus on one course on the right](assets/navigator/navigator-dark.png)
 
 ## Contents
 
-[What it looks like](#what-it-looks-like) · [Install](#install) · [Using the navigator](#using-the-navigator) · [Focus mode](#focus-mode) · [Settings](#settings) · [Update, back up, uninstall](#update-back-up-uninstall) · [Compatibility and limitations](#compatibility-and-limitations) · [Design notes](#design-notes) · [Development](#development)
+[What it looks like](#what-it-looks-like) · [Install](#install) · [Using the navigator](#using-the-navigator) · [Focus mode](#focus-mode) · [The degree plan](#the-degree-plan) · [Settings](#settings) · [Update, back up, uninstall](#update-back-up-uninstall) · [Compatibility and limitations](#compatibility-and-limitations) · [Design notes](#design-notes) · [Development](#development)
 
 ## What it looks like
 
@@ -100,7 +102,7 @@ This installs the packaged plugins (`nexo-navigator` and `nexo-city`) and the `n
 
 | Action | How |
 |---|---|
-| Open it | It is a tab of the left sidebar (the compass icon), next to Obsidian's file explorer. With *Open at startup* on, it is the visible tab every time Obsidian starts, unless that sidebar is collapsed; the native explorer stays one click away. Command: *Nexo Navigator: Open the navigator* |
+| Open it | It is a tab of the left sidebar (the compass icon), next to Obsidian's file explorer. With *Open at startup* on, it is the visible tab every time Obsidian starts, unless that sidebar is collapsed; the native explorer stays one click away. Command: *Nexo: Navigator* |
 | Open a note | Click. ⌘-click (Ctrl-click) or middle-click: new tab. File types Obsidian cannot open go to the system's default app |
 | Folder notes | Clicking a folder's name opens its folder note (by default `Home.md`, else `README.md`) and expands the folder; that note is not listed separately. The chevron only expands or collapses |
 | Home note | Click the Nexo mark to open the vault's home note (`Home.md` or `README.md` at the root) |
@@ -133,6 +135,12 @@ When you enter a focus, its first-level subfolders expand if there are six or fe
 
 **Persistence.** The focus and the recent focuses are stored in the plugin's `data.json`, so they survive restarts; a change made just before the plugin is disabled is saved too. Open folders are part of the view's state, which Obsidian saves in `workspace.json`, so clicking around does not change files you may keep under version control.
 
+## The degree plan
+
+*Nexo: Degree plan* (command palette, or the graduation cap in the ribbon) opens the [degree graph](degree.md) in an Obsidian tab: the same page as `nexo degree open` — graph with entry courses first, list, roadmap, history, recording results and the plan editor — in Nexo City's visual language, following Obsidian's language and light or dark theme. It needs the `degree` package set up in the vault; without it, the tab explains what is missing.
+
+The plugin holds no academic logic and does not write the degree files itself: for every read and change it runs `nexo degree api` (the installed command line, found in `~/.local/bin` or the `PATH`, or the path in *Nexo command*), one at a time, so every change goes through the same validation and journaled writes as the command line, and the page it shows is the one of the installed Nexo. When something changes the degree folder while the tab is open (your agent recorded a result), the tab reloads it.
+
 ## Settings
 
 | Setting | Default | Effect |
@@ -142,6 +150,7 @@ When you enter a focus, its first-level subfolders expand if there are six or fe
 | Open at startup | On | Make the navigator the visible tab of its sidebar when Obsidian starts, without taking the keyboard from the note |
 | Reveal the active note | Off | When a note inside the scope opens, expand its folders and mark it |
 | Restyle the native file explorer | On | The CSS restyle described above |
+| Nexo command | empty | Path of the `nexo` command for the degree plan. Empty: found by itself (`~/.local/bin`, then the `PATH`) |
 
 ## Update, back up, uninstall
 
@@ -168,19 +177,22 @@ Restoring puts back the backed-up plugin folders, snippet and settings files; re
 ## Compatibility and limitations
 
 - **Desktop only** (`isDesktopOnly`): macOS, Windows and Linux with Obsidian 1.4 or newer. It is not offered on Obsidian mobile.
+- **The degree plan runs a local command**: `nexo degree api`, nothing else (a test checks the bundle). It needs Nexo installed on the same machine; the other features do not.
 - **Themes.** Colors are fixed to Nexo's palette in light and dark mode rather than taken from the theme; fonts come from the theme. Third-party themes that restyle the file explorer heavily may combine oddly with the explorer restyle: turn that setting off. Styles are scoped to the navigator and the file explorer and are checked not to leak onto other buttons, trees or suggestions.
 - The navigator does not create, rename or delete by itself: those actions come from Obsidian's standard context menu, as in any plugin view. If one is missing, use the native explorer.
 - Its order is fixed: folders first, then natural alphabetical order. The native explorer's sort options do not apply.
 - The focus applies to the navigator, not to Obsidian's native explorer.
 - Dragging a note carries a link as text: dropping it on a folder does not move the file.
 - All rows of the open folders are drawn. In the layout test, one open folder with 1,500 notes renders in about 30 ms (WebKit, a recent Mac); tens of thousands of expanded rows will be noticeably slower.
-- What was verified: the plugin's behavior and layout are tested against a simulated Obsidian API in a browser engine (WebKit), at many widths and in both modes, with Obsidian's real base button rules. Rendering inside a running Obsidian was not part of the automated tests.
+- What was verified: the plugin's behavior and layout are tested against a simulated Obsidian API in a browser engine (WebKit), at many widths and in both modes, with Obsidian's real base button rules. Rendering inside a running Obsidian was not part of the automated tests; the degree plan tab and the *Nexo:* command names were checked by hand in Obsidian 1.15.
 
 ## Design notes
 
 Obsidian's file explorer has no public API to filter its tree, and it draws only the rows on screen. Hiding its rows with CSS or by editing its DOM would break scrolling and depend on internals that change between versions. Focus mode therefore lives in the plugin's own view, built only on public API (`ItemView`, vault events, `Menu`, `FuzzySuggestModal`); the native explorer gets only the optional CSS restyle and the *Focus in Nexo* menu entry (the public `file-menu` event).
 
 Obsidian styles every `<button>` (inline-flex, filled, shadowed). The navigator resets that with Obsidian's own selector plus one class, and each component then sets its look with the same specificity later in the file, so themes that restyle plain buttons do not leak in.
+
+Command names: Obsidian prefixes a plugin's commands with the plugin's name (*Nexo Navigator: …*). Both Nexo plugins rename the command object `addCommand` returns to *Nexo: …*; the id keeps the plugin's prefix, so hotkeys are unaffected, and if Obsidian ever ignored the rename the commands would still work under the plugin's name.
 
 Two calls are not public API and degrade safely: the check for the [Nexo City](city.md) plugin (`nexo-city`, which unlocks *Show in Nexo City* via `obsidian://nexo-city?vault=…&file=…`; if unavailable, the entry is simply not offered) and opening unsupported file types with the system's default app (desktop only).
 

@@ -91,6 +91,7 @@ nexo degree condition [--date D] [--note N] [--yes] [--vault VAULT] CONDITION {m
 nexo degree extra --name NAME [--credits N] [--counts] [--institution I] [--note N] [--yes] [--vault VAULT] ID
 nexo degree edit [--expected REV] [--yes] [--vault VAULT] OP_JSON
 nexo degree open [--port PORT] [--no-browser] [--vault VAULT]
+nexo degree api [--vault VAULT]            # one JSON request on stdin (the Obsidian plugin's interface)
 nexo vault validate PATH
 nexo doctor [--vault VAULT]
 nexo privacy scan [--denylist DENYLIST] PATH

@@ -63,7 +63,7 @@ Courses, class notes from slides and PDFs, study sessions, exercises, and exam p
 - **Prerequisites:** `pdftotext` (optional — extracts text from PDFs via poppler; PPTX and DOCX need nothing)
 
 #### `degree` — Degree roadmap *(optional)*
-The [degree roadmap](degree.md): import your official degree plan (PDF, web page, spreadsheet or by hand), review every subject, year and prerequisite with your agent before it is confirmed, record course results, promotions, finals, grades, failed attempts and equivalencies, plan your own path, move to new curriculum versions without losing history, and explore and edit it all in an interactive graph (`nexo degree open`, a local web app; no Obsidian or City needed): build or correct the plan, record grades and plan periods without a terminal. The installer creates the degree folder (`25-Courses/Degree/` on standard vaults; `--degree-folder` on adopted ones). Offered to students together with `academic`, but independent of it.
+The [degree roadmap](degree.md): import your official degree plan (PDF, web page, spreadsheet or by hand), review every subject, year and prerequisite with your agent before it is confirmed, record course results, promotions, finals, grades, failed attempts and equivalencies, plan your own path, move to new curriculum versions without losing history, and explore and edit it all in an interactive graph — in Obsidian (*Nexo: Degree plan*, with the `obsidian` package) or in your browser (`nexo degree open`, no Obsidian needed): build or correct the plan, record grades and plan periods without a terminal. The installer creates the degree folder (`25-Courses/Degree/` on standard vaults; `--degree-folder` on adopted ones). Offered to students together with `academic`, but independent of it.
 - **Requires:** `core`
 - **Components:** `nexo-degree` (skill, with `references/plan-format.md`)
 - **Prerequisites:** `pdftotext` (optional — reads plans published as PDF when the agent cannot read PDFs itself)
@@ -87,7 +87,7 @@ Task contracts, scope checks, independent reviews, and wrap-ups for Git projects
 ### Obsidian (`category = "obsidian"`)
 
 #### `obsidian` — Obsidian integration *(recommended)*
-[Nexo Navigator](obsidian.md) (sidebar file navigator with focus mode) and the restrained light/dark Nexo CSS snippet (`nexo.css`). Standard vaults include them in the template; adopted vaults get them copied and enabled only while Obsidian is closed.
+[Nexo Navigator](obsidian.md) (sidebar file navigator with focus mode; with `degree`, also the degree plan tab) and the restrained light/dark Nexo CSS snippet (`nexo.css`). Standard vaults include them in the template; adopted vaults get them copied and enabled only while Obsidian is closed.
 - **Requires:** `core`
 - **Components:** `nexo-navigator` (obsidian-plugin), `nexo-snippet` (`nexo`, obsidian-snippet)
 - **Prerequisites:** `obsidian` (optional — the desktop editor that runs the plugins)

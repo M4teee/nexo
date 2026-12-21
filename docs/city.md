@@ -132,7 +132,7 @@ Skills not listed in `skills` still fly automatically to any island whose name a
 }
 ```
 
-After saving a custom profile, run **Nexo City: Refresh from the vault** to apply it.
+After saving a custom profile, run **Nexo: Refresh the city from the vault** to apply it.
 
 ## Commands, settings, and links
 
@@ -140,10 +140,10 @@ After saving a custom profile, run **Nexo City: Refresh from the vault** to appl
 
 | Action | Command |
 |---|---|
-| Open the city tab | Ribbon building icon, or *Nexo City: Open the city* |
-| Re-read the vault and rebuild if changed | *Nexo City: Refresh from the vault* |
-| Clear remembered places and lay out from scratch | *Nexo City: Rebuild from scratch (forgets remembered places)* |
-| Highlight the active note's building | *Nexo City: Show the current note in the city* |
+| Open the city tab | Ribbon building icon, or *Nexo: City* |
+| Re-read the vault and rebuild if changed | *Nexo: Refresh the city from the vault* |
+| Clear remembered places and lay out from scratch | *Nexo: Rebuild the city from scratch (forgets remembered places)* |
+| Highlight the active note's building | *Nexo: Show the current note in the city* |
 
 **Plugin settings** (*Settings › Nexo City*): *Follow the active note* (default on), *Rebuild from scratch*, and *Custom profile (JSON)*. Inside the city view itself, the *Settings* panel controls graphics quality (*High* / *Power saver*), label density, ambient traffic visibility, camera motion (*Smooth* / *Instant*), and whether opening a document uses a new tab or the current tab.
 

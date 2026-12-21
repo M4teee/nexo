@@ -70,7 +70,7 @@ An installation is complete when no stage is `failed` and the [completion criter
 ### First look
 
 - **Nexo Navigator** opens as the active tab in the left sidebar (compass icon). Right-click any folder and choose *Focus this folder* to narrow the tree; click `VAULT` to return to the full tree. See [Obsidian plugin: Nexo Navigator](../obsidian.md).
-- **Nexo City** opens from the building icon on the left ribbon or via the command palette (*Nexo City: Open the city*). Each top-level folder is an island and each note is a building; press `?` for controls. See [Nexo City](../city.md).
+- **Nexo City** opens from the building icon on the left ribbon or via the command palette (*Nexo: City*). Each top-level folder is an island and each note is a building; press `?` for controls. See [Nexo City](../city.md).
 - **Nexo CSS snippet** applies Nexo's dark/light palette, sharp corners, and compact headings to Obsidian's default theme. Turn it off anytime in *Settings › Appearance › CSS snippets*.
 
 ## Try on a throwaway vault first

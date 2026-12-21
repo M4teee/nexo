@@ -94,8 +94,8 @@ description = """Import your university's official degree plan (from its PDF, we
 every subject, year and prerequisite with your agent before it is confirmed, and see it as an interactive graph grouped \
 by official year. Record course results, promotions, final exams, grades, failed attempts and equivalencies without \
 losing any history; see what you can enroll in or take a final for, and plan your own path (earlier, later, mixed years) \
-without changing the official plan. Curriculum changes are new plan versions your history moves to. Opens in your \
-browser with `nexo degree open`; it needs neither Obsidian nor City."""
+without changing the official plan. Curriculum changes are new plan versions your history moves to. Opens in \
+Obsidian (Nexo: Degree plan, with the Obsidian package) or in your browser with `nexo degree open`."""
 requires = ["core"]
 components = ["nexo-degree"]
 prerequisites = [{ program = "pdftotext", why = "reads official plans published as PDF (poppler); not needed when your agent reads PDFs itself", optional = true }]
@@ -137,9 +137,9 @@ id = "obsidian"
 name = "Obsidian integration"
 category = "obsidian"
 recommended = true
-summary = "Nexo Navigator (sidebar with focus mode) and the Nexo CSS snippet."
-description = """Nexo Navigator, an Obsidian file navigator with focus mode, and a restrained light and dark CSS snippet \
-with Nexo's look. Standard vaults include them in their template; adopted vaults get them copied and enabled (only while \
+summary = "Nexo Navigator (sidebar with focus mode, degree plan tab) and the Nexo CSS snippet."
+description = """Nexo Navigator, an Obsidian file navigator with focus mode that also opens the degree plan in a tab \
+(with the degree package), and a restrained light and dark CSS snippet with Nexo's look. Standard vaults include them in their template; adopted vaults get them copied and enabled (only while \
 Obsidian is closed). Your other plugins, themes and settings are never touched."""
 requires = ["core"]
 components = ["nexo-navigator", "nexo-snippet"]
