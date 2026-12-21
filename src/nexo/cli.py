@@ -239,7 +239,7 @@ def build_parser():
     deg = commands.add_parser("degree", help="degree plan, personal roadmap, academic history and the degree graph")
     deg_commands = deg.add_subparsers(dest="degree_command", required=True, metavar="ACTION")
     ginit = deg_commands.add_parser("init", help="create the degree folder (plans, progress); --yes writes")
-    ginit.add_argument("--folder", help="vault-relative folder (default on standard vaults: 26-Degree)")
+    ginit.add_argument("--folder", help="vault-relative folder (default on standard vaults: 25-Courses/Degree)")
     gcheck = deg_commands.add_parser("check", help="validate a draft plan file: errors, cycles, warnings, review (read-only)")
     gcheck.add_argument("file", type=Path)
     gconvert = deg_commands.add_parser("convert", help="turn a CSV/TSV table of subjects into a draft plan JSON file")

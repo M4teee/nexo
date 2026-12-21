@@ -33,7 +33,7 @@ Tell your agent, for example:
 
 When you install or initialize the academic workflows, the agent offers it: *"Would you like to import your degree plan and enable the interactive academic roadmap?"* It is optional. With your approval it:
 
-1. installs the package (`nexo packages add degree --yes`, or `./install.sh --packages degree`), which also creates the degree folder: `26-Degree/` on a standard vault; on an adopted vault the agent asks where (`--degree-folder` / `nexo degree init --folder`);
+1. installs the package (`nexo packages add degree --yes`, or `./install.sh --packages degree`), which also creates the degree folder: `25-Courses/Degree/` on a standard vault; on an adopted vault the agent asks where (`--degree-folder` / `nexo degree init --folder`);
 2. reads the plan from where you point it: the official PDF or web page (preferred), a local document, a spreadsheet, a plan already imported, or what you tell it if there is no document;
 3. writes a draft and checks it (`nexo degree check`): unknown subjects, duplicates, prerequisite cycles, subjects no student could ever reach, suspicious requirements;
 4. **reviews it with you** before anything is confirmed: subjects year by year, every requirement in words, what came from the source, what it assumed, and open questions; you correct it;
@@ -43,7 +43,7 @@ When you install or initialize the academic workflows, the agent offers it: *"Wo
 The folder:
 
 ```text
-26-Degree/
+25-Courses/Degree/
 ├── README.md          what this folder is
 ├── Plans/             official curriculum versions (JSON), never rewritten once confirmed
 ├── Progress.json      your roadmap, history, conditions, subjects outside the plan, plan changes

@@ -1173,7 +1173,7 @@ def _default_package_add(args):
 FOLDER_FEATURES = (
     # package, config key, CLI command, installer flag (attribute), default folder, label
     ("discovery", "discovery", "discover", "discovery_folder", "60-Discovery", "discovery inbox"),
-    ("degree", "degree", "degree", "degree_folder", "26-Degree", "degree roadmap"),
+    ("degree", "degree", "degree", "degree_folder", "25-Courses/Degree", "degree roadmap"),
 )
 
 
@@ -2603,7 +2603,7 @@ def build_parser():
         "--degree-folder",
         default=None,
         metavar="FOLDER",
-        help="vault-relative folder for the degree roadmap (package `degree`; default 26-Degree on standard vaults)",
+        help="vault-relative folder for the degree roadmap (package `degree`; default 25-Courses/Degree on standard vaults)",
     )
     parser.add_argument("--yes", "-y", action="store_true", help="do not ask for confirmation")
     parser.add_argument("--json", action="store_true", help="print one machine-readable JSON report")

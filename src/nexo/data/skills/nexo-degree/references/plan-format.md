@@ -14,7 +14,7 @@ error is accepted. Unknown values are `null`, never guessed.
   "credit_unit": "credits",
   "terms_per_year": 2,
   "supersedes": "",
-  "sources": [{"title": "Official plan (PDF)", "url": "https://...", "path": "26-Degree/Sources/plan-2023.pdf", "pages": "4-9", "retrieved": "2026-03-01"}],
+  "sources": [{"title": "Official plan (PDF)", "url": "https://...", "path": "25-Courses/Degree/Sources/plan-2023.pdf", "pages": "4-9", "retrieved": "2026-03-01"}],
   "groups": [{"id": "electives", "name": "Electives", "min_subjects": 3, "min_credits": 18}],
   "conditions": [{"id": "english", "text": "English proficiency certificate", "source": "p. 3"}],
   "rules": [{"text": "Course approval expires after 2.5 years.", "source": "p. 2"}],

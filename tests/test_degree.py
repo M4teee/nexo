@@ -240,7 +240,7 @@ class ImportTests(Env):
         config = tomllib.loads((self.root / ".nexo/config.toml").read_text())
         self.assertEqual(config["degree"], d.DEFAULT_FOLDER)
         from nexo.vault import config_bytes
-        self.assertIn(b'degree = "26-Degree"', config_bytes(config))
+        self.assertIn(b'degree = "25-Courses/Degree"', config_bytes(config))
         validate_vault(self.root)
 
     def test_config_rejects_bad_folders(self):
@@ -261,7 +261,7 @@ class ImportTests(Env):
         self.assertEqual((other / "note.md").read_text(), "mine")
 
     def test_init_keeps_existing_files(self):
-        (self.root / d.DEFAULT_FOLDER).mkdir()
+        (self.root / d.DEFAULT_FOLDER).mkdir(parents=True)
         (self.root / d.DEFAULT_FOLDER / "README.md").write_text("my readme")
         result = d.init(self.root, yes=True)
         self.assertIn(d.DEFAULT_FOLDER + "/README.md", result["keep"])

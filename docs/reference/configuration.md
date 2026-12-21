@@ -31,7 +31,7 @@ product_version = "0.1.0"
 layout = "custom"                 # optional; "standard" when absent
 extension = "tools/nexo_ext.py"   # optional; only with layout = "custom"
 discovery = "60-Discovery"        # optional; written by `nexo discover init`
-degree = "26-Degree"              # optional; written by `nexo degree init`
+degree = "25-Courses/Degree"              # optional; written by `nexo degree init`
 ```
 
 | Key | Type | Required | Meaning |

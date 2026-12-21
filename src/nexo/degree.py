@@ -1,6 +1,6 @@
 """Degree plan, personal roadmap and academic history (`nexo degree`).
 
-The degree folder of a vault (``degree`` in ``.nexo/config.toml``, ``26-Degree`` by default on standard vaults) holds:
+The degree folder of a vault (``degree`` in ``.nexo/config.toml``, ``25-Courses/Degree`` by default on standard vaults) holds:
 
 - ``Plans/<plan-id>.json``: official curriculum versions. A plan is imported as a ``draft`` the user reviews and
   corrects, then ``confirmed``; a confirmed plan is never rewritten (a corrected or newer curriculum is a new plan).
@@ -39,7 +39,7 @@ from .paths import checked_target, safe_relative
 from .transaction import _file_state, apply_transaction, recover_unfinished, vault_lock
 from .vault import CONFIG_PATH, config_bytes, validate_vault
 
-DEFAULT_FOLDER = "26-Degree"
+DEFAULT_FOLDER = "25-Courses/Degree"
 PLANS = "Plans"
 PROGRESS = "Progress.json"
 REPORT = "Roadmap.md"

@@ -898,14 +898,14 @@ class InstallScriptTests(unittest.TestCase):
         target = self.tmp / "DegreeVault"
         r_plan, plan = self.run_installer_json("--check", "--vault", target, "--packages", "degree", "--no-cli")
         self.assertEqual(r_plan.returncode, 0, r_plan.stdout + r_plan.stderr)
-        self.assertIn("would set up the degree roadmap in 26-Degree", self.stage_by_name(plan, "templates")["summary"])
+        self.assertIn("would set up the degree roadmap in 25-Courses/Degree", self.stage_by_name(plan, "templates")["summary"])
         self.assertFalse(target.exists())
         r1, rep1 = self.run_installer_json("--vault", target, "--packages", "recommended,degree", "--no-cli", "--yes")
         self.assertEqual(r1.returncode, 0, r1.stdout + r1.stderr)
         self.assertIn("degree", rep1["packages"]["selected"])
-        progress = target / "26-Degree" / "Progress.json"
+        progress = target / "25-Courses/Degree" / "Progress.json"
         self.assertTrue(progress.is_file())
-        self.assertIn('degree = "26-Degree"', (target / ".nexo" / "config.toml").read_text(encoding="utf-8"))
+        self.assertIn('degree = "25-Courses/Degree"', (target / ".nexo" / "config.toml").read_text(encoding="utf-8"))
         self.assertTrue((self.nexo_home / "skills" / "nexo-degree" / "references" / "plan-format.md").is_file())
         data = json.loads(progress.read_text(encoding="utf-8"))
         data["subjects"]["X1"] = {"planning": "planned", "period": "2027-1"}
@@ -914,7 +914,7 @@ class InstallScriptTests(unittest.TestCase):
         # reinstall / upgrade: the student's data stays as it is
         r2, rep2 = self.run_installer_json("--vault", target, "--no-cli", "--yes")
         self.assertEqual(r2.returncode, 0, r2.stdout + r2.stderr)
-        self.assertIn("degree roadmap: 26-Degree", self.stage_by_name(rep2, "templates")["summary"])
+        self.assertIn("degree roadmap: 25-Courses/Degree", self.stage_by_name(rep2, "templates")["summary"])
         self.assertEqual(progress.read_bytes(), before)
         # removal takes the skill away and never touches the vault
         r3, rep3 = self.run_installer_json("--vault", target, "--remove", "degree", "--no-cli", "--yes")
@@ -929,7 +929,7 @@ class InstallScriptTests(unittest.TestCase):
         r1, rep1 = self.run_installer_json("--vault", target, "--adopt", "--packages", "degree", "--no-cli", "--yes")
         self.assertEqual(r1.returncode, 0, r1.stdout + r1.stderr)
         self.assertTrue(any("--degree-folder" in step for step in rep1["manual_actions"]), rep1["manual_actions"])
-        self.assertFalse((target / "26-Degree").exists())
+        self.assertFalse((target / "25-Courses/Degree").exists())
         r2, _ = self.run_installer_json("--vault", target, "--degree-folder", "uni/degree", "--no-cli", "--yes")
         self.assertEqual(r2.returncode, 0, r2.stdout + r2.stderr)
         self.assertTrue((target / "uni" / "degree" / "Progress.json").is_file())

@@ -63,7 +63,7 @@ Courses, class notes from slides and PDFs, study sessions, exercises, and exam p
 - **Prerequisites:** `pdftotext` (optional — extracts text from PDFs via poppler; PPTX and DOCX need nothing)
 
 #### `degree` — Degree roadmap *(optional)*
-The [degree roadmap](degree.md): import your official degree plan (PDF, web page, spreadsheet or by hand), review every subject, year and prerequisite with your agent before it is confirmed, record course results, promotions, finals, grades, failed attempts and equivalencies, plan your own path, move to new curriculum versions without losing history, and explore it all in an interactive graph (`nexo degree open`, a local web app; no Obsidian or City needed). The installer creates the degree folder (`26-Degree/` on standard vaults; `--degree-folder` on adopted ones). Offered to students together with `academic`, but independent of it.
+The [degree roadmap](degree.md): import your official degree plan (PDF, web page, spreadsheet or by hand), review every subject, year and prerequisite with your agent before it is confirmed, record course results, promotions, finals, grades, failed attempts and equivalencies, plan your own path, move to new curriculum versions without losing history, and explore it all in an interactive graph (`nexo degree open`, a local web app; no Obsidian or City needed). The installer creates the degree folder (`25-Courses/Degree/` on standard vaults; `--degree-folder` on adopted ones). Offered to students together with `academic`, but independent of it.
 - **Requires:** `core`
 - **Components:** `nexo-degree` (skill, with `references/plan-format.md`)
 - **Prerequisites:** `pdftotext` (optional — reads plans published as PDF when the agent cannot read PDFs itself)

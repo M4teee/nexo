@@ -226,7 +226,7 @@ The degree plan, academic history and degree graph, explained in [Degree roadmap
 
 | Command | Effect |
 |---|---|
-| `nexo degree init [--folder FOLDER] [--yes]` | Plan or create the degree folder (`README.md`, `Progress.json`, `Plans/`, `Sources/`) and `degree = "FOLDER"` in `.nexo/config.toml`. Default on standard vaults: `26-Degree`; adopted vaults need `--folder`. Existing files are kept. Exit 3 if it is set up in another folder. |
+| `nexo degree init [--folder FOLDER] [--yes]` | Plan or create the degree folder (`README.md`, `Progress.json`, `Plans/`, `Sources/`) and `degree = "FOLDER"` in `.nexo/config.toml`. Default on standard vaults: `25-Courses/Degree`; adopted vaults need `--folder`. Existing files are kept. Exit 3 if it is set up in another folder. |
 | `nexo degree check FILE` | Validate a draft plan anywhere on disk: `errors` (unknown subjects or conditions, duplicates, self-references, prerequisite cycles, unreachable subjects), `warnings`, the `review` items, a `plan` summary and every subject's requirements in words. Exit 1 with errors. Writes nothing. |
 | `nexo degree convert TABLE --output FILE --id ID --degree NAME` | Build a draft plan from a CSV/TSV table (columns in the plan format reference) and validate it. The output is created exclusively (exit 3 if it exists). |
 | `nexo degree import FILE [--replace]` | Store a valid draft as `Plans/<id>.json` with status `draft`. An existing draft needs `--replace`; a confirmed plan is never replaced (exit 3). Invalid drafts are refused (exit 1). |
