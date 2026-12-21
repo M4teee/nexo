@@ -600,6 +600,7 @@ class CliTests(DiscoveryCase):
         self.assertIn("https://example.com/x", self.inbox.read_text())
 
 
+@unittest.skipUnless((REPO / "docs").is_dir(), "the documentation is not shipped in the sdist")
 class DocumentationTests(unittest.TestCase):
     def test_docs_name_every_command_state_and_recommendation(self):
         guide = (REPO / "docs" / "discovery.md").read_text(encoding="utf-8")
