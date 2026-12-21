@@ -32,7 +32,7 @@ All profiles keep **architecture, security, integration and verification** with 
 3. Otherwise split it into subtasks with disjoint files and an agreed interface. Coupled pieces get one owner; dependent pieces run in sequence.
 4. For each subtask run `nexo orchestrate route <category> --risk <low|medium|high> --size <size> --project <checkout> --json` (categories: explore, docs, implement, test, fix, review, security, architecture, integration, verification). Follow its `decision`:
    - `primary`: do it yourself.
-   - `delegate`: use `worker` with the runtime in `automation` (see [runtimes](references/runtimes.md)).
+   - `delegate`: use `worker` with the runtime in `automation` (see [runtimes](references/runtimes.md)). For Orca, pass every argument in `runtime_args` unchanged, `--worktree` included.
    - `ask`: tell the user no configured worker fits and ask before spending primary-model tokens on it.
    Add `--probe` once per session when using Orca to confirm the agent and model exist.
 

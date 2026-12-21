@@ -186,6 +186,8 @@ def build_parser():
     oset.add_argument("--primary", metavar="MODEL", help="record the primary (orchestrating) model; informational")
     oset.add_argument("--primary-family", metavar="FAMILY", help="the primary model's family, e.g. anthropic; lets "
                                                                  "reviews prefer workers of another family")
+    oset.add_argument("--orca-worktree", choices=("child", "shared"),
+                      help="Orca workers: child worktree for every worker (shown nested in Orca) or shared for read-only ones")
     oset.add_argument("--runtime", choices=("orca", "claude-code", "manual"))
     oset.add_argument("--agent", help="runtime agent id (Orca: from `orca agent installed`)")
     oset.add_argument("--model", help="model id (Orca: from `orca agent models`); omit for the agent's default")
@@ -509,11 +511,12 @@ def _run(args):
             return orch.runtimes_report(args.project, args.probe)
         if action == "route":
             return orch.route(args.category, args.risk, args.size, args.project, args.probe)
-        chosen = [bool(args.profile), bool(args.add_worker), bool(args.primary or args.primary_family)]
+        settings = bool(args.primary or args.primary_family or args.orca_worktree)
+        chosen = [bool(args.profile), bool(args.add_worker), settings]
         if sum(chosen) != 1:
-            raise ValidationError("Give one of --profile, --add-worker, or --primary/--primary-family.")
-        if args.primary or args.primary_family:
-            return orch.set_primary(args.primary, args.primary_family, args.project, args.yes)
+            raise ValidationError("Give one of --profile, --add-worker, or --primary/--primary-family/--orca-worktree.")
+        if settings:
+            return orch.set_primary(args.primary, args.primary_family, args.project, args.yes, args.orca_worktree)
         if args.profile:
             return orch.set_profile(args.profile, args.project, args.yes)
         if not args.runtime or not args.tier:

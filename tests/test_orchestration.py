@@ -175,11 +175,41 @@ class OrchestrationTests(unittest.TestCase):
         self.add_worker_config("orca-worker", "orca", "low", agent="codex", model="model-x", effort="high")
         result = orch.route("explore", size="large", runtimes=[{"id": "orca", "available": True}])
         self.assertEqual(result["automation"], "orca")
-        self.assertEqual(result["runtime_args"], ["--agent", "codex", "--model", "model-x", "--effort", "high"])
+        self.assertEqual(result["runtime_args"][2:], ["--agent", "codex", "--model", "model-x", "--effort", "high"])
         self.set_global('profile = "balanced"\n[workers.orca-worker]\nruntime = "orca"\ntier = "low"\nagent = "codex"\n')
         result = orch.route("explore", size="large", runtimes=[{"id": "orca", "available": True}])
-        self.assertEqual(result["runtime_args"], ["--agent", "codex"])
+        self.assertEqual(result["runtime_args"][2:], ["--agent", "codex"])
         self.assertTrue(any("default model" in note for note in result["notes"]))
+
+    @unittest.skipUnless(shutil.which("git"), "git is required")
+    def test_orca_worktree_child_by_default_and_shared_on_request(self):
+        project = self.root / "project"
+        project.mkdir()
+        subprocess.run(["git", "init", "-q", str(project)], check=True)
+        folder = self.root / "folder"
+        folder.mkdir()
+        self.set_global('profile = "balanced"\n[workers.w]\nruntime = "orca"\ntier = "low"\nagent = "codex"\n')
+        orca = [{"id": "orca", "available": True}]
+
+        def worktree(category, start):
+            result = orch.route(category, size="large", start=start, runtimes=orca)
+            return result["runtime_args"][:2]
+
+        self.assertEqual(orch.show(project)["orca_worktree"], "child")
+        self.assertEqual(worktree("explore", project), ["--worktree", "new-child"])
+        self.assertEqual(worktree("implement", project), ["--worktree", "new-child"])
+        self.assertEqual(worktree("explore", folder), ["--worktree", "current"])
+
+        preview = orch.set_primary(orca_worktree="shared")
+        self.assertFalse(preview["applied"])
+        self.assertEqual(worktree("explore", project), ["--worktree", "new-child"])
+        orch.set_primary(orca_worktree="shared", yes=True)
+        self.assertIn('orca_worktree = "shared"', (self.root / "global.toml").read_text())
+        self.assertIn("[workers.w]", (self.root / "global.toml").read_text())
+        self.assertEqual(worktree("explore", project), ["--worktree", "current"])
+        self.assertEqual(worktree("implement", project), ["--worktree", "new-child"])
+        with self.assertRaises(ValidationError):
+            orch.set_primary(orca_worktree="sideways")
 
     def test_claude_and_manual_automation_labels(self):
         self.add_worker_config("claude", "claude-code", "low")

@@ -40,7 +40,10 @@ _PROFILE_FIELDS = {
 }
 _WORKER_FIELDS = {"runtime": str, "agent": str, "model": str, "effort": str, "tier": str, "categories": list,
                   "family": str, "note": str}
-_TOP_FIELDS = {"schema", "profile", "primary", "primary_family", "workers", "profiles"}
+_TOP_FIELDS = {"schema", "profile", "primary", "primary_family", "orca_worktree", "workers", "profiles"}
+# Where Orca workers run: "child" = a child Git worktree of the coordinator's workspace for every worker, which Orca
+# shows as a tree of worker chats under the coordinator; "shared" = read-only workers share the coordinator's workspace.
+ORCA_WORKTREE = ("child", "shared")
 
 
 # ---------------------------------------------------------------- built-in policy
@@ -147,9 +150,11 @@ def _check_data(data, where, base):
         raise ValidationError("{}: unknown setting(s) {}".format(where, ", ".join(unknown)))
     if data.get("schema", SCHEMA) != SCHEMA:
         raise ValidationError("{}: unsupported schema {!r}".format(where, data.get("schema")))
-    for key in ("profile", "primary", "primary_family"):
+    for key in ("profile", "primary", "primary_family", "orca_worktree"):
         if key in data and type(data[key]) is not str:
             raise ValidationError("{}: {} must be a string".format(where, key))
+    if data.get("orca_worktree", "child") not in ORCA_WORKTREE:
+        raise ValidationError("{}: orca_worktree must be one of {}".format(where, ", ".join(ORCA_WORKTREE)))
     profiles = data.get("profiles", {})
     if not isinstance(profiles, dict):
         raise ValidationError("{}: [profiles] must be a table".format(where))
@@ -221,11 +226,13 @@ def effective(start=None, base=None, global_path=None):
 
     chosen, source = base["default_profile"], "built-in default"
     primary, primary_family, workers, worker_source = None, None, {}, {}
+    orca_worktree = "child"
     for layer, path, data in layers:
         if "profile" in data:
             chosen, source = data["profile"], "{} ({})".format(layer, path)
         primary = data.get("primary", primary)
         primary_family = data.get("primary_family", primary_family)
+        orca_worktree = data.get("orca_worktree", orca_worktree)
         for wid, worker in data.get("workers", {}).items():
             workers[wid] = dict(worker)
             worker_source[wid] = layer
@@ -238,6 +245,7 @@ def effective(start=None, base=None, global_path=None):
         "profiles": profiles,
         "primary": primary,
         "primary_family": primary_family,
+        "orca_worktree": orca_worktree,
         "primary_note": "The primary model is whatever model runs the orchestrating session; Nexo records it, never changes it.",
         "workers": [{"name": wid, "source": worker_source[wid], **workers[wid]} for wid in workers],
         "files": {layer: str(path) for layer, path, _ in layers},
@@ -412,7 +420,13 @@ def route(category, risk="medium", size="medium", start=None, probe=False, runti
     runtime = runtimes[worker["runtime"]]
     result["worker"] = {key: worker[key] for key in ("name", "runtime", "agent", "model", "effort", "tier", "family") if key in worker}
     if worker["runtime"] == "orca":
-        args = ["--agent", worker["agent"]]
+        try:
+            in_git = project_root(start if start is not None else Path.cwd())[1] is not None
+        except ValidationError:
+            in_git = False
+        worktree = "new-child" if in_git and (policy["orca_worktree"] == "child" or result["writes"]) else "current"
+        result["orca_worktree"] = worktree
+        args = ["--worktree", worktree, "--agent", worker["agent"]]
         if worker.get("model"):
             args += ["--model", worker["model"]]
             if worker.get("effort"):
@@ -421,9 +435,15 @@ def route(category, risk="medium", size="medium", start=None, probe=False, runti
             result["notes"].append("No model configured: Orca launches {} with that agent's own default model.".format(worker["agent"]))
         result["automation"] = "orca"
         result["runtime_args"] = args
-        result["notes"].append("Start it with `orca orchestration worker-start --environment local --spec-file <brief> "
-                               "--worktree {} {}` as the Orca orchestration guide describes.".format(
-                                   "new-child --name <name>" if result["writes"] else "current", " ".join(args)))
+        result["notes"].append("Start it with `orca orchestration worker-start --environment local --spec-file <brief>{} {}`. "
+                               "Keep this --worktree even where Orca's guide defaults to current.".format(
+                                   " --name <short-name>" if worktree == "new-child" else "", " ".join(args)))
+        if worktree == "new-child":
+            result["notes"].append("The worker gets a child worktree of your workspace; Orca shows it nested under "
+                                   "this chat, and you merge its branch when you integrate.")
+        elif not in_git:
+            result["notes"].append("Not a Git project: Orca creates child worktrees only for Git projects, so the worker "
+                                   "shares your workspace and appears as a chat in it, not as a nested worktree.")
         if runtime.get("probe_error"):
             result["notes"].append("Probing Orca failed ({}); the agent and model were not checked.".format(runtime["probe_error"]))
         elif "models" not in runtime:
@@ -462,6 +482,10 @@ profile = "{profile}"
 # The model running your orchestrating session is the primary. Recording it is optional and changes nothing.
 # primary = "<model id>"
 # primary_family = "<provider>"   # lets Quality First pick reviewers of another family
+
+# Orca only: "child" (default) gives every worker a child worktree, shown nested under your chat in Orca's sidebar;
+# "shared" lets read-only workers run in your own workspace.
+# orca_worktree = "child"
 
 # Workers the primary may delegate to. tier: free | low | standard | strong. runtime: orca | claude-code | manual.
 # [workers.example]
@@ -565,11 +589,14 @@ def set_profile(profile, project=None, yes=False):
     return result
 
 
-def set_primary(primary=None, family=None, project=None, yes=False):
-    """Record the primary model and its family (top-level keys), keeping comments and every other line."""
-    values = {key: value for key, value in (("primary", primary), ("primary_family", family)) if value}
+def set_primary(primary=None, family=None, project=None, yes=False, orca_worktree=None):
+    """Record top-level settings (primary model, its family, orca_worktree), keeping comments and every other line."""
+    values = {key: value for key, value in (("primary", primary), ("primary_family", family),
+                                            ("orca_worktree", orca_worktree)) if value}
     if not values:
-        raise ValidationError("Give --primary and/or --primary-family.")
+        raise ValidationError("Give --primary, --primary-family or --orca-worktree.")
+    if orca_worktree and orca_worktree not in ORCA_WORKTREE:
+        raise ValidationError("orca_worktree must be one of " + ", ".join(ORCA_WORKTREE))
     for key, value in values.items():
         _plain_value(key, value)
     base = builtin()
@@ -587,7 +614,7 @@ def set_primary(primary=None, family=None, project=None, yes=False):
         elif key not in data and not pattern.findall(new):
             lines = new.splitlines(keepends=True)
             index = next((i for i, text in enumerate(lines) if text.lstrip().startswith("[")), len(lines))
-            anchor = [i for i in range(index) if re.match(r'(profile|primary|primary_family)[ \t]*=', lines[i])]
+            anchor = [i for i in range(index) if re.match(r'(profile|primary|primary_family|orca_worktree)[ \t]*=', lines[i])]
             if anchor:  # keep the top-level settings together
                 index = anchor[-1] + 1
             while index > 0 and not lines[index - 1].strip():
