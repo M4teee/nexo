@@ -149,8 +149,8 @@ def s_intent(b):
         b.use("intent", "user", sha256=_sha(b.intent))
     if b.task:
         b.use("task", b.task["id"], updated=b.task.get("updated"))
-        if b.task.get("description"):
-            parts.append(b.task["description"].strip())
+        parts.append(b.task["description"].strip() if b.task.get("description") else
+                     "Task {}: {}.".format(b.task["id"], b.task["title"]))
         parent = next((t for t in b.data["tasks"] if t["id"] == b.task.get("parent")), None)
         if parent:
             b.use("task", parent["id"], updated=parent.get("updated"))
