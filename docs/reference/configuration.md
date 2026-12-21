@@ -1,14 +1,25 @@
 # Configuration reference
 
-Nexo reads three TOML files. All are validated strictly; an invalid file makes the command exit with code 2 and a message naming the problem.
+Nexo reads four kinds of TOML file. All are validated strictly; an invalid file makes the command exit with code 2 and a message naming the problem.
 
 | File | Location | Written by | Read by |
 |---|---|---|---|
 | [Vault configuration](#vault-configuration) | `<vault>/.nexo/config.toml` | `nexo init`, `nexo vault adopt`, updates | every vault command |
-| [User configuration](#user-configuration) | see lookup order below | you | `nexo run` only |
+| [User configuration](#user-configuration) | see lookup order below | `./install.sh` or you | `nexo run`, and as the default `--vault` of `nexo packages` and `nexo discover` |
 | [Project profile](#project-profile) | `<checkout>/.nexo-project.toml` | `nexo project init` | project commands |
+| Orchestration policy | `~/.config/nexo/orchestration.toml` and `<checkout>/.nexo/orchestration.toml` | `nexo orchestrate set` or you | `nexo orchestrate`, `nexo discover plan`; see [AI orchestration](../orchestration.md) |
 
-Nexo uses no environment variables except `NEXO_CONFIG` and `XDG_CONFIG_HOME` (for the user configuration) and the standard `HOME`.
+Environment variables:
+
+| Variable | Used by | Effect |
+|---|---|---|
+| `NEXO_CONFIG`, `XDG_CONFIG_HOME`, `HOME` | CLI, installer | Where the user configuration lives (lookup order below). |
+| `NEXO_ORCHESTRATION_CONFIG` | CLI | Path of the global orchestration file. |
+| `NEXO_HOME` | CLI, installer | Where Nexo keeps its managed CLI, installed skills and package state (default `~/.local/share/nexo`). |
+| `NEXO_DATA_DIR` | CLI | Replaces the packaged data folder (catalog, skills, template); for development and tests. |
+| `CODEX_HOME` | CLI | Codex's home, for linking skills (default `~/.codex`). |
+| `ORCA_CLI_COMMAND` | CLI | The Orca executable that `nexo orchestrate --probe` asks. |
+| `NEXO_BIN_DIR`, `NEXO_BACKUP_DIR`, `NEXO_OBSIDIAN_CONFIG`, `NEXO_OBSIDIAN_RUNNING` | installer | Launcher folder, backup folder, Obsidian's own configuration, and a test override for "Obsidian is running"; see the [installation standard](../install/standard.md). |
 
 ## Vault configuration
 

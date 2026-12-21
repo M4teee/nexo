@@ -1,17 +1,19 @@
 # CLI reference
 
+These commands are primarily the interface that AI agents and scripts use: when you ask your agent to install a package, capture a link or check a project, it runs them for you, previews changes and asks before writing. You can run every command yourself as well; this page is the complete reference for both.
+
 ## Contents
 
 - [Global behavior](#global-behavior) · [Synopsis](#synopsis) · [Vault](#vault) · [Extension](#extension) · [Projects](#projects) · [Contract format](#contract-format) · [Other commands](#other-commands) · [nexo packages](#nexo-packages) · [nexo orchestrate](#nexo-orchestrate) · [nexo obsidian install](#nexo-obsidian-install) · [Output examples](#output-examples)
 
 ## Global behavior
 
-All commands are noninteractive. Paths may be absolute or relative to the current directory. With `--json`, a command prints exactly one JSON object on stdout (errors included, with `ok: false`, `error`, and `exit_code`); without it, results are printed as indented JSON or Markdown and errors go to stderr.
+All commands are noninteractive. Paths may be absolute or relative to the current directory. With `--json`, a command prints exactly one JSON object on stdout (errors included, with `ok: false`, `error`, and `exit_code`); without it, results are printed as indented JSON, Markdown (context packs) or a plain-text summary (`nexo discover status`), and errors go to stderr.
 
 | Exit code | Meaning |
 |---|---|
 | 0 | Success. |
-| 1 | The command ran and found problems: audit errors, privacy findings, scope violations, unresolved update conflicts, or an unsupported runtime in `doctor`. |
+| 1 | The command ran and found problems: audit errors, privacy findings, scope violations, unresolved update conflicts, an unsupported runtime in `doctor`, skills or links that need repair in `packages status`/`verify`, or problems in `discover status`. |
 | 2 | Invalid arguments, invalid input, a path that is not what the command needs, or an unexpected internal error (reported with `internal error` in the message). |
 | 3 | Conflict: Nexo refused to overwrite something, or another Nexo process holds the vault lock (waits up to 10 s). |
 | 4 | An interrupted transaction needs recovery, or recovery stopped to protect data. |
@@ -53,13 +55,13 @@ nexo obsidian install [--no-enable] [--plugins IDS] [--no-snippet] PATH
 nexo packages catalog|status|verify [--vault VAULT]
 nexo packages plan [--add IDS] [--remove IDS] [--agents IDS] [--vault VAULT]
 nexo packages add|remove IDS [--agents IDS] [--vault VAULT] --yes
-nexo packages apply [--add IDS] [--remove IDS] [--agents IDS] [--vault VAULT] --yes
+nexo packages apply [--add IDS] [--remove IDS] [--agents IDS] [--no-obsidian] [--vault VAULT] --yes
 nexo orchestrate profiles [--project PROJECT]
 nexo orchestrate show [--project PROJECT]
 nexo orchestrate runtimes [--probe] [--project PROJECT]
 nexo orchestrate route [--risk {low,medium,high}] [--size {trivial,small,medium,large}]
                        [--project PROJECT] [--probe] CATEGORY
-nexo orchestrate set [--profile PROFILE] [--add-worker NAME]
+nexo orchestrate set [--profile PROFILE] [--add-worker NAME] [--primary MODEL] [--primary-family FAMILY]
                      [--runtime {orca,claude-code,manual}] [--agent AGENT]
                      [--model MODEL] [--effort EFFORT]
                      [--tier {free,low,standard,strong}] [--categories IDS]
@@ -163,9 +165,9 @@ Packages are defined in `src/nexo/data/catalog.toml` and described in [Packages]
 |---|---|
 | `catalog` | Packages (with `installed` and `installed_version`), components, categories and detected agents. Writes nothing. |
 | `status` | Installed packages and versions, the vault, the detected agents, each installed skill's integrity and links, problems, and `source` (the clone `./install.sh` ran from). Writes nothing. |
-| `verify` | Integrity of each installed skill (`ok`, `modified`, `missing`) and of its link per agent (`ok`, `missing`, `foreign`, `manual`). Exit 1 when something needs repair. |
+| `verify` | Integrity of each installed skill (`ok`, `modified`, `missing`, `not-installed`) and of its link per agent (`ok`, `missing`, `foreign`, `manual`). Exit 1 when something needs repair. |
 | `plan` | What `apply` with the same options would do: `packages` (`selected`, `already_installed`, `to_install`, `added_by_dependency`, `to_remove`), `actions`, `conflicts`, `manual`. Writes nothing. |
-| `add IDS`, `remove IDS`, `apply` | Execute the plan; require `--yes`. `IDS` is a comma-separated list or `recommended`; dependencies are added automatically, required packages cannot be removed, and removing a package that another one needs is refused. `apply` without ids repairs missing links and updates unmodified skills. |
+| `add IDS`, `remove IDS`, `apply` | Execute the plan; require `--yes`. `IDS` is a comma-separated list or `recommended`; dependencies are added automatically, required packages cannot be removed, and removing a package that another one needs is refused. `apply` without ids repairs missing links and updates unmodified skills; `--no-obsidian` leaves Obsidian plugins in adopted vaults to the installer (stage 6). |
 
 `--agents IDS` chooses the agents that get skill links (default: those used before plus every detected agent with a verified skills folder). Skills are copied to `$NEXO_HOME/skills/<id>/` and linked into the agent folders; existing items Nexo did not create, skills edited by the user and symbolically linked skills folders are reported, never changed.
 
@@ -180,6 +182,7 @@ Built-in orchestration profiles, task categories, verification levels, and runti
 | `runtimes [--probe] [--project DIR]` | Report runtime capabilities (`orca`, `claude-code`, `manual`) and local availability. With `--probe`, asks Orca (read-only) for installed agents (`orca agent installed`) and models (`orca agent models`) for configured Orca workers. Writes nothing. |
 | `route CATEGORY [--risk {low,medium,high}] [--size {trivial,small,medium,large}] [--project DIR] [--probe]` | Deterministically decide `primary`, `delegate`, or `ask` under the active policy, along with `worker`, `automation` (`orca`, `subagent`, `manual`, `none`), `runtime_args` (for Orca), `verification`, `limits`, `alternatives`, and `notes`. `--risk` and `--size` default to `medium`. Launches nothing. |
 | `set --profile ID [--project DIR] [--yes]` | Preview (without `--yes`) or apply (`--yes`) a profile change to the global or project `orchestration.toml`, preserving other settings. |
+| `set --primary MODEL [--primary-family FAMILY] [--project DIR] [--yes]` | Preview or record the primary model and its family as top-level `primary` and `primary_family` lines, keeping every other line. Informational: the primary is the model of the orchestrating session. |
 | `set --add-worker NAME --runtime {orca,claude-code,manual} --tier {free,low,standard,strong} [--agent ID] [--model ID] [--effort LEVEL] [--categories IDS] [--family NAME] [--project DIR] [--yes]` | Preview (without `--yes`) or append (`--yes`) a `[workers.NAME]` table. `--runtime orca` requires `--agent`; `--effort` requires `--model`. Refuses to overwrite an existing worker name (exit code 3). |
 
 Configuration lookup order (later layers win): built-in defaults, global file (`$NEXO_ORCHESTRATION_CONFIG`, else `$XDG_CONFIG_HOME/nexo/orchestration.toml`, else `~/.config/nexo/orchestration.toml`), and project file (`<checkout>/.nexo/orchestration.toml`, read from the active checkout else the Git main checkout so linked worktrees share it). `--project` writes to the active checkout's `.nexo/orchestration.toml`.
@@ -192,7 +195,7 @@ The discovery inbox and research records, explained in [Discovery](../discovery.
 |---|---|
 | `nexo discover init [--folder FOLDER] [--yes]` | Plan (without `--yes`) or create the discovery folder: `Inbox.md`, `Settings.md`, `Records/README.md`, and `discovery = "FOLDER"` in `.nexo/config.toml`. Default folder on standard vaults: `60-Discovery`; adopted vaults need `--folder`. Existing files are kept. Exit 3 if discovery is already set up in another folder. |
 | `nexo discover add TEXT [--title T] [--note N]` | Append a link or an idea to the inbox under today's `## YYYY-MM-DD` heading. A link already in the inbox or in a record is reported (`"added": false`, `duplicate_of`) and not added. Appends to the bytes as read. Unusable links (scheme, non-public host, credentials), comment markers in the text, a file that is not UTF-8 and an inbox ending inside an unclosed comment or code block exit 2. |
-| `nexo discover status [--state STATE]` | Parse the inbox and records: `entries` (id, line, kind, url, key, title, note, captured, related, state, record, duplicate_of), `invalid` lines with a reason, `records`, `counts` per state, `problems`, and `settings` (with `errors` and `criteria`). Without `--json`, a short summary. Exit 1 (with `--json`) when records or settings have problems. Writes nothing. |
+| `nexo discover status [--state STATE]` | Parse the inbox and records: `entries` (id, line, kind, url, key, title, note, captured, related, state, record, duplicate_of), `invalid` lines with a reason, `records`, `counts` per state, `problems`, and `settings` (with `errors` and `criteria`). Without `--json`, a short plain-text summary. Exit 1 when records or settings have problems. Writes nothing. |
 | `nexo discover lookup TEXT` | Whether a link or idea is already known (`known`, matching `entries` and `records`). Writes nothing. |
 | `nexo discover record TARGET [--title] [--resource TYPE] [--origin ORIGIN]` | Create `Records/<id>.md` in state `researching` for an inbox entry id, a link or an idea. Exit 3 if a record for it exists. |
 | `nexo discover mark TARGET STATE --reason R [--recommendation ID] [--confidence C]` | Change a record's status (by id, path or link) following the allowed transitions, update its properties and append the reason to its `History`. `evaluated` needs a recommendation and a confidence; reopening (`researching`) clears them. Exit 2 for a disallowed transition. |
@@ -211,7 +214,7 @@ Real output from Nexo 0.1.0; ids, dates and paths differ on every machine. The [
 `nexo init Notes`
 
 ```json
-{"files": 16, "path": "/…/Notes", "status": "initialized", "transaction": "c0c3d2d20a5c411f9c7700788826142c"}
+{"files": 21, "path": "/…/Notes", "status": "initialized", "transaction": "c0c3d2d20a5c411f9c7700788826142c"}
 ```
 
 `nexo vault note Notes inbox "Call the dentist"`
@@ -295,8 +298,8 @@ Real output from Nexo 0.1.0; ids, dates and paths differ on every machine. The [
 `nexo template archive t.zip` and `nexo template extract t.zip X`
 
 ```json
-{"bytes": 41312, "files": 34, "path": "/…/t.zip"}
-{"files": 34, "path": "/…/X"}
+{"bytes": 564637, "files": 44, "path": "/…/t.zip"}
+{"files": 44, "path": "/…/X"}
 ```
 
 An error with `--json` (exit code 2)

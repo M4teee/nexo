@@ -2,6 +2,8 @@
 
 A newer Nexo release may ship a changed vault template. `nexo vault update` brings an existing vault up to date without touching anything you wrote.
 
+Usually you just ask your agent to update the vault (or to update Nexo, which runs the installer and this update); it shows you the plan and any conflicts before applying. The steps below are what it runs.
+
 1. Plan (read-only):
 
    ```sh

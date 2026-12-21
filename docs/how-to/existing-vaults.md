@@ -20,15 +20,15 @@ nexo vault audit /data/Notes
 
 Commit `.nexo/config.toml` and `.nexo/manifest.json` with the vault.
 
-## Add the Obsidian navigator
+## Add the Obsidian plugins
 
-Adoption leaves `.obsidian/` alone. To add [Nexo Navigator](../obsidian.md), close Obsidian and run:
+Adoption leaves `.obsidian/` alone. The simplest way is to ask your agent to add Nexo's Obsidian plugins to the vault. To do it yourself, close Obsidian and run:
 
 ```sh
 nexo obsidian install /data/Notes
 ```
 
-It copies the plugin into `.obsidian/plugins/nexo-navigator/` and enables it, keeping your other plugins. Use `--no-enable` to copy it without enabling it. Run the same command after upgrading Nexo to get a newer plugin. From a clone of the repository, `./install.sh --vault /data/Notes` does the same with a backup of any previous version ([Obsidian plugin](../obsidian.md#install)).
+It copies [Nexo Navigator](../obsidian.md) and [Nexo City](../city.md) into `.obsidian/plugins/` and the `nexo.css` snippet into `.obsidian/snippets/`, and enables them in `community-plugins.json` and `appearance.json`, keeping your other plugins. Use `--no-enable` to copy them without enabling them, `--plugins` to choose plugins and `--no-snippet` to skip the snippet. Run the same command after upgrading Nexo to get newer versions. From a clone of the repository, `./install.sh --vault /data/Notes --adopt` (the first time) does the same with a backup of any previous version ([Obsidian plugin](../obsidian.md#install)).
 
 ## Add personal commands
 

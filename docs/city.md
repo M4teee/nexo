@@ -33,7 +33,7 @@ Nexo City runs one deterministic pipeline from a vault snapshot to the 3D scene:
 | In your vault | In the city |
 |---|---|
 | Top-level folder | An **island**; `Home.md`, `README.md`, `Index.md`, `index.md`, or `<Folder>.md` becomes its index tower |
-| Standard Nexo template folders | `30-Knowledge` (areas), `20-Projects` (projects), `40-References`, `10-Inbox`, `50-Resources`, `90-Archive`, plus root files (`Home`) |
+| Standard Nexo template folders | `30-Knowledge` (areas), `20-Projects` (projects), `25-Courses` (courses), `40-References`, `10-Inbox`, `50-Resources`, `90-Archive`, plus root files (`Home`) |
 | Any other top-level folder | With subfolders → **focus island** (one tower per subfolder); flat folder → **support island** |
 | Subfolder (or top-level note in note-child islands) | A **tower** on a podium connected by an avenue to the island's index ring |
 | `AGENTS.md`, `CLAUDE.md`, `GEMINI.md` | Control antenna on the island or tower |
@@ -108,7 +108,7 @@ With `depth: 2`, folders like `School/Active/Signals` and `School/Past/Compilers
   },
   "skills": {
     "capture": ["inbox", "knowledge", "references"],
-    "review": ["projects", "knowledge:concept"]
+    "review": ["projects", "knowledge:concepto"]
   }
 }
 ```

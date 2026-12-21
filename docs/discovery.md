@@ -4,10 +4,10 @@ Save anything that looks useful — a repository, an article, a tool, a skill, a
 
 **The inbox is a collection of possibilities, not an approved backlog. Research is the filter; you make the decisions; nothing is installed or run without your explicit approval.**
 
-The feature has two parts:
+You never need a terminal for this: you talk to your agent, and the agent runs Nexo for you. The feature has two parts:
 
-- the `nexo discover` commands (part of the core CLI): they set up the folder, append to the inbox, parse it, detect duplicates, create research records and keep their states consistent. They never fetch a URL, call a model or run anything;
-- the `nexo-discover` skill (package `discovery`): the method your agent follows to research, challenge, recommend and record decisions.
+- the `nexo-discover` skill (package `discovery`): the method your agent follows to capture, research, challenge, recommend and record your decisions;
+- the `nexo discover` commands (part of the core CLI), which the agent runs: they set up the folder, append to the inbox, parse it, detect duplicates, create research records and keep their states consistent. They never fetch a URL, call a model or run anything. The commands in this guide show what the agent does; you can run them yourself, but you do not have to.
 
 ## Five different things
 
@@ -21,21 +21,16 @@ The feature has two parts:
 
 ## Setting it up
 
-Install the package (through your agent, or by hand):
+Tell your agent, for example:
 
-```sh
-nexo packages plan --add discovery --json
-nexo packages add discovery --yes
-```
+> Install Nexo's discovery package and set up my discovery inbox.
 
-Then create the discovery folder in your vault. Preview first, then apply:
+The agent previews the change, asks for your approval, and then:
 
-```sh
-nexo discover init --json          # shows what it will create
-nexo discover init --yes
-```
+- installs the package (`nexo packages add discovery --yes`, or the installer with `--packages discovery`);
+- creates the discovery folder (`nexo discover init --json` to preview, then `--yes`). On a standard vault it is `60-Discovery/`; on an adopted vault the agent asks you where it should live (`--folder`). The installer does this step too when the package is selected (`--discovery-folder` for adopted vaults).
 
-On a standard vault the folder is `60-Discovery/`. On an adopted vault (`layout = "custom"`) you choose it: `nexo discover init --folder "Inbox/Leads" --yes`. The folder is recorded as `discovery` in the vault's `.nexo/config.toml`, so every command finds it. Existing files in that folder are kept; `init` only adds what is missing. Every `nexo discover` command takes `--vault <path>`; without it, it uses the vault named in your [user configuration](reference/configuration.md#user-configuration).
+The folder is recorded as `discovery` in the vault's `.nexo/config.toml`, so every command finds it. Existing files in that folder are kept; only what is missing is added. Every `nexo discover` command takes `--vault <path>`; without it, it uses the vault named in your [user configuration](reference/configuration.md#user-configuration).
 
 What `init` creates:
 
@@ -69,7 +64,7 @@ Rules the parser follows:
 - A heading that starts with a date (`## 2026-03-01`) dates the entries below it. Other prose, headings, quotes (`>`), code blocks and HTML comments are ignored, so you can write freely around your entries.
 - Lines whose link cannot be used are reported, not dropped: unsupported schemes (`ftp://`, typos like `htp://`), missing or non-public hosts (`localhost`, `.local`/`.internal` names, private, loopback and link-local addresses, including disguised forms such as `127.1`), and links containing credentials (shown as `[link hidden]`).
 
-From a terminal or another tool, `nexo discover add` appends under today's date heading:
+Or just tell your agent: "save this for later: <link>" (optionally with why it caught your eye). It runs `nexo discover add`, which appends under today's date heading. The same command works from a terminal, a shortcut or another tool:
 
 ```sh
 nexo discover add "https://example.com/tool" --note "could speed up project setup"
@@ -79,9 +74,7 @@ nexo discover add "$(pbpaste)"                              # macOS clipboard; o
 
 `add` is append-only: it appends to the file's bytes as they are and never re-encodes what you wrote. It refuses a file that is not valid UTF-8, an inbox that ends inside an unclosed HTML comment or code block (the new entry would be hidden), and text containing `<!--` or `-->`. A link that is already in the inbox or already has a record is reported (`"added": false` with where it is) instead of being added twice. Duplicate detection compares links after removing `www.`/`m.`, tracking parameters (`utm_*`, `fbclid`, `si`…), fragments and trailing slashes, and it treats `youtu.be/ID` as `youtube.com/watch?v=ID` and GitHub, GitLab and Codeberg paths case-insensitively (dropping `.git`). Your original link is always kept as written.
 
-`nexo discover status` shows what is pending, what awaits your decision and which lines could not be read (`--json` for agents, `--state pending` to filter).
-
-You can ask your agent instead: "save this for later: <link>". The skill runs the same `add`.
+Ask "what's in my discovery inbox?" and the agent answers from `nexo discover status --json`: what is pending, what awaits your decision, and which lines could not be read.
 
 ## Researching
 
@@ -175,7 +168,7 @@ When you ask, the agent searches for new candidates instead of reading the inbox
 - runs `nexo discover lookup "<link>"` first and skips anything already captured, researched or rejected, unless it has new evidence;
 - records each candidate with `--origin agent` and researches it like an inbox entry.
 
-Proactive discovery is off by default, and the agent never runs it on a schedule or in the background.
+Proactive discovery is off by default, and the agent never runs it on a schedule or in the background. To change it, tell your agent ("look for new tools on your own when you review my inbox; focus on note-taking and backups"): it edits `Settings.md` for you.
 
 ## Settings
 

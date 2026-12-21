@@ -46,7 +46,7 @@ For Git projects that want repository-local development and orchestration skills
 
 Adding a skill requires no changes to the installer:
 
-1. **Create the skill folder** at `src/nexo/data/skills/<id>/SKILL.md` (plus any Python 3.11 standard-library helper scripts if needed).
+1. **Create the skill folder** at `src/nexo/data/skills/<id>/SKILL.md` for a vault skill, or `src/nexo/data/agent-skills/<id>/SKILL.md` for a project skill installed by `nexo agent install` (plus any Python 3.11 standard-library helper scripts if needed).
 2. **Follow the required format:**
    - YAML frontmatter with `name: <id>` (matching the directory and catalog id) and a one-paragraph `description` (what it does, when to use it, trigger phrases).
    - Standard sections: `## When to use`, `## Inputs`, `## Workflow`, `## Outputs`, `## Safety`, `## Limitations`, `## Dependencies`, `## Agents`.

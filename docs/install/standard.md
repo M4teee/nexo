@@ -2,6 +2,8 @@
 
 This is the single source of truth for installing Nexo. Every installation method — a person at a terminal, or an AI coding agent following [`AGENTS.md`](../../AGENTS.md) — goes through the same executable workflow, `./install.sh`, and the same stages, outcomes and completion criteria described here. The guides ([fresh install](fresh-install.md), [existing vault](existing-vault.md), [upgrade and recovery](upgrade-and-recovery.md), [agents](agents.md)) only explain this standard for one situation; when they disagree with this file, this file wins.
 
+The usual way to install is to ask an AI agent, which follows the [conversational setup protocol](protocol.md) and runs `./install.sh` for you after you approve its plan; the commands below are what it runs, and you can run them yourself too.
+
 ## Entry point
 
 ```sh
@@ -23,17 +25,19 @@ cd nexo
 | `--no-cli` | use this checkout's `src/` instead of installing the CLI (development and tests) |
 | `--reinstall` | reinstall the CLI even when the installed version matches |
 | `--open` | open the vault in Obsidian when the installation succeeds |
-| `--yes` | do not ask for confirmation |
+| `--yes`, `-y` | do not ask for confirmation |
 | `--json` | print one machine-readable report instead of the text report |
 | `--catalog` | list the package catalog and detected agents; writes nothing |
 | `--status` | show installed packages, skill integrity, agent links and verification problems; writes nothing |
 | `--packages IDS` | comma-separated package ids to add, or `recommended` (defaults to `recommended` on first install, keeps installed set on rerun) |
 | `--remove IDS` | comma-separated optional package ids to remove (never deletes vault files) |
+| `--discovery-folder FOLDER` | vault-relative folder for the discovery inbox when the `discovery` package is selected (default `60-Discovery` on standard vaults; required on adopted vaults, otherwise a manual step) |
 | `--agents IDS` | comma-separated agent ids that receive skill links (default: every detected verified agent) |
+| `--config-dir DIR` | Obsidian configuration folder inside the vault (default `.obsidian`) |
 | `--restore [NAME]`, `--list-backups`, `--uninstall` | plugin backups and removal (see [upgrade and recovery](upgrade-and-recovery.md)) |
-| `--dev` | contributor environment: `.venv`, editable install, build checks and tests |
+| `--dev` | contributor environment: `.venv`, editable install, both plugin builds, tests and the privacy scan |
 
-Environment overrides (used by the tests): `NEXO_HOME` (default `~/.local/share/nexo`), `NEXO_BIN_DIR` (default `~/.local/bin`), `CODEX_HOME`, `XDG_CONFIG_HOME`, `NEXO_BACKUP_DIR`, `NEXO_OBSIDIAN_CONFIG`, `NEXO_OBSIDIAN_RUNNING` (`0`/`1`).
+Environment overrides (used by the tests): `NEXO_HOME` (default `~/.local/share/nexo`), `NEXO_BIN_DIR` (default `~/.local/bin`), `CODEX_HOME`, `NEXO_CONFIG`, `XDG_CONFIG_HOME`, `NEXO_BACKUP_DIR`, `NEXO_OBSIDIAN_CONFIG`, `NEXO_OBSIDIAN_RUNNING` (`0`/`1`).
 
 ## Components
 
@@ -42,9 +46,9 @@ Environment overrides (used by the tests): `NEXO_HOME` (default `~/.local/share/
 | Python 3.11+ | yes | 2 (checked, never installed) | system |
 | Nexo CLI (`nexo`) | yes | 3 | `$NEXO_HOME/venv`, launcher `$NEXO_BIN_DIR/nexo` |
 | Vault: structure, `00-System` templates and indexes, `AGENTS.md`, `.nexo/` state | yes | 4–5 | the vault |
-| Nexo Navigator plugin | yes | 6 | `<vault>/.obsidian/plugins/nexo-navigator/` |
-| Nexo City plugin (the 3D city of the vault) | yes | 6, checked in 8 | `<vault>/.obsidian/plugins/nexo-city/` |
-| Nexo CSS snippet (aesthetic) | yes | 7 | `<vault>/.obsidian/snippets/nexo.css` |
+| Nexo Navigator plugin | recommended (package `obsidian`) | 6 | `<vault>/.obsidian/plugins/nexo-navigator/` |
+| Nexo City plugin (the 3D city of the vault) | recommended (package `city`) | 6, checked in 8 | `<vault>/.obsidian/plugins/nexo-city/` |
+| Nexo CSS snippet (aesthetic) | recommended (package `obsidian`) | 7 | `<vault>/.obsidian/snippets/nexo.css` |
 | User configuration | yes | 9 | `$XDG_CONFIG_HOME/nexo/config.toml` (default `~/.config/nexo/`) |
 | Obsidian (the app) | recommended | 6 (detected; manual install) | system |
 | Git | optional (project commands) | 2 (detected) | system |
@@ -59,13 +63,13 @@ Every stage is idempotent: it inspects the current state first and only acts on 
 
 1. **Detect.** OS (`darwin`, `linux`), architecture, Python. Windows stops here with a clear message (see [platforms](#platforms)).
 2. **Prerequisites.** Python ≥ 3.11 (required); Git, Obsidian and a JavaScript runtime (optional; their absence is reported).
-3. **CLI.** Create or reuse the virtual environment in `$NEXO_HOME/venv` and `pip install` this checkout into it (pip may download `setuptools`, the only network access). Skipped when the installed `nexo --version` already matches. Write the launcher `$NEXO_BIN_DIR/nexo`, marked as managed by the installer; an existing launcher without that mark is never overwritten (`manual`). If the bin directory is not on `PATH`, the report says which line to add to the shell profile; the installer never edits shell files.
+3. **CLI.** Create or reuse the virtual environment in `$NEXO_HOME/venv` and `pip install` this checkout into it (pip may download `setuptools`, the only network access). Skipped when the installed `nexo --version` matches and the checkout's package sources are the ones installed (a SHA-256 recorded in `$NEXO_HOME/cli-source.sha256`), so an update that keeps the version still reinstalls. Write the launcher `$NEXO_BIN_DIR/nexo`, marked as managed by the installer; a symbolic link to `$NEXO_HOME/venv/bin/nexo` is accepted as it is, and any other existing launcher is never overwritten (`manual`). If the bin directory is not on `PATH`, the report says which line to add to the shell profile; the installer never edits shell files.
 4. **Vault.**
    - path missing or empty → `nexo init` creates a standard vault;
    - path with `.nexo/config.toml` → existing Nexo vault: `nexo vault validate`, then `nexo vault update --apply` (files the user edited are never overwritten: the new version is left beside them as `<name>.nexo-new`, a conflict listed as a manual action);
    - any other non-empty folder → refused unless `--adopt` is given; with it, `nexo vault adopt` writes only `.nexo/`;
    - refused always: a file, `/`, the home directory itself, a symbolic-link vault root, a path inside the Nexo checkout.
-5. **Templates, instructions and skills.** Standard vaults verify their template files (`00-System/`, `AGENTS.md`, `Home.md`) against the manifest; adopted vaults keep their own structure. For both layouts, this stage also plans (`--check`) or applies (`nexo packages apply`) the selected packages: copies skills into `$NEXO_HOME/skills/` and links them into each selected agent's skills folder without overwriting user skills or modified files (conflicts are kept and reported).
+5. **Templates, instructions and skills.** Standard vaults verify their template files (`00-System/`, `AGENTS.md`, `Home.md`) against the manifest; adopted vaults keep their own structure. For both layouts, this stage also plans (`--check`) or applies (`nexo packages apply`) the selected packages: copies skills into `$NEXO_HOME/skills/` and links them into each selected agent's skills folder without overwriting user skills or modified files (conflicts are kept and reported). When the `discovery` package is selected it then runs `nexo discover init` (default `60-Discovery/` on standard vaults, `--discovery-folder` on adopted ones; an adopted vault without one keeps its existing setup or gets a manual step). `--check` plans the same thing, and an unusable `--discovery-folder` (outside the vault, or a second inbox) fails the stage. Existing inbox files are never changed.
 6. **Obsidian integration.** Skipped when the `obsidian` package is not selected. Detects the app (missing → manual action, download from <https://obsidian.md>; never downloaded by the installer). Plugins: standard vaults carry them in the template (verified byte for byte; deselected plugins get a manual disable step instead of deleting files); adopted vaults get only the selected plugins through `nexo obsidian install`. Plugins are listed in `community-plugins.json` only while Obsidian is closed, because a running Obsidian rewrites that file; otherwise enabling them is a manual action.
 7. **Aesthetic.** Skipped when the `obsidian` package is not selected. The `nexo.css` snippet is installed and listed in `appearance.json` (`enabledCssSnippets`), under the same rule as plugins. Themes are never changed.
 8. **City.** Skipped when the `city` (or `obsidian`) package is not selected. `city/tools/preview.py` takes a read-only snapshot of the vault and runs the real City engine on it, reporting islands and buildings. Without a JavaScript runtime the check is `skipped`: the city is still generated inside Obsidian.
@@ -89,9 +93,9 @@ An installation is complete when the report shows no `failed` stage and:
 
 1. `nexo --version` matches the checkout and `nexo doctor` is `ok`;
 2. `nexo vault validate <vault>` succeeds;
-3. both plugins and the snippet are present with the packaged bytes;
-4. both plugins and the snippet are enabled, or their enabling is listed as a manual action;
-5. the City check is `ok` or `skipped` for lack of a JavaScript runtime.
+3. when the `obsidian` package is selected: the selected plugins and the snippet are present with the packaged bytes;
+4. when the `obsidian` package is selected: they are enabled, or their enabling is listed as a manual action;
+5. when the `city` package is selected: the City check is `ok` or `skipped` for lack of a JavaScript runtime.
 
 Manual actions do not make an installation incomplete, but they must be reported to the user word for word.
 

@@ -2,6 +2,8 @@
 
 This tutorial takes you from installation to a working vault, a checked agent task, a personal extension, and a recovery drill. Every command and output below was run against Nexo 0.1.0 in a scratch directory. Transaction ids, dates, commit ids and absolute paths will differ on your machine.
 
+In daily use you do not need to type these commands: you ask your AI agent ("add a note about…", "check my vault", "set up this repository for agents") and the agent runs them for you, previews changes and asks before writing. This tutorial shows the commands themselves, so you know what the agent does and can run any of it by hand.
+
 Work in an empty directory so you can delete everything afterwards:
 
 ```sh
@@ -28,7 +30,7 @@ Without `--json`, results are printed as indented JSON (or Markdown, for context
 ```console
 $ nexo init Notes
 {
-  "files": 16,
+  "files": 21,
   "path": "/…/nexo-tutorial/Notes",
   "status": "initialized",
   "transaction": "c0c3d2d20a5c411f9c7700788826142c"
@@ -238,6 +240,9 @@ $ echo "# Demo" > README.md && git add -A && git commit -qm init
 $ nexo agent install .
 {
   "installed": [
+    ".nexo/skills/nexo-orchestrate/SKILL.md",
+    ".nexo/skills/nexo-orchestrate/references/runtimes.md",
+    ".nexo/skills/nexo-orchestrate/references/worker-brief.md",
     ".nexo/skills/nexo-review/SKILL.md",
     ".nexo/skills/nexo-task-contract/SKILL.md",
     ".nexo/skills/nexo-wrapup/SKILL.md",
@@ -329,9 +334,7 @@ Nexo executes an extension only for the vault named in that file, never for a va
 
 ## 9. Open the vault in Obsidian
 
-Open `Notes` in Obsidian and enable community plugins when asked: the vault already includes [Nexo Navigator](obsidian.md), a sidebar explorer with a focus mode. For a vault you adopted, `nexo obsidian install Notes` adds it.
-
-[Nexo City](city.md) is a separate Obsidian plugin that renders a vault as a 3D city. It is not part of this package and has not been published; Nexo works the same with or without it.
+Open `Notes` in Obsidian and enable community plugins when asked: the vault already includes [Nexo Navigator](obsidian.md), a sidebar explorer with a focus mode, [Nexo City](city.md), a read-only 3D city of the vault, and the `nexo.css` snippet. For a vault you adopted, `nexo obsidian install Notes` adds all three. Nexo works the same without them.
 
 ## 10. Back up and recover
 

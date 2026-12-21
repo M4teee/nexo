@@ -147,7 +147,7 @@ When you enter a focus, its first-level subfolders expand if there are six or fe
 
 **Update.** Pull the repository and run `./install.sh` again: it replaces only the files that changed, after a backup. In a Nexo vault, `nexo vault update` (standard layout) or `nexo obsidian install` (adopted) does the same from the installed package. Obsidian loads plugins at startup: reload it afterwards (Command palette › *Reload app without saving*).
 
-**Backups.** Before replacing or removing an installation, the installer copies the whole plugin folder (settings included) and `community-plugins.json` to a folder outside the vault, so backups never end up in your notes, your sync or your Git history:
+**Backups.** Before replacing or removing an installation, the installer copies the plugin folders (`nexo-navigator`, `nexo-city`, settings included), `snippets/nexo.css`, `community-plugins.json` and `appearance.json` to a folder outside the vault, so backups never end up in your notes, your sync or your Git history:
 
 | System | Backup folder |
 |---|---|
@@ -161,9 +161,9 @@ When you enter a focus, its first-level subfolders expand if there are six or fe
 ./install.sh --restore 20261220-171356-495344
 ```
 
-Restoring replaces the plugin folder only; reload Obsidian afterwards. To recover by hand, copy the backup's `nexo-navigator/` folder into `<vault>/.obsidian/plugins/`.
+Restoring puts back the backed-up plugin folders, snippet and settings files; reload Obsidian afterwards. To recover by hand, copy the backup's `nexo-navigator/` and `nexo-city/` folders into `<vault>/.obsidian/plugins/` and `nexo.css` into `<vault>/.obsidian/snippets/`.
 
-**Uninstall.** Quit Obsidian (or disable the plugin first), then run `./install.sh --uninstall`. It backs up the plugin folder, removes it and takes the plugin off `community-plugins.json`. Or disable and delete it in *Settings › Community plugins*. Uninstalling leaves your notes untouched; it removes the plugin's own settings (focus, recent focuses), which stay in the backup.
+**Uninstall.** Quit Obsidian (or disable the plugin first), then run `./install.sh --uninstall`. It backs up both plugin folders and the snippet, removes them and takes them off `community-plugins.json` and `appearance.json`. Or disable and delete it in *Settings › Community plugins*. Uninstalling leaves your notes untouched; it removes the plugin's own settings (focus, recent focuses), which stay in the backup.
 
 ## Compatibility and limitations
 

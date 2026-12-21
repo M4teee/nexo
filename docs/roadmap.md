@@ -29,7 +29,7 @@ These were considered and kept out of the package to keep it small and dependenc
 | Full-text or semantic search, RAG, embeddings | needs indexes or dependencies that depend on the vault and the machine |
 | Backups and scheduling | depend on the user's tools and operating system |
 | Launching and supervising AI workers | belongs to runtimes such as Orca or an agent's own subagents; Nexo ships the method and the policy ([orchestration](orchestration.md)) |
-| Themes, 3D visualization, other Obsidian plugins | belong in Obsidian; see [Nexo City](city.md). The one exception is the small [navigator plugin](obsidian.md) the template ships |
+| Themes and other Obsidian plugins | belong in Obsidian. The exceptions are the two plugins the template ships, [Nexo Navigator](obsidian.md) and [Nexo City](city.md), and the `nexo.css` snippet |
 
 ## Not supported
 

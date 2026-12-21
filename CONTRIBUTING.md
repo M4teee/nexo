@@ -7,7 +7,7 @@ Nexo should stay small and work without an AI agent. The runtime uses only the P
 Requirements: Python 3.11 or newer, Git, macOS or Linux. No Node.js or npm packages are needed.
 
 ```sh
-./install.sh --dev        # creates .venv, installs Nexo in editable mode, builds the plugin, runs the tests
+./install.sh --dev        # creates .venv, installs Nexo in editable mode, builds both plugins, runs the tests and the privacy scan
 . .venv/bin/activate
 ```
 

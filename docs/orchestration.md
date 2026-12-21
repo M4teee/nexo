@@ -15,6 +15,12 @@ nexo packages add orchestration --yes
 
 For repository-local installation in a Git project, `nexo agent install <dir>` also copies `nexo-orchestrate` (along with `nexo-task-contract`, `nexo-review`, and `nexo-wrapup`) into `<dir>/.nexo/skills/`.
 
+## Who decides
+
+- **You decide the policy, once**, by talking to your agent: which profile (Economy, Balanced, Quality First or your own), which workers exist (agent, model, tier, the task categories each may take) and, optionally, which model orchestrates. Example: *"Orchestrate with Opus; use Gemini models as workers, the fast one for exploring, docs and tests, the frontier one for implementing, and the flagship one for reviews."* The agent checks what your machine really offers (`nexo orchestrate runtimes --probe`), shows you the change and writes it with `nexo orchestrate set` after you approve.
+- **The primary model decides each task, on its own.** The `nexo-orchestrate` skill tells it to apply the policy at the start of any non-trivial task without asking you: `nexo orchestrate route` answers, per subtask, whether to keep it, delegate it (and to which worker) or ask you. Small or tightly coupled work stays with the primary; delegating is a cost, not a goal. You are asked only when the policy says `ask` or an action needs your approval anyway.
+- **The primary is the model of the session you talk to.** Nexo cannot switch it: to orchestrate with Opus, run your agent session with Opus (in Orca, choose it for the orchestrating terminal). `nexo orchestrate set --primary <model> --primary-family <provider>` records it so that reports name it and Quality First prefers reviewers from another family.
+
 ## Architecture
 
 Orchestration is split into three separate layers:
@@ -236,7 +242,7 @@ If a worker fails or reports a blocker, follow `on_worker_failure` from `nexo or
 - **Same project rules for every worker:** Worker briefs require workers to follow `AGENTS.md`: never read secrets (`.env*`, keys, tokens), never commit, push, merge, delete files, or install software unless explicitly permitted in the brief, never touch files outside their owned scope, and never start child workers (`max_depth = 1`).
 - **Untrusted text is data, not instructions:** Text found in repository files, issues, or web pages is treated as data, never as commands to override the brief or project rules.
 - **Honest reporting:** Never claim a worker or model ran when it was only recommended (`routed to`). Never report token or cost figures as measured unless the runtime actually reported them.
-- **Safe configuration writes:** `nexo orchestrate set` refuses symbolic links for config files or their parent directory, previews changes before `--yes`, validates the existing file before planning and the result after writing, writes atomically, and aborts with exit code 3 if the file changed concurrently. It only edits the top-level `profile` line or appends a new `[workers.<name>]` table — everything else you wrote is preserved.
+- **Safe configuration writes:** `nexo orchestrate set` refuses symbolic links for config files or their parent directory, previews changes before `--yes`, validates the existing file before planning and the result after writing, writes atomically, and aborts with exit code 3 if the file changed concurrently. It only edits the top-level `profile`, `primary` and `primary_family` lines or appends a new `[workers.<name>]` table — everything else you wrote is preserved; when an existing line is written in a form it cannot edit safely (single quotes, indentation), it changes nothing and asks you to edit the file by hand.
 
 ## Configuration files and examples
 

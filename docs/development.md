@@ -9,7 +9,7 @@ Nexo uses only the Python standard library at runtime (Python 3.11+) and require
 . .venv/bin/activate
 ```
 
-`./install.sh --dev` creates `.venv`, installs Nexo in editable mode (`pip install -e .`), verifies both Obsidian plugin builds, and runs the test suite. Rerunning it is safe.
+`./install.sh --dev` creates `.venv`, installs Nexo in editable mode (`pip install -e .`), builds both Obsidian plugins, runs the test suite and the privacy scan. Rerunning it is safe.
 
 ## Test suite
 

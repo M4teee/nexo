@@ -2,6 +2,8 @@
 
 This guide walks through a first installation of Nexo on macOS or Linux, from a clone to a working vault in Obsidian. The authoritative specification for every stage and flag is [the installation standard](standard.md).
 
+The more comfortable way is to let an AI agent do all of this: see [Installing with an AI agent](agents.md). The steps below are what the agent runs, for when you prefer to run them yourself or want to know what happens.
+
 ## Requirements
 
 - **macOS or Linux** (Windows is not supported; see [Platforms](../platforms.md)).
@@ -55,7 +57,7 @@ Common manual actions after a fresh install:
 
 - **`~/.local/bin` is not on `PATH`.** The report prints the exact `export PATH=...` line to add to your shell profile. The installer never edits shell startup files.
 - **Obsidian was not found.** Download it from <https://obsidian.md>, then open your vault.
-- **Obsidian was running.** The plugins and snippet were copied, not enabled in Obsidian's JSON files. Either quit Obsidian and rerun `./install.sh --vault ~/Documents/Nexo`, or enable them manually inside Obsidian.
+- **Obsidian was running** (adopted vaults). The plugins and snippet were copied, not enabled in Obsidian's JSON files; a new standard vault already has them enabled. Either quit Obsidian and rerun `./install.sh --vault ~/Documents/Nexo`, or enable them manually inside Obsidian.
 
 An installation is complete when no stage is `failed` and the [completion criteria](standard.md#completion-criteria) are met. Manual actions do not make an installation incomplete, but you still need to perform them.
 

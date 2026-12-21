@@ -1,6 +1,18 @@
 # Working with AI agents
 
-Nexo is provider-independent. It never calls an AI service; instead it gives any agent (a coding assistant, a chat model, a CI job) the same deterministic commands, instructions and checks you use yourself. Everything here also works with no agent at all.
+Nexo is provider-independent. It never calls an AI service; instead it gives any agent (a coding assistant, a chat model, a CI job) the same deterministic commands, instructions and checks you use yourself. Nexo is designed so that you talk to your agent and the agent runs Nexo: every command previews before writing, prints JSON and fails with an actionable message. Everything here also works with no agent at all.
+
+## What to ask your agent
+
+| You say | What the agent does |
+|---|---|
+| "Install Nexo" / "add the academic package" / "update Nexo" | Follows the [setup protocol](../install/protocol.md) (skill `nexo-setup`): plan, your approval, `./install.sh` |
+| "Add a note about X" / "check my vault" | `nexo vault note`, `nexo vault index`, `nexo vault audit` |
+| "Save this link for later" / "research my discovery inbox" | `nexo discover add`; the `nexo-discover` skill ([Discovery](../discovery.md)) |
+| "Set up this repository for agents" | `nexo agent install .` |
+| "Implement X" on a project | A task contract and a scope check for significant work; delegation to workers when it pays off ([Orchestration](../orchestration.md)) |
+| "Review this change" | The `nexo-review` skill against the task contract |
+| "Wrap up" | The `nexo-wrapup` skill (`nexo project wrapup`) |
 
 ## What Nexo provides
 
@@ -12,13 +24,14 @@ Nexo is provider-independent. It never calls an AI service; instead it gives any
 | Context packs | `nexo vault context`, `nexo project context` | Bounded Markdown to hand to an agent instead of letting it read everything |
 | JSON output | `--json` on every command | One JSON object per call, stable exit codes |
 
-### The three skills
+### The four project skills
 
 | Skill | What it asks the agent to do |
 |---|---|
 | `nexo-task-contract` | Create a contract outside the worker's checkout, fill in allowed and forbidden paths, shared-file owners, deliverables, verification and completion criteria; check scope before integrating |
 | `nexo-review` | Review a finished change against its contract without editing files; classify findings as blocking, important or minor, with evidence; end with `APPROVED` or `OBSERVED` |
 | `nexo-wrapup` | Record objective, work, files, tests with real results, decisions, risks, lessons and next action, with `nexo project wrapup` when a vault exists |
+| `nexo-orchestrate` | Decide on its own whether delegating a non-trivial task pays off, route each subtask to a configured worker under the active profile, brief it with a bounded contract, then integrate and verify ([Orchestration](../orchestration.md)) |
 
 Install them into any repository:
 
@@ -26,6 +39,9 @@ Install them into any repository:
 $ nexo agent install .
 {
   "installed": [
+    ".nexo/skills/nexo-orchestrate/SKILL.md",
+    ".nexo/skills/nexo-orchestrate/references/runtimes.md",
+    ".nexo/skills/nexo-orchestrate/references/worker-brief.md",
     ".nexo/skills/nexo-review/SKILL.md",
     ".nexo/skills/nexo-task-contract/SKILL.md",
     ".nexo/skills/nexo-wrapup/SKILL.md",

@@ -23,7 +23,7 @@ Use this skill at the end of a working session to verify changes, leave accurate
 2. **Update current status in place.** Replace outdated status fields rather than appending dated logs (history belongs in Git):
    - **Project:** update its status note (e.g., `STATUS.md` or `docs/status.md` if the project uses one) with active focus, open issues, and last verified progress. Mark completed steps in any active plan.
    - **Knowledge area / course:** update any status note only if the area uses one; otherwise leave progress reflected in the notes themselves.
-3. **Record decisions.** When a non-trivial choice was made between alternatives in a project, propose recording it with `nexo project decision --title "<Title>" --context "<Context>" --decision "<Decision>" --path <dir>` (status proposed for the user to confirm).
+3. **Record decisions.** When a non-trivial choice was made between alternatives in a project, propose the record to the user and, once they confirm it, write it with `nexo project decision --title "<Title>" --context "<Context>" --decision "<Decision>" --path <dir>`.
 4. **Update affected docs only.** Update project docs (`README.md`, architecture docs, `CHANGELOG.md`) only if behavior, interfaces, or user-visible features changed.
 5. **Capture durable learnings.** If something worth reusing outside the project emerged, propose adding or extending a note in `30-Knowledge/` (or use `nexo project wrapup <vault> ...` / `nexo-wrapup` for a structured wrap-up note). On adopted (`custom`) vaults, ask where to save learnings.
 6. **Refresh indexes.** On a standard-layout vault, run `nexo vault index <vault>` after vault edits.

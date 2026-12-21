@@ -2,7 +2,15 @@
 
 The single source of truth for installing Nexo — CLI, vault, Nexo Navigator, Nexo City, and the Nexo CSS snippet — is the [installation standard](install/standard.md). Every installation runs through `./install.sh`, whether you run it yourself or ask an AI agent to run it for you.
 
-## Quick install
+## Ask your agent (recommended)
+
+Give your coding agent (Claude Code, Codex, Gemini, OpenCode, Cursor…) this prompt, from any folder:
+
+> Download Nexo from https://github.com/M4teee/nexo, read its AGENTS.md, and install and configure it completely on my machine, following the official installation standard.
+
+It asks what you need and where your vault is, shows you the plan and runs the installer after you approve. Later, ask it to add or remove packages, update or repair Nexo the same way. See [Installing with an AI agent](install/agents.md).
+
+## Quick install from the terminal
 
 ```sh
 git clone https://github.com/M4teee/nexo.git

@@ -1,13 +1,12 @@
 # Features
 
-Every feature below is implemented in Nexo 0.1.0 and covered by the test suite unless its status says otherwise.
+Every feature below is implemented in Nexo 0.1.0 and covered by the test suite unless its status says otherwise. The commands column names what runs underneath: usually your AI agent runs them for you when you ask in plain language (see [AI agents](guides/agents.md)), and you can also run them yourself.
 
 | Status | Meaning |
 |---|---|
 | **Available** | Implemented, tested, and documented. |
 | **Optional** | Implemented; you opt in by configuring it. |
 | **Limited** | Implemented with known, documented limits. |
-| **Companion** | A separate program, not part of the `nexo-kit` package. |
 | **Not included** | Deliberately outside the core; see the [roadmap](roadmap.md). |
 
 ## Vaults
@@ -29,9 +28,11 @@ Every feature below is implemented in Nexo 0.1.0 and covered by the test suite u
 | Nexo Navigator plugin in the template, enabled on first open: a sidebar navigator built from Nexo City's interface components, in light and dark mode, adapting to any sidebar width | Available (desktop) | `nexo init` |
 | Focus mode: the navigator shows only one folder; focus card with path and depth, one-click switch between recent focuses, follows renames and moves, recovers when a missing folder returns | Available (desktop) | in Obsidian; [guide](obsidian.md) |
 | Optional CSS restyle of Obsidian's file explorer | Available, on by default | plugin setting |
-| Installing or updating the plugin in an adopted vault | Available | `nexo obsidian install [--no-enable]` |
-| Installing the plugin into any Obsidian vault from a clone, with backups, restore and uninstall | Available (macOS tested; Linux and Windows untested) | `./install.sh`, `py scripts\install.py` |
-| ZIP of the plugin for manual installation | Available | `scripts/build_obsidian_plugin.py --zip` |
+| Nexo City: a read-only 3D city generated from the vault, bilingual, customizable with a JSON profile | Available (desktop, WebGL) | `nexo init`; [guide](city.md) |
+| Nexo CSS snippet (`nexo.css`), enabled in the template | Available | `nexo init` |
+| Installing or updating both plugins and the snippet in an adopted vault | Available | `nexo obsidian install [--plugins IDS] [--no-snippet] [--no-enable]` |
+| Full installation from a clone (CLI, vault, packages, plugins, snippet), with backups, restore and uninstall | Available (macOS tested; Linux untested; Windows not supported) | `./install.sh` ([standard](install/standard.md)) |
+| ZIP of the navigator plugin for manual installation | Available | `scripts/build_obsidian_plugin.py --zip` |
 
 ### Ownership
 
@@ -69,9 +70,20 @@ Everything else is yours. Adopted vaults own nothing: their manifest is empty.
 | Review bundle for an independent reviewer | Available | `nexo project review-context` |
 | Decision records in the project | Available | `nexo project decision` |
 | Task wrap-ups stored in a vault | Available | `nexo project wrapup` |
-| Portable `AGENTS.md` and skills (`nexo-task-contract`, `nexo-review`, `nexo-wrapup`) | Available | `nexo agent install` |
+| Portable `AGENTS.md` and skills (`nexo-task-contract`, `nexo-review`, `nexo-wrapup`, `nexo-orchestrate`) | Available | `nexo agent install` |
 
 See [AI agents](guides/agents.md).
+
+## Packages and orchestration
+
+| Feature | Status | Commands |
+|---|---|---|
+| Package catalog: optional groups of skills and components, with dependencies, integrity checks and agent links | Available | `nexo packages catalog`, `status`, `verify`, `plan`, `apply`, `add`, `remove` |
+| Conversational setup: the agent asks what you need and runs the installer for you | Available (skill `nexo-setup`) | [protocol](install/protocol.md) |
+| Orchestration profiles (Economy, Balanced, Quality First or custom) and workers on Orca, Claude Code or manual runtimes | Optional (package `orchestration`) | `nexo orchestrate profiles`, `show`, `set`, `runtimes` |
+| Routing decisions: which worker should take a subtask; the primary agent decides on its own whether to delegate | Optional | `nexo orchestrate route`; skill `nexo-orchestrate` |
+
+See [Packages](packages.md) and [Orchestration](orchestration.md).
 
 ## Discovery and research
 
@@ -120,6 +132,5 @@ Trust is explicit: only the vault named in your configuration file can run code.
 | Full-text search | Not included | Obsidian search, `grep`/`rg`, or an extension command |
 | Backups and restores | Not included | your backup tool, optionally wrapped in an extension ([guide](guides/backup-and-recovery.md)) |
 | Scheduled tasks | Not included | your system scheduler calling `nexo` or `nexo run` |
-| 3D visualization of a vault | Companion | [Nexo City](city.md), a separate Obsidian plugin |
 | Filtering Obsidian's own file explorer | Not possible | Obsidian has no public API for it; focus mode works in the [navigator](obsidian.md) |
 | Windows | Not supported | see [roadmap](roadmap.md) |

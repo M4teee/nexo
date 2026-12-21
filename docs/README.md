@@ -7,10 +7,14 @@
   </picture>
 </p>
 
+Nexo is meant to be used through your AI agent: you say what you want, and the agent runs the `nexo` commands and the installer for you, showing changes before it makes them. Every command is documented here as well, for when you prefer to run it yourself.
+
 ## Start here
 
 | Document | For |
 |---|---|
+| [Installing with an AI agent](install/agents.md) | The recommended path: let your agent install and configure Nexo for you |
+| [Conversational setup protocol](install/protocol.md) | How the agent agrees on packages and settings with you before changing anything |
 | [Installation](installation.md) | Quick install overview and links to every install path |
 | [Installation standard](install/standard.md) | Canonical specification: stages, flags, components, safety, completion criteria |
 | [Packages](packages.md) | Package catalog, starter selection, optional tools and prerequisites |
@@ -18,7 +22,6 @@
 | [Fresh install](install/fresh-install.md) | Step-by-step setup on macOS or Linux and first look in Obsidian |
 | [Existing vault](install/existing-vault.md) | Adopting an existing Obsidian vault (`--adopt`) or upgrading a standard vault |
 | [Upgrade and recovery](install/upgrade-and-recovery.md) | Rerunning `./install.sh`, resuming, `recover`, `rollback`, backups, uninstall |
-| [Installing with an AI agent](install/agents.md) | How `AGENTS.md` drives Claude Code, Codex, Gemini, OpenCode, or Cursor |
 | [Getting started](getting-started.md) | A tested, step-by-step tutorial from vault creation to recovery |
 | [Features](features.md) | Everything Nexo does, with its status |
 

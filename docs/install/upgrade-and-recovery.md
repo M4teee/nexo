@@ -2,6 +2,8 @@
 
 Every stage of `./install.sh` is idempotent: it checks what is already in place and applies only what changed. Upgrading, resuming after a failure, and rolling back all follow [the installation standard](standard.md).
 
+In practice you ask your agent to update or repair Nexo; it reruns the installer, explains any failure and uses only the recovery paths below.
+
 ## Upgrading Nexo
 
 Quit Obsidian first if you want plugin and snippet changes enabled automatically, then pull the repository and rerun the installer:
@@ -14,7 +16,7 @@ git pull
 
 What happens on a rerun:
 
-- **CLI:** upgraded in `$NEXO_HOME/venv` only when the checkout version differs from the installed `nexo --version` (pass `--reinstall` to force a reinstall at the same version).
+- **CLI:** reinstalled in `$NEXO_HOME/venv` when the checkout version differs from the installed `nexo --version`, or when the checkout's package sources changed at the same version (a SHA-256 kept in `$NEXO_HOME/cli-source.sha256`); pass `--reinstall` to force it.
 - **Standard vault:** validated and updated with `nexo vault update --apply` (pass `--no-update` to plan without applying). Edits you made to managed files are preserved as `.nexo-new` conflicts rather than overwritten.
 - **Adopted vault:** plugins and `nexo.css` are updated via `nexo obsidian install` after backing up the previous copies outside the vault. Your notes, folders, and plugin `data.json` files are preserved.
 - **User configuration:** an existing `~/.config/nexo/config.toml` is never rewritten.
@@ -33,7 +35,7 @@ Stages that already succeeded verify their state and pass; the installer picks u
 
 ## Vault transaction recovery (`nexo vault recover`)
 
-Multi-file vault operations (`init`, `index`, `update`, `resolve`, `migrate`, `rollback`, `obsidian install`) run as locked, journaled transactions. If a command crashed or was killed mid-write:
+Multi-file vault operations (`init`, `adopt`, `index`, `update`, `resolve`, `migrate`, `rollback`, `obsidian install`, `discover init`, `discover add`, `discover mark`) run as locked, journaled transactions. If a command crashed or was killed mid-write:
 
 ```sh
 nexo vault recover ~/Documents/Nexo
@@ -87,8 +89,13 @@ Optionally remove the installer state and user configuration as well:
 
 ```sh
 rm -f "${NEXO_HOME:-$HOME/.local/share/nexo}/install-state.json" \
-      "${NEXO_HOME:-$HOME/.local/share/nexo}/last-install-report.json"
-rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/nexo/config.toml"
+      "${NEXO_HOME:-$HOME/.local/share/nexo}/last-install-report.json" \
+      "${NEXO_HOME:-$HOME/.local/share/nexo}/packages.json" \
+      "${NEXO_HOME:-$HOME/.local/share/nexo}/cli-source.sha256"
+rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/nexo/config.toml" \
+      "${XDG_CONFIG_HOME:-$HOME/.config}/nexo/orchestration.toml"
 ```
+
+Installed skills live in `$NEXO_HOME/skills/` and are linked into your agents' skills folders (`~/.claude/skills`, `$CODEX_HOME/skills`); to remove them too, delete the links that point into `$NEXO_HOME/skills/` and then that folder.
 
 Removing the CLI does not touch any vault. Every vault remains a plain folder of Markdown files; delete `<vault>/.nexo/` if you no longer plan to manage it with Nexo.

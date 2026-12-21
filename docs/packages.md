@@ -2,6 +2,8 @@
 
 Nexo organizes its capabilities into modular packages declared in [`src/nexo/data/catalog.toml`](../src/nexo/data/catalog.toml). `./install.sh` and `nexo packages` read the same catalog so humans and AI agents choose, preview, add, or remove features through one deterministic workflow (see the [conversational setup protocol](install/protocol.md)).
 
+To add or remove a package, ask your agent ("add the academic package", "what do I have installed?"); it previews the change and runs the installer after you approve.
+
 ## Starter (recommended) configuration
 
 Running `./install.sh --vault ~/Documents/Nexo` on a new setup (or passing `--packages recommended`) installs the four recommended packages:
@@ -47,7 +49,7 @@ Skills to capture, research, organize, resume, and close work in your vault.
 - **Prerequisites:** none
 
 #### `discovery` — Discovery and research pipeline *(optional)*
-A [discovery inbox](discovery.md) where you paste links and ideas without sorting them, and a research skill that later verifies, compares, tries to refute and recommends each one; you accept, reject or defer, and the reasons are kept. Optional proactive discovery. Set up the inbox with `nexo discover init` after installing.
+A [discovery inbox](discovery.md) where you paste links and ideas without sorting them, and a research skill that later verifies, compares, tries to refute and recommends each one; you accept, reject or defer, and the reasons are kept. Optional proactive discovery. The installer sets up the inbox (`60-Discovery/` on standard vaults; on adopted vaults, the folder given with `--discovery-folder`); when the package is added without the installer, the agent runs `nexo discover init`.
 - **Requires:** `core`
 - **Components:** `nexo-discover` (skill, with `references/research-method.md` and `references/worker-brief.md`)
 - **Prerequisites:** none (research needs an agent with web access)

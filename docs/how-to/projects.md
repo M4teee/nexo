@@ -2,6 +2,8 @@
 
 Nexo helps when several people or agents work on one Git repository in parallel worktrees: each task gets a contract, and before merging you check that the worker stayed inside it.
 
+Your agent can run all of this for you: ask it to bound a task (skill `nexo-task-contract`), to check the result before merging, or to review it (`nexo-review`). The commands below are what it runs.
+
 ## Profile (optional)
 
 ```sh

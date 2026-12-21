@@ -2,6 +2,8 @@
 
 Use this guide when you already have an Obsidian vault (not created by Nexo) or when you want to upgrade an existing Nexo standard vault. The authoritative rules live in [the installation standard](standard.md).
 
+The comfortable way is to tell your agent where your vault is and ask it to adopt it; it asks for your explicit approval before adopting anything. The commands below are what it runs.
+
 ## Adopting a non-Nexo Obsidian vault
 
 By default, `./install.sh` refuses any non-empty directory that does not contain `.nexo/config.toml`. Adoption requires your explicit approval via `--adopt`.

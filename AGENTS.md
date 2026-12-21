@@ -16,6 +16,8 @@ Never, during an installation: delete, move, rename or rewrite the user's notes 
 
 ## Part 2 · Contributing to this repository
 
+Product principle: end users talk to an AI agent, and the agent runs Nexo for them. Design every feature so an agent can drive it end to end (`--json` output, preview without `--yes`, then apply after the user approves, actionable errors), let skills carry the workflow, and write user documentation that leads with what to tell the agent; CLI commands are the agent's interface, shown as what the agent runs. Users may still use the CLI directly.
+
 Keep user vaults outside this repository. Never copy personal notes, credentials, private machine paths, real vault structures or academic materials into product artifacts; use synthetic fixtures (`city/tools/demo_vault.py`, temporary directories).
 
 - Development environment: `./install.sh --dev` (or `python -m pip install -e .`).
