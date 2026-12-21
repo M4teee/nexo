@@ -7,7 +7,7 @@ description: Process incoming material in 10-Inbox or provided by the user (PDFs
 
 ## When to use
 
-Use this skill when the user wants to sort items sitting in `10-Inbox/` or incorporate new links, files, ideas, or learnings into their vault. Not for deep multi-source research (use `nexo-research`) or full lecture-to-study-note conversion (use `nexo-process-class`).
+Use this skill when the user wants to sort items sitting in `10-Inbox/` or incorporate new links, files, ideas, or learnings into their vault. Not for deep multi-source research (use `nexo-research`) or full lecture-to-study-note conversion (use `nexo-process-class`) Leave the discovery inbox (the folder set up by `nexo discover init`) to `nexo-discover`: its links are leads to research, not references to file.
 
 ## Inputs
 

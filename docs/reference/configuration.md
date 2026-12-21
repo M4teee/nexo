@@ -19,6 +19,7 @@ schema_version = 1
 product_version = "0.1.0"
 layout = "custom"                 # optional; "standard" when absent
 extension = "tools/nexo_ext.py"   # optional; only with layout = "custom"
+discovery = "60-Discovery"        # optional; written by `nexo discover init`
 ```
 
 | Key | Type | Required | Meaning |
@@ -27,6 +28,7 @@ extension = "tools/nexo_ext.py"   # optional; only with layout = "custom"
 | `product_version` | string | yes | Nexo version whose template the vault was last synchronized with. Must equal `product_version` in `manifest.json`. Updates change it; downgrades are refused. |
 | `layout` | `"standard"` or `"custom"` | no | `standard`: the packaged template (default). `custom`: an adopted vault that keeps its own structure. |
 | `extension` | string | no | Vault-relative path to a `.py` file that `nexo run` may load. Requires `layout = "custom"`. Absolute paths, `..`, and symlinks are rejected. |
+| `discovery` | string | no | Vault-relative folder of the [discovery inbox](../discovery.md), set by `nexo discover init`. Absolute paths, `..` and hidden folders are rejected. Updates keep it. |
 
 Do not edit `manifest.json` or `.nexo/base/` by hand: they record which files Nexo owns and the version it installed.
 
@@ -42,7 +44,7 @@ Do not edit `manifest.json` or `.nexo/base/` by hand: they record which files Ne
 
 ## User configuration
 
-Optional. It names the **one** vault whose extension `nexo run` may execute, and holds machine-specific settings for that extension. No other command reads it.
+Optional. It names the **one** vault whose extension `nexo run` may execute, and holds machine-specific settings for that extension. Other commands read only its `vault`, as the default when `--vault` is omitted (`nexo packages`, `nexo discover`).
 
 Lookup order (the first that is set wins; the file must exist):
 

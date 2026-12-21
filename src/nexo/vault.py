@@ -46,12 +46,14 @@ def ownership_for(relative):
 
 
 def config_bytes(config=None):
-    """Render .nexo/config.toml, keeping the layout keys of ``config``."""
+    """Render .nexo/config.toml, keeping the layout and discovery keys of ``config``."""
     text = 'schema_version = 1\nproduct_version = "{}"\n'.format(__version__)
     if config and is_custom(config):
         text += 'layout = "custom"\n'
         if "extension" in config:
             text += "extension = {}\n".format(json.dumps(config["extension"], ensure_ascii=False))
+    if config and "discovery" in config:
+        text += "discovery = {}\n".format(json.dumps(config["discovery"], ensure_ascii=False))
     return text.encode("utf-8")
 
 

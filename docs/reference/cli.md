@@ -64,6 +64,13 @@ nexo orchestrate set [--profile PROFILE] [--add-worker NAME]
                      [--model MODEL] [--effort EFFORT]
                      [--tier {free,low,standard,strong}] [--categories IDS]
                      [--family FAMILY] [--yes] [--project PROJECT]
+nexo discover init [--folder FOLDER] [--yes] [--vault VAULT]
+nexo discover add [--title TITLE] [--note NOTE] [--vault VAULT] TEXT
+nexo discover status [--state STATE] [--vault VAULT]
+nexo discover lookup [--vault VAULT] TEXT
+nexo discover record [--title TITLE] [--resource TYPE] [--origin {inbox,agent,conversation}] [--vault VAULT] TARGET
+nexo discover mark --reason REASON [--recommendation ID] [--confidence {low,medium,high}] [--vault VAULT] TARGET STATE
+nexo discover plan [--project PROJECT] [--vault VAULT]
 nexo vault validate PATH
 nexo doctor [--vault VAULT]
 nexo privacy scan [--denylist DENYLIST] PATH
@@ -176,6 +183,22 @@ Built-in orchestration profiles, task categories, verification levels, and runti
 | `set --add-worker NAME --runtime {orca,claude-code,manual} --tier {free,low,standard,strong} [--agent ID] [--model ID] [--effort LEVEL] [--categories IDS] [--family NAME] [--project DIR] [--yes]` | Preview (without `--yes`) or append (`--yes`) a `[workers.NAME]` table. `--runtime orca` requires `--agent`; `--effort` requires `--model`. Refuses to overwrite an existing worker name (exit code 3). |
 
 Configuration lookup order (later layers win): built-in defaults, global file (`$NEXO_ORCHESTRATION_CONFIG`, else `$XDG_CONFIG_HOME/nexo/orchestration.toml`, else `~/.config/nexo/orchestration.toml`), and project file (`<checkout>/.nexo/orchestration.toml`, read from the active checkout else the Git main checkout so linked worktrees share it). `--project` writes to the active checkout's `.nexo/orchestration.toml`.
+
+### nexo discover
+
+The discovery inbox and research records, explained in [Discovery](../discovery.md). `--vault` defaults to the vault in the user configuration. These commands never fetch a URL, call a model or run anything; writes take the vault lock and go through a journaled transaction (or an exclusive create) that refuses to overwrite a file changed meanwhile.
+
+| Command | Effect |
+|---|---|
+| `nexo discover init [--folder FOLDER] [--yes]` | Plan (without `--yes`) or create the discovery folder: `Inbox.md`, `Settings.md`, `Records/README.md`, and `discovery = "FOLDER"` in `.nexo/config.toml`. Default folder on standard vaults: `60-Discovery`; adopted vaults need `--folder`. Existing files are kept. Exit 3 if discovery is already set up in another folder. |
+| `nexo discover add TEXT [--title T] [--note N]` | Append a link or an idea to the inbox under today's `## YYYY-MM-DD` heading. A link already in the inbox or in a record is reported (`"added": false`, `duplicate_of`) and not added. Appends to the bytes as read. Unusable links (scheme, non-public host, credentials), comment markers in the text, a file that is not UTF-8 and an inbox ending inside an unclosed comment or code block exit 2. |
+| `nexo discover status [--state STATE]` | Parse the inbox and records: `entries` (id, line, kind, url, key, title, note, captured, related, state, record, duplicate_of), `invalid` lines with a reason, `records`, `counts` per state, `problems`, and `settings` (with `errors` and `criteria`). Without `--json`, a short summary. Exit 1 (with `--json`) when records or settings have problems. Writes nothing. |
+| `nexo discover lookup TEXT` | Whether a link or idea is already known (`known`, matching `entries` and `records`). Writes nothing. |
+| `nexo discover record TARGET [--title] [--resource TYPE] [--origin ORIGIN]` | Create `Records/<id>.md` in state `researching` for an inbox entry id, a link or an idea. Exit 3 if a record for it exists. |
+| `nexo discover mark TARGET STATE --reason R [--recommendation ID] [--confidence C]` | Change a record's status (by id, path or link) following the allowed transitions, update its properties and append the reason to its `History`. `evaluated` needs a recommendation and a confidence; reopening (`researching`) clears them. Exit 2 for a disallowed transition. |
+| `nexo discover plan [--project DIR]` | Candidates for this session (records `researching`, then pending entries, up to `max_candidates`), each with its research subtasks and the `nexo orchestrate route` decision for each; `remaining`, `awaiting_decision`, `invalid`, `proactive` settings, `criteria` and the delegation `rules`. Launches nothing; writes nothing. |
+
+States: `researching`, `evaluated`, `accepted`, `rejected`, `deferred`, `implemented` (`pending` is derived). Recommendations: `adopt`, `adopt-subset`, `build-native`, `use-externally`, `already-covered`, `better-alternative`, `not-worth-it`, `unsafe`, `insufficient-evidence`, `revisit-later`.
 
 ### nexo obsidian install
 

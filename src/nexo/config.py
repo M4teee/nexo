@@ -43,6 +43,18 @@ def validate_vault_config(data):
                 safe_relative(extension)
             except ValidationError as exc:
                 errors.append("extension: {}".format(exc))
+    if "discovery" in data:
+        folder = data["discovery"]
+        if type(folder) is not str:
+            errors.append("discovery must be a vault-relative folder path")
+        else:
+            try:
+                parts = safe_relative(folder).parts
+            except ValidationError as exc:
+                errors.append("discovery: {}".format(exc))
+            else:
+                if any(part.startswith(".") for part in parts):
+                    errors.append("discovery must not be or contain a hidden folder")
     if errors:
         raise ValidationError("Invalid vault configuration: " + "; ".join(errors))
     return data

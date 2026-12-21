@@ -200,6 +200,39 @@ def build_parser():
     for sub in (oprofiles, oshow, oruntimes, oroute, oset):
         _json_flag(sub)
 
+    disc = commands.add_parser("discover", help="discovery inbox: capture leads, track research records and decisions")
+    disc_commands = disc.add_subparsers(dest="discover_command", required=True, metavar="ACTION")
+    dinit = disc_commands.add_parser("init", help="create the discovery folder (inbox, settings, records); --yes writes")
+    dinit.add_argument("--folder", help="vault-relative folder (default on standard vaults: 60-Discovery)")
+    dinit.add_argument("--yes", action="store_true", help="write the change (preview it without --yes first)")
+    dadd = disc_commands.add_parser("add", help="append a link or an idea to the discovery inbox")
+    dadd.add_argument("text", help="a link (https://...) or an idea")
+    dadd.add_argument("--title", help="optional short title")
+    dadd.add_argument("--note", help="optional one-line personal note")
+    dstatus = disc_commands.add_parser("status", help="inbox entries, records, states, duplicates and settings (read-only)")
+    dstatus.add_argument("--state", help="only entries and records in this state (pending, researching, evaluated, ...)")
+    dlookup = disc_commands.add_parser("lookup", help="is this link or idea already captured or researched? (read-only)")
+    dlookup.add_argument("text")
+    drecord = disc_commands.add_parser("record", help="create the research record for an inbox entry, link or idea")
+    drecord.add_argument("target", help="inbox entry id, link or idea")
+    drecord.add_argument("--title")
+    drecord.add_argument("--resource", help="repository, article, documentation, video, post, paper, tool, service, "
+                                            "api, model, skill, plugin, integration, idea, other")
+    drecord.add_argument("--origin", choices=("inbox", "agent", "conversation"), help="where the candidate came from")
+    dmark = disc_commands.add_parser("mark", help="change a record's status and record why in its history")
+    dmark.add_argument("target", help="record id, path or link")
+    dmark.add_argument("state", help="researching, evaluated, accepted, rejected, deferred or implemented")
+    dmark.add_argument("--reason", required=True, help="what was found, decided or changed (one line)")
+    dmark.add_argument("--recommendation", help="with evaluated: adopt, adopt-subset, build-native, use-externally, "
+                                                "already-covered, better-alternative, not-worth-it, unsafe, "
+                                                "insufficient-evidence, revisit-later")
+    dmark.add_argument("--confidence", choices=("low", "medium", "high"))
+    dplan = disc_commands.add_parser("plan", help="candidates to research now and who does each subtask (read-only)")
+    dplan.add_argument("--project", type=Path, help="project whose .nexo/orchestration.toml applies")
+    for sub in (dinit, dadd, dstatus, dlookup, drecord, dmark, dplan):
+        sub.add_argument("--vault", type=Path, help="vault (default: the one in your user configuration)")
+        _json_flag(sub)
+
     run = commands.add_parser("run", help="run a command of the configured vault's extension")
     run.add_argument("arguments", nargs=argparse.REMAINDER, metavar="COMMAND [ARGS...]")
 
@@ -384,6 +417,23 @@ def _run(args):
             raise ValidationError("--add-worker needs --runtime and --tier.")
         return orch.add_worker(args.add_worker, args.runtime, args.tier, args.agent, args.model, args.effort,
                                args.categories, args.family, args.project, args.yes)
+    if command == "discover":
+        from . import discovery
+        action = args.discover_command
+        if action == "init":
+            return discovery.init(args.vault, args.folder, args.yes)
+        if action == "add":
+            return discovery.add(args.text, args.title, args.note, args.vault)
+        if action == "status":
+            result = discovery.status(args.vault, args.state)
+            return result if args.json else discovery.render_status(result)
+        if action == "lookup":
+            return discovery.lookup(args.text, args.vault)
+        if action == "record":
+            return discovery.record(args.target, args.vault, args.title, args.resource, args.origin)
+        if action == "mark":
+            return discovery.mark(args.target, args.state, args.reason, args.vault, args.recommendation, args.confidence)
+        return discovery.plan(args.vault, args.project)
     if command == "obsidian":
         from .obsidian import install_plugin
         plugin_ids = [item.strip() for item in args.plugins.split(",") if item.strip()] if args.plugins else None

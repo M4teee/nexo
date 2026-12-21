@@ -1,6 +1,6 @@
 ---
 name: nexo-setup
-description: Configure Nexo with the user through conversation - show what is installed, recommend and add packages (knowledge management, academic, development, AI orchestration, Obsidian, City), choose or change the orchestration profile and workers, remove them, update Nexo or repair it, always through Nexo's installer. Use when the user asks to set up, change, extend, update, repair or inspect their Nexo installation, or asks which Nexo skills or tools exist.
+description: Configure Nexo with the user through conversation - show what is installed, recommend and add packages (knowledge management, discovery and research, academic, development, AI orchestration, Obsidian, City), choose or change the orchestration profile and workers, remove them, update Nexo or repair it, always through Nexo's installer. Use when the user asks to set up, change, extend, update, repair or inspect their Nexo installation, or asks which Nexo skills or tools exist.
 ---
 
 # Configure Nexo
@@ -26,6 +26,8 @@ What the user wants, in their words. Everything else comes from Nexo's own repor
 7. **Report.** What changed, what was kept, every manual step word for word.
 
 **Orchestration profile and workers** (package `orchestration`). Show `nexo orchestrate show --json` (and `nexo orchestrate runtimes --probe --json` for what this machine can automate). Explain the profiles from `nexo orchestrate profiles --json` — Economy, Balanced, Quality First, or a custom one — including what they do not change: the primary model, the agent and runtime settings. Preview `nexo orchestrate set --profile <id> [--project <checkout>] --json` or `nexo orchestrate set --add-worker <name> --runtime orca|claude-code|manual --tier <tier> [--agent <id>] [--model <id>] --json`, get approval, then repeat with `--yes`. Take Orca agent and model ids from `orca agent installed` and `orca agent models`; never invent them. Never say a model will be selected automatically unless `runtimes` shows a runtime that does it.
+
+**Discovery inbox** (package `discovery`). After installing it, offer to set up the inbox: ask where it should live (standard vaults default to `60-Discovery`; adopted vaults need a folder the user chooses), preview `nexo discover init [--folder <folder>] --json`, get approval, then repeat with `--yes`. Its settings (`Settings.md` in that folder) are the user's to edit: proactive discovery is off by default.
 
 Updating Nexo itself: in the `source` repository, run `git pull` and then `./install.sh --vault <vault> --yes` after the user approves. Repairs: `nexo vault recover <vault>`, or rerun the installer.
 

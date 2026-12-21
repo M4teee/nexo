@@ -52,6 +52,24 @@ prerequisites = []
 platforms = ["darwin", "linux"]
 
 [[package]]
+id = "discovery"
+name = "Discovery and research pipeline"
+category = "productivity"
+recommended = false
+summary = "Save links and ideas without sorting them; your agent later researches, challenges and recommends each one."
+description = """A discovery inbox in your vault where you paste links and ideas (repositories, articles, tools, skills, \
+videos, papers) without classifying them, and a research skill that later investigates each lead: verifies its claims \
+against primary sources, compares alternatives and what you already have, tries to refute adopting it, writes a research \
+record and recommends adopt, reject, defer or investigate further. You decide; decisions and their reasons are kept, so \
+rejected leads are not researched again without new evidence. Optional proactive discovery searches for new candidates \
+on topics you choose. Research uses your orchestration profile when one is configured. Nothing is installed or run \
+without your approval."""
+requires = ["core"]
+components = ["nexo-discover"]
+prerequisites = []
+platforms = ["darwin", "linux"]
+
+[[package]]
 id = "academic"
 name = "Academic workflows"
 category = "academic"
@@ -168,6 +186,11 @@ summary = "Resume work on an area, project or course by recovering its context."
 kind = "skill"
 path = "skills/nexo-close"
 summary = "Close a work session: verify, update the status note, record decisions and learnings."
+
+[component.nexo-discover]
+kind = "skill"
+path = "skills/nexo-discover"
+summary = "Research the discovery inbox: verify, compare, try to refute, recommend; record decisions; find new candidates."
 
 [component.nexo-course]
 kind = "skill"

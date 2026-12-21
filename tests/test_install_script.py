@@ -733,7 +733,7 @@ class InstallScriptTests(unittest.TestCase):
         self.assertEqual(r_cat.returncode, 0, r_cat.stdout + r_cat.stderr)
         self.assertTrue(catalog["ok"])
         pkg_ids = [p["id"] for p in catalog["packages"]]
-        self.assertEqual(pkg_ids, ["core", "knowledge", "academic", "development", "orchestration", "obsidian", "city"])
+        self.assertEqual(pkg_ids, ["core", "knowledge", "discovery", "academic", "development", "orchestration", "obsidian", "city"])
         self.assertFalse(self.nexo_home.exists())
         self.assertFalse(self.xdg_config.exists())
         self.assertFalse((self.home / ".claude" / "skills").exists())
