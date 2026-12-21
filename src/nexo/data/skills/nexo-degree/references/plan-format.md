@@ -40,7 +40,7 @@ error is accepted. Unknown values are `null`, never guessed.
 |---|---|
 | `id` | Stable identifier used everywhere; the official code when there is one (letters, digits, `.` `_` `-`) |
 | `code` | Official code when it differs from `id` |
-| `year`, `term` | Official year (1…) and term within it; `null` for subjects without an official year (electives) |
+| `year`, `term` | Official year (1…) and term within it; `0` for entry or admission courses taken before year 1 (they are shown first); `null` for subjects without an official year (electives, a language test, a supervised internship) |
 | `credits`, `hours` | Numbers or `null` |
 | `kind` | `mandatory` (counts toward completion), `elective` (counts through its `group`), `optional` |
 | `promotion` | `true` can be passed by promotion, `false` cannot, `null` unknown |

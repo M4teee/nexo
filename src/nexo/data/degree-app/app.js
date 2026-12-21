@@ -15,13 +15,13 @@
       finalOpen: "Final open", connections: "Connections", allLinks: "Show every connection", progress: "Progress",
       subjects: "subjects", credits: "Credits", passedOf: "passed of", conditions: "Conditions", groups: "Groups",
       legend: "Legend", enrollReq: "Enrollment requirement", finalReq: "Final-exam requirement", chainUp: "Prerequisite chain",
-      chainDown: "Unlocks", year: "YEAR", noYear: "NO OFFICIAL YEAR", term: "TERM", status: "Status", course: "Course",
+      chainDown: "Unlocks", year: "YEAR", noYear: "NO OFFICIAL YEAR", entry: "ENTRY COURSES", entryOpt: "Entry (before year 1)", term: "TERM", status: "Status", course: "Course",
       final: "Final", grade: "Grade", attempts: "Attempts", enroll: "Enroll", plan: "Plan", officialYear: "Official year",
       requirements: "Requirements", toEnroll: "To enroll", toFinal: "To take the final", none: "None", remaining: "What remains",
       unlocks: "Unlocks", historyT: "History", noHistory: "No records yet.", note: "Note", actions: "Record",
       recCourse: "Course result", recFinal: "Final exam", recEquiv: "Equivalence", planIt: "Plan", amend: "Correct",
       void: "Void", oneOf: "ONE OF", met: "met", pending: "pending", courseApproved: "course approved", passedL: "passed",
-      creditsReq: "credits", conditionL: "Condition", yearComplete: "Year {y} complete", countReq: "{n} subjects",
+      creditsReq: "credits", conditionL: "Condition", yearComplete: "Year {y} complete", entryComplete: "Entry courses complete", countReq: "{n} subjects",
       open: "open", locked: "locked", notRequired: "not required", fit: "Fit", zoomIn: "Zoom in", zoomOut: "Zoom out",
       theme: "Theme", reload: "Reload", outcome: "Outcome", period: "Period", date: "Date", source: "Where (institution, degree)",
       free: "Free exam (without the course)", exception: "Exception: explain why this is correct", reason: "Reason (kept with the record)",
@@ -66,13 +66,13 @@
       finalOpen: "Final habilitado", connections: "Conexiones", allLinks: "Mostrar todas las conexiones", progress: "Progreso",
       subjects: "materias", credits: "Créditos", passedOf: "aprobadas de", conditions: "Condiciones", groups: "Grupos",
       legend: "Referencias", enrollReq: "Correlativa para cursar", finalReq: "Correlativa para rendir", chainUp: "Cadena de correlativas",
-      chainDown: "Habilita", year: "AÑO", noYear: "SIN AÑO OFICIAL", term: "CUATRIMESTRE", status: "Estado", course: "Cursada",
+      chainDown: "Habilita", year: "AÑO", noYear: "SIN AÑO OFICIAL", entry: "INGRESO", entryOpt: "Ingreso (antes del año 1)", term: "CUATRIMESTRE", status: "Estado", course: "Cursada",
       final: "Final", grade: "Nota", attempts: "Intentos", enroll: "Cursar", plan: "Plan", officialYear: "Año oficial",
       requirements: "Correlativas", toEnroll: "Para cursar", toFinal: "Para rendir el final", none: "Ninguna", remaining: "Qué falta",
       unlocks: "Habilita", historyT: "Historial", noHistory: "Sin registros todavía.", note: "Nota", actions: "Registrar",
       recCourse: "Resultado de cursada", recFinal: "Examen final", recEquiv: "Equivalencia", planIt: "Planificar", amend: "Corregir",
       void: "Anular", oneOf: "UNA DE", met: "cumplida", pending: "pendiente", courseApproved: "cursada aprobada", passedL: "aprobada",
-      creditsReq: "créditos", conditionL: "Condición", yearComplete: "Año {y} completo", countReq: "{n} materias",
+      creditsReq: "créditos", conditionL: "Condición", yearComplete: "Año {y} completo", entryComplete: "Ingreso completo", countReq: "{n} materias",
       open: "habilitada", locked: "bloqueada", notRequired: "no corresponde", fit: "Encuadrar", zoomIn: "Acercar", zoomOut: "Alejar",
       theme: "Tema", reload: "Recargar", outcome: "Resultado", period: "Período", date: "Fecha", source: "Dónde (institución, carrera)",
       free: "Examen libre (sin la cursada)", exception: "Excepción: explicá por qué es correcto", reason: "Motivo (queda registrado)",
@@ -118,6 +118,10 @@
     return s;
   };
   document.documentElement.lang = LANG;
+  // official year: 0 holds the entry courses (shown first), null the subjects without an official year (shown last)
+  const yearOrder = (y) => (y == null ? 99 : y);
+  const yearOf = (x) => (x.year == null ? null : x.year);
+  const yearLabel = (y) => (y == null ? t("noYear") : y === 0 ? t("entry") : `${t("year")} ${y}`);
 
   // ---------------------------------------------------------------- dom helpers
   const NS = "http://www.w3.org/2000/svg";
@@ -342,7 +346,7 @@
 
     // progress card
     const pct = s0.mandatory ? s0.mandatory_passed / s0.mandatory : 0;
-    const years = Object.entries(s0.years).filter(([y]) => y !== "0").sort((a, b) => a[0] - b[0]);
+    const years = Object.entries(s0.years).filter(([y]) => y !== "none").sort((a, b) => a[0] - b[0]);
     const card = h("div", { class: "card brk" },
       h("div", { class: "lbl" }, h("span", null, t("progress")), s0.complete ? h("span", { class: "chip" }, h("span", { class: "dot ok" }), t("complete")) : null),
       h("div", { class: "big" }, `${Math.round(pct * 100)}%`, h("small", null, `${s0.mandatory_passed} ${t("passedOf")} ${s0.mandatory}`)),
@@ -352,7 +356,7 @@
         h("div", null, h("span", { class: "k" }, t("inProgressN")), h("span", { class: "v" }, s0.in_progress.length)),
         h("div", null, h("span", { class: "k" }, t("availableN")), h("span", { class: "v" }, s0.enroll_open.length)),
         h("div", null, h("span", { class: "k" }, t("finalN")), h("span", { class: "v amber" }, s0.final_open.length)),
-        years.map(([y, v]) => h("div", null, h("span", { class: "k" }, `${t("year")} ${y}`), h("span", { class: "v" + (v.passed === v.total ? " ok" : "") }, `${v.passed}/${v.total}`)))));
+        years.map(([y, v]) => h("div", null, h("span", { class: "k" }, yearLabel(+y)), h("span", { class: "v" + (v.passed === v.total ? " ok" : "") }, `${v.passed}/${v.total}`)))));
     side.append(card);
     if (s0.groups.length) side.append(h("div", null, h("div", { class: "lbl" }, t("groups")), h("div", { class: "rows" }, s0.groups.map((g) =>
       h("div", null, h("span", { class: "k" }, g.name), h("span", { class: "v" + (g.ok ? " ok" : "") }, `${g.passed}${g.min_subjects != null ? "/" + g.min_subjects : ""}${g.min_credits != null ? ` · ${g.credits}/${g.min_credits}` : ""}`))))));
@@ -394,10 +398,10 @@
   let layout = null;
   function computeLayout() {
     const subj = subjectsOf();
-    const yearSet = new Set(subj.map((x) => x.year || 0));
+    const yearSet = new Set(subj.map(yearOf));
     if (st.edit) { const n = D().plan.duration_years || Math.max(1, ...subj.map((x) => x.year || 0)); for (let y = 1; y <= n; y++) yearSet.add(y); }
-    const years = [...yearSet].sort((a, b) => (a || 99) - (b || 99));
-    const cols = years.map((y) => subj.filter((x) => (x.year || 0) === y));
+    const years = [...yearSet].sort((a, b) => yearOrder(a) - yearOrder(b));
+    const cols = years.map((y) => subj.filter((x) => yearOf(x) === y));
     const order = {};
     cols.forEach((c) => c.forEach((x, i) => { order[x.id] = i; }));
     const colOf = {}; cols.forEach((c, i) => c.forEach((x) => { colOf[x.id] = i; }));
@@ -440,7 +444,7 @@
     for (const hd of layout.heads) {
       const passed = hd.ids.filter((id) => status(id).state === "passed").length;
       const ticks = h("span", { class: "ticks" }, hd.ids.map((id) => h("i", { class: status(id).state === "passed" ? "on" : "" })));
-      board.append(h("div", { class: "colhead", style: `left:${hd.x}px;width:${NODE_W}px` }, h("b", null, hd.year ? `${t("year")} ${hd.year}` : t("noYear")), ticks, `${passed}/${hd.ids.length}`));
+      board.append(h("div", { class: "colhead", style: `left:${hd.x}px;width:${NODE_W}px` }, h("b", null, yearLabel(hd.year)), ticks, `${passed}/${hd.ids.length}`));
     }
     for (const tm of layout.terms) if (tm.term) board.append(h("div", { class: "termlbl", style: `left:${tm.x}px;top:${tm.y}px` }, `${t("term")} ${tm.term}`));
     if (st.edit) for (const hd of layout.heads) board.append(h("button", { class: "ghost", style: `left:${hd.x}px;top:${hd.bottom}px`, onclick: () => subjectForm(null, hd.year) }, icon("plus"), t("addSubject")));
@@ -604,14 +608,14 @@
   function renderList(stage) {
     const wrap = h("div", { class: "view scroll" });
     const subj = subjectsOf();
-    const years = [...new Set(subj.map((x) => x.year || 0))].sort((a, b) => (a || 99) - (b || 99));
+    const years = [...new Set(subj.map(yearOf))].sort((a, b) => yearOrder(a) - yearOrder(b));
     let shown = 0;
     for (const y of years) {
-      const rows = subj.filter((x) => (x.year || 0) === y && matches(x.id));
+      const rows = subj.filter((x) => yearOf(x) === y && matches(x.id));
       if (!rows.length) continue;
       shown += rows.length;
-      const all = subj.filter((x) => (x.year || 0) === y);
-      wrap.append(h("div", { class: "yearhd" }, y ? `${t("year")} ${y}` : t("noYear"), h("span", null, `${all.filter((x) => status(x.id).state === "passed").length}/${all.length}`)));
+      const all = subj.filter((x) => yearOf(x) === y);
+      wrap.append(h("div", { class: "yearhd" }, yearLabel(y), h("span", null, `${all.filter((x) => status(x.id).state === "passed").length}/${all.length}`)));
       wrap.append(h("table", { class: "tbl" },
         h("thead", null, h("tr", null, ["", t("subject"), t("credits"), t("status"), t("enroll"), t("final"), t("grade"), t("attempts"), t("plan")].map((c) => h("th", null, c)))),
         h("tbody", null, rows.map((x) => {
@@ -645,7 +649,7 @@
         onclick: () => select(x.id),
         ondragstart: (e) => { e.dataTransfer.setData("text/plain", x.id); e.dataTransfer.effectAllowed = "move"; } },
         h("span", { class: "nm" }, x.name),
-        h("span", { class: "mt" }, h("span", null, x.code || x.id), h("span", { title: t("officialYear") }, x.year ? `${t("year")} ${x.year}` : t("noYear")),
+        h("span", { class: "mt" }, h("span", null, x.code || x.id), h("span", { title: t("officialYear") }, yearLabel(yearOf(x))),
           opts.outcome ? h("span", null, opts.outcome) : h("span", null, t("s-" + stt.state)),
           opts.warn ? h("span", { class: "warn" }, "!") : null));
       return el;
@@ -730,10 +734,10 @@
     } else if (req.condition) {
       const c = s0.conditions.find((x) => x.id === req.condition) || { text: req.condition, met: false };
       ok = c.met; text = h("span", { class: "tx lnk", onclick: () => toggleCondition(c) }, `${t("conditionL")}: ${c.text}`); level = ok ? t("met") : t("pending");
-    } else if (req.year) {
+    } else if (req.year != null) {
       const ids = subjectsOf().filter((x) => x.year === req.year && x.kind === "mandatory").map((x) => x.id);
       ok = ids.every((id) => (req.level === "course" ? status(id).academic.course_approved : status(id).state === "passed"));
-      text = h("span", { class: "tx" }, t("yearComplete", { y: req.year })); level = req.level === "course" ? t("courseApproved") : t("passedL");
+      text = h("span", { class: "tx" }, req.year === 0 ? t("entryComplete") : t("yearComplete", { y: req.year })); level = req.level === "course" ? t("courseApproved") : t("passedL");
     } else if (req.count) {
       const pool = req.from || subjectsOf().map((x) => x.id);
       const n = pool.filter((id) => status(id) && (req.level === "course" ? status(id).academic.course_approved : status(id).state === "passed")).length;
@@ -753,7 +757,7 @@
       return;
     }
     const x = byId()[st.selected], stt = status(x.id), a = stt.academic;
-    const meta = [x.code && x.code !== x.id ? x.code : x.id, x.year ? `${t("year")} ${x.year}` : t("noYear"), x.term ? `${t("term")} ${x.term}` : null, x.credits != null ? `${x.credits} ${t("creditsReq")}` : null, x.hours != null ? `${x.hours} h` : null, x.kind !== "mandatory" ? x.kind : null].filter(Boolean).join(" · ");
+    const meta = [x.code && x.code !== x.id ? x.code : x.id, yearLabel(yearOf(x)), x.term ? `${t("term")} ${x.term}` : null, x.credits != null ? `${x.credits} ${t("creditsReq")}` : null, x.hours != null ? `${x.hours} h` : null, x.kind !== "mandatory" ? x.kind : null].filter(Boolean).join(" · ");
     box.append(h("div", { class: "dcard brk" },
       h("div", { class: "dhead" }, h("span", { class: `chip s-${stt.state}` }, h("span", { class: "dot" }), t("s-" + stt.state)), stt.final.open ? h("span", { class: "chip" }, h("span", { class: "dot amber" }), t("finalOpen")) : null,
         h("span", { class: "sp" }), h("button", { class: "x", title: "Esc", onclick: () => select(null) }, icon("x"))),
@@ -804,7 +808,7 @@
       return;
     }
     const x = byId()[st.selected];
-    const meta = [x.code || x.id, x.year ? `${t("year")} ${x.year}` : t("noYear"), x.term ? `${t("term")} ${x.term}` : null, x.credits != null ? `${x.credits} ${t("creditsReq")}` : null, t("kd-" + x.kind)].filter(Boolean).join(" · ");
+    const meta = [x.code || x.id, yearLabel(yearOf(x)), x.term ? `${t("term")} ${x.term}` : null, x.credits != null ? `${x.credits} ${t("creditsReq")}` : null, t("kd-" + x.kind)].filter(Boolean).join(" · ");
     box.append(h("div", { class: "dcard brk" },
       h("div", { class: "dhead" }, h("span", { class: "chip" }, h("span", { class: "dot amber" }), t("editing")), h("span", { class: "sp" }), h("button", { class: "x", title: "Esc", onclick: () => select(null) }, icon("x"))),
       h("h1", { class: "dname" }, x.name), h("div", { class: "dsub" }, meta),
@@ -830,9 +834,9 @@
           h("button", { class: "mini", title: t("removeSubject"), onclick: () => submitPlan({ action: "unlink", plan: D().plan.id, subject: x.id, requires: item.subject, which, level: item.level }) }, "×")));
       } else wrap.append(h("div", { class: "cx" }, reqTree(item), h("div", { class: "none" }, t("complexReq"))));
     }
-    const others = subjectsOf().filter((o) => o.id !== x.id).sort((a, b) => (a.year || 99) - (b.year || 99) || byNatural(a.name, b.name));
+    const others = subjectsOf().filter((o) => o.id !== x.id).sort((a, b) => yearOrder(yearOf(a)) - yearOrder(yearOf(b)) || byNatural(a.name, b.name));
     if (others.length) {
-      const pick = h("select", null, others.map((o) => h("option", { value: o.id }, `${o.year ? o.year + " · " : ""}${o.name}`)));
+      const pick = h("select", null, others.map((o) => h("option", { value: o.id }, `${o.year != null ? o.year + " · " : ""}${o.name}`)));
       const level = select_("level", [["course", t("courseApproved")], ["passed", t("passedL")]], which === "final" ? "passed" : "course");
       wrap.append(h("div", { class: "addreq" }, pick, level, h("button", { class: "act", onclick: () => submitPlan({ action: "link", plan: D().plan.id, subject: x.id, requires: pick.value, which, level: level.value }) }, icon("plus"), t("addReq"))));
     }
@@ -982,12 +986,12 @@
   }
   function subjectForm(x, year) {
     const plan = D().plan, isNew = !x;
-    x = x || { year: year || null, kind: "mandatory" };
+    x = x || { year: year ?? null, kind: "mandatory" };
     const maxYear = Math.max(plan.duration_years || 0, ...subjectsOf().map((o) => o.year || 0), 1) + 1;
     const tri = (name, value) => select_(name, [["yes", t("yes")], ["no", t("no")], ["", t("unknown")]], flagValue(value));
     const fields = [
       h("div", { class: "two" }, field(t("code"), h("input", { name: "code", value: x.code || (isNew ? "" : x.id), disabled: isNew ? null : true, autocomplete: "off" })),
-        field(t("year"), select_("year", [["", t("noYear")], ...Array.from({ length: maxYear }, (_, i) => [String(i + 1), String(i + 1)])], x.year ? String(x.year) : ""))),
+        field(t("year"), select_("year", [["", t("noYear")], ["0", t("entryOpt")], ...Array.from({ length: maxYear }, (_, i) => [String(i + 1), String(i + 1)])], x.year != null ? String(x.year) : ""))),
       field(t("name"), h("input", { name: "name", value: x.name || "", required: true, autocomplete: "off" })),
       h("div", { class: "two" }, field(t("term"), select_("term", [["", "—"], ...Array.from({ length: plan.terms_per_year || 2 }, (_, i) => [String(i + 1), String(i + 1)])], x.term ? String(x.term) : "")),
         field(t("credits"), h("input", { name: "credits", inputmode: "decimal", value: x.credits ?? "" }))),
@@ -996,7 +1000,7 @@
       h("datalist", { id: "groups" }, plan.groups.map((g) => h("option", { value: g.id }, g.name))),
       h("div", { class: "three" }, field(t("finalExamL"), tri("final_exam", x.final_exam)), field(t("promotionL"), tri("promotion", x.promotion)), field(t("freeExamL"), tri("free_exam", x.free_exam))),
       field(t("notesL"), h("textarea", { name: "notes" }, x.notes || ""))];
-    openForm(isNew ? t("addSubject") : t("editSubject"), isNew ? (year ? `${t("year")} ${year}` : null) : x.id, fields, (f) => {
+    openForm(isNew ? t("addSubject") : t("editSubject"), isNew ? (year != null ? yearLabel(year) : null) : x.id, fields, (f) => {
       const subject = { name: f.name.value.trim(), year: f.year.value ? +f.year.value : null, term: f.term.value ? +f.term.value : null,
         credits: numOf(f.credits.value), kind: f.kind.value, group: f.group.value.trim() || null, final_exam: flagOf(f.final_exam.value),
         promotion: flagOf(f.promotion.value), free_exam: flagOf(f.free_exam.value), notes: f.notes.value.trim() };

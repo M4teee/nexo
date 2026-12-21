@@ -50,6 +50,7 @@ MAX_SUBJECTS = 1000
 MAX_DEPTH = 12
 
 LEVELS = ("course", "passed")
+NO_YEAR = "none"  # summary key of subjects without an official year (year 0 holds the entry courses)
 KINDS = ("mandatory", "elective", "optional")
 EVENT_KINDS = ("course", "final", "equivalence")
 OUTCOMES = {
@@ -201,7 +202,7 @@ def normalize_requirement(raw, label, errors, depth=0):
         return node
     if "year" in raw:
         level = raw.get("level", "passed")
-        if keys - {"year", "level", "note"} or type(raw["year"]) is not int or raw["year"] < 1 or level not in LEVELS:
+        if keys - {"year", "level", "note"} or type(raw["year"]) is not int or raw["year"] < 0 or level not in LEVELS:
             errors.append("{}: a year requirement is {{\"year\": N, \"level\": L}}".format(label))
             return None
         return {"year": raw["year"], "level": level}
@@ -406,8 +407,9 @@ def normalize_plan(raw, structure_only=False):
         subject["code"] = _text(item.get("code"), label + ".code", errors, limit=64) or ""
         subject["name"] = _text(item.get("name"), label + ".name", errors, required=True, limit=200) or sid
         year = item.get("year")
-        if year is not None and (type(year) is not int or not 1 <= year <= 15):
-            errors.append("{}: year must be an integer from 1 to 15, or null for subjects without an official year".format(label))
+        if year is not None and (type(year) is not int or not 0 <= year <= 15):
+            errors.append("{}: year must be an integer from 0 (entry courses, before year 1) to 15, or null for subjects "
+                          "without an official year".format(label))
             year = None
         subject["year"] = year
         term = item.get("term")
@@ -476,7 +478,7 @@ def _check_references(plan, errors, warnings):
                     errors.append("{}: unknown subject {}".format(label, ref))
                 else:
                     other = by_id[ref]
-                    if subject["year"] and other["year"] and other["year"] > subject["year"]:
+                    if subject["year"] is not None and other["year"] is not None and other["year"] > subject["year"]:
                         warnings.append("subject {} (year {}) requires {} from a later year ({}): check the source".format(
                             subject["id"], subject["year"], ref, other["year"]))
         if subject["final_exam"] is False and subject["requires"]["final"]:
@@ -601,16 +603,31 @@ def _check_reachability(plan, errors):
                           "subject that cannot be passed)".format(subject["id"], which))
 
 
+def year_key(year):
+    """Key of an official year in summaries: "0" for entry courses, "1".."15", "none" for subjects without a year."""
+    return NO_YEAR if year is None else str(year)
+
+
+def _year_order(key):
+    return (1, 0) if key == NO_YEAR else (0, int(key))
+
+
+def year_label(year):
+    if year is None:
+        return "Without an official year"
+    return "Entry courses" if year == 0 else "Year {}".format(year)
+
+
 def plan_summary(plan):
     years = {}
     for subject in plan["subjects"]:
-        years.setdefault(subject["year"] or 0, []).append(subject["id"])
+        years.setdefault(year_key(subject["year"]), []).append(subject["id"])
     edges = sum(len(requirement_refs(s["requires"]["enroll"])) + len(requirement_refs(s["requires"]["final"]))
                 for s in plan["subjects"])
     return {"id": plan["id"], "degree": plan["degree"], "institution": plan["institution"], "version": plan["version"],
             "status": plan["status"], "subjects": len(plan["subjects"]),
             "mandatory": sum(1 for s in plan["subjects"] if s["kind"] == "mandatory"),
-            "years": {str(k): len(v) for k, v in sorted(years.items())}, "requirements": edges,
+            "years": {k: len(years[k]) for k in sorted(years, key=_year_order)}, "requirements": edges,
             "credits": sum(s["credits"] or 0 for s in plan["subjects"] if s["kind"] == "mandatory"),
             "open_review": sum(1 for r in plan["review"] if r["kind"] in ("ambiguity", "missing"))}
 
@@ -1079,8 +1096,8 @@ def evaluate(plan, progress):
     conditions = [{"id": c["id"], "text": c["text"], "met": bool(progress["conditions"].get(c["id"], {}).get("met"))}
                   for c in plan["conditions"]]
     years = {}
-    for subject in plan["subjects"]:
-        bucket = years.setdefault(str(subject["year"] or 0), {"total": 0, "passed": 0})
+    for subject in sorted(plan["subjects"], key=lambda s: _year_order(year_key(s["year"]))):
+        bucket = years.setdefault(year_key(subject["year"]), {"total": 0, "passed": 0})
         bucket["total"] += 1
         bucket["passed"] += subject["id"] in ev.passed
     counts = {state: 0 for state in STATES}
@@ -2270,11 +2287,11 @@ def render_report(plan, progress, evaluation):
         lines += ["> [!warning] To check"] + ["> - {}".format(_cell(w)) for w in evaluation["warnings"]] + [""]
     by_year = {}
     for subject in plan["subjects"]:
-        by_year.setdefault(subject["year"] or 0, []).append(subject)
-    for year in sorted(by_year):
-        lines += ["## {}".format("Year {}".format(year) if year else "Without an official year"), "",
+        by_year.setdefault(year_key(subject["year"]), []).append(subject)
+    for key in sorted(by_year, key=_year_order):
+        lines += ["## {}".format(year_label(by_year[key][0]["year"])), "",
                   "| Subject | Status | Grade | Enroll | Final | Plan |", "|---|---|---|---|---|---|"]
-        for subject in by_year[year]:
+        for subject in by_year[key]:
             item = evaluation["subjects"][subject["id"]]
             enroll = "—" if item["academic"]["course_approved"] or item["state"] == "in-progress" else (
                 "open" if item["enroll"]["ok"] else "locked")

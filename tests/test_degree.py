@@ -700,6 +700,34 @@ class ReportTests(VaultCase):
         self.assertIn("Can take the final: B Subject B", text)
 
 
+class EntryYearTests(VaultCase):
+    """Year 0 holds the entry (admission) courses: they come before year 1; null is "without an official year"."""
+
+    plan = plan_doc([subj("ING", 0), subj("A", 1, enroll=[passed("ING")]), subj("B", 2, enroll=[{"year": 0, "level": "passed"}]),
+                     subj("LANG", None)])
+
+    def test_entry_year_is_valid_and_ordered_first(self):
+        _, errors, warnings = d.normalize_plan(self.plan)
+        self.assertEqual(errors, [])
+        self.assertFalse([w for w in warnings if "ING" in w and "year" in w])
+        self.assertEqual(list(d.plan_summary(d.normalize_plan(self.plan)[0])["years"]), ["0", "1", "2", "none"])
+        self.assertEqual(list(self.state()["summary"]["years"]), ["0", "1", "2", "none"])
+        self.assertIn("year must be an integer from 0", d.normalize_plan(plan_doc([subj("X", -1)]))[1][0])
+
+    def test_entry_courses_unlock_year_one_and_lead_the_report(self):
+        self.assertEqual(self.subject("A")["state"], "locked")
+        self.rec("ING", "course", "promoted", grade=8)
+        self.assertEqual(self.subject("A")["state"], "available")
+        self.assertEqual(self.subject("B")["state"], "available")
+        text = (self.folder / d.REPORT).read_text()
+        headings = [line for line in text.splitlines() if line.startswith("## ") and line != "## History"]
+        self.assertEqual(headings[:4], ["## Entry courses", "## Year 1", "## Year 2", "## Without an official year"])
+
+    def test_entry_subject_requiring_a_later_year_is_flagged(self):
+        _, _, warnings = d.normalize_plan(plan_doc([subj("ING", 0, enroll=[passed("A")]), subj("A", 1)]))
+        self.assertTrue(any("ING" in w and "later year" in w for w in warnings))
+
+
 # ---------------------------------------------------------------- large plans
 
 class LargePlanTests(Env):
