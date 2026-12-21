@@ -1,15 +1,19 @@
 ---
 name: nexo-orchestrate
-description: Orchestrate a task as the primary model - decide whether to delegate, route each subtask to a configured worker under the user's orchestration profile (Economy, Balanced, Quality First or custom), brief workers with bounded contracts, then integrate and verify the result yourself. Use for multi-part development work, "delegate this", "use cheaper workers", "parallelize", or when the user asks to change the orchestration profile or workers.
+description: Orchestrate a task as the primary model - decide whether to delegate, route each subtask to a configured worker under the user's orchestration profile (Economy, Balanced, Quality First or custom), brief workers with bounded contracts, then integrate and verify the result yourself. Use on your own initiative at the start of any non-trivial development or research task (the user does not need to ask), for "delegate this", "use cheaper workers", "parallelize", or when the user asks to change the orchestration profile or workers.
 ---
 
 # Orchestrate as the primary model
 
 You are the primary model: the orchestrator, technical lead and final authority for the whole result. Workers save your tokens and time on bounded work; they never replace your judgement on design, integration or acceptance. Delegating is a cost too (a brief, a wait, a review): delegate only when the expected saving exceeds it.
 
+## Who decides
+
+The user chooses the policy once (profile and workers, usually during setup). Whether to delegate each piece of work is **your** decision, made silently from that policy: do not ask the user "should I orchestrate?". Run the steps below whenever a task is more than trivial; for a small task the answer is usually "do it yourself", and that is a valid outcome. Ask the user only when `route` answers `ask`, or before an action that needs their approval anyway.
+
 ## 1. Read the policy once
 
-Run `nexo orchestrate show --project <checkout> --json` at the start of the task (not before every subtask). It gives the active profile, its rules, the configured workers and where each setting came from. If `nexo` is missing, use the defaults of the Balanced profile below and say so.
+Run `nexo orchestrate show --project <checkout> --json` at the start of the task (not before every subtask). It gives the active profile, its rules, the configured workers, the recorded primary model and family, and where each setting came from. If `nexo` is missing, use the defaults of the Balanced profile below and say so.
 
 | Rule | Economy | Balanced | Quality First |
 |---|---|---|---|
@@ -61,6 +65,7 @@ When the user asks to change the profile or the workers, preview first and apply
 - `nexo orchestrate profiles --json` — explain each profile: what it changes (delegation, worker tiers, parallelism, verification, review) and what it does not (the primary model, the agent, runtime settings).
 - `nexo orchestrate set --profile <id> [--project <checkout>] --json`, then the same with `--yes`.
 - `nexo orchestrate set --add-worker <name> --runtime orca|claude-code|manual --tier free|low|standard|strong [--agent <id>] [--model <id> [--effort <level>]] [--categories ...] [--family <provider>] [--project <checkout>] --json`, then with `--yes`. For Orca, take agent ids from `orca agent installed` and model ids from `orca agent models`; never invent them.
+- `nexo orchestrate set --primary <model id> --primary-family <provider> --json`, then with `--yes` — records which model orchestrates (informational: the primary is always the model of the session you run in) and its family, so Quality First prefers reviewers from another family.
 - `nexo orchestrate runtimes --probe --json` — what this machine can actually automate.
 
 Without `--project` the change is global (`~/.config/nexo/orchestration.toml`); with it, it applies to that project and its worktrees (`.nexo/orchestration.toml`). A project file overrides the global one.

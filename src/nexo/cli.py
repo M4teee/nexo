@@ -183,6 +183,9 @@ def build_parser():
     oset = orch_commands.add_parser("set", help="choose a profile or add a worker (global, or --project)")
     oset.add_argument("--profile", help="profile id to make active")
     oset.add_argument("--add-worker", metavar="NAME", help="append a [workers.NAME] table")
+    oset.add_argument("--primary", metavar="MODEL", help="record the primary (orchestrating) model; informational")
+    oset.add_argument("--primary-family", metavar="FAMILY", help="the primary model's family, e.g. anthropic; lets "
+                                                                 "reviews prefer workers of another family")
     oset.add_argument("--runtime", choices=("orca", "claude-code", "manual"))
     oset.add_argument("--agent", help="runtime agent id (Orca: from `orca agent installed`)")
     oset.add_argument("--model", help="model id (Orca: from `orca agent models`); omit for the agent's default")
@@ -409,8 +412,11 @@ def _run(args):
             return orch.runtimes_report(args.project, args.probe)
         if action == "route":
             return orch.route(args.category, args.risk, args.size, args.project, args.probe)
-        if bool(args.profile) == bool(args.add_worker):
-            raise ValidationError("Give either --profile or --add-worker.")
+        chosen = [bool(args.profile), bool(args.add_worker), bool(args.primary or args.primary_family)]
+        if sum(chosen) != 1:
+            raise ValidationError("Give one of --profile, --add-worker, or --primary/--primary-family.")
+        if args.primary or args.primary_family:
+            return orch.set_primary(args.primary, args.primary_family, args.project, args.yes)
         if args.profile:
             return orch.set_profile(args.profile, args.project, args.yes)
         if not args.runtime or not args.tier:

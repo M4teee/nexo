@@ -137,8 +137,11 @@ def load_user_file(path, base):
         return None
     if path.is_symlink() or not path.is_file():
         raise ValidationError("Orchestration configuration must be a regular file: {}".format(path))
-    data = load_toml(path)
-    where = str(path)
+    return _check_data(load_toml(path), str(path), base)
+
+
+def _check_data(data, where, base):
+    """Validate the parsed contents of a global or project file."""
     unknown = sorted(set(data) - _TOP_FIELDS)
     if unknown:
         raise ValidationError("{}: unknown setting(s) {}".format(where, ", ".join(unknown)))
@@ -506,14 +509,31 @@ def _write_text(path, text, expected=None):
         raise ConflictError("{} appeared while planning; run the command again.".format(path)) from exc
 
 
+def _edited(path, base, new, data, values):
+    """Refuse an edit whose result would not parse, would lose settings, or would not hold the new values."""
+    try:
+        parsed = tomllib.loads(new)
+    except tomllib.TOMLDecodeError as exc:
+        raise ConflictError("{}: could not edit it safely ({}); edit it by hand.".format(path, exc)) from exc
+    _check_data(parsed, str(path), base)
+    if any(parsed.get(key) != value for key, value in values.items()) or any(
+            parsed.get(key) != value for key, value in data.items() if key not in values):
+        raise ConflictError("{}: could not edit it safely; edit it by hand.".format(path))
+    return new
+
+
+def _plain_value(key, value):
+    if (not value or value.startswith("-") or any(ch.isspace() or ord(ch) < 32 or ord(ch) == 127 for ch in value)
+            or '"' in value or "\\" in value):
+        raise ValidationError("{} must be a single word that does not start with '-'".format(key))
+
+
 def set_profile(profile, project=None, yes=False):
     """Choose the active profile globally or for a project. Without yes, only reports what would change."""
     base = builtin()
     path, scope = _target(project)
-    current = None
-    if path.exists():
-        load_user_file(path, base)
-        current = path.read_text(encoding="utf-8")
+    data = load_user_file(path, base) or {}
+    current = path.read_text(encoding="utf-8") if path.exists() else None
     known = effective(project, base)["profiles"]
     if profile not in known:
         raise ValidationError("Unknown profile {!r}; known: {}".format(profile, ", ".join(known)))
@@ -525,16 +545,61 @@ def set_profile(profile, project=None, yes=False):
         head = current.split("\n[", 1)[0]
         if len(_PROFILE_LINE.findall(head)) == 1:
             new = _PROFILE_LINE.sub(lambda m: line + (m.group(1) or ""), current, count=1)
-        elif not matches:
+        elif not matches and "profile" not in data:
             lines = current.splitlines(keepends=True)
             index = next((i for i, text in enumerate(lines) if text.lstrip().startswith("[")), len(lines))
             new = "".join(lines[:index]) + line + "\n" + "".join(lines[index:])
         else:
             raise ConflictError("{} has profile set in an unexpected place; edit it by hand.".format(path))
         action = "unchanged" if new == current else "update"
-    old = load_user_file(path, base).get("profile") if current is not None else None
+    _edited(path, base, new, data, {"profile": profile})
+    old = data.get("profile")
     result = {"ok": True, "scope": scope, "path": str(path), "action": action, "profile": profile, "previous": old,
               "applied": False}
+    if action != "unchanged" and yes:
+        _write_text(path, new, current)
+        load_user_file(path, base)
+        result["applied"] = True
+    elif action != "unchanged":
+        result["next"] = "Show this to the user; rerun with --yes after they approve."
+    return result
+
+
+def set_primary(primary=None, family=None, project=None, yes=False):
+    """Record the primary model and its family (top-level keys), keeping comments and every other line."""
+    values = {key: value for key, value in (("primary", primary), ("primary_family", family)) if value}
+    if not values:
+        raise ValidationError("Give --primary and/or --primary-family.")
+    for key, value in values.items():
+        _plain_value(key, value)
+    base = builtin()
+    path, scope = _target(project)
+    data = load_user_file(path, base) or {}
+    current = path.read_text(encoding="utf-8") if path.exists() else None
+    new = current if current is not None else _TEMPLATE.format(scope=scope, profile=effective(project, base)["profile"])
+    for key, value in values.items():
+        pattern = re.compile(r'^{}[ \t]*=[ \t]*"[^"\n]*"([ \t]*#[^\n]*)?[ \t]*$'.format(key), re.M)
+        line = '{} = "{}"'.format(key, value)
+        head = new.split("\n[", 1)[0]
+        found = pattern.findall(head)
+        if len(found) == 1:
+            new = pattern.sub(lambda m: line + (m.group(1) or ""), new, count=1)
+        elif key not in data and not pattern.findall(new):
+            lines = new.splitlines(keepends=True)
+            index = next((i for i, text in enumerate(lines) if text.lstrip().startswith("[")), len(lines))
+            anchor = [i for i in range(index) if re.match(r'(profile|primary|primary_family)[ \t]*=', lines[i])]
+            if anchor:  # keep the top-level settings together
+                index = anchor[-1] + 1
+            while index > 0 and not lines[index - 1].strip():
+                index -= 1
+            if index and not lines[index - 1].endswith("\n"):
+                lines[index - 1] += "\n"
+            new = "".join(lines[:index]) + line + "\n" + "".join(lines[index:])
+        else:
+            raise ConflictError("{} has {} set in an unexpected place; edit it by hand.".format(path, key))
+    _edited(path, base, new, data, values)
+    action = "unchanged" if new == current else ("create" if current is None else "update")
+    result = {"ok": True, "scope": scope, "path": str(path), "action": action, "applied": False, **values}
     if action != "unchanged" and yes:
         _write_text(path, new, current)
         load_user_file(path, base)
@@ -566,6 +631,7 @@ def add_worker(name, runtime, tier, agent=None, model=None, effort=None, categor
         "{} = {}\n".format(key, json.dumps(value, ensure_ascii=False)) for key, value in worker.items())
     prefix = current if current is not None else _TEMPLATE.format(scope=scope, profile=effective(project, base)["profile"])
     new = prefix + ("" if prefix.endswith("\n") else "\n") + block
+    _edited(path, base, new, data, {"workers": {**data.get("workers", {}), name: worker}})
     result = {"ok": True, "scope": scope, "path": str(path), "action": "create" if current is None else "update",
               "worker": {"name": name, **worker}, "applied": False}
     if yes:

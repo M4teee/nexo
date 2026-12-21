@@ -4,6 +4,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import tomllib
 import unittest
@@ -273,6 +274,54 @@ class OrchestrationTests(unittest.TestCase):
         with contextlib.redirect_stderr(io.StringIO()):
             code = main(["orchestrate", "set"])
         self.assertEqual(code, 2)
+
+
+    def test_set_primary_records_model_and_family_and_preserves_the_file(self):
+        path = self.set_global('# mine\nprofile = "quality"  # keep\n\n[workers.w]\nruntime = "manual"\ntier = "low"\n')
+        preview = orch.set_primary("claude-opus-5-5", "anthropic")
+        self.assertFalse(preview["applied"])
+        self.assertNotIn("primary", path.read_text())
+        orch.set_primary("claude-opus-5-5", "anthropic", yes=True)
+        text = path.read_text()
+        self.assertTrue(text.startswith('# mine\nprofile = "quality"  # keep\nprimary = "claude-opus-5-5"\nprimary_family = "anthropic"\n'))
+        self.assertTrue(text.endswith('[workers.w]\nruntime = "manual"\ntier = "low"\n'))
+        policy = orch.effective()
+        self.assertEqual((policy["primary"], policy["primary_family"]), ("claude-opus-5-5", "anthropic"))
+        orch.set_primary(family="anthropic-2", yes=True)
+        self.assertIn('primary_family = "anthropic-2"', path.read_text())
+        self.assertEqual(orch.set_primary("claude-opus-5-5", "anthropic-2")["action"], "unchanged")
+        with self.assertRaises(ValidationError):
+            orch.set_primary("--bad")
+        with self.assertRaises(ValidationError):
+            orch.set_primary()
+
+    def test_edits_that_cannot_be_made_safely_leave_the_file_untouched(self):
+        cases = [("primary = 'old-model'\n", lambda: orch.set_primary("new-model", yes=True)),
+                 ('  primary = "old-model"\n', lambda: orch.set_primary("new-model", yes=True)),
+                 ("profile = 'economy'\n", lambda: orch.set_profile("quality", yes=True))]
+        for text, edit in cases:
+            path = self.set_global(text)
+            with self.assertRaises(ConflictError):
+                edit()
+            self.assertEqual(path.read_text(), text)
+        with self.assertRaises(ValidationError):
+            orch.set_primary("bad\x07model")
+
+    def test_set_primary_in_a_new_file_sits_next_to_the_profile(self):
+        orch.set_primary("claude-opus-5-5", "anthropic", yes=True)
+        lines = (self.root / "global.toml").read_text().splitlines()
+        index = lines.index('profile = "balanced"')
+        self.assertEqual(lines[index + 1:index + 3], ['primary = "claude-opus-5-5"', 'primary_family = "anthropic"'])
+        orch.load_user_file(self.root / "global.toml", orch.builtin())
+
+    def test_cli_set_accepts_exactly_one_action(self):
+        env = dict(os.environ, PYTHONPATH=str(Path(__file__).resolve().parents[1] / "src"))
+        run = lambda *args: subprocess.run([sys.executable, "-m", "nexo", "orchestrate", "set", *args, "--json"],
+                                           env=env, capture_output=True, text=True)
+        self.assertEqual(run("--profile", "economy", "--primary", "x").returncode, 2)
+        result = run("--primary", "claude-opus-5-5", "--primary-family", "anthropic", "--yes")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(json.loads(result.stdout)["applied"])
 
 
 if __name__ == "__main__":
