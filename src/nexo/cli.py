@@ -302,15 +302,20 @@ def build_parser():
     gextra.add_argument("--counts", action="store_true", help="its credits count toward the degree")
     gextra.add_argument("--institution")
     gextra.add_argument("--note")
+    gedit = deg_commands.add_parser("edit", help="change a draft plan (the graph's editor): create, revise, subjects, "
+                                    "requirements, apply")
+    gedit.add_argument("op", help="the change as JSON, for example '{\"action\": \"revise\"}' (see docs/degree.md)")
+    gedit.add_argument("--expected", help="the draft's revision as last read; refuses if it changed")
     gopen = deg_commands.add_parser("open", help="open the interactive degree graph (local web app; Ctrl-C stops it)")
     gopen.add_argument("--port", type=int, default=0, help="local port (default: any free port)")
     gopen.add_argument("--no-browser", action="store_true", help="print the address instead of opening a browser")
-    for sub in (ginit, gimport, gconfirm, guse, grecord, gamend, gvoid, gschedule, gcondition, gextra):
+    for sub in (ginit, gimport, gconfirm, guse, grecord, gamend, gvoid, gschedule, gcondition, gextra, gedit):
         sub.add_argument("--yes", action="store_true", help="write the change (preview it without --yes first)")
-    for sub in (ginit, gimport, gconfirm, guse, gstatus, gshow, grecord, gamend, gvoid, gschedule, gcondition, gextra, gopen):
+    for sub in (ginit, gimport, gconfirm, guse, gstatus, gshow, grecord, gamend, gvoid, gschedule, gcondition, gextra, gedit,
+                gopen):
         sub.add_argument("--vault", type=Path, help="vault (default: the one in your user configuration)")
     for sub in (ginit, gcheck, gconvert, gimport, gconfirm, guse, gstatus, gshow, grecord, gamend, gvoid, gschedule,
-                gcondition, gextra, gopen):
+                gcondition, gextra, gedit, gopen):
         _json_flag(sub)
 
     run = commands.add_parser("run", help="run a command of the configured vault's extension")
@@ -573,6 +578,12 @@ def _degree(args):
         return result if args.json else _Report(degree.render_status(result), result.get("ok", True))
     if action == "show":
         return degree.show(args.subject, args.vault)
+    if action == "edit":
+        try:
+            edit = json.loads(args.op)
+        except ValueError as exc:
+            raise ValidationError("The change must be JSON: {}".format(exc)) from exc
+        return degree.edit_plan(edit, args.vault, args.yes, args.expected)
     if action == "open":
         from . import degree_app
         return degree_app.serve(args.vault, args.port, not args.no_browser, args.json)

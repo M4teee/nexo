@@ -954,6 +954,115 @@ class MigrationRegressionTests(VersionTests):
         self.assertEqual(status["subjects"]["A"]["state"], "available")
 
 
+# ---------------------------------------------------------------- the graph's plan editor
+
+class EditorFromScratchTests(Env):
+    def setUp(self):
+        super().setUp()
+        self.root = self.tmp / "vault"
+        initialize_vault(self.root)
+        d.init(self.root, yes=True)
+
+    def edit(self, op, yes=True, expected=None):
+        return d.edit_plan(op, self.root, yes=yes, expected=expected)
+
+    def test_create_add_link_and_apply(self):
+        created = self.edit({"action": "create", "degree": "Licenciatura en Pruebas", "institution": "Example U",
+                             "version": "2024", "duration_years": 3})
+        pid = created["plan"]
+        self.assertEqual(pid, "licenciatura-en-pruebas-2024")
+        self.assertTrue(any("non-empty" in i for i in created["issues"]))     # nothing to confirm yet
+        draft = d.status(self.root, draft=True)["draft"]
+        self.assertEqual((draft["id"], draft["editable"]), (pid, True))
+        for sid, year in (("A", 1), ("B", 1), ("C", 2)):
+            self.edit({"action": "subject", "plan": pid, "new": True, "subject": {"id": sid, "name": "Subject " + sid,
+                                                                                   "year": year}})
+        with self.assertRaises(ValidationError):                          # never replaces by accident
+            self.edit({"action": "subject", "plan": pid, "new": True, "subject": {"id": "A", "name": "Other"}})
+        self.edit({"action": "link", "plan": pid, "subject": "C", "requires": "A", "which": "enroll", "level": "course"})
+        self.edit({"action": "link", "plan": pid, "subject": "C", "requires": "B", "which": "final", "level": "passed"})
+        with self.assertRaises(ValidationError):
+            self.edit({"action": "link", "plan": pid, "subject": "C", "requires": "A", "which": "enroll", "level": "course"})
+        preview = d.status(self.root, draft=True)["draft"]
+        self.assertEqual(preview["subjects"]["C"]["state"], "locked")
+        applied = self.edit({"action": "apply", "plan": pid})
+        self.assertEqual(applied["status"], "active")
+        state = d.status(self.root, draft=True)
+        self.assertEqual(state["active_plan"], pid)
+        self.assertIsNone(state["draft"])
+        self.assertEqual(state["plan"]["status"], "confirmed")
+        self.assertEqual(state["plan"]["subjects"][2]["requires"],
+                         {"enroll": {"subject": "A", "level": "course"}, "final": {"subject": "B", "level": "passed"}})
+        with self.assertRaises(ValidationError):                          # a confirmed plan never changes
+            self.edit({"action": "subject", "plan": pid, "subject": {"id": "A", "name": "Renamed"}})
+
+    def test_invalid_subject_is_refused_and_stale_edits_conflict(self):
+        pid = self.edit({"action": "create", "degree": "Degree"})["plan"]
+        with self.assertRaises(ValidationError):
+            self.edit({"action": "subject", "plan": pid, "subject": {"id": "A", "name": "A", "year": 40}})
+        rev = d.status(self.root, draft=True)["draft"]["revision"]
+        self.edit({"action": "subject", "plan": pid, "subject": {"id": "A", "name": "A", "year": 1}}, expected=rev)
+        with self.assertRaises(ConflictError):
+            self.edit({"action": "subject", "plan": pid, "subject": {"id": "B", "name": "B", "year": 1}}, expected=rev)
+        self.assertEqual(self.edit({"action": "apply", "plan": pid}, yes=False)["status"], "planned")
+
+
+class EditorRevisionTests(VaultCase):
+    def edit(self, op, yes=True):
+        return d.edit_plan(op, self.root, yes=yes)
+
+    def test_revise_edit_and_apply_keeps_the_history(self):
+        self.rec("A", "course", "promoted", grade=9)
+        self.rec("D", "course", "in-progress")
+        before = json.loads(self.progress_bytes())["events"]
+        revised = self.edit({"action": "revise"})
+        pid = revised["plan"]
+        self.assertEqual(pid, "test-plan-r2")
+        self.assertEqual(self.edit({"action": "revise"})["status"], "exists")
+        self.edit({"action": "subject", "plan": pid, "subject": {"id": "A", "name": "Analysis I", "credits": 8}})
+        removed = self.edit({"action": "remove", "plan": pid, "subject": "D"}, yes=False)
+        self.assertTrue(any("D has 1 record" in w for w in removed["warnings"]))
+        self.edit({"action": "remove", "plan": pid, "subject": "D"})
+        removed_ref = self.edit({"action": "remove", "plan": pid, "subject": "B"})
+        self.assertTrue(any("C no longer requires B" in w for w in removed_ref["warnings"]))
+        preview = d.status(self.root, draft=True)["draft"]
+        self.assertEqual(preview["subjects"]["A"]["state"], "passed")         # the history, seen under the draft
+        self.assertEqual(self.state()["active_plan"], "test-plan")            # nothing changes until applied
+        applied = self.edit({"action": "apply", "plan": pid})
+        self.assertEqual(applied["unmapped_with_history"], ["D"])
+        status = self.state()
+        self.assertEqual(status["active_plan"], pid)
+        self.assertEqual(status["subjects"]["A"]["academic"]["grade"], 9)
+        self.assertEqual(status["plan"]["subjects"][0]["name"], "Analysis I")
+        self.assertEqual(status["outside"][0]["subject"], "D")
+        self.assertEqual(json.loads(self.progress_bytes())["events"], before)   # never rewritten
+        self.assertEqual(status["resolved"], {"e0001": "A", "e0002": None})
+        self.assertTrue((self.folder / "Plans" / "test-plan.json").exists())
+
+    def test_unlink_and_reset(self):
+        pid = self.edit({"action": "revise"})["plan"]
+        self.edit({"action": "unlink", "plan": pid, "subject": "C", "requires": "A", "which": "enroll", "level": "course"})
+        draft = d.status(self.root, draft=True)["draft"]
+        self.assertEqual(draft["plan"]["subjects"][2]["requires"]["enroll"], {"subject": "B", "level": "course"})
+        with self.assertRaises(ValidationError):
+            self.edit({"action": "unlink", "plan": pid, "subject": "C", "requires": "A", "which": "enroll", "level": "course"})
+        self.edit({"action": "reset", "plan": pid})
+        draft = d.status(self.root, draft=True)["draft"]
+        self.assertEqual(draft["plan"]["subjects"][2]["requires"]["enroll"]["all"][0], {"subject": "A", "level": "course"})
+        self.assertEqual(draft["plan"]["status"], "draft")
+
+    def test_new_group_and_bad_input(self):
+        pid = self.edit({"action": "revise"})["plan"]
+        added = self.edit({"action": "subject", "plan": pid, "new": True,
+                           "subject": {"id": "X1", "name": "Elective", "year": 3, "kind": "elective", "group": "electives"}})
+        self.assertTrue(any("new elective group" in w for w in added["warnings"]))
+        for op in ({"action": "nope"}, {"action": "link", "plan": pid, "subject": ["C"], "requires": "A"},
+                   {"action": "link", "plan": pid, "subject": "C", "requires": "C"},
+                   {"action": "create", "degree": "Other"}):
+            with self.assertRaises(ValidationError):
+                self.edit(op)
+
+
 # ---------------------------------------------------------------- command line
 
 class CliTests(Env):

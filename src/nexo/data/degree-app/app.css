@@ -331,7 +331,7 @@ dialog::backdrop { background: rgba(0, 0, 0, .55); }
 .form .sub { font-size: 11px; color: var(--text-3); margin-top: -8px; }
 .fld { display: grid; gap: 5px; }
 .fld > span { font: 500 9.5px var(--mono); letter-spacing: .12em; color: var(--text-3); text-transform: uppercase; }
-.fld input[type=text], .fld input[type=date], .fld input:not([type]), .fld select, .fld textarea {
+.fld input[type=text], .fld input[type=date], .fld input[type=number], .fld input:not([type]), .fld select, .fld textarea {
   width: 100%; background: var(--sink); border: 1px solid var(--line-2); padding: 7px 9px; outline: none; font-size: 12.5px; border-radius: 0; }
 .fld textarea { min-height: 58px; resize: vertical; }
 .fld input:focus, .fld select:focus, .fld textarea:focus { border-color: var(--mark); }
@@ -347,6 +347,42 @@ dialog::backdrop { background: rgba(0, 0, 0, .55); }
 .toast.bad { background: var(--bad); color: #fff; }
 @keyframes rise { from { opacity: 0; transform: translate(-50%, 6px); } }
 .loading { position: fixed; inset: 0; display: grid; place-items: center; color: var(--text-3); font-size: 12px; letter-spacing: .1em; }
+
+/* ---------- plan editor ---------- */
+.app.solo { display: grid; grid-template: none; place-items: center; overflow: auto; padding: 24px; }
+.welcome { width: min(460px, 100%); padding: 22px 22px 20px; background: var(--panel); border: 1px solid var(--line); display: grid; gap: 12px; }
+.welcome .mark { width: 22px; height: 22px; fill: var(--text); }
+.welcome h1 { margin: 0; font: 600 20px/1.2 var(--brand); letter-spacing: -.01em; }
+.welcome p, .ftext { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--text-2); }
+.welcome .actions { display: flex; justify-content: flex-end; gap: 8px; }
+.editbtn { padding: 4px 10px; font-size: 11.5px; }
+.editbar { position: absolute; top: 0; left: 0; right: 0; z-index: 4; height: 46px; display: flex; align-items: center; gap: 12px; padding: 0 14px;
+  background: var(--panel); border-bottom: 1px solid color-mix(in srgb, var(--amber) 60%, var(--line)); }
+.editbar b { font: 500 10px var(--mono); letter-spacing: .14em; color: var(--amber-t); white-space: nowrap; }
+.editbar .note { font-size: 11px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.editbar .sp { flex: 1; }
+.editbar .warnbtn { border-color: var(--amber); color: var(--amber-t); white-space: nowrap; }
+.editbar .act { white-space: nowrap; }
+.stage.editing .view { top: 46px; }
+.node .port { position: absolute; right: -6px; top: 50%; width: 10px; height: 10px; margin-top: -5px; transform: rotate(45deg);
+  background: var(--panel); border: 1.5px solid var(--mark); cursor: crosshair; z-index: 2; transition: background-color var(--t), box-shadow var(--t); }
+.node .port:hover { background: var(--mark); box-shadow: 0 0 0 4px var(--halo); }
+.edges path.linking { stroke: var(--mark); stroke-width: 1.8; stroke-dasharray: 5 4; opacity: 1; }
+.ghost { position: absolute; width: 212px; height: 40px; display: flex; align-items: center; justify-content: center; gap: 6px; background: transparent;
+  border: 1px dashed var(--line-2); color: var(--text-3); font: 500 10px var(--mono); letter-spacing: .12em; text-transform: uppercase; cursor: pointer;
+  transition: border-color var(--t), color var(--t), background-color var(--t); }
+.ghost:hover { border-color: var(--mark); color: var(--text); background: var(--panel); }
+.ghost .i { width: 12px; height: 12px; }
+.reqed .r { padding: 3px 0; }
+.reqed .cx { display: grid; gap: 4px; padding: 4px 0 6px; }
+.addreq { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; margin-top: 6px; }
+.addreq select:first-child { grid-column: 1 / -1; }
+.addreq select { min-width: 0; background: var(--sink); border: 1px solid var(--line-2); padding: 5px 6px; font-size: 11.5px; border-radius: 0; color: var(--text); }
+.addreq .act { padding: 4px 8px; }
+.notes { display: grid; gap: 8px; font-size: 12px; line-height: 1.45; color: var(--text-2); overflow-wrap: anywhere; }
+.notes .rv b { font: 500 9.5px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--amber-t); margin-right: 6px; }
+.notes .rv .lnk { margin-right: 6px; color: var(--text); }
+.three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 
 /* ---------- responsive ---------- */
 .menu { display: none; }

@@ -79,7 +79,7 @@ class _Handler(BaseHTTPRequestHandler):
         if path == "/api/state":
             if not self._api_ok():
                 return None
-            return self._respond(lambda: degree.status(self.server.vault))
+            return self._respond(lambda: degree.status(self.server.vault, draft=True))
         return self._send(HTTPStatus.NOT_FOUND, b"not found", "text/plain")
 
     do_HEAD = do_GET
@@ -87,7 +87,7 @@ class _Handler(BaseHTTPRequestHandler):
     def do_POST(self):  # noqa: N802
         if not self._host_ok():
             return self._send(HTTPStatus.MISDIRECTED_REQUEST, b"wrong host", "text/plain")
-        if self.path != "/api/change":
+        if self.path not in ("/api/change", "/api/plan"):
             return self._send(HTTPStatus.NOT_FOUND, b"not found", "text/plain")
         if not self._api_ok():
             return None
@@ -106,8 +106,8 @@ class _Handler(BaseHTTPRequestHandler):
         if not isinstance(body, dict) or not isinstance(body.get("op"), dict):
             return self._json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Expected {\"op\": {...}}."})
         with self.server.write_lock:
-            return self._respond(lambda: degree.change(body["op"], self.server.vault, body.get("yes") is True,
-                                                       body.get("expected")))
+            run = degree.change if self.path == "/api/change" else degree.edit_plan
+            return self._respond(lambda: run(body["op"], self.server.vault, body.get("yes") is True, body.get("expected")))
 
     def _respond(self, call):
         try:

@@ -43,6 +43,21 @@
       complete: "Degree complete", inProgressN: "in progress", availableN: "can enroll", finalN: "finals open",
       outsideNote: "Records that do not belong to a subject of the active plan.", menu: "Filters",
       conflictConfirm: "Your data changed elsewhere. Reloaded; try again.",
+      editPlan: "Edit plan", editing: "EDITING THE PLAN", editingNote: "Changes stay in a draft until you apply them; your history is not touched.",
+      apply: "Apply changes", confirmPlan: "Confirm plan", discard: "Discard changes", exitEdit: "Done", issuesN: "to fix",
+      addSubject: "Add subject", editSubject: "Edit subject", removeSubject: "Delete", code: "Code", name: "Name", hours: "Hours",
+      kindL: "Type", "kd-mandatory": "Mandatory", "kd-elective": "Elective", "kd-optional": "Optional", group: "Elective group",
+      promotionL: "Can be promoted", finalExamL: "Has a final exam", freeExamL: "Can be taken free", yes: "Yes", no: "No", unknown: "Unknown",
+      notesL: "Notes", newPlan: "Create your degree plan", newPlanText: "Enter your degree, then add its subjects and requirements in the graph. You can also ask your agent to import the official plan.",
+      degreeL: "Degree", institutionL: "Institution", versionL: "Plan (year or version)", yearsL: "Years", create: "Create",
+      requiresWhat: "{a} requires {b}", forWhat: "Needed to", levelL: "With", addReq: "Add", complexReq: "Has options or counts: ask your agent to change it.",
+      dragLink: "drag ◆ onto another subject to connect", applyTitle: "Apply the plan changes", confirmTitle: "Confirm the plan",
+      applyText: "The plan is confirmed and becomes the one you follow; your history moves to it and nothing is erased. Later changes are made the same way.",
+      cannotApply: "Fix these first:", removeTitle: "Delete subject", removeText: "It is removed from this draft together with the requirements that name it.",
+      discardText: "The draft goes back to the plan you follow.", draftBroken: "This draft has errors the editor cannot fix; ask your agent to correct it.",
+      planData: "Plan data", editData: "Edit", requiredBy: "Required by", close: "Close",
+      quickRecord: "double-click to record", subjectsN: "subjects", reviewItems: "TO REVIEW AGAINST THE SOURCE",
+      "rv-ambiguity": "Ambiguity", "rv-missing": "Missing", "rv-assumption": "Assumption", "rv-note": "Note", sourceL: "Source", rules: "Rules",
     },
     es: {
       graph: "GRAFO", list: "LISTA", roadmap: "RECORRIDO", history: "HISTORIAL", search: "Buscar materias", filter: "Mostrar",
@@ -79,6 +94,21 @@
       complete: "Carrera completa", inProgressN: "cursando", availableN: "para cursar", finalN: "finales habilitados",
       outsideNote: "Registros que no corresponden a una materia del plan activo.", menu: "Filtros",
       conflictConfirm: "Tus datos cambiaron en otro lado. Se recargaron; probá de nuevo.",
+      editPlan: "Editar plan", editing: "EDITANDO EL PLAN", editingNote: "Los cambios quedan en un borrador hasta que los apliques; tu historial no se toca.",
+      apply: "Aplicar cambios", confirmPlan: "Confirmar plan", discard: "Descartar cambios", exitEdit: "Listo", issuesN: "para corregir",
+      addSubject: "Agregar materia", editSubject: "Editar materia", removeSubject: "Eliminar", code: "Código", name: "Nombre", hours: "Horas",
+      kindL: "Tipo", "kd-mandatory": "Obligatoria", "kd-elective": "Electiva", "kd-optional": "Optativa", group: "Grupo de electivas",
+      promotionL: "Promocionable", finalExamL: "Tiene final", freeExamL: "Se puede rendir libre", yes: "Sí", no: "No", unknown: "No se sabe",
+      notesL: "Notas", newPlan: "Creá tu plan de carrera", newPlanText: "Cargá tu carrera y después agregá sus materias y correlativas en el grafo. También podés pedirle a tu agente que importe el plan oficial.",
+      degreeL: "Carrera", institutionL: "Institución", versionL: "Plan (año o versión)", yearsL: "Años", create: "Crear",
+      requiresWhat: "{a} requiere {b}", forWhat: "Hace falta para", levelL: "Con", addReq: "Agregar", complexReq: "Tiene opciones o cantidades: pedile a tu agente que la cambie.",
+      dragLink: "arrastrá ◆ hasta otra materia para conectarlas", applyTitle: "Aplicar los cambios del plan", confirmTitle: "Confirmar el plan",
+      applyText: "El plan se confirma y pasa a ser el que seguís; tu historial pasa a él y no se borra nada. Los cambios posteriores se hacen igual.",
+      cannotApply: "Primero corregí esto:", removeTitle: "Eliminar materia", removeText: "Se quita de este borrador junto con las correlativas que la nombran.",
+      discardText: "El borrador vuelve a ser igual al plan que seguís.", draftBroken: "Este borrador tiene errores que el editor no puede corregir; pedile a tu agente que lo arregle.",
+      planData: "Datos del plan", editData: "Editar", requiredBy: "La piden", close: "Cerrar",
+      quickRecord: "doble clic para registrar", subjectsN: "materias", reviewItems: "PARA REVISAR CONTRA LA FUENTE",
+      "rv-ambiguity": "Ambigüedad", "rv-missing": "Falta", "rv-assumption": "Supuesto", "rv-note": "Nota", sourceL: "Fuente", rules: "Reglas",
     },
   };
   const LANG = (navigator.language || "en").toLowerCase().startsWith("es") ? "es" : "en";
@@ -114,7 +144,7 @@
     plus: "M12 5v14M5 12h14", minus: "M5 12h14", fit: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5",
     x: "M6 6l12 12M18 6L6 18", sun: "M12 4V2M12 22v-2M4 12H2M22 12h-2M5.6 5.6L4.2 4.2M19.8 19.8l-1.4-1.4M5.6 18.4l-1.4 1.4M19.8 4.2l-1.4 1.4M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8",
     reload: "M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7", search: "M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14M20 20l-4-4",
-    menu: "M4 7h16M4 12h16M4 17h16", check: "M5 12l5 5L20 7", lock: "M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z",
+    menu: "M4 7h16M4 12h16M4 17h16", edit: "M4 20h4L19 9l-4-4L4 16zM14 6l4 4", check: "M5 12l5 5L20 7", lock: "M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z",
   };
   function icon(name) {
     const svg = s("svg", { viewBox: "0 0 24 24", class: "i", "aria-hidden": "true" });
@@ -140,7 +170,9 @@
   const st = {
     data: null, view: localStorage.getItem("nexo-degree-view") || "graph", filter: "all", query: "", selected: null, hover: null,
     showAll: localStorage.getItem("nexo-degree-all") === "1", zoom: 1, panX: 40, panY: 30, fitted: false, extraPeriods: [],
+    edit: sessionStorage.getItem("nexo-degree-edit") === "1", real: null,
   };
+  function setEdit(on) { st.edit = on; sessionStorage.setItem("nexo-degree-edit", on ? "1" : "0"); }
   const theme = localStorage.getItem("nexo-degree-theme") || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
   document.documentElement.dataset.theme = theme;
 
@@ -154,13 +186,27 @@
     try {
       const data = await api("/api/state");
       if (data.ok === false && data.error) throw new Error(data.error);
-      st.data = data;
-      if (st.selected && !(data.subjects || {})[st.selected]) st.selected = null;
+      st.real = data;
+      if (!data.active_plan && data.draft) setEdit(true);
+      if (st.edit && !data.draft) setEdit(false);
+      st.data = st.edit ? editingData(data) : data;
+      if (st.selected && !(st.data.subjects || {})[st.selected]) st.selected = null;
       render(keepView);
     } catch (err) {
       document.getElementById("loading").textContent = `${t("error")}: ${err.message}`;
     }
   }
+
+  // the editor shows the draft (with the history previewed under it) instead of the plan you follow
+  function editingData(real) {
+    const dr = real.draft;
+    const states = { passed: 0, "course-approved": 0, "in-progress": 0, failed: 0, available: 0, locked: 0 };
+    const summary = dr.summary || { mandatory: 0, mandatory_passed: 0, credits: 0, credits_total: 0, states, years: {}, groups: [],
+      conditions: [], enroll_open: [], final_open: [], in_progress: [], complete: false };
+    return Object.assign({}, real, { plan: dr.plan, subjects: dr.subjects || {}, summary, outside: dr.outside || [], resolved: dr.resolved || {},
+      warnings: [...(dr.issues || []), ...(dr.warnings || [])], editing: dr });
+  }
+  const planApi = (op, yes) => api("/api/plan", { op, yes, expected: D().editing ? D().editing.revision : undefined });
 
   // derived lookups
   const D = () => st.data;
@@ -208,6 +254,7 @@
       h("div", { class: "meta" },
         D().plan ? h("span", { class: "deg", title: `${D().plan.degree} · ${D().plan.institution}` }, `${D().plan.degree} · ${D().plan.version || D().plan.id}`) : null,
         s0 ? h("span", null, `${s0.mandatory_passed}/${s0.mandatory}`) : null,
+        st.edit ? null : h("button", { class: "act editbtn", onclick: enterEdit }, icon("edit"), t("editPlan")),
         h("div", { class: "tools" },
           h("button", { class: "tool", title: t("reload"), onclick: () => load(true) }, icon("reload")),
           h("button", { class: "tool", title: t("theme"), onclick: toggleTheme }, icon("sun")))));
@@ -215,6 +262,32 @@
     els.stage = h("main", { class: "stage" });
     els.detail = h("section", { class: "detail", "aria-live": "polite" });
     app.append(top, els.side, els.stage, els.detail);
+  }
+  function welcome() {
+    app.classList.add("solo");
+    const f = h("form", { class: "welcome brk", onsubmit: async (e) => {
+      e.preventDefault();
+      const op = { action: "create", degree: f.degree.value.trim(), institution: f.institution.value.trim(), version: f.version.value.trim(),
+        duration_years: f.years.value ? +f.years.value : null };
+      const res = await api("/api/plan", { op, yes: true });
+      if (res.ok === false) return toast(res.error || "", true);
+      setEdit(true); st.fitted = false; load(true);
+    } },
+      mark(), h("h1", null, t("newPlan")), h("p", null, t("newPlanText")),
+      field(t("degreeL"), h("input", { name: "degree", required: true, autocomplete: "off" })),
+      field(t("institutionL"), h("input", { name: "institution", autocomplete: "off" })),
+      h("div", { class: "two" }, field(t("versionL"), h("input", { name: "version", placeholder: "2024", autocomplete: "off" })),
+        field(t("yearsL"), h("input", { name: "years", type: "number", min: "1", max: "15", value: "5" }))),
+      h("div", { class: "actions" }, h("button", { class: "act primary", type: "submit" }, t("create"))));
+    app.replaceChildren(f);
+    f.degree.focus();
+  }
+  async function enterEdit() {
+    if (!st.real.draft) {
+      const res = await api("/api/plan", { op: { action: "revise" }, yes: true });
+      if (res.ok === false) return toast(res.error || "", true);
+    }
+    setEdit(true); load(true);
   }
   function toggleTheme() {
     const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
@@ -225,9 +298,18 @@
   function render() {
     document.getElementById("loading").hidden = true;
     app.hidden = false;
-    if (!D().active_plan || !D().plan) {
-      app.replaceChildren(h("div", { class: "empty", style: "margin:auto;max-width:520px" }, h("b", null, t("noData")), t("noDataText")));
-      app.style.display = "grid"; app.style.placeItems = "center";
+    app.classList.remove("solo");
+    if (!D().plan && D().active_plan) {
+      app.classList.add("solo");
+      app.replaceChildren(h("div", { class: "welcome brk" }, h("h1", null, t("error")), h("div", { class: "msgs" }, (D().errors || []).slice(0, 8).map((m) => h("div", { class: "msg err" }, m)))));
+      return;
+    }
+    if (!D().plan) return welcome();
+    if (st.edit && !D().editing.editable) {
+      app.classList.add("solo");
+      app.replaceChildren(h("div", { class: "welcome brk" }, h("h1", null, t("editing")), h("p", null, t("draftBroken")),
+        h("div", { class: "msgs" }, (D().editing.issues || []).slice(0, 8).map((m) => h("div", { class: "msg err" }, m))),
+        D().active_plan ? h("div", { class: "actions" }, h("button", { class: "act", onclick: () => { setEdit(false); load(true); } }, t("exitEdit"))) : null));
       return;
     }
     shell();
@@ -291,6 +373,16 @@
   function renderStage() {
     const stage = els.stage;
     stage.replaceChildren();
+    stage.classList.toggle("editing", st.edit);
+    if (st.edit) {
+      const dr = D().editing, issues = dr.issues || [];
+      stage.append(h("div", { class: "editbar" }, h("b", null, t("editing")), h("span", { class: "note" }, t("editingNote")),
+        issues.length ? h("button", { class: "mini warnbtn", onclick: () => select(null) }, `${issues.length} ${t("issuesN")}`) : null,
+        h("span", { class: "sp" }),
+        dr.plan.supersedes ? h("button", { class: "act", onclick: discardDraft }, t("discard")) : null,
+        D().active_plan ? h("button", { class: "act", onclick: () => { setEdit(false); load(true); } }, t("exitEdit")) : null,
+        h("button", { class: "act primary", onclick: applyDraft }, D().active_plan ? t("apply") : t("confirmPlan"))));
+    }
     if (st.view === "graph") renderGraph(stage);
     else if (st.view === "list") renderList(stage);
     else if (st.view === "roadmap") renderRoadmap(stage);
@@ -302,7 +394,9 @@
   let layout = null;
   function computeLayout() {
     const subj = subjectsOf();
-    const years = [...new Set(subj.map((x) => x.year || 0))].sort((a, b) => (a || 99) - (b || 99));
+    const yearSet = new Set(subj.map((x) => x.year || 0));
+    if (st.edit) { const n = D().plan.duration_years || Math.max(1, ...subj.map((x) => x.year || 0)); for (let y = 1; y <= n; y++) yearSet.add(y); }
+    const years = [...yearSet].sort((a, b) => (a || 99) - (b || 99));
     const cols = years.map((y) => subj.filter((x) => (x.year || 0) === y));
     const order = {};
     cols.forEach((c) => c.forEach((x, i) => { order[x.id] = i; }));
@@ -332,8 +426,8 @@
         if (hasTerms && sub.term !== lastTerm) { if (lastTerm !== null) y += TERM_GAP - ROW_GAP; terms.push({ x, y, term: sub.term }); y += 16; lastTerm = sub.term; }
         pos[sub.id] = { x, y, col: i }; y += NODE_H + ROW_GAP;
       });
-      heads.push({ x, year: years[i], ids: c.map((s0) => s0.id) });
-      height = Math.max(height, y);
+      heads.push({ x, year: years[i], ids: c.map((s0) => s0.id), bottom: y });
+      height = Math.max(height, y + (st.edit ? 52 : 0));
     });
     return { pos, heads, terms, width: cols.length * (NODE_W + COL_GAP) - COL_GAP, height };
   }
@@ -349,13 +443,15 @@
       board.append(h("div", { class: "colhead", style: `left:${hd.x}px;width:${NODE_W}px` }, h("b", null, hd.year ? `${t("year")} ${hd.year}` : t("noYear")), ticks, `${passed}/${hd.ids.length}`));
     }
     for (const tm of layout.terms) if (tm.term) board.append(h("div", { class: "termlbl", style: `left:${tm.x}px;top:${tm.y}px` }, `${t("term")} ${tm.term}`));
+    if (st.edit) for (const hd of layout.heads) board.append(h("button", { class: "ghost", style: `left:${hd.x}px;top:${hd.bottom}px`, onclick: () => subjectForm(null, hd.year) }, icon("plus"), t("addSubject")));
     for (const sub of subjectsOf()) board.append(nodeEl(sub, layout.pos[sub.id]));
     view.append(board);
     view.append(h("div", { class: "tools zoom" },
       h("button", { class: "tool", title: t("zoomOut"), onclick: () => zoomBy(1 / 1.2) }, icon("minus")),
       h("button", { class: "tool label", title: t("fit"), onclick: () => fit() }, `${Math.round(st.zoom * 100)}%`),
       h("button", { class: "tool", title: t("zoomIn"), onclick: () => zoomBy(1.2) }, icon("plus"))));
-    view.append(h("div", { class: "hintbar" }, h("span", null, h("b", null, t("hintPan"))), h("span", null, t("hintZoom")), h("span", null, t("hintKeys"))));
+    view.append(h("div", { class: "hintbar" }, h("span", null, h("b", null, t("hintPan"))), h("span", null, t("hintZoom")),
+      st.edit ? h("span", null, h("b", null, t("dragLink"))) : h("span", null, t("quickRecord")), h("span", null, t("hintKeys"))));
     stage.append(view);
     els.view = view; els.board = board; els.svg = svg;
     bindPanZoom(view);
@@ -373,13 +469,38 @@
     const el = h("button", { class: `node s-${stt.state}${matches(sub.id) ? "" : " out"}`, style: `left:${p.x}px;top:${p.y}px`, dataset: { id: sub.id },
       "aria-label": `${sub.name}: ${t("s-" + stt.state)}`,
       onclick: (e) => { e.stopPropagation(); select(st.selected === sub.id ? null : sub.id); },
+      ondblclick: (e) => { e.stopPropagation(); if (st.edit) return subjectForm(sub); if (stt.state !== "passed") recordForm(sub, stt.academic.course_approved && sub.final_exam !== false && !stt.academic.in_progress ? "final" : "course"); },
       onmouseenter: () => { st.hover = sub.id; if (!st.selected) { highlight(); drawEdges(); } },
       onmouseleave: () => { st.hover = null; if (!st.selected) { highlight(); drawEdges(); } } },
       h("span", { class: "hd" }, h("span", { class: "code" }, sub.code || sub.id), h("span", { class: "st" }, h("span", { class: "dot" }), stt.final.open && stt.state === "course-approved" ? t("finalOpen") : t("s-" + stt.state))),
       h("span", { class: "nm" }, sub.name),
       h("span", { class: "ft" }, sub.credits != null ? h("span", null, `${sub.credits} cr`) : null, grade ? h("span", null, grade) : null,
-        attempts ? h("span", { style: "color:var(--bad-t)" }, `×${attempts}`) : null, planTag));
+        attempts ? h("span", { style: "color:var(--bad-t)" }, `×${attempts}`) : null, planTag),
+      st.edit ? h("span", { class: "port", title: t("dragLink"), onpointerdown: startLink(sub.id), onclick: (e) => e.stopPropagation() }) : null);
     return el;
+  }
+  function startLink(from) {
+    return (e) => {
+      e.stopPropagation(); e.preventDefault();
+      const a = layout.pos[from], x1 = a.x + NODE_W, y1 = a.y + NODE_H / 2;
+      const tmp = s("path", { class: "linking", d: `M${x1} ${y1}` });
+      els.svg.append(tmp);
+      let target = null;
+      const clear = () => els.board.querySelectorAll(".node.hit").forEach((n) => n.classList.remove("hit"));
+      const move = (ev) => {
+        const r = els.view.getBoundingClientRect(), x2 = (ev.clientX - r.left - st.panX) / st.zoom, y2 = (ev.clientY - r.top - st.panY) / st.zoom;
+        tmp.setAttribute("d", `M${x1} ${y1} C${x1 + 60} ${y1} ${x2 - 60} ${y2} ${x2} ${y2}`);
+        const node = (document.elementFromPoint(ev.clientX, ev.clientY) || document.body).closest(".node");
+        const id = node && node.dataset.id !== from ? node.dataset.id : null;
+        if (id !== target) { clear(); target = id; if (id) node.classList.add("hit"); }
+      };
+      const up = () => {
+        window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up);
+        tmp.remove(); clear();
+        if (target) linkForm(target, from);
+      };
+      window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
+    };
   }
   function focusId() { return st.selected || st.hover; }
   function highlight() {
@@ -456,7 +577,7 @@
   function bindPanZoom(view) {
     let drag = null;
     view.addEventListener("pointerdown", (e) => {
-      if (e.target.closest(".node, .tools")) return;
+      if (e.target.closest(".node, .tools, .ghost")) return;
       drag = { x: e.clientX, y: e.clientY, px: st.panX, py: st.panY, moved: false };
       view.setPointerCapture(e.pointerId); view.classList.add("drag");
     });
@@ -624,6 +745,7 @@
     const box = els.detail;
     box.replaceChildren();
     app.classList.toggle("no-detail", !st.selected && window.innerWidth <= 980);
+    if (st.edit) return renderEditDetail(box);
     if (!st.selected) {
       box.append(h("div", { class: "empty" }, h("b", null, D().plan.degree), `${D().plan.institution}${D().plan.version ? " · " + D().plan.version : ""}`, h("br"), h("br"), t("graphTip")));
       const warnings = (D().warnings || []).filter((w) => !/ is planned/.test(w));
@@ -659,14 +781,62 @@
     if (stt.note || x.notes) box.append(h("div", { class: "sect" }, h("div", { class: "lbl" }, t("note")), x.notes ? h("div", { class: "dsub" }, x.notes) : null, stt.note ? h("div", null, stt.note) : null));
   }
   function resolvesTo(e) {
-    // events recorded under an older plan follow the recorded migrations (same rule as the server)
-    const active = D().active_plan;
-    let sid = e.subject, plan = e.plan || active;
-    if (plan === active) return sid;
-    const mig = D().progress.migrations;
-    let start = 0; mig.forEach((m, i) => { if (m.to === plan) start = i + 1; });
-    for (const m of mig.slice(start)) if (m.from === plan) { sid = m.map[sid]; if (!sid) return null; plan = m.to; }
-    return plan === active ? sid : null;
+    // the subject an event counts for, as the server resolved it through the plan migrations
+    return (D().resolved || {})[e.id] ?? null;
+  }
+
+  // ---- the plan editor's panel
+  function renderEditDetail(box) {
+    const plan = D().plan;
+    if (!st.selected) {
+      box.append(h("div", { class: "dcard brk" },
+        h("div", { class: "dhead" }, h("span", { class: "chip" }, h("span", { class: "dot amber" }), t("planData")), h("span", { class: "sp" }),
+          h("button", { class: "act", onclick: metaForm }, icon("edit"), t("editData"))),
+        h("h1", { class: "dname" }, plan.degree), h("div", { class: "dsub" }, [plan.institution, plan.version, plan.duration_years ? `${plan.duration_years} ${t("yearsL").toLowerCase()}` : null, `${plan.subjects.length} ${t("subjectsN")}`].filter(Boolean).join(" · ")),
+        h("div", { class: "actions" }, h("button", { class: "act primary", onclick: () => subjectForm(null, 1) }, icon("plus"), t("addSubject")))));
+      const issues = D().editing.issues || [], warns = D().editing.warnings || [];
+      if (issues.length) box.append(h("div", { class: "sect" }, h("div", { class: "lbl" }, t("cannotApply").replace(":", "")), h("div", { class: "req" }, issues.map((w) => h("div", { class: "r" }, h("span", { class: "dot bad" }), h("span", null, w))))));
+      if (warns.length) box.append(h("div", { class: "sect" }, h("div", { class: "lbl" }, t("warnings")), h("div", { class: "req" }, warns.map((w) => h("div", { class: "r" }, h("span", { class: "dot amber" }), h("span", null, w))))));
+      if (plan.review.length) box.append(h("div", { class: "sect" }, h("div", { class: "lbl" }, t("reviewItems")), h("div", { class: "notes" }, plan.review.map((r) =>
+        h("div", { class: "rv" }, h("b", null, t("rv-" + r.kind)), r.subject && byId()[r.subject] ? h("span", { class: "lnk", onclick: () => select(r.subject, true) }, r.subject) : null, h("span", null, r.text))))));
+      if (plan.rules.length) box.append(h("div", { class: "sect" }, h("div", { class: "lbl" }, t("rules")), h("div", { class: "notes" }, plan.rules.map((r) => h("div", { class: "rv" }, h("span", null, r.text))))));
+      box.append(h("div", { class: "sect" }, h("div", { class: "empty", style: "padding:14px 0" }, t("dragLink"))));
+      return;
+    }
+    const x = byId()[st.selected];
+    const meta = [x.code || x.id, x.year ? `${t("year")} ${x.year}` : t("noYear"), x.term ? `${t("term")} ${x.term}` : null, x.credits != null ? `${x.credits} ${t("creditsReq")}` : null, t("kd-" + x.kind)].filter(Boolean).join(" · ");
+    box.append(h("div", { class: "dcard brk" },
+      h("div", { class: "dhead" }, h("span", { class: "chip" }, h("span", { class: "dot amber" }), t("editing")), h("span", { class: "sp" }), h("button", { class: "x", title: "Esc", onclick: () => select(null) }, icon("x"))),
+      h("h1", { class: "dname" }, x.name), h("div", { class: "dsub" }, meta),
+      h("div", { class: "actions" }, h("button", { class: "act primary", onclick: () => subjectForm(x) }, icon("edit"), t("editSubject")),
+        h("button", { class: "act danger", onclick: () => removeForm(x) }, t("removeSubject")))));
+    box.append(h("div", { class: "sect" }, h("div", { class: "lbl" }, t("toEnroll")), reqEditor(x, "enroll"),
+      h("div", { class: "lbl" }, t("toFinal")), reqEditor(x, "final")));
+    if (x.notes || x.source) box.append(h("div", { class: "sect" }, h("div", { class: "lbl" }, t("notesL")), h("div", { class: "notes" },
+      x.notes ? h("div", { class: "rv" }, h("span", null, x.notes)) : null, x.source ? h("div", { class: "rv" }, h("b", null, t("sourceL")), h("span", null, x.source)) : null)));
+    const reviews = D().plan.review.filter((r) => r.subject === x.id);
+    if (reviews.length) box.append(h("div", { class: "sect" }, h("div", { class: "lbl" }, t("reviewItems")), h("div", { class: "notes" }, reviews.map((r) => h("div", { class: "rv" }, h("b", null, t("rv-" + r.kind)), h("span", null, r.text))))));
+    const by = subjectsOf().filter((o) => ["enroll", "final"].some((w) => refsOf(o.requires[w]).some(([r]) => r === x.id)));
+    if (by.length) box.append(h("div", { class: "sect" }, h("div", { class: "lbl" }, t("requiredBy")), h("div", { class: "unl" }, by.map((o) => h("button", { onclick: () => select(o.id, true) }, o.name)))));
+  }
+  function reqEditor(x, which) {
+    const req = x.requires[which], items = req ? (req.all ? req.all : [req]) : [];
+    const subj = byId(), wrap = h("div", { class: "req reqed" });
+    if (!items.length) wrap.append(h("div", { class: "none" }, t("none")));
+    for (const item of items) {
+      if (item.subject) {
+        wrap.append(h("div", { class: "r" }, h("span", { class: "tx lnk", onclick: () => select(item.subject, true) }, (subj[item.subject] || {}).name || item.subject),
+          h("span", { class: "lv" }, item.level === "course" ? t("courseApproved") : t("passedL")),
+          h("button", { class: "mini", title: t("removeSubject"), onclick: () => submitPlan({ action: "unlink", plan: D().plan.id, subject: x.id, requires: item.subject, which, level: item.level }) }, "×")));
+      } else wrap.append(h("div", { class: "cx" }, reqTree(item), h("div", { class: "none" }, t("complexReq"))));
+    }
+    const others = subjectsOf().filter((o) => o.id !== x.id).sort((a, b) => (a.year || 99) - (b.year || 99) || byNatural(a.name, b.name));
+    if (others.length) {
+      const pick = h("select", null, others.map((o) => h("option", { value: o.id }, `${o.year ? o.year + " · " : ""}${o.name}`)));
+      const level = select_("level", [["course", t("courseApproved")], ["passed", t("passedL")]], which === "final" ? "passed" : "course");
+      wrap.append(h("div", { class: "addreq" }, pick, level, h("button", { class: "act", onclick: () => submitPlan({ action: "link", plan: D().plan.id, subject: x.id, requires: pick.value, which, level: level.value }) }, icon("plus"), t("addReq"))));
+    }
+    return wrap;
   }
   function eventRow(e) {
     const flags = [e.free ? t("freeExam") : null, e.exception ? `${t("excepted")}: ${e.exception}` : null, e.revisions && e.revisions.length ? `${t("revised")} (${e.revisions.length})` : null, e.void ? `${t("voided")}: ${e.void.reason}` : null, e.source || null, e.note || null].filter(Boolean);
@@ -693,11 +863,13 @@
   const dialog = document.getElementById("dialog");
   function field(label, input) { return h("label", { class: "fld" }, h("span", null, label), input); }
   function openForm(title, sub, fields, build, opts = {}) {
+    const endpoint = opts.endpoint || "/api/change";
+    const expected = () => (endpoint === "/api/plan" ? (D().editing ? D().editing.revision : undefined) : D().revision);
     const msgs = h("div", { class: "msgs" });
     const exception = h("textarea", { name: "exception" });
     const excField = field(t("exception"), exception); excField.hidden = true;
     let stage = 0; // 0 = check, 1 = warnings shown, 2 = errors shown (needs exception)
-    const saveBtn = h("button", { class: "act primary", type: "submit" }, t("save"));
+    const saveBtn = h("button", { class: "act primary" + (opts.danger ? " danger" : ""), type: "submit" }, opts.saveLabel || t("save"));
     const form = h("form", { class: "form brk", method: "dialog", onsubmit: async (e) => {
       e.preventDefault();
       const op = build(form);
@@ -709,21 +881,23 @@
       saveBtn.disabled = true;
       try {
         if (stage === 0 && !opts.direct) {
-          const pre = await api("/api/change", { op, yes: false, expected: D().revision });
+          const pre = await api(endpoint, { op, yes: false, expected: expected() });
           if (pre.ok === false && pre.error) return showMsgs([{ err: pre.error }]);
           const list = [...(pre.errors || []).map((m) => ({ err: m })), ...(pre.warnings || []).map((m) => ({ warn: m }))];
           if (pre.errors && pre.errors.length) { stage = 2; excField.hidden = false; saveBtn.textContent = t("saveException"); return showMsgs(list); }
           if (list.length) { stage = 1; saveBtn.textContent = t("saveAnyway"); return showMsgs(list); }
         }
-        const res = await api("/api/change", { op, yes: true, expected: D().revision });
+        const res = await api(endpoint, { op, yes: true, expected: expected() });
         if (res.ok === false) {
           if (/changed since it was read/.test(res.error || "")) { toast(t("conflictConfirm"), true); dialog.close(); return load(true); }
-          return showMsgs([...(res.errors || []).map((m) => ({ err: m })), ...(res.error ? [{ err: res.error }] : [])]);
+          return showMsgs([...(res.errors || res.issues || []).map((m) => ({ err: m })), ...(res.error ? [{ err: res.error }] : [])]);
         }
-        dialog.close(); toast(res.report ? `${t("saved")} · ${res.report}` : t("saved")); await load(true);
+        dialog.close(); toast(res.report ? `${t("saved")} · ${res.report}` : t("saved"));
+        if (opts.after) opts.after(res);
+        await load(true);
       } finally { saveBtn.disabled = false; }
     } },
-      h("h2", null, title), sub ? h("div", { class: "sub" }, sub) : null, fields, excField, msgs,
+      h("h2", null, title), sub ? h("div", { class: "sub" }, sub) : null, opts.text ? h("p", { class: "ftext" }, opts.text) : null, fields, excField, msgs,
       h("div", { class: "actions" }, h("button", { class: "act", type: "button", onclick: () => dialog.close() }, t("cancel")), saveBtn));
     form.addEventListener("input", () => { if (stage === 1) { stage = 0; saveBtn.textContent = t("save"); msgs.replaceChildren(); } });
     function showMsgs(list) { msgs.replaceChildren(...list.map((m) => h("div", { class: "msg " + (m.err ? "err" : "warn") }, m.err || m.warn))); }
@@ -795,6 +969,85 @@
     openForm(`${t("conditionL")}`, c.text, [field(t("status"), select_("met", [["true", t("met")], ["false", t("pending")]], c.met ? "false" : "true")),
       field(t("date"), h("input", { name: "date", type: "date" })), field(t("note"), h("input", { name: "note" }))],
     (f) => ({ action: "condition", condition: c.id, met: f.met.value === "true", date: f.date.value || null, note: f.note.value.trim() || null }));
+  }
+  // ---- plan editor forms
+  const flagValue = (v) => (v === true ? "yes" : v === false ? "no" : "");
+  const flagOf = (v) => (v === "yes" ? true : v === "no" ? false : null);
+  const numOf = (v) => (String(v).trim() === "" ? null : Number(String(v).replace(",", ".")));
+  function newId(text) {
+    const base = fold(text).replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48).toUpperCase() || "S";
+    let id = base, n = 2; const used = byId();
+    while (used[id]) id = `${base}-${n++}`;
+    return id;
+  }
+  function subjectForm(x, year) {
+    const plan = D().plan, isNew = !x;
+    x = x || { year: year || null, kind: "mandatory" };
+    const maxYear = Math.max(plan.duration_years || 0, ...subjectsOf().map((o) => o.year || 0), 1) + 1;
+    const tri = (name, value) => select_(name, [["yes", t("yes")], ["no", t("no")], ["", t("unknown")]], flagValue(value));
+    const fields = [
+      h("div", { class: "two" }, field(t("code"), h("input", { name: "code", value: x.code || (isNew ? "" : x.id), disabled: isNew ? null : true, autocomplete: "off" })),
+        field(t("year"), select_("year", [["", t("noYear")], ...Array.from({ length: maxYear }, (_, i) => [String(i + 1), String(i + 1)])], x.year ? String(x.year) : ""))),
+      field(t("name"), h("input", { name: "name", value: x.name || "", required: true, autocomplete: "off" })),
+      h("div", { class: "two" }, field(t("term"), select_("term", [["", "—"], ...Array.from({ length: plan.terms_per_year || 2 }, (_, i) => [String(i + 1), String(i + 1)])], x.term ? String(x.term) : "")),
+        field(t("credits"), h("input", { name: "credits", inputmode: "decimal", value: x.credits ?? "" }))),
+      h("div", { class: "two" }, field(t("kindL"), select_("kind", ["mandatory", "elective", "optional"].map((k) => [k, t("kd-" + k)]), x.kind)),
+        field(t("group"), h("input", { name: "group", list: "groups", value: x.group || "", autocomplete: "off" }))),
+      h("datalist", { id: "groups" }, plan.groups.map((g) => h("option", { value: g.id }, g.name))),
+      h("div", { class: "three" }, field(t("finalExamL"), tri("final_exam", x.final_exam)), field(t("promotionL"), tri("promotion", x.promotion)), field(t("freeExamL"), tri("free_exam", x.free_exam))),
+      field(t("notesL"), h("textarea", { name: "notes" }, x.notes || ""))];
+    openForm(isNew ? t("addSubject") : t("editSubject"), isNew ? (year ? `${t("year")} ${year}` : null) : x.id, fields, (f) => {
+      const subject = { name: f.name.value.trim(), year: f.year.value ? +f.year.value : null, term: f.term.value ? +f.term.value : null,
+        credits: numOf(f.credits.value), kind: f.kind.value, group: f.group.value.trim() || null, final_exam: flagOf(f.final_exam.value),
+        promotion: flagOf(f.promotion.value), free_exam: flagOf(f.free_exam.value), notes: f.notes.value.trim() };
+      if (!subject.name) return null;
+      if (isNew) { const code = f.code.value.trim(); subject.id = newId(code || subject.name); subject.code = code; } else subject.id = x.id;
+      return { action: "subject", plan: plan.id, subject, new: isNew };
+    }, { endpoint: "/api/plan", after: (res) => { if (isNew && res.subject) st.selected = res.subject.id; } });
+  }
+  function linkForm(sid, ref) {
+    const subj = byId();
+    openForm(t("requiresWhat", { a: subj[sid].name, b: subj[ref].name }), null, [
+      field(t("forWhat"), select_("which", [["enroll", t("toEnroll")], ["final", t("toFinal")]], "enroll")),
+      field(t("levelL"), select_("level", [["course", t("courseApproved")], ["passed", t("passedL")]], "course"))],
+    (f) => ({ action: "link", plan: D().plan.id, subject: sid, requires: ref, which: f.which.value, level: f.level.value }),
+    { endpoint: "/api/plan" });
+  }
+  function removeForm(x) {
+    openForm(t("removeTitle"), x.name, [], () => ({ action: "remove", plan: D().plan.id, subject: x.id }),
+      { endpoint: "/api/plan", text: t("removeText"), saveLabel: t("removeSubject"), danger: true, after: () => { st.selected = null; } });
+  }
+  function metaForm() {
+    const plan = D().plan;
+    openForm(t("planData"), plan.id, [
+      field(t("degreeL"), h("input", { name: "degree", value: plan.degree, required: true })),
+      field(t("institutionL"), h("input", { name: "institution", value: plan.institution || "" })),
+      h("div", { class: "two" }, field(t("versionL"), h("input", { name: "version", value: plan.version || "" })),
+        field(t("yearsL"), h("input", { name: "years", type: "number", min: "1", max: "15", value: plan.duration_years || "" })))],
+    (f) => ({ action: "meta", plan: plan.id, degree: f.degree.value.trim(), institution: f.institution.value.trim(), version: f.version.value.trim(),
+      duration_years: f.years.value ? +f.years.value : "" }), { endpoint: "/api/plan" });
+  }
+  function applyDraft() {
+    const dr = D().editing, issues = dr.issues || [];
+    const title = D().active_plan ? t("applyTitle") : t("confirmTitle");
+    if (issues.length) {
+      dialog.replaceChildren(h("div", { class: "form brk" }, h("h2", null, title), h("p", { class: "ftext" }, t("cannotApply")),
+        h("div", { class: "msgs" }, issues.map((m) => h("div", { class: "msg err" }, m))),
+        h("div", { class: "actions" }, h("button", { class: "act", onclick: () => dialog.close() }, t("close")))));
+      return dialog.showModal();
+    }
+    openForm(title, `${dr.plan.degree} · ${dr.plan.version || dr.plan.id}`, [], () => ({ action: "apply", plan: dr.plan.id }),
+      { endpoint: "/api/plan", text: t("applyText"), saveLabel: D().active_plan ? t("apply") : t("confirmPlan"), after: () => { setEdit(false); st.selected = null; } });
+  }
+  function discardDraft() {
+    openForm(t("discard"), D().plan.id, [], () => ({ action: "reset", plan: D().plan.id }),
+      { endpoint: "/api/plan", text: t("discardText"), saveLabel: t("discard"), danger: true, after: () => { st.selected = null; } });
+  }
+  async function submitPlan(op) {
+    const res = await planApi(op, true);
+    if (res.ok === false) { toast(res.error || "", true); if (/changed since/.test(res.error || "")) load(true); return; }
+    toast(res.warnings && res.warnings.length ? res.warnings[0] : t("saved"));
+    await load(true);
   }
   async function submit(op, message) {
     const res = await api("/api/change", { op, yes: true, expected: D().revision });

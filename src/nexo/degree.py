@@ -261,8 +261,12 @@ def describe_requirement(req, names=None):
 
 # ---------------------------------------------------------------- plans
 
-def normalize_plan(raw):
-    """Validate a plan document. Returns (plan, errors, warnings); errors make it unusable."""
+def normalize_plan(raw, structure_only=False):
+    """Validate a plan document. Returns (plan, errors, warnings); errors make it unusable.
+
+    structure_only checks every field but not references, cycles or reachability, and accepts a plan without
+    subjects yet (a draft being written in the editor).
+    """
     errors, warnings = [], []
     if not isinstance(raw, dict):
         return None, ["a plan is a JSON object"], []
@@ -374,7 +378,7 @@ def normalize_plan(raw):
     subjects, ids = [], set()
     group_ids = {g["id"] for g in plan["groups"]}
     raw_subjects = raw.get("subjects")
-    if not isinstance(raw_subjects, list) or not raw_subjects:
+    if not isinstance(raw_subjects, list) or (not raw_subjects and not structure_only):
         errors.append("subjects must be a non-empty list")
         raw_subjects = []
     if len(raw_subjects) > MAX_SUBJECTS:
@@ -441,9 +445,9 @@ def normalize_plan(raw):
             warnings.append("{}: year {} is beyond the plan's {} years".format(label, year, duration))
         subjects.append(subject)
     plan["subjects"] = subjects
-    if not errors:
+    if not errors and not structure_only:
         _check_references(plan, errors, warnings)
-    if not errors:
+    if not errors and not structure_only:
         _check_reachability(plan, errors)
     return plan, list(dict.fromkeys(errors)), list(dict.fromkeys(warnings))
 
@@ -865,11 +869,12 @@ class Evaluation:
         self.by_id = {s["id"]: s for s in plan["subjects"]}
         extra = {e["id"]: e for e in progress["extra"]}
         self.history = {sid: [] for sid in self.by_id}
-        self.outside = {}
+        self.outside, self.resolved = {}, {}
         for position, event in enumerate(progress["events"]):
+            sid = resolve_subject(progress, event, plan["id"], position) if event["subject"] not in extra else None
+            self.resolved[event["id"]] = sid if sid in self.by_id else None
             if event.get("void"):
                 continue
-            sid = resolve_subject(progress, event, plan["id"], position) if event["subject"] not in extra else None
             if sid in self.by_id:
                 self.history[sid].append(event)
             else:
@@ -1101,7 +1106,7 @@ def evaluate(plan, progress):
                            and all(c["met"] for c in conditions))
     outside = [{"subject": sid, "events": events,
                 "extra": next((e for e in progress["extra"] if e["id"] == sid), None)} for sid, events in sorted(ev.outside.items())]
-    return {"subjects": subjects, "summary": summary, "warnings": warnings, "outside": outside}
+    return {"subjects": subjects, "summary": summary, "warnings": warnings, "outside": outside, "resolved": ev.resolved}
 
 
 def planning_conflicts(plan, progress, subjects):
@@ -1525,6 +1530,7 @@ def confirm(plan_id, vault=None, yes=False, activate=None, today=None):
         recover_unfinished(ws.root)
         plan, errors, warnings, _ = ws.plan(plan_id)
         progress, progress_data = ws.progress()
+        progress_state = _read_state(ws, progress_data)
         result = _check_result(plan, errors, warnings)
         result.update(applied=False, vault=str(ws.root))
         if errors:
@@ -1555,8 +1561,7 @@ def confirm(plan_id, vault=None, yes=False, activate=None, today=None):
         extra_expected = {plan_rel: ws.state(plan_rel)}
         if activate:
             progress["active_plan"] = plan_id
-            result["transaction"], result["report"] = _write(ws, progress, ws.state(ws.rel(PROGRESS)), extra,
-                                                             extra_expected)
+            result["transaction"], result["report"] = _write(ws, progress, progress_state, extra, extra_expected)
         else:
             result["transaction"] = apply_transaction(ws.root, extra, "degree", validator=lambda: validate_vault(ws.root),
                                                       expected=extra_expected)
@@ -1598,6 +1603,29 @@ def migration_plan(old, new, progress, maps):
     return mapping, rows, merged
 
 
+def _migrate(progress, old, new, maps, today=None, note=None):
+    """Make new the active plan of progress (in memory), recording the migration from old; returns what to report."""
+    mapping, rows, merged = migration_plan(old, new, progress, maps)
+    result = {"mapping": rows, "merged": merged,
+              "unmapped_with_history": [r["from"] for r in rows if r["to"] is None and r["history"]]}
+    planning, left = {}, {}
+    for sid, entry in progress["subjects"].items():
+        target = mapping.get(sid)
+        if target is None or target in planning:
+            left[sid] = entry          # no single equivalent: kept with the migration, not carried over
+        else:
+            planning[target] = entry
+    progress["subjects"] = planning
+    migration = {"from": old["id"], "to": new["id"], "date": (today or date.today()).isoformat(),
+                 "map": mapping, "note": note or "", "events": len(progress["events"])}
+    if left:
+        migration["planning"] = left
+        result["planning_left"] = sorted(left)
+    progress["migrations"].append(migration)
+    progress["active_plan"] = new["id"]
+    return result
+
+
 def use(plan_id, vault=None, maps=None, yes=False, note=None, today=None):
     """Make a confirmed plan the active one, mapping the history of the previous plan onto it (never rewriting it)."""
     ws = Workspace(vault)
@@ -1622,25 +1650,7 @@ def use(plan_id, vault=None, maps=None, yes=False, note=None, today=None):
             old, old_errors, _, _ = ws.plan(current)
             if old_errors:
                 raise ValidationError("The active plan {} has errors; fix it before migrating.".format(current))
-            mapping, rows, merged = migration_plan(old, new, progress, maps or {})
-            result["mapping"] = rows
-            result["merged"] = merged
-            result["unmapped_with_history"] = [r["from"] for r in rows if r["to"] is None and r["history"]]
-            planning, left = {}, {}
-            for sid, entry in progress["subjects"].items():
-                target = mapping.get(sid)
-                if target is None or target in planning:
-                    left[sid] = entry          # no single equivalent: kept with the migration, not carried over
-                else:
-                    planning[target] = entry
-            progress["subjects"] = planning
-            migration = {"from": current, "to": plan_id, "date": (today or date.today()).isoformat(),
-                         "map": mapping, "note": note or "", "events": len(progress["events"])}
-            if left:
-                migration["planning"] = left
-                result["planning_left"] = sorted(left)
-            progress["migrations"].append(migration)
-            progress["active_plan"] = plan_id
+            result.update(_migrate(progress, old, new, maps or {}, today, note))
         if not yes:
             result["status"] = "planned"
             result["next"] = ("Review the mapping with the user (correct it with --map OLD=NEW or OLD= for no "
@@ -1670,8 +1680,12 @@ def _load_active(ws):
     return plan, progress, data
 
 
-def status(vault=None):
-    """Everything about the degree (read-only): plans, the active plan, every subject's status and availability."""
+def status(vault=None, draft=False):
+    """Everything about the degree (read-only): plans, the active plan, every subject's status and availability.
+
+    draft adds the plan the editor works on (see editable_draft) with its issues and a preview of the status the
+    history would have under it.
+    """
     ws = Workspace(vault, required=False)
     result = {"ok": True, "vault": str(ws.root), "folder": ws.folder, "set_up": ws.folder is not None}
     if ws.folder is None:
@@ -1687,6 +1701,8 @@ def status(vault=None):
     progress, data = ws.progress()
     result["active_plan"] = progress["active_plan"]
     result["revision"] = revision(data)
+    if draft:
+        result["draft"] = draft_preview(ws, progress)
     if not progress["active_plan"]:
         result["next"] = "Import the official plan (`nexo degree import <draft.json>`), review it, then confirm it."
         return result
@@ -1901,6 +1917,327 @@ def change(op, vault=None, yes=False, expected=None, today=None):
         result["transaction"], result["report"] = _write(ws, progress, progress_state)
         result["applied"], result["status"] = True, "applied"
         result["revision"] = revision(_dump(progress))
+    return result
+
+
+
+# ---------------------------------------------------------------- plan editor (used by the degree graph)
+
+EDIT_ACTIONS = ("create", "revise", "meta", "subject", "remove", "link", "unlink", "reset", "apply")
+META_FIELDS = ("degree", "institution", "version", "duration_years", "terms_per_year", "credit_unit", "notes")
+SUBJECT_FIELDS = ("code", "name", "year", "term", "credits", "hours", "kind", "group", "promotion", "final_exam",
+                  "free_exam", "requires", "notes")
+_REVISION = re.compile(r"-r(\d+)$")
+
+
+def editable_draft(ws, progress):
+    """The draft the editor works on: the newest one revising the active plan or, with no active plan, the newest
+    draft. None when there is none (the editor then offers to create or revise one)."""
+    active, found = progress["active_plan"], []
+    for pid in ws.plan_ids():
+        plan, errors, _, _ = ws.plan(pid)
+        if not plan or plan.get("status") != "draft" or plan.get("id") != pid:
+            continue
+        if (active and plan.get("supersedes") == active) or not active:
+            found.append((plan.get("imported") or "", natural_key(pid), pid))
+    return max(found)[2] if found else None
+
+
+def _projected(ws, progress, draft):
+    """A copy of progress as it would be after applying draft (history moved to it the way `use` would)."""
+    projected = json.loads(_dump(progress))
+    active = projected["active_plan"]
+    if active and active != draft["id"]:
+        old, errors, _, _ = ws.plan(active)
+        if not errors:
+            _migrate(projected, old, draft, {})
+            return projected
+    projected["active_plan"] = draft["id"]
+    return projected
+
+
+def draft_preview(ws, progress):
+    pid = editable_draft(ws, progress)
+    if pid is None:
+        return None
+    plan, errors, warnings, data = ws.plan(pid)
+    out = {"id": pid, "plan": plan, "issues": errors, "warnings": warnings, "revision": revision(data)}
+    structural = normalize_plan(json.loads(data), structure_only=True)[1]
+    out["editable"] = not structural
+    if not structural and plan["subjects"]:
+        out.update(evaluate(plan, _projected(ws, progress, plan)))
+        out["warnings"] = warnings + out.pop("warnings")
+    return out
+
+
+def _slug(text):
+    return re.sub(r"\s+", "-", _fold(text))[:60].strip("-") or "plan"
+
+
+def _load_draft(ws, pid):
+    if type(pid) is not str or not _PLAN_ID.match(pid):
+        raise ValidationError("Say which draft plan to edit.")
+    relative = ws.rel(PLANS, pid + ".json")
+    path = checked_target(ws.root, relative)
+    if not path.exists():
+        raise ValidationError("No plan {}.".format(pid))
+    raw, data = _read_json(path, relative)
+    plan, errors, _ = normalize_plan(raw, structure_only=True)
+    if errors:
+        raise ValidationError("Plan {} has errors the editor cannot fix ({}); ask your agent to correct the file.".format(
+            pid, "; ".join(errors[:3])))
+    if plan["status"] != "draft":
+        raise ValidationError("Plan {} is confirmed and never changes; edit a revision of it instead.".format(pid))
+    return plan, data, relative
+
+
+def _check_subject(plan, subject):
+    """A subject validated alone (fields, groups, requirement syntax); raises with what is wrong."""
+    doc = {"schema": SCHEMA, "id": "check", "degree": "check", "groups": plan["groups"],
+           "conditions": plan["conditions"], "subjects": [subject]}
+    checked, errors, _ = normalize_plan(doc, structure_only=True)
+    if errors:
+        raise ValidationError("; ".join(e.replace("subjects[0]", "the subject") for e in errors))
+    return checked["subjects"][0]
+
+
+def _add_ref(req, node):
+    if req is None:
+        return node
+    items = list(req["all"]) if "all" in req else [req]
+    if node in items:
+        raise ValidationError("That requirement is already there.")
+    return {"all": items + [node]}
+
+
+def _strip_ref(req, sid, level=None):
+    """req without its references to sid (only those at level when given); None when nothing is left."""
+    if req is None:
+        return None
+    if "all" in req or "any" in req:
+        key = "all" if "all" in req else "any"
+        items = [r for r in (_strip_ref(item, sid, level) for item in req[key]) if r is not None]
+        if not items:
+            return None
+        return items[0] if len(items) == 1 else {key: items}
+    if "subject" in req:
+        return None if req["subject"] == sid and level in (None, req["level"]) else req
+    if "count" in req and req.get("from") and sid in req["from"] and level in (None, req["level"]):
+        pool = [item for item in req["from"] if item != sid]
+        return dict(req, **{"from": pool, "count": min(req["count"], len(pool))}) if pool else None
+    return req
+
+
+def _history_of(ws, progress, sid):
+    """Events that count for sid of the active plan (none without an active plan)."""
+    active = progress["active_plan"]
+    if not active:
+        return []
+    return [e["id"] for i, e in enumerate(progress["events"])
+            if not e.get("void") and resolve_subject(progress, e, active, i) == sid]
+
+
+def edit_plan(op, vault=None, yes=False, expected=None, today=None):
+    """Change the degree plan from the editor. Without yes, only validates and previews.
+
+    Only drafts change; a confirmed plan is revised as a new draft (`revise`) that `apply` confirms and makes active,
+    moving the history to it as `nexo degree use` does. op is a dict with "action":
+      create    degree, institution, version, duration_years (no active plan yet)
+      revise    (none) a draft copy of the active plan, or the existing one
+      meta      plan, any of degree, institution, version, duration_years, terms_per_year, credit_unit, notes
+      subject   plan, subject {id, name, year, ...}; replaces the subject with that id or adds it (new: true
+                refuses an id already in use)
+      remove    plan, subject
+      link      plan, subject, requires, which (enroll|final), level (course|passed)
+      unlink    plan, subject, requires, which, level
+      reset     plan (a revision): back to the plan it revises
+      apply     plan: confirm it and make it the active plan
+    expected, when given, is the draft's revision as last read.
+    """
+    if not isinstance(op, dict) or op.get("action") not in EDIT_ACTIONS:
+        raise ValidationError("Unknown plan change; actions: {}.".format(", ".join(EDIT_ACTIONS)))
+    for key in ("plan", "subject", "requires", "which", "level"):
+        if key in op and op[key] is not None and type(op[key]) is not str and not (key == "subject" and isinstance(op[key], dict)):
+            raise ValidationError("{} must be text.".format(key))
+    ws = Workspace(vault)
+    stamp = (today or date.today()).isoformat()
+    action = op["action"]
+    with vault_lock(ws.root):
+        recover_unfinished(ws.root)
+        progress, progress_data = ws.progress()
+        result = {"ok": True, "action": action, "applied": False, "vault": str(ws.root), "warnings": []}
+        warnings = result["warnings"]
+        if action in ("create", "revise"):
+            plan, relative, state = _new_draft(ws, progress, op, stamp, result)
+            if plan is None:
+                return result
+        elif action == "apply":
+            return _apply_draft(ws, progress, progress_data, op.get("plan"), yes, expected, stamp, result)
+        else:
+            plan, data, relative = _load_draft(ws, op.get("plan"))
+            state = ws.state(relative)
+            if state["sha256"] != hashlib.sha256(data).hexdigest() or (expected is not None and expected != revision(data)):
+                raise ConflictError("The plan changed since it was read (another window, the agent or an editor); "
+                                    "reload and try again.")
+            by_id = {x["id"]: x for x in plan["subjects"]}
+            if action == "meta":
+                doc = dict(plan)
+                for key in META_FIELDS:
+                    if key in op:
+                        doc[key] = op[key] if op[key] != "" else None
+                checked, errors, _ = normalize_plan(doc, structure_only=True)
+                if errors:
+                    raise ValidationError("; ".join(errors))
+                plan = checked
+            elif action == "subject":
+                raw = op.get("subject")
+                if not isinstance(raw, dict):
+                    raise ValidationError("Give the subject's fields.")
+                sid = raw.get("id")
+                current = by_id.get(sid)
+                if current and op.get("new"):
+                    raise ValidationError("There is already a subject {} ({}); use another code.".format(sid, current["name"]))
+                merged = dict(current or {}, **{k: v for k, v in raw.items() if k in SUBJECT_FIELDS or k == "id"})
+                group = merged.get("group")
+                if group and group not in {g["id"] for g in plan["groups"]}:
+                    if type(group) is not str or not _ID.match(group):
+                        raise ValidationError("A group id uses letters, digits, '.', '_' or '-'.")
+                    plan["groups"].append({"id": group, "name": group, "min_subjects": None, "min_credits": None,
+                                           "source": ""})
+                    warnings.append("new elective group {}: set how many subjects or credits it needs".format(group))
+                subject = _check_subject(plan, merged)
+                if current:
+                    plan["subjects"][plan["subjects"].index(current)] = subject
+                else:
+                    if len(plan["subjects"]) >= MAX_SUBJECTS:
+                        raise ValidationError("A plan has at most {} subjects.".format(MAX_SUBJECTS))
+                    plan["subjects"].append(subject)
+                result["subject"] = subject
+            elif action == "remove":
+                sid = op.get("subject")
+                if sid not in by_id:
+                    raise ValidationError("{} is not a subject of {}.".format(sid, plan["id"]))
+                plan["subjects"].remove(by_id[sid])
+                for other in plan["subjects"]:
+                    for which in ("enroll", "final"):
+                        before = other["requires"][which]
+                        other["requires"][which] = _strip_ref(before, sid)
+                        if before != other["requires"][which]:
+                            warnings.append("{} no longer requires {} ({})".format(other["id"], sid, which))
+                history = _history_of(ws, progress, sid)
+                if history:
+                    warnings.append("{} has {} record(s); once applied they stay in your history, outside the plan".format(
+                        sid, len(history)))
+            elif action in ("link", "unlink"):
+                sid, ref = op.get("subject"), op.get("requires")
+                which, level = op.get("which", "enroll"), op.get("level", "course")
+                if sid not in by_id or ref not in by_id:
+                    raise ValidationError("Both subjects must be in {}.".format(plan["id"]))
+                if which not in ("enroll", "final") or level not in LEVELS:
+                    raise ValidationError("which is enroll or final; level is course or passed.")
+                if sid == ref:
+                    raise ValidationError("A subject cannot require itself.")
+                req = by_id[sid]["requires"][which]
+                if action == "link":
+                    by_id[sid]["requires"][which] = _add_ref(req, {"subject": ref, "level": level})
+                else:
+                    stripped = _strip_ref(req, ref, level)
+                    if stripped == req:
+                        raise ValidationError("{} does not have that requirement.".format(sid))
+                    by_id[sid]["requires"][which] = stripped
+            elif action == "reset":
+                base_id = plan["supersedes"]
+                if not base_id or base_id not in ws.plan_ids():
+                    raise ValidationError("{} does not revise another plan.".format(plan["id"]))
+                base, errors, _, _ = ws.plan(base_id)
+                if errors:
+                    raise ValidationError("Plan {} has errors.".format(base_id))
+                plan = dict(base, id=plan["id"], status="draft", confirmed=None, supersedes=base_id,
+                            imported=plan["imported"])
+        full, issues, plan_warnings = normalize_plan(json.loads(_dump(plan)))
+        result.update(plan=plan["id"], issues=issues, plan_warnings=plan_warnings)
+        if not yes:
+            result["status"] = "planned"
+            return result
+        content = _dump(_canonical_plan(json.loads(_dump(plan))))
+        result["transaction"] = apply_transaction(ws.root, {relative: content}, "degree",
+                                                  validator=lambda: validate_vault(ws.root), expected={relative: state})
+        result["applied"], result["status"] = True, "saved"
+        result["revision"] = revision(content)
+    return result
+
+
+def _new_draft(ws, progress, op, stamp, result):
+    active = progress["active_plan"]
+    existing = editable_draft(ws, progress)
+    if op["action"] == "revise":
+        if not active:
+            raise ValidationError("There is no active plan to revise yet.")
+        if existing:
+            result.update(status="exists", plan=existing)
+            return None, None, None
+        base, errors, _, _ = ws.plan(active)
+        if errors:
+            raise ValidationError("The active plan {} has errors.".format(active))
+        stem = _REVISION.sub("", active)
+        number = int(_REVISION.search(active).group(1)) + 1 if _REVISION.search(active) else 2
+        while "{}-r{}".format(stem, number) in ws.plan_ids():
+            number += 1
+        plan = dict(json.loads(_dump(base)), id="{}-r{}".format(stem, number), status="draft", confirmed=None,
+                    supersedes=active, imported=stamp)
+    else:
+        if active:
+            raise ValidationError("You already follow plan {}; change it with a revision instead.".format(active))
+        doc = {"schema": SCHEMA, "status": "draft", "subjects": [], "imported": stamp,
+               "sources": [{"title": "Entered by hand in the degree graph"}]}
+        for key in META_FIELDS:
+            if op.get(key) not in (None, ""):
+                doc[key] = op[key]
+        base_id = _slug("{} {}".format(op.get("degree") or "", op.get("version") or ""))
+        pid, number = base_id, 2
+        while pid in ws.plan_ids():
+            pid, number = "{}-{}".format(base_id, number), number + 1
+        doc["id"] = pid
+        plan, errors, _ = normalize_plan(doc, structure_only=True)
+        if errors:
+            raise ValidationError("; ".join(errors))
+    relative = ws.rel(PLANS, plan["id"] + ".json")
+    return plan, relative, ws.state(relative)
+
+
+def _apply_draft(ws, progress, progress_data, pid, yes, expected, stamp, result):
+    progress_state = _read_state(ws, progress_data)
+    plan, data, relative = _load_draft(ws, pid)
+    if expected is not None and expected != revision(data):
+        raise ConflictError("The plan changed since it was read; reload and try again.")
+    full, issues, plan_warnings = normalize_plan(json.loads(data))
+    result.update(plan=pid, issues=issues, plan_warnings=plan_warnings)
+    if issues:
+        result.update(ok=False, status="invalid",
+                      next="Fix these issues in the plan first: {}".format("; ".join(issues[:5])))
+        return result
+    active = progress["active_plan"]
+    if active and full["supersedes"] != active:
+        raise ValidationError("{} does not revise the active plan {}.".format(pid, active))
+    full["status"], full["confirmed"] = "confirmed", stamp
+    if active:
+        old, errors, _, _ = ws.plan(active)
+        if errors:
+            raise ValidationError("The active plan {} has errors.".format(active))
+        moved = _migrate(progress, old, full, {}, date.fromisoformat(stamp), "edited in the degree graph")
+        result.update(moved)
+        for sid in moved["unmapped_with_history"]:
+            result["warnings"].append("{} is no longer in the plan: its records stay in your history, outside the "
+                                      "plan".format(sid))
+    else:
+        progress["active_plan"] = pid
+    if not yes:
+        result["status"] = "planned"
+        return result
+    extra = {relative: _dump(_canonical_plan(full))}
+    result["transaction"], result["report"] = _write(ws, progress, progress_state, extra,
+                                                     {relative: ws.state(relative)})
+    result["applied"], result["status"] = True, "active"
     return result
 
 
