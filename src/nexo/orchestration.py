@@ -747,9 +747,12 @@ def _with_block(text, disable):
 
 def enable(agents=None, project=None, disable=False, yes=False):
     """Add (or with disable, remove) the standing orchestration instruction in agent instruction files."""
-    changes = []
+    changes, seen = [], {}
     for owner, path in _instruction_targets(agents, project):
         real = Path(os.path.realpath(path))
+        if real in seen:  # several agents read the same file through symbolic links
+            seen[real]["agent"] += "," + owner
+            continue
         if real.exists() and not real.is_file():
             raise ConflictError("{} is not a regular file".format(path))
         current = real.read_text(encoding="utf-8") if real.exists() else None
@@ -760,6 +763,7 @@ def enable(agents=None, project=None, disable=False, yes=False):
             else ("remove" if disable else ("add" if current is None or BLOCK_BEGIN not in current else "update"))
         changes.append({"agent": owner, "path": str(path), "writes_to": str(real), "action": action,
                         "_current": current, "_new": new})
+        seen[real] = changes[-1]
     result = {"ok": True, "disable": disable, "applied": False,
               "changes": [{k: v for k, v in c.items() if not k.startswith("_")} for c in changes]}
     if not changes:

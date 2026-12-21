@@ -255,6 +255,13 @@ class OrchestrationTests(unittest.TestCase):
         self.assertTrue(link.is_symlink())
         self.assertIn(orch.BLOCK_BEGIN, shared.read_text())
 
+        (home / ".codex").mkdir()
+        (home / ".codex" / "AGENTS.md").symlink_to(shared)
+        orch.enable(disable=True, yes=True)
+        result = orch.enable(yes=True)
+        self.assertEqual([c["agent"] for c in result["changes"]], ["claude,codex"])
+        self.assertEqual(shared.read_text().count(orch.BLOCK_BEGIN), 1)
+
     def test_enable_refuses_damaged_markers_and_unknown_agents(self):
         home = self.root / "home"
         (home / ".claude").mkdir(parents=True)
