@@ -14,8 +14,7 @@
       "s-available": "Available", "s-locked": "Locked", "s-failed": "To retake", planned: "Planned",
       finalOpen: "Final open", connections: "Connections", allLinks: "Show every connection", progress: "Progress",
       subjects: "subjects", credits: "Credits", passedOf: "passed of", conditions: "Conditions", groups: "Groups",
-      legend: "Legend", enrollReq: "Enrollment requirement", finalReq: "Final-exam requirement", chainUp: "Prerequisite chain",
-      chainDown: "Unlocks", year: "YEAR", noYear: "NO OFFICIAL YEAR", entry: "ENTRY COURSES", entryOpt: "Entry (before year 1)", term: "TERM", status: "Status", course: "Course",
+      enrollReq: "Enrollment requirement", finalReq: "Final-exam requirement", year: "YEAR", noYear: "NO OFFICIAL YEAR", entry: "ENTRY COURSES", entryOpt: "Entry (before year 1)", term: "TERM", status: "Status", course: "Course",
       final: "Final", grade: "Grade", attempts: "Attempts", enroll: "Enroll", plan: "Plan", officialYear: "Official year",
       requirements: "Requirements", toEnroll: "To enroll", toFinal: "To take the final", none: "None", remaining: "What remains",
       unlocks: "Unlocks", historyT: "History", noHistory: "No records yet.", note: "Note", actions: "Record",
@@ -41,7 +40,7 @@
       "o-absent": "absent", "o-course": "course only",
       "k-course": "Course", "k-final": "Final", "k-equivalence": "Equivalence", subject: "Subject", kind: "Kind",
       complete: "Degree complete", inProgressN: "in progress", availableN: "can enroll", finalN: "finals open",
-      outsideNote: "Records that do not belong to a subject of the active plan.", menu: "Filters",
+      outsideNote: "Records that do not belong to a subject of the active plan.", menu: "Panel",
       conflictConfirm: "Your data changed elsewhere. Reloaded; try again.",
       editPlan: "Edit plan", editing: "EDITING THE PLAN", editingNote: "Changes stay in a draft until you apply them; your history is not touched.",
       apply: "Apply changes", confirmPlan: "Confirm plan", discard: "Discard changes", exitEdit: "Done", issuesN: "to fix",
@@ -58,6 +57,10 @@
       planData: "Plan data", editData: "Edit", requiredBy: "Required by", close: "Close",
       quickRecord: "double-click to record", subjectsN: "subjects", reviewItems: "TO REVIEW AGAINST THE SOURCE",
       "rv-ambiguity": "Ambiguity", "rv-missing": "Missing", "rv-assumption": "Assumption", "rv-note": "Note", sourceL: "Source", rules: "Rules",
+      sections: "Sections", "one-passed": "Passed", "one-course-approved": "Final pending", "one-in-progress": "In progress",
+      "one-available": "Available", "one-locked": "Locked", "one-failed": "To retake",
+      everyTitle: "Every subject", keep: "Leave as is", everyText: "Sets these rules on every subject of the draft at once; leave as is what you don't want to change. You can still change a single subject afterwards.",
+      transcriptT: "Already studying?", transcriptText: "Give your agent your transcript (the PDF from your university's system) and ask it to \"fill my history from my transcript\": it reads every grade and date, shows you the list, and records it once you approve.",
     },
     es: {
       graph: "GRAFO", list: "LISTA", roadmap: "RECORRIDO", history: "HISTORIAL", search: "Buscar materias", filter: "Mostrar",
@@ -65,8 +68,7 @@
       "s-available": "Disponibles", "s-locked": "Bloqueadas", "s-failed": "A recursar", planned: "Planificadas",
       finalOpen: "Final habilitado", connections: "Conexiones", allLinks: "Mostrar todas las conexiones", progress: "Progreso",
       subjects: "materias", credits: "Créditos", passedOf: "aprobadas de", conditions: "Condiciones", groups: "Grupos",
-      legend: "Referencias", enrollReq: "Correlativa para cursar", finalReq: "Correlativa para rendir", chainUp: "Cadena de correlativas",
-      chainDown: "Habilita", year: "AÑO", noYear: "SIN AÑO OFICIAL", entry: "INGRESO", entryOpt: "Ingreso (antes del año 1)", term: "CUATRIMESTRE", status: "Estado", course: "Cursada",
+      enrollReq: "Correlativa para cursar", finalReq: "Correlativa para rendir", year: "AÑO", noYear: "SIN AÑO OFICIAL", entry: "INGRESO", entryOpt: "Ingreso (antes del año 1)", term: "CUATRIMESTRE", status: "Estado", course: "Cursada",
       final: "Final", grade: "Nota", attempts: "Intentos", enroll: "Cursar", plan: "Plan", officialYear: "Año oficial",
       requirements: "Correlativas", toEnroll: "Para cursar", toFinal: "Para rendir el final", none: "Ninguna", remaining: "Qué falta",
       unlocks: "Habilita", historyT: "Historial", noHistory: "Sin registros todavía.", note: "Nota", actions: "Registrar",
@@ -92,7 +94,7 @@
       "o-absent": "ausente", "o-course": "solo cursada",
       "k-course": "Cursada", "k-final": "Final", "k-equivalence": "Equivalencia", subject: "Materia", kind: "Tipo",
       complete: "Carrera completa", inProgressN: "cursando", availableN: "para cursar", finalN: "finales habilitados",
-      outsideNote: "Registros que no corresponden a una materia del plan activo.", menu: "Filtros",
+      outsideNote: "Registros que no corresponden a una materia del plan activo.", menu: "Panel",
       conflictConfirm: "Tus datos cambiaron en otro lado. Se recargaron; probá de nuevo.",
       editPlan: "Editar plan", editing: "EDITANDO EL PLAN", editingNote: "Los cambios quedan en un borrador hasta que los apliques; tu historial no se toca.",
       apply: "Aplicar cambios", confirmPlan: "Confirmar plan", discard: "Descartar cambios", exitEdit: "Listo", issuesN: "para corregir",
@@ -109,6 +111,10 @@
       planData: "Datos del plan", editData: "Editar", requiredBy: "La piden", close: "Cerrar",
       quickRecord: "doble clic para registrar", subjectsN: "materias", reviewItems: "PARA REVISAR CONTRA LA FUENTE",
       "rv-ambiguity": "Ambigüedad", "rv-missing": "Falta", "rv-assumption": "Supuesto", "rv-note": "Nota", sourceL: "Fuente", rules: "Reglas",
+      sections: "Secciones", "one-passed": "Aprobada", "one-course-approved": "Final pendiente", "one-in-progress": "Cursando",
+      "one-available": "Disponible", "one-locked": "Bloqueada", "one-failed": "A recursar",
+      everyTitle: "Todas las materias", keep: "Dejar como está", everyText: "Aplica estas reglas a todas las materias del borrador de una vez; dejá como está lo que no quieras cambiar. Después podés cambiar una materia sola igual.",
+      transcriptT: "¿Ya estás cursando?", transcriptText: "Pasale a tu agente tu analítico (el PDF del sistema de tu facultad) y pedile \"completá mi historial con mi analítico\": lee cada nota y fecha, te muestra la lista y la registra cuando la aprobás.",
     },
   };
   // Inside Obsidian the Nexo plugin hosts this page: it answers the API through the nexo command line instead of a
@@ -158,6 +164,29 @@
     svg.append(s("path", { d: ICONS[name] }));
     return svg;
   }
+  // City's rail icons (20 × 20) and top-bar icons (14 × 14)
+  const RAIL = {
+    panel: "M3.5 16.5h13M6 13.5V10M10 13.5V5.5M14 13.5V8",
+    search: "M9 3.5a5.5 5.5 0 1 0 0 11a5.5 5.5 0 1 0 0-11M13 13l4 4",
+    edit: "M4 16h3.5L16 7.5 12.5 4 4 12.5zM11 5.5l3.5 3.5",
+    theme: "M10 2.5v1.5M10 16v1.5M2.5 10H4M16 10h1.5M4.7 4.7l1 1M14.3 14.3l1 1M4.7 15.3l1-1M14.3 5.7l1-1M10 6.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7",
+  };
+  function railIcon(name) {
+    const svg = s("svg", { viewBox: "0 0 20 20", "aria-hidden": "true" });
+    svg.append(s("path", { d: RAIL[name] }));
+    return svg;
+  }
+  const META = {
+    pin: "M7 13s4.5-4.2 4.5-7.3a4.5 4.5 0 0 0-9 0C2.5 8.8 7 13 7 13zM7 4.3a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3",
+    reload: "M12 7a5 5 0 1 1-1.5-3.6M12 2v3h-3", check: "M7 1.5a5.5 5.5 0 1 0 0 11a5.5 5.5 0 1 0 0-11M4.5 7l1.8 1.8L9.7 5.4",
+    minus: "M2 5h6", menu: "M2 3.5h10M2 7h10M2 10.5h10", fit: "M1 5V1h4M9 1h4v4M13 9v4H9M5 13H1V9",
+    links: "M1 10c3-5 9-5 12 0M1 6c3-3 9-3 12 0",
+  };
+  function metaIcon(name) {
+    const svg = s("svg", { viewBox: name === "minus" ? "0 0 10 10" : "0 0 14 14", "aria-hidden": "true" });
+    svg.append(s("path", { d: META[name], "stroke-dasharray": name === "links" ? "2 2" : null }));
+    return svg;
+  }
   const MARK = [[10, 1, 4, 12, 3], [5, 6, 4, 7, 8], [15, 6, 4, 17, 8], [0, 11, 4, 2, 13], [10, 11, 4, 12, 13], [20, 11, 4, 22, 13], [5, 16, 4, 7, 18], [15, 16, 4, 17, 18], [10, 21, 3, 11.5, 22.5]];
   function mark() {
     const svg = s("svg", { viewBox: "0 0 24 24", class: "mark", "aria-hidden": "true" });
@@ -178,6 +207,7 @@
     data: null, view: localStorage.getItem("nexo-degree-view") || "graph", filter: "all", query: "", selected: null, hover: null,
     showAll: localStorage.getItem("nexo-degree-all") === "1", zoom: 1, panX: 40, panY: 30, fitted: false, extraPeriods: [],
     edit: sessionStorage.getItem("nexo-degree-edit") === "1", real: null,
+    side: window.innerWidth > 860 && localStorage.getItem("nexo-degree-side") !== "0",
   };
   function setEdit(on) { st.edit = on; sessionStorage.setItem("nexo-degree-edit", on ? "1" : "0"); }
   const theme = (HOST && HOST.theme) || localStorage.getItem("nexo-degree-theme") || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
@@ -249,27 +279,64 @@
   }
 
   // ---------------------------------------------------------------- shell
+  // the same floating layout as Nexo City: rail, top bar, segmented filter, board, left panel, contextual panel
   const app = document.getElementById("app");
   let els = {};
+  const narrow = () => window.innerWidth <= 860;
+  function railButton(name, label, onclick, pressed) {
+    return h("button", { class: "ic" + (pressed ? " brk" : ""), "aria-label": label, "aria-pressed": pressed == null ? null : String(!!pressed), onclick },
+      railIcon(name), h("span", { class: "tip" }, label));
+  }
   function shell() {
     app.replaceChildren();
-    const tabs = ["graph", "list", "roadmap", "history"].map((v) => h("button", { "aria-current": st.view === v ? "page" : null, onclick: () => setView(v) }, t(v)));
+    app.classList.toggle("side-open", st.side);
     const s0 = D().summary;
-    const top = h("header", { class: "top" },
-      h("div", { class: "brand" }, h("button", { class: "tool menu", title: t("menu"), onclick: () => els.side.classList.toggle("open") }, icon("menu")), mark(),
-        h("span", { class: "word" }, "Nexo"), h("span", { class: "sub" }, "DEGREE")),
+    const rail = h("nav", { class: "rail brk", "aria-label": t("sections") },
+      h("hr"),
+      railButton("panel", t("progress"), () => toggleSide(), st.side),
+      h("hr", { class: "s" }),
+      railButton("search", t("search"), () => { toggleSide(true); els.search && els.search.focus(); }),
+      h("hr", { class: "s" }),
+      st.edit ? railButton("edit", t("exitEdit"), () => { setEdit(false); load(true); }, true) : railButton("edit", t("editPlan"), enterEdit),
+      h("div", { class: "grow" }), h("hr"),
+      railButton("theme", t("theme"), toggleTheme));
+    const tabs = ["graph", "list", "roadmap", "history"].map((v) => h("button", { "aria-current": st.view === v ? "page" : null, onclick: () => setView(v) }, t(v)));
+    const plan = D().plan;
+    const refresh = h("button", { class: "actualizar", title: t("reload"), "aria-label": t("reload"), onclick: async () => { refresh.classList.add("girando"); await load(true); } }, metaIcon("reload"));
+    const top = h("header", { class: "top brk" },
+      h("div", { class: "brand" }, mark(), "Nexo"),
       h("nav", { class: "nav" }, tabs),
       h("div", { class: "meta" },
-        D().plan ? h("span", { class: "deg", title: `${D().plan.degree} · ${D().plan.institution}` }, `${D().plan.degree} · ${D().plan.version || D().plan.id}`) : null,
-        s0 ? h("span", null, `${s0.mandatory_passed}/${s0.mandatory}`) : null,
-        st.edit ? null : h("button", { class: "act editbtn", onclick: enterEdit }, icon("edit"), t("editPlan")),
-        h("div", { class: "tools" },
-          h("button", { class: "tool", title: t("reload"), onclick: () => load(true) }, icon("reload")),
-          h("button", { class: "tool", title: t("theme"), onclick: toggleTheme }, icon("sun")))));
-    els.side = h("aside", { class: "side" });
+        h("span", { class: "loc", title: `${plan.degree} · ${plan.institution}` }, metaIcon("pin"), h("span", null, `${plan.degree} · ${plan.version || plan.id}`)),
+        refresh,
+        h("span", { title: t("progress") }, metaIcon("check"), h("span", null, `${s0.mandatory_passed}/${s0.mandatory}`)),
+        h("button", { class: "actualizar menu", title: t("menu"), "aria-label": t("menu"), onclick: () => toggleSide() }, metaIcon("menu"))));
     els.stage = h("main", { class: "stage" });
-    els.detail = h("section", { class: "detail", "aria-live": "polite" });
-    app.append(top, els.side, els.stage, els.detail);
+    els.side = h("aside", { class: "side", hidden: !st.side });
+    els.pin = h("section", { class: "pin brk", hidden: true, "aria-live": "polite" });
+    app.append(els.stage, rail, top, st.edit ? editBar() : filterBar(), els.side, els.pin);
+  }
+  function filterBar() {
+    const s0 = D().summary, counts = s0.states;
+    const plannedN = Object.values(D().subjects).filter((x) => x.planning === "planned").length;
+    const opts = [["all", subjectsOf().length], ["available", counts.available], ["in-progress", counts["in-progress"]], ["course-approved", counts["course-approved"]],
+      ["final-open", s0.final_open.length], ["passed", counts.passed], ["failed", counts.failed], ["locked", counts.locked], ["planned", plannedN]];
+    const label = (k) => (k === "all" || k === "planned" ? t(k) : k === "final-open" ? t("finalOpen") : t("s-" + k));
+    return h("div", { class: "scale", role: "group", "aria-label": t("filter") }, opts.map(([key, n]) =>
+      h("button", { "aria-pressed": String(st.filter === key), onclick: () => { st.filter = key; render(); } }, label(key), h("span", { class: "n" }, n))));
+  }
+  function editBar() {
+    const dr = D().editing, issues = dr.issues || [];
+    return h("div", { class: "editbar brk" }, h("b", null, t("editing")), h("span", { class: "note" }, t("editingNote")),
+      issues.length ? h("button", { class: "mini warnbtn", onclick: () => select(null) }, `${issues.length} ${t("issuesN")}`) : null,
+      dr.plan.supersedes ? h("button", { class: "act", onclick: discardDraft }, t("discard")) : null,
+      D().active_plan ? h("button", { class: "act", onclick: () => { setEdit(false); load(true); } }, t("exitEdit")) : null,
+      h("button", { class: "act primary", onclick: applyDraft }, D().active_plan ? t("apply") : t("confirmPlan")));
+  }
+  function toggleSide(force) {
+    st.side = force ?? !st.side;
+    if (!narrow()) localStorage.setItem("nexo-degree-side", st.side ? "1" : "0");
+    render();
   }
   function welcome() {
     app.classList.add("solo");
@@ -281,12 +348,12 @@
       if (res.ok === false) return toast(res.error || "", true);
       setEdit(true); st.fitted = false; load(true);
     } },
-      mark(), h("h1", null, t("newPlan")), h("p", null, t("newPlanText")),
+      h("div", { class: "brand" }, mark(), "Nexo"), h("h1", null, t("newPlan")), h("p", null, t("newPlanText")),
       field(t("degreeL"), h("input", { name: "degree", required: true, autocomplete: "off" })),
       field(t("institutionL"), h("input", { name: "institution", autocomplete: "off" })),
       h("div", { class: "two" }, field(t("versionL"), h("input", { name: "version", placeholder: "2024", autocomplete: "off" })),
         field(t("yearsL"), h("input", { name: "years", type: "number", min: "1", max: "15", value: "5" }))),
-      h("div", { class: "actions" }, h("button", { class: "act primary", type: "submit" }, t("create"))));
+      h("div", { class: "acciones" }, h("button", { class: "act primary", type: "submit" }, t("create"))));
     app.replaceChildren(f);
     f.degree.focus();
   }
@@ -306,7 +373,7 @@
   function render() {
     document.getElementById("loading").hidden = true;
     app.hidden = false;
-    app.classList.remove("solo");
+    app.className = "app";
     if (!D().plan && D().active_plan) {
       app.classList.add("solo");
       app.replaceChildren(h("div", { class: "welcome brk" }, h("h1", null, t("error")), h("div", { class: "msgs" }, (D().errors || []).slice(0, 8).map((m) => h("div", { class: "msg err" }, m)))));
@@ -317,59 +384,51 @@
       app.classList.add("solo");
       app.replaceChildren(h("div", { class: "welcome brk" }, h("h1", null, t("editing")), h("p", null, t("draftBroken")),
         h("div", { class: "msgs" }, (D().editing.issues || []).slice(0, 8).map((m) => h("div", { class: "msg err" }, m))),
-        D().active_plan ? h("div", { class: "actions" }, h("button", { class: "act", onclick: () => { setEdit(false); load(true); } }, t("exitEdit"))) : null));
+        D().active_plan ? h("div", { class: "acciones" }, h("button", { class: "act", onclick: () => { setEdit(false); load(true); } }, t("exitEdit"))) : null));
       return;
     }
     shell();
     renderSide();
-    renderStage();
     renderDetail();
+    renderStage();
   }
 
-  // ---------------------------------------------------------------- side panel
+  // ---------------------------------------------------------------- left panel (City's unit card and progress bars)
   function renderSide() {
     const s0 = D().summary, side = els.side;
     side.replaceChildren();
+    if (!st.side) return;
     const input = h("input", { type: "search", placeholder: t("search"), value: st.query, "aria-label": t("search"),
       oninput: (e) => { st.query = e.target.value; refreshFilter(); },
       onkeydown: (e) => { if (e.key === "Enter") { const first = subjectsOf().find((x) => matches(x.id)); if (first) select(first.id, true); } if (e.key === "Escape") { e.target.value = ""; st.query = ""; refreshFilter(); } } });
     els.search = input;
-    side.append(h("div", { class: "search" }, icon("search"), input, h("kbd", null, "/")));
-    const counts = s0.states;
-    const plannedN = Object.values(D().subjects).filter((x) => x.planning === "planned").length;
-    const opts = [["all", subjectsOf().length], ["s-available", counts.available], ["s-in-progress", counts["in-progress"]], ["s-course-approved", counts["course-approved"]],
-      ["final-open", s0.final_open.length], ["s-passed", counts.passed], ["s-failed", counts.failed], ["s-locked", counts.locked], ["planned", plannedN]];
-    const seg = h("div", { class: "seg", role: "group", "aria-label": t("filter") });
-    for (const [key, n] of opts) {
-      const value = key.startsWith("s-") ? key.slice(2) : key;
-      seg.append(h("button", { class: key.startsWith("s-") ? key : "", "aria-pressed": st.filter === value ? "true" : "false", onclick: () => { st.filter = value; render(); } },
-        key.startsWith("s-") ? h("span", { class: "dot" }) : null, key === "final-open" ? t("finalOpen") : t(key), h("span", { class: "n" }, n)));
-    }
-    side.append(h("div", null, h("div", { class: "lbl" }, t("filter")), seg));
-    side.append(h("label", { class: "switch" }, h("input", { type: "checkbox", checked: st.showAll, onchange: (e) => { st.showAll = e.target.checked; localStorage.setItem("nexo-degree-all", st.showAll ? "1" : "0"); if (st.view === "graph") drawEdges(); } }), t("allLinks")));
-
-    // progress card
-    const pct = s0.mandatory ? s0.mandatory_passed / s0.mandatory : 0;
+    const plan = D().plan;
     const years = Object.entries(s0.years).filter(([y]) => y !== "none").sort((a, b) => a[0] - b[0]);
-    const card = h("div", { class: "card brk" },
-      h("div", { class: "lbl" }, h("span", null, t("progress")), s0.complete ? h("span", { class: "chip" }, h("span", { class: "dot ok" }), t("complete")) : null),
-      h("div", { class: "big" }, `${Math.round(pct * 100)}%`, h("small", null, `${s0.mandatory_passed} ${t("passedOf")} ${s0.mandatory}`)),
-      h("div", { class: "ticks" }, years.map(([, v]) => h("i", { class: v.passed === v.total ? "on" : "", title: `${v.passed}/${v.total}` }))),
+    side.append(h("div", { class: "card brk" },
+      h("button", { class: "hide", title: t("close"), "aria-label": t("close"), onclick: () => toggleSide(false) }, metaIcon("minus")),
+      h("div", { class: "search" }, icon("search"), input, h("kbd", null, "/")),
+      h("div", { class: "idrow" }, h("span", { class: "chip" }, h("span", { class: "dot" + (s0.complete ? " ok" : st.edit ? " amber" : "") }), plan.version || plan.id), h("b", { title: plan.degree }, plan.degree)),
       h("div", { class: "rows" },
-        s0.credits_total ? h("div", null, h("span", { class: "k" }, D().plan.credit_unit === "credits" ? t("credits") : D().plan.credit_unit), h("span", { class: "v" }, `${+s0.credits.toFixed(1)} / ${+s0.credits_total.toFixed(1)}`)) : null,
+        s0.credits_total ? h("div", null, h("span", { class: "k" }, plan.credit_unit === "credits" ? t("credits") : plan.credit_unit), h("span", { class: "v" }, `${+s0.credits.toFixed(1)} / ${+s0.credits_total.toFixed(1)}`)) : null,
         h("div", null, h("span", { class: "k" }, t("inProgressN")), h("span", { class: "v" }, s0.in_progress.length)),
         h("div", null, h("span", { class: "k" }, t("availableN")), h("span", { class: "v" }, s0.enroll_open.length)),
-        h("div", null, h("span", { class: "k" }, t("finalN")), h("span", { class: "v amber" }, s0.final_open.length)),
-        years.map(([y, v]) => h("div", null, h("span", { class: "k" }, yearLabel(+y)), h("span", { class: "v" + (v.passed === v.total ? " ok" : "") }, `${v.passed}/${v.total}`)))));
-    side.append(card);
-    if (s0.groups.length) side.append(h("div", null, h("div", { class: "lbl" }, t("groups")), h("div", { class: "rows" }, s0.groups.map((g) =>
-      h("div", null, h("span", { class: "k" }, g.name), h("span", { class: "v" + (g.ok ? " ok" : "") }, `${g.passed}${g.min_subjects != null ? "/" + g.min_subjects : ""}${g.min_credits != null ? ` · ${g.credits}/${g.min_credits}` : ""}`))))));
-    if (s0.conditions.length) side.append(h("div", null, h("div", { class: "lbl" }, t("conditions")), h("div", { class: "rows" }, s0.conditions.map((c) =>
-      h("div", null, h("span", { class: "k" }, c.text), h("button", { class: "mini", title: c.met ? t("met") : t("pending"), onclick: () => toggleCondition(c) }, h("span", { class: "v" + (c.met ? " ok" : " amber") }, c.met ? t("met") : t("pending"))))))));
-    const line = (cls, dash) => { const v = s("svg", { viewBox: "0 0 28 8" }); v.append(s("path", { d: "M0 4H28", class: cls, style: `fill:none;stroke-width:1.8;${dash ? "stroke-dasharray:5 4;" : ""}stroke:var(${cls === "down" ? "--amber" : cls === "up" ? "--mark" : "--line-2"})` })); return v; };
-    side.append(h("div", null, h("div", { class: "lbl" }, t("legend")), h("div", { class: "legend" },
-      h("div", null, line("", false), t("enrollReq")), h("div", null, line("", true), t("finalReq")),
-      h("div", null, line("up", false), t("chainUp")), h("div", null, line("down", false), t("chainDown")))));
+        h("div", null, h("span", { class: "k" }, t("finalN")), h("span", { class: "v" + (s0.final_open.length ? " amber" : "") }, s0.final_open.length)),
+        years.map(([y, v]) => h("div", null, h("span", { class: "k" }, yearLabel(+y).toLowerCase()), h("span", { class: "v" + (v.passed === v.total ? " ok" : "") }, h("span", { class: "ticks" }, Array.from({ length: v.total }, (_, i) => h("i", { class: i < v.passed ? "" : "off" }))), `${v.passed}/${v.total}`))))));
+    const pct = s0.mandatory ? s0.mandatory_passed / s0.mandatory : 0, N = 20, on = Math.round(pct * N);
+    side.append(h("div", { class: "prog brk" },
+      h("div", { class: "bars" }, h("div", { class: "t" }, Array.from({ length: N }, (_, i) => h("i", { class: i < on ? (i === on - 1 ? "cur" : "") : "off" }))), h("b", null, `${Math.round(pct * 100)}%`)),
+      h("p", null, s0.complete ? t("complete") : `${s0.mandatory_passed} ${t("passedOf")} ${s0.mandatory}`)));
+    if (s0.groups.length || s0.conditions.length) side.append(h("div", { class: "card brk" },
+      s0.groups.length ? h("div", { class: "h3" }, t("groups")) : null,
+      s0.groups.length ? h("div", { class: "rows" }, s0.groups.map((g) => h("div", null, h("span", { class: "k" }, g.name),
+        h("span", { class: "v" + (g.ok ? " ok" : "") }, `${g.passed}${g.min_subjects != null ? "/" + g.min_subjects : ""}${g.min_credits != null ? ` · ${g.credits}/${g.min_credits}` : ""}`)))) : null,
+      s0.conditions.length ? h("div", { class: "h3", style: s0.groups.length ? "margin-top:12px" : null }, t("conditions")) : null,
+      s0.conditions.length ? h("div", { class: "rows" }, s0.conditions.map((c) => h("div", null, h("span", { class: "k" }, c.text),
+        h("button", { class: "v" + (c.met ? " ok" : " amber"), onclick: () => toggleCondition(c) }, c.met ? t("met") : t("pending"))))) : null));
+    const warnings = st.edit ? [] : (D().warnings || []).filter((w) => !/ is planned/.test(w));
+    if (warnings.length) side.append(h("div", { class: "card brk" }, h("div", { class: "h3" }, t("warnings")),
+      h("div", { class: "req" }, warnings.map((w) => h("div", { class: "r" }, h("span", { class: "dot amber" }), h("span", null, w))))));
+    if (!D().progress.events.length && !st.edit) side.append(h("div", { class: "card brk" }, h("div", { class: "h3" }, t("transcriptT")), h("p", { class: "ftext" }, t("transcriptText"))));
   }
   function refreshFilter() {
     if (st.view === "graph") {
@@ -381,24 +440,13 @@
   function renderStage() {
     const stage = els.stage;
     stage.replaceChildren();
-    stage.classList.toggle("editing", st.edit);
-    if (st.edit) {
-      const dr = D().editing, issues = dr.issues || [];
-      stage.append(h("div", { class: "editbar" }, h("b", null, t("editing")), h("span", { class: "note" }, t("editingNote")),
-        issues.length ? h("button", { class: "mini warnbtn", onclick: () => select(null) }, `${issues.length} ${t("issuesN")}`) : null,
-        h("span", { class: "sp" }),
-        dr.plan.supersedes ? h("button", { class: "act", onclick: discardDraft }, t("discard")) : null,
-        D().active_plan ? h("button", { class: "act", onclick: () => { setEdit(false); load(true); } }, t("exitEdit")) : null,
-        h("button", { class: "act primary", onclick: applyDraft }, D().active_plan ? t("apply") : t("confirmPlan"))));
-    }
     if (st.view === "graph") renderGraph(stage);
     else if (st.view === "list") renderList(stage);
     else if (st.view === "roadmap") renderRoadmap(stage);
     else renderHistory(stage);
   }
-
   // ---- graph
-  const NODE_W = 212, NODE_H = 66, COL_GAP = 116, ROW_GAP = 14, HEAD = 46, TERM_GAP = 24;
+  const NODE_W = 212, NODE_H = 82, COL_GAP = 116, ROW_GAP = 14, HEAD = 46, TERM_GAP = 24;
   let layout = null;
   function computeLayout() {
     const subj = subjectsOf();
@@ -447,25 +495,30 @@
     board.append(svg);
     for (const hd of layout.heads) {
       const passed = hd.ids.filter((id) => status(id).state === "passed").length;
-      const ticks = h("span", { class: "ticks" }, hd.ids.map((id) => h("i", { class: status(id).state === "passed" ? "on" : "" })));
+      const ticks = h("span", { class: "ticks" }, hd.ids.map((id) => h("i", { class: status(id).state === "passed" ? "" : "off" })));
       board.append(h("div", { class: "colhead", style: `left:${hd.x}px;width:${NODE_W}px` }, h("b", null, yearLabel(hd.year)), ticks, `${passed}/${hd.ids.length}`));
     }
     for (const tm of layout.terms) if (tm.term) board.append(h("div", { class: "termlbl", style: `left:${tm.x}px;top:${tm.y}px` }, `${t("term")} ${tm.term}`));
     if (st.edit) for (const hd of layout.heads) board.append(h("button", { class: "ghost", style: `left:${hd.x}px;top:${hd.bottom}px`, onclick: () => subjectForm(null, hd.year) }, icon("plus"), t("addSubject")));
     for (const sub of subjectsOf()) board.append(nodeEl(sub, layout.pos[sub.id]));
     view.append(board);
-    view.append(h("div", { class: "tools zoom" },
-      h("button", { class: "tool", title: t("zoomOut"), onclick: () => zoomBy(1 / 1.2) }, icon("minus")),
-      h("button", { class: "tool label", title: t("fit"), onclick: () => fit() }, `${Math.round(st.zoom * 100)}%`),
-      h("button", { class: "tool", title: t("zoomIn"), onclick: () => zoomBy(1.2) }, icon("plus"))));
-    view.append(h("div", { class: "hintbar" }, h("span", null, h("b", null, t("hintPan"))), h("span", null, t("hintZoom")),
-      st.edit ? h("span", null, h("b", null, t("dragLink"))) : h("span", null, t("quickRecord")), h("span", null, t("hintKeys"))));
+    view.append(h("div", { class: "zoom" },
+      h("div", { class: "pair" }, h("button", { title: t("zoomIn"), "aria-label": t("zoomIn"), onclick: () => zoomBy(1.2) }, "+"),
+        h("button", { title: t("zoomOut"), "aria-label": t("zoomOut"), onclick: () => zoomBy(1 / 1.2) }, "−")),
+      h("button", { title: t("fit"), "aria-label": t("fit"), onclick: () => fit() }, metaIcon("fit")),
+      h("button", { title: t("allLinks"), "aria-label": t("allLinks"), "aria-pressed": String(st.showAll), onclick: (e) => {
+        st.showAll = !st.showAll; localStorage.setItem("nexo-degree-all", st.showAll ? "1" : "0"); e.currentTarget.setAttribute("aria-pressed", String(st.showAll)); drawEdges(); } }, metaIcon("links"))));
+    view.append(h("p", { class: "sample" }, [t("hintPan"), t("hintZoom"), st.edit ? t("dragLink") : t("quickRecord"), t("hintKeys")].join(" · ")));
     stage.append(view);
     els.view = view; els.board = board; els.svg = svg;
     bindPanZoom(view);
     if (!st.fitted) { fit(true); st.fitted = true; } else applyTransform();
     drawEdges();
     highlight();
+  }
+  // a subject's state, on the subject itself: the only place the app uses colour
+  function stateChip(stt) {
+    return h("span", { class: `chip s-${stt.state}` }, h("span", { class: "dot" }), stt.final.open && stt.state === "course-approved" ? t("finalOpen") : t("one-" + stt.state));
   }
   function nodeEl(sub, p) {
     const stt = status(sub.id);
@@ -474,16 +527,16 @@
       stt.planning === "deferred" ? t("deferred") : (stt.period || t("planned"))) : null;
     const grade = stt.academic.grade != null ? `${t("grade")} ${stt.academic.grade}` : null;
     const attempts = stt.academic.attempts.final_failed + stt.academic.attempts.course_failed;
-    const el = h("button", { class: `node s-${stt.state}${matches(sub.id) ? "" : " out"}`, style: `left:${p.x}px;top:${p.y}px`, dataset: { id: sub.id },
+    const el = h("button", { class: `node brk s-${stt.state}${matches(sub.id) ? "" : " out"}`, style: `left:${p.x}px;top:${p.y}px`, dataset: { id: sub.id },
       "aria-label": `${sub.name}: ${t("s-" + stt.state)}`,
       onclick: (e) => { e.stopPropagation(); select(st.selected === sub.id ? null : sub.id); },
       ondblclick: (e) => { e.stopPropagation(); if (st.edit) return subjectForm(sub); if (stt.state !== "passed") recordForm(sub, stt.academic.course_approved && sub.final_exam !== false && !stt.academic.in_progress ? "final" : "course"); },
       onmouseenter: () => { st.hover = sub.id; if (!st.selected) { highlight(); drawEdges(); } },
       onmouseleave: () => { st.hover = null; if (!st.selected) { highlight(); drawEdges(); } } },
-      h("span", { class: "hd" }, h("span", { class: "code" }, sub.code || sub.id), h("span", { class: "st" }, h("span", { class: "dot" }), stt.final.open && stt.state === "course-approved" ? t("finalOpen") : t("s-" + stt.state))),
+      h("span", { class: "hd" }, h("span", { class: "code" }, sub.code || sub.id), stateChip(stt)),
       h("span", { class: "nm" }, sub.name),
       h("span", { class: "ft" }, sub.credits != null ? h("span", null, `${sub.credits} cr`) : null, grade ? h("span", null, grade) : null,
-        attempts ? h("span", { style: "color:var(--bad-t)" }, `×${attempts}`) : null, planTag),
+        attempts ? h("span", { class: "bad" }, `×${attempts}`) : null, planTag),
       st.edit ? h("span", { class: "port", title: t("dragLink"), onpointerdown: startLink(sub.id), onclick: (e) => e.stopPropagation() }) : null);
     return el;
   }
@@ -557,16 +610,23 @@
   function applyTransform() {
     if (!els.board) return;
     els.board.style.transform = `translate(${st.panX}px, ${st.panY}px) scale(${st.zoom})`;
-    const label = els.view && els.view.querySelector(".zoom .label");
-    if (label) label.textContent = `${Math.round(st.zoom * 100)}%`;
+  }
+  // the free area of the board: below the floating bars, right of the left panel, left of the contextual panel
+  function freeArea() {
+    const w = els.view.clientWidth || 800, hgt = els.view.clientHeight || 600;
+    const stage = els.stage.getBoundingClientRect(), bar = app.querySelector(".scale, .editbar");
+    const top = bar ? bar.getBoundingClientRect().bottom - stage.top + 18 : 90;
+    const left = st.side && !narrow() ? els.side.getBoundingClientRect().right - stage.left + 24 : 24;
+    const right = !els.pin.hidden && !narrow() ? stage.right - els.pin.getBoundingClientRect().left + 16 : 60;
+    return { left, top, w: Math.max(200, w - left - right), h: Math.max(160, hgt - top - 40) };
   }
   function fit(readable) {
     // the first view fits the height and keeps cards readable (pan sideways); the Fit button shows everything
     if (!els.view || !layout) return;
-    const w = els.view.clientWidth || 800, hgt = els.view.clientHeight || 600;
-    const all = Math.min((w - 60) / layout.width, (hgt - 70) / layout.height);
-    st.zoom = readable ? Math.max(0.7, Math.min(1, (hgt - 70) / layout.height, Math.max(all, 0.7))) : Math.max(0.2, Math.min(1.1, all));
-    st.panX = Math.max(24, (w - layout.width * st.zoom) / 2); st.panY = 26;
+    const a = freeArea();
+    const all = Math.min(a.w / layout.width, a.h / layout.height);
+    st.zoom = readable ? Math.max(0.7, Math.min(1, a.h / layout.height, Math.max(all, 0.7))) : Math.max(0.2, Math.min(1.1, all));
+    st.panX = a.left + Math.max(0, (a.w - layout.width * st.zoom) / 2); st.panY = a.top;
     applyTransform();
   }
   function zoomBy(f, cx, cy) {
@@ -578,14 +638,14 @@
   }
   function centerOn(id) {
     if (!layout || !layout.pos[id] || !els.view) return;
-    const p = layout.pos[id], w = els.view.clientWidth, hgt = els.view.clientHeight;
-    st.panX = w / 2 - (p.x + NODE_W / 2) * st.zoom; st.panY = hgt / 2 - (p.y + NODE_H / 2) * st.zoom;
+    const p = layout.pos[id], a = freeArea();
+    st.panX = a.left + a.w / 2 - (p.x + NODE_W / 2) * st.zoom; st.panY = a.top + a.h / 2 - (p.y + NODE_H / 2) * st.zoom;
     applyTransform();
   }
   function bindPanZoom(view) {
     let drag = null;
     view.addEventListener("pointerdown", (e) => {
-      if (e.target.closest(".node, .tools, .ghost")) return;
+      if (e.target.closest(".node, .zoom, .ghost")) return;
       drag = { x: e.clientX, y: e.clientY, px: st.panX, py: st.panY, moved: false };
       view.setPointerCapture(e.pointerId); view.classList.add("drag");
     });
@@ -606,9 +666,6 @@
   }
 
   // ---- list
-  function stateCell(stt) {
-    return h("span", { class: `chip s-${stt.state}` }, h("span", { class: "dot" }), t("s-" + stt.state));
-  }
   function renderList(stage) {
     const wrap = h("div", { class: "view scroll" });
     const subj = subjectsOf();
@@ -620,14 +677,14 @@
       shown += rows.length;
       const all = subj.filter((x) => yearOf(x) === y);
       wrap.append(h("div", { class: "yearhd" }, yearLabel(y), h("span", null, `${all.filter((x) => status(x.id).state === "passed").length}/${all.length}`)));
-      wrap.append(h("table", { class: "tbl" },
+      wrap.append(h("table", { class: "tbl brk" },
         h("thead", null, h("tr", null, ["", t("subject"), t("credits"), t("status"), t("enroll"), t("final"), t("grade"), t("attempts"), t("plan")].map((c) => h("th", null, c)))),
         h("tbody", null, rows.map((x) => {
           const stt = status(x.id), a = stt.academic;
           const enroll = a.course_approved || stt.state === "in-progress" ? h("span", { class: "muted" }, "—") : stt.enroll.ok ? h("span", { class: "ok" }, t("open")) : h("span", { class: "muted" }, t("locked"));
           const fin = !stt.final.needed ? h("span", { class: "muted" }, a.final === "passed" ? t("f-passed") : "—") : stt.final.ok ? h("span", { class: "amber" }, t("open")) : h("span", { class: "muted" }, t("locked"));
           return h("tr", { class: st.selected === x.id ? "sel" : "", onclick: () => select(x.id) },
-            h("td", { class: "muted" }, x.code || x.id), h("td", { class: "nm" }, x.name), h("td", { class: "muted" }, x.credits ?? "—"), h("td", null, stateCell(stt)),
+            h("td", { class: "muted" }, x.code || x.id), h("td", { class: "nm" }, x.name), h("td", { class: "muted" }, x.credits ?? "—"), h("td", null, stateChip(stt)),
             h("td", null, enroll), h("td", null, fin), h("td", null, a.grade ?? "—"),
             h("td", { class: a.attempts.course_failed + a.attempts.final_failed ? "bad" : "muted" }, `${a.attempts.course}/${a.attempts.final}`),
             h("td", { class: "muted" }, stt.planning ? (stt.planning === "deferred" ? t("deferred") : stt.period || t("planned")) : ""));
@@ -641,7 +698,7 @@
   function renderRoadmap(stage) {
     const wrap = h("div", { class: "view scroll" });
     const conflicts = (D().warnings || []).filter((w) => / is planned/.test(w));
-    if (conflicts.length) wrap.append(h("div", { class: "notice" }, h("b", null, t("conflicts")), conflicts.map((c) => h("div", null, c))));
+    if (conflicts.length) wrap.append(h("div", { class: "notice brk" }, h("b", null, t("conflicts")), conflicts.map((c) => h("div", null, c))));
     const subj = subjectsOf(), events = D().progress.events.filter((e) => !e.void);
     const periods = new Set(st.extraPeriods);
     for (const x of subj) { const p = status(x.id).period; if (p) periods.add(p); }
@@ -649,17 +706,17 @@
     const lanes = h("div", { class: "lanes" });
     const ticket = (x, opts = {}) => {
       const stt = status(x.id);
-      const el = h("button", { class: `ticket s-${stt.state}${opts.hist ? " hist" : ""}${st.selected === x.id ? " sel" : ""}`, draggable: opts.hist ? null : "true",
+      const el = h("button", { class: `ticket brk s-${stt.state}${opts.hist ? " hist" : ""}${st.selected === x.id ? " sel" : ""}`, draggable: opts.hist ? null : "true",
         onclick: () => select(x.id),
         ondragstart: (e) => { e.dataTransfer.setData("text/plain", x.id); e.dataTransfer.effectAllowed = "move"; } },
         h("span", { class: "nm" }, x.name),
         h("span", { class: "mt" }, h("span", null, x.code || x.id), h("span", { title: t("officialYear") }, yearLabel(yearOf(x))),
-          opts.outcome ? h("span", null, opts.outcome) : h("span", null, t("s-" + stt.state)),
-          opts.warn ? h("span", { class: "warn" }, "!") : null));
+          opts.warn ? h("span", { class: "warn" }, "!") : null,
+          opts.outcome ? h("span", { class: "chip" }, opts.outcome) : stateChip(stt)));
       return el;
     };
     const lane = (title, sub, items, dropPeriod, muted) => {
-      const el = h("section", { class: "lane" + (muted ? " muted" : "") }, h("h3", null, title, h("span", null, sub)), items.length ? items : h("div", { class: "empty", style: "padding:14px 4px" }, t("dropHere")));
+      const el = h("section", { class: "lane brk" + (muted ? " muted" : "") }, h("h3", null, title, h("span", null, sub)), items.length ? items : h("div", { class: "empty" }, t("dropHere")));
       if (dropPeriod !== undefined) {
         el.addEventListener("dragover", (e) => { e.preventDefault(); el.classList.add("over"); });
         el.addEventListener("dragleave", () => el.classList.remove("over"));
@@ -687,7 +744,7 @@
     lanes.append(lane(t("noPeriod"), String(noPeriod.length), noPeriod.map((x) => ticket(x)), "", true));
     const deferred = subj.filter((x) => status(x.id).planning === "deferred" && matches(x.id));
     lanes.append(lane(t("deferred"), String(deferred.length), deferred.map((x) => ticket(x)), "deferred", true));
-    const add = h("section", { class: "lane muted" }, h("h3", null, t("newPeriod")),
+    const add = h("section", { class: "lane brk muted" }, h("h3", null, t("newPeriod")),
       h("div", { class: "fld" }, h("input", { placeholder: t("periodHint"), onkeydown: (e) => { if (e.key === "Enter" && e.target.value.trim()) { st.extraPeriods.push(e.target.value.trim()); renderStage(); } } })));
     lanes.append(add);
     wrap.append(lanes);
@@ -700,13 +757,13 @@
     const names = {}; for (const x of subjectsOf()) names[x.id] = x.name; for (const x of D().progress.extra) names[x.id] = x.name;
     const evs = [...D().progress.events].filter((e) => !st.query || fold(`${e.subject} ${names[e.subject] || ""}`).includes(fold(st.query)))
       .sort((a, b) => byNatural(b.date || b.period || "", a.date || a.period || "") || (a.id < b.id ? 1 : -1));
-    wrap.append(h("table", { class: "tbl" },
+    wrap.append(h("table", { class: "tbl brk" },
       h("thead", null, h("tr", null, [t("date"), t("subject"), t("kind"), t("outcome"), t("grade"), t("note"), ""].map((c) => h("th", null, c)))),
       h("tbody", null, evs.length ? evs.map((e) => h("tr", { class: e.void ? "void" : "", onclick: () => byId()[e.subject] && select(e.subject) },
         h("td", { class: "muted" }, e.date || e.period || "—"), h("td", { class: "nm" }, `${names[e.subject] || e.subject}`),
         h("td", null, t("k-" + e.kind)), h("td", { class: outcomeClass(e) }, t("o-" + e.outcome)), h("td", null, e.grade ?? "—"),
         h("td", { class: "muted" }, [e.free ? t("freeExam") : null, e.exception ? `${t("excepted")}: ${e.exception}` : null, e.revisions && e.revisions.length ? t("revised") : null, e.void ? `${t("voided")}: ${e.void.reason}` : null, e.note].filter(Boolean).join(" · ")),
-        h("td", null, e.void ? null : h("span", { class: "acts", style: "display:flex;gap:3px" },
+        h("td", null, e.void ? null : h("span", { class: "acts" },
           h("button", { class: "mini", onclick: (ev) => { ev.stopPropagation(); eventForm(e); } }, t("amend")),
           h("button", { class: "mini", onclick: (ev) => { ev.stopPropagation(); voidForm(e); } }, t("void")))))) : h("tr", null, h("td", { colspan: "7", class: "muted" }, t("noHistory"))))));
     if (D().outside && D().outside.length) wrap.append(h("div", { class: "yearhd", style: "margin-top:26px" }, t("outside"), h("span", null, t("outsideNote"))));
@@ -717,7 +774,7 @@
   // ---------------------------------------------------------------- detail
   function select(id, center) {
     st.selected = id;
-    if (window.innerWidth <= 760) els.side.classList.remove("open");
+    if (narrow() && st.side && id) { st.side = false; els.side.hidden = true; app.classList.remove("side-open"); }
     renderDetail();
     if (st.view === "graph") { highlight(); drawEdges(); if (center && id) centerOn(id); }
     else if (st.view === "list" || st.view === "roadmap") renderStage();
@@ -749,44 +806,44 @@
     }
     return h("div", { class: "r" }, h("span", { class: "dot " + (ok ? "ok" : "") }), text, h("span", { class: "lv" }, level));
   }
+  function pinHead(tipo, name, closable) {
+    return h("div", { class: "pin-hd" }, h("div", null, h("span", { class: "pin-tipo" }, tipo), h("b", null, name)),
+      closable ? h("button", { class: "x", title: t("close"), "aria-label": t("close"), onclick: () => select(null) }, icon("x")) : null);
+  }
+  const sect = (title, ...kids) => h("section", null, h("h3", null, title), ...kids);
   function renderDetail() {
-    const box = els.detail;
+    const box = els.pin;
     box.replaceChildren();
-    app.classList.toggle("no-detail", !st.selected && window.innerWidth <= 980);
     if (st.edit) return renderEditDetail(box);
-    if (!st.selected) {
-      box.append(h("div", { class: "empty" }, h("b", null, D().plan.degree), `${D().plan.institution}${D().plan.version ? " · " + D().plan.version : ""}`, h("br"), h("br"), t("graphTip")));
-      const warnings = (D().warnings || []).filter((w) => !/ is planned/.test(w));
-      if (warnings.length) box.append(h("div", { class: "sect" }, h("div", { class: "lbl" }, t("warnings")), h("div", { class: "req" }, warnings.map((w) => h("div", { class: "r" }, h("span", { class: "dot amber" }), h("span", null, w))))));
-      return;
-    }
+    box.hidden = !st.selected;
+    app.classList.toggle("pin-open", !!st.selected);
+    if (!st.selected) return;
     const x = byId()[st.selected], stt = status(x.id), a = stt.academic;
-    const meta = [x.code && x.code !== x.id ? x.code : x.id, yearLabel(yearOf(x)), x.term ? `${t("term")} ${x.term}` : null, x.credits != null ? `${x.credits} ${t("creditsReq")}` : null, x.hours != null ? `${x.hours} h` : null, x.kind !== "mandatory" ? x.kind : null].filter(Boolean).join(" · ");
-    box.append(h("div", { class: "dcard brk" },
-      h("div", { class: "dhead" }, h("span", { class: `chip s-${stt.state}` }, h("span", { class: "dot" }), t("s-" + stt.state)), stt.final.open ? h("span", { class: "chip" }, h("span", { class: "dot amber" }), t("finalOpen")) : null,
-        h("span", { class: "sp" }), h("button", { class: "x", title: "Esc", onclick: () => select(null) }, icon("x"))),
-      h("h1", { class: "dname" }, x.name), h("div", { class: "dsub" }, meta),
+    const meta = [x.code && x.code !== x.id ? x.code : x.id, yearLabel(yearOf(x)).toLowerCase(), x.term ? `${t("term").toLowerCase()} ${x.term}` : null, x.credits != null ? `${x.credits} ${t("creditsReq")}` : null, x.hours != null ? `${x.hours} h` : null, x.kind !== "mandatory" ? t("kd-" + x.kind).toLowerCase() : null].filter(Boolean).join(" · ");
+    const body = h("div", { class: "pin-body" },
       h("div", { class: "rows" },
         h("div", null, h("span", { class: "k" }, t("course")), h("span", { class: "v" + (a.course === "failed" ? " bad" : ["passed", "promoted", "equivalence"].includes(a.course) ? " ok" : "") }, t("c-" + a.course))),
         h("div", null, h("span", { class: "k" }, t("final")), h("span", { class: "v" + (a.final === "passed" ? " ok" : a.final === "failed" ? " bad" : stt.final.open ? " amber" : "") }, t("f-" + a.final) + (stt.final.needed && !stt.final.ok ? ` · ${t("locked")}` : ""))),
         a.how ? h("div", null, h("span", { class: "k" }, t("how")), h("span", { class: "v ok" }, t("how-" + a.how))) : null,
         h("div", null, h("span", { class: "k" }, t("grade")), h("span", { class: "v" }, a.grade ?? "—")),
-        h("div", null, h("span", { class: "k" }, t("attempts")), h("span", { class: "v" + (a.attempts.course_failed + a.attempts.final_failed ? " bad" : "") }, `${t("course")} ${a.attempts.course} · ${t("final")} ${a.attempts.final}`)),
+        h("div", null, h("span", { class: "k" }, t("attempts")), h("span", { class: "v" + (a.attempts.course_failed + a.attempts.final_failed ? " bad" : "") }, `${t("course").toLowerCase()} ${a.attempts.course} · ${t("final").toLowerCase()} ${a.attempts.final}`)),
         h("div", null, h("span", { class: "k" }, t("planning")), h("span", { class: "v" }, stt.planning ? (stt.planning === "deferred" ? t("deferred") : `${t("planned")}${stt.period ? " · " + stt.period : ""}`) : t("notPlanned")))),
-      h("div", { class: "actions" }, actionButtons(x, stt))));
-    box.append(h("div", { class: "sect" }, h("div", { class: "lbl" }, t("toEnroll")), h("div", { class: "req" }, reqTree(x.requires.enroll)),
-      h("div", { class: "lbl" }, t("toFinal")), x.final_exam === false ? h("div", { class: "none" }, t("notRequired")) : h("div", { class: "req" }, reqTree(x.requires.final))));
-    if (stt.remaining.length) box.append(h("div", { class: "sect" }, h("div", { class: "lbl" }, t("remaining")), h("ol", { class: "steps" }, stt.remaining.map((r) => h("li", null, r)))));
+      h("div", { class: "acciones" }, actionButtons(x, stt)),
+      sect(t("toEnroll"), h("div", { class: "req" }, reqTree(x.requires.enroll))),
+      sect(t("toFinal"), x.final_exam === false ? h("div", { class: "none" }, t("notRequired")) : h("div", { class: "req" }, reqTree(x.requires.final))));
+    if (stt.remaining.length) body.append(sect(t("remaining"), h("ol", { class: "steps" }, stt.remaining.map((r) => h("li", null, r)))));
     if (stt.unlocks.length) {
       const merged = new Map();
       for (const u of stt.unlocks) { const m = merged.get(u.id) || []; m.push(u); merged.set(u.id, m); }
-      box.append(h("div", { class: "sect" }, h("div", { class: "lbl" }, t("unlocks")), h("div", { class: "unl" }, [...merged].map(([id, us]) =>
-        h("button", { onclick: () => select(id, true), title: us.map((u) => `${u.for === "final" ? t("finalReq") : t("enrollReq")} · ${u.level === "course" ? t("courseApproved") : t("passedL")}`).join("\n") },
+      body.append(sect(t("unlocks"), h("div", { class: "lks" }, [...merged].map(([id, us]) =>
+        h("button", { class: "lk", onclick: () => select(id, true), title: us.map((u) => `${u.for === "final" ? t("finalReq") : t("enrollReq")} · ${u.level === "course" ? t("courseApproved") : t("passedL")}`).join("\n") },
           (byId()[id] || {}).name || id, h("i", null, us.map((u) => (u.for === "final" ? t("final") : t("enroll")).toUpperCase()).join(" · ")))))));
     }
     const hist = D().progress.events.filter((e) => resolvesTo(e) === x.id);
-    box.append(h("div", { class: "sect" }, h("div", { class: "lbl" }, t("historyT")), hist.length ? h("div", { class: "timeline" }, hist.map(eventRow)) : h("div", { class: "none" }, t("noHistory"))));
-    if (stt.note || x.notes) box.append(h("div", { class: "sect" }, h("div", { class: "lbl" }, t("note")), x.notes ? h("div", { class: "dsub" }, x.notes) : null, stt.note ? h("div", null, stt.note) : null));
+    body.append(sect(t("historyT"), hist.length ? h("div", null, hist.map(eventRow)) : h("div", { class: "none" }, t("noHistory"))));
+    if (stt.note || x.notes) body.append(sect(t("note"), x.notes ? h("p", null, x.notes) : null, stt.note ? h("p", null, stt.note) : null));
+    box.append(pinHead(h("span", { class: `chip s-${stt.state}` }, h("span", { class: "dot" }), stt.final.open && stt.state === "course-approved" ? t("finalOpen") : t("s-" + stt.state)), x.name, true),
+      h("div", { class: "pin-body", style: "padding-bottom:0" }, h("div", { class: "ruta", style: "margin-top:8px" }, meta)), body);
   }
   function resolvesTo(e) {
     // the subject an event counts for, as the server resolved it through the plan migrations
@@ -795,37 +852,38 @@
 
   // ---- the plan editor's panel
   function renderEditDetail(box) {
+    box.hidden = false;
+    app.classList.add("pin-open");
     const plan = D().plan;
     if (!st.selected) {
-      box.append(h("div", { class: "dcard brk" },
-        h("div", { class: "dhead" }, h("span", { class: "chip" }, h("span", { class: "dot amber" }), t("planData")), h("span", { class: "sp" }),
-          h("button", { class: "act", onclick: metaForm }, icon("edit"), t("editData"))),
-        h("h1", { class: "dname" }, plan.degree), h("div", { class: "dsub" }, [plan.institution, plan.version, plan.duration_years ? `${plan.duration_years} ${t("yearsL").toLowerCase()}` : null, `${plan.subjects.length} ${t("subjectsN")}`].filter(Boolean).join(" · ")),
-        h("div", { class: "actions" }, h("button", { class: "act primary", onclick: () => subjectForm(null, 1) }, icon("plus"), t("addSubject")))));
+      const body = h("div", { class: "pin-body" },
+        h("div", { class: "ruta", style: "margin-top:8px" }, [plan.institution, plan.version, plan.duration_years ? `${plan.duration_years} ${t("yearsL").toLowerCase()}` : null, `${plan.subjects.length} ${t("subjectsN")}`].filter(Boolean).join(" · ")),
+        h("div", { class: "acciones" }, h("button", { class: "act primary", onclick: () => subjectForm(null, 1) }, icon("plus"), t("addSubject")),
+          h("button", { class: "act", onclick: metaForm }, icon("edit"), t("editData")), h("button", { class: "act", onclick: everyForm }, t("everyTitle"))));
       const issues = D().editing.issues || [], warns = D().editing.warnings || [];
-      if (issues.length) box.append(h("div", { class: "sect" }, h("div", { class: "lbl" }, t("cannotApply").replace(":", "")), h("div", { class: "req" }, issues.map((w) => h("div", { class: "r" }, h("span", { class: "dot bad" }), h("span", null, w))))));
-      if (warns.length) box.append(h("div", { class: "sect" }, h("div", { class: "lbl" }, t("warnings")), h("div", { class: "req" }, warns.map((w) => h("div", { class: "r" }, h("span", { class: "dot amber" }), h("span", null, w))))));
-      if (plan.review.length) box.append(h("div", { class: "sect" }, h("div", { class: "lbl" }, t("reviewItems")), h("div", { class: "notes" }, plan.review.map((r) =>
+      if (issues.length) body.append(sect(t("cannotApply").replace(":", ""), h("div", { class: "req" }, issues.map((w) => h("div", { class: "r" }, h("span", { class: "dot bad" }), h("span", null, w))))));
+      if (warns.length) body.append(sect(t("warnings"), h("div", { class: "req" }, warns.map((w) => h("div", { class: "r" }, h("span", { class: "dot amber" }), h("span", null, w))))));
+      if (plan.review.length) body.append(sect(t("reviewItems"), h("div", { class: "notes" }, plan.review.map((r) =>
         h("div", { class: "rv" }, h("b", null, t("rv-" + r.kind)), r.subject && byId()[r.subject] ? h("span", { class: "lnk", onclick: () => select(r.subject, true) }, r.subject) : null, h("span", null, r.text))))));
-      if (plan.rules.length) box.append(h("div", { class: "sect" }, h("div", { class: "lbl" }, t("rules")), h("div", { class: "notes" }, plan.rules.map((r) => h("div", { class: "rv" }, h("span", null, r.text))))));
-      box.append(h("div", { class: "sect" }, h("div", { class: "empty", style: "padding:14px 0" }, t("dragLink"))));
+      if (plan.rules.length) body.append(sect(t("rules"), h("div", { class: "notes" }, plan.rules.map((r) => h("div", { class: "rv" }, h("span", null, r.text))))));
+      body.append(h("p", { class: "ruta", style: "margin-top:14px" }, t("dragLink")));
+      box.append(pinHead(h("span", { class: "chip" }, h("span", { class: "dot amber" }), t("planData")), plan.degree, false), body);
       return;
     }
     const x = byId()[st.selected];
-    const meta = [x.code || x.id, yearLabel(yearOf(x)), x.term ? `${t("term")} ${x.term}` : null, x.credits != null ? `${x.credits} ${t("creditsReq")}` : null, t("kd-" + x.kind)].filter(Boolean).join(" · ");
-    box.append(h("div", { class: "dcard brk" },
-      h("div", { class: "dhead" }, h("span", { class: "chip" }, h("span", { class: "dot amber" }), t("editing")), h("span", { class: "sp" }), h("button", { class: "x", title: "Esc", onclick: () => select(null) }, icon("x"))),
-      h("h1", { class: "dname" }, x.name), h("div", { class: "dsub" }, meta),
-      h("div", { class: "actions" }, h("button", { class: "act primary", onclick: () => subjectForm(x) }, icon("edit"), t("editSubject")),
-        h("button", { class: "act danger", onclick: () => removeForm(x) }, t("removeSubject")))));
-    box.append(h("div", { class: "sect" }, h("div", { class: "lbl" }, t("toEnroll")), reqEditor(x, "enroll"),
-      h("div", { class: "lbl" }, t("toFinal")), reqEditor(x, "final")));
-    if (x.notes || x.source) box.append(h("div", { class: "sect" }, h("div", { class: "lbl" }, t("notesL")), h("div", { class: "notes" },
+    const meta = [x.code || x.id, yearLabel(yearOf(x)).toLowerCase(), x.term ? `${t("term").toLowerCase()} ${x.term}` : null, x.credits != null ? `${x.credits} ${t("creditsReq")}` : null, t("kd-" + x.kind).toLowerCase()].filter(Boolean).join(" · ");
+    const body = h("div", { class: "pin-body" },
+      h("div", { class: "ruta", style: "margin-top:8px" }, meta),
+      h("div", { class: "acciones" }, h("button", { class: "act primary", onclick: () => subjectForm(x) }, icon("edit"), t("editSubject")),
+        h("button", { class: "act danger", onclick: () => removeForm(x) }, t("removeSubject"))),
+      sect(t("toEnroll"), reqEditor(x, "enroll")), sect(t("toFinal"), reqEditor(x, "final")));
+    if (x.notes || x.source) body.append(sect(t("notesL"), h("div", { class: "notes" },
       x.notes ? h("div", { class: "rv" }, h("span", null, x.notes)) : null, x.source ? h("div", { class: "rv" }, h("b", null, t("sourceL")), h("span", null, x.source)) : null)));
     const reviews = D().plan.review.filter((r) => r.subject === x.id);
-    if (reviews.length) box.append(h("div", { class: "sect" }, h("div", { class: "lbl" }, t("reviewItems")), h("div", { class: "notes" }, reviews.map((r) => h("div", { class: "rv" }, h("b", null, t("rv-" + r.kind)), h("span", null, r.text))))));
+    if (reviews.length) body.append(sect(t("reviewItems"), h("div", { class: "notes" }, reviews.map((r) => h("div", { class: "rv" }, h("b", null, t("rv-" + r.kind)), h("span", null, r.text))))));
     const by = subjectsOf().filter((o) => ["enroll", "final"].some((w) => refsOf(o.requires[w]).some(([r]) => r === x.id)));
-    if (by.length) box.append(h("div", { class: "sect" }, h("div", { class: "lbl" }, t("requiredBy")), h("div", { class: "unl" }, by.map((o) => h("button", { onclick: () => select(o.id, true) }, o.name)))));
+    if (by.length) body.append(sect(t("requiredBy"), h("div", { class: "lks" }, by.map((o) => h("button", { class: "lk", onclick: () => select(o.id, true) }, o.name)))));
+    box.append(pinHead(h("span", { class: "chip" }, h("span", { class: "dot amber" }), t("editing")), x.name, true), body);
   }
   function reqEditor(x, which) {
     const req = x.requires[which], items = req ? (req.all ? req.all : [req]) : [];
@@ -906,7 +964,7 @@
       } finally { saveBtn.disabled = false; }
     } },
       h("h2", null, title), sub ? h("div", { class: "sub" }, sub) : null, opts.text ? h("p", { class: "ftext" }, opts.text) : null, fields, excField, msgs,
-      h("div", { class: "actions" }, h("button", { class: "act", type: "button", onclick: () => dialog.close() }, t("cancel")), saveBtn));
+      h("div", { class: "acciones" }, h("button", { class: "act", type: "button", onclick: () => dialog.close() }, t("cancel")), saveBtn));
     form.addEventListener("input", () => { if (stage === 1) { stage = 0; saveBtn.textContent = t("save"); msgs.replaceChildren(); } });
     function showMsgs(list) { msgs.replaceChildren(...list.map((m) => h("div", { class: "msg " + (m.err ? "err" : "warn") }, m.err || m.warn))); }
     dialog.replaceChildren(form);
@@ -1013,6 +1071,17 @@
       return { action: "subject", plan: plan.id, subject, new: isNew };
     }, { endpoint: "/api/plan", after: (res) => { if (isNew && res.subject) st.selected = res.subject.id; } });
   }
+  // the same academic rule for every subject at once ("in engineering every subject can be promoted")
+  function everyForm() {
+    const keep = (name) => select_(name, [["", t("keep")], ["yes", t("yes")], ["no", t("no")], ["unknown", t("unknown")]], name === "promotion" ? "yes" : "");
+    openForm(t("everyTitle"), `${subjectsOf().length} ${t("subjectsN")}`, [
+      h("div", { class: "three" }, field(t("promotionL"), keep("promotion")), field(t("finalExamL"), keep("final_exam")), field(t("freeExamL"), keep("free_exam")))],
+    (f) => {
+      const op = { action: "every", plan: D().plan.id };
+      for (const k of ["promotion", "final_exam", "free_exam"]) if (f[k].value) op[k] = f[k].value === "unknown" ? null : f[k].value === "yes";
+      return Object.keys(op).length > 2 ? op : null;
+    }, { endpoint: "/api/plan", text: t("everyText") });
+  }
   function linkForm(sid, ref) {
     const subj = byId();
     openForm(t("requiresWhat", { a: subj[sid].name, b: subj[ref].name }), null, [
@@ -1041,7 +1110,7 @@
     if (issues.length) {
       dialog.replaceChildren(h("div", { class: "form brk" }, h("h2", null, title), h("p", { class: "ftext" }, t("cannotApply")),
         h("div", { class: "msgs" }, issues.map((m) => h("div", { class: "msg err" }, m))),
-        h("div", { class: "actions" }, h("button", { class: "act", onclick: () => dialog.close() }, t("close")))));
+        h("div", { class: "acciones" }, h("button", { class: "act", onclick: () => dialog.close() }, t("close")))));
       return dialog.showModal();
     }
     openForm(title, `${dr.plan.degree} · ${dr.plan.version || dr.plan.id}`, [], () => ({ action: "apply", plan: dr.plan.id }),
@@ -1074,7 +1143,7 @@
   document.addEventListener("keydown", (e) => {
     if (dialog.open) return;
     const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
-    if (e.key === "/" && !typing) { e.preventDefault(); if (window.innerWidth <= 760) els.side.classList.add("open"); els.search && els.search.focus(); }
+    if (e.key === "/" && !typing) { e.preventDefault(); if (!st.side) toggleSide(true); els.search && els.search.focus(); }
     else if (e.key === "Escape" && !typing) select(null);
     else if (!typing && st.view === "graph" && (e.key === "+" || e.key === "=")) zoomBy(1.2);
     else if (!typing && st.view === "graph" && e.key === "-") zoomBy(1 / 1.2);
@@ -1082,7 +1151,7 @@
   });
   window.addEventListener("focus", () => { if (st.data && !dialog.open) load(true); });
   let resizeTimer = 0;
-  window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { if (st.data && st.data.plan) { app.classList.toggle("no-detail", !st.selected && window.innerWidth <= 980); } }, 120); });
+  window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { if (st.view === "graph" && els.view) applyTransform(); }, 120); });
   // the host reloads the page's data when the plan or the history change on disk (an agent recorded something)
   if (HOST) HOST.reload = () => { if (st.data && !dialog.open) load(true); };
   load();
