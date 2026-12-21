@@ -71,7 +71,10 @@ class PluginPackageTests(unittest.TestCase):
         code = plugin_files(PLUGIN_ID)[PLUGIN_DIR + "main.js"].decode("utf-8")
         self.assertNotRegex(code, r"(?m)^\s*(import|export)\s")
         self.assertTrue(code.endswith("\n") and not code.endswith("\n\n"), "the bundle must end with exactly one newline")
-        self.assertEqual(set(re.findall(r'require\("([^"]+)"\)', code)), {"obsidian", "electron", "path"})
+        # child_process, fs and os only find and run the nexo command for the degree plan (nothing else is executed)
+        self.assertEqual(set(re.findall(r'require\("([^"]+)"\)', code)),
+                         {"obsidian", "electron", "path", "child_process", "fs", "os"})
+        self.assertEqual(re.findall(r'spawn\(([^,]+),\s*(\[[^\]]*\])', code), [("nexo", '["degree", "api", "--vault", vault, "--json"]')])
 
     @unittest.skipUnless(
         (REPO / "obsidian-plugin" / "src").is_dir() and (REPO / "scripts" / "build_obsidian_plugin.py").is_file(),

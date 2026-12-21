@@ -15,13 +15,16 @@ const STRINGS = {
     menuFocusFolder: "Focus this folder", menuOpenNoteTab: "Open its note in a new tab", menuOpenTab: "Open in new tab", menuFocusParent: "Focus its folder", menuShowInCity: "Show in Nexo City",
     menuFocusNexo: "Focus in Nexo", pickerPlaceholder: "Focus a folder…", pickerFocus: "focus", pickerCancel: "cancel", pickerWholeVault: "Whole vault", pickerLeave: "Leave focus",
     pickerRecent: "RECENT", pickerLeaveText: "Whole vault (leave focus)",
-    cmdOpen: "Open the navigator", cmdChoose: "Choose focus…", cmdFocusActive: "Focus the folder of the active note", cmdToggle: "Toggle focus (leave, or return to the last one)",
+    cmdOpen: "Navigator", cmdDegree: "Degree plan", cmdChoose: "Choose focus…", cmdFocusActive: "Focus the folder of the active note", cmdToggle: "Toggle focus (leave, or return to the last one)",
     cmdLeave: "Leave focus", cmdWiden: "Widen the focus to the parent folder", cmdReveal: "Reveal the active note in the navigator",
     setFolderNotes: "Folder notes", setFolderNotesDesc: "Names of the note that represents a folder, in priority order and separated by commas (without “.md”). Clicking a folder's name opens it, and it is not listed separately. Empty: folders have no note.",
     setDensity: "Density", setDensityDesc: "Row height in the navigator and in the restyled native explorer.", comfortable: "Comfortable", compact: "Compact",
     setStartup: "Open at startup", setStartupDesc: "When Obsidian starts, the navigator is the visible tab of its sidebar (unless the sidebar is collapsed). The native file explorer stays one click away.",
     setReveal: "Reveal the active note", setRevealDesc: "When a note inside the scope opens, the navigator expands its folders and marks it.",
-    setRestyle: "Restyle the native file explorer", setRestyleDesc: "Applies Nexo's visual language to Obsidian's file explorer: section labels, quieter states and buttons. Styles only: its contents and settings do not change."
+    setRestyle: "Restyle the native file explorer", setRestyleDesc: "Applies Nexo's visual language to Obsidian's file explorer: section labels, quieter states and buttons. Styles only: its contents and settings do not change.",
+    setNexoPath: "Nexo command", setNexoPathDesc: "Where the nexo command is, for the degree plan. Empty: found by itself (the installer puts it in ~/.local/bin).",
+    degreeTitle: "Degree plan", degreeNoCli: "Nexo's command line was not found.", degreeNoCliDetail: "The degree plan runs through the nexo command. Install or repair Nexo (ask your agent), or set where it is in the settings of Nexo Navigator.",
+    degreeFailed: "The degree plan could not be opened.", degreeOld: "The installed nexo is older than this plugin: update Nexo (ask your agent).", degreeRetry: "Try again", degreeTimeout: "nexo did not answer in time."
   },
   es: {
     focusRegion: "Foco actual", scopeLabel: "Alcance", vaultTabLabel: "Mostrar toda la bóveda", focusTabSwitch: "Cambiar a otro foco…", focusTabReturn: "Volver al último foco o elegir uno",
@@ -38,13 +41,16 @@ const STRINGS = {
     menuFocusFolder: "Enfocar esta carpeta", menuOpenNoteTab: "Abrir su nota en una pestaña nueva", menuOpenTab: "Abrir en una pestaña nueva", menuFocusParent: "Enfocar su carpeta", menuShowInCity: "Mostrar en la ciudad",
     menuFocusNexo: "Enfocar en Nexo", pickerPlaceholder: "Enfocar una carpeta…", pickerFocus: "enfocar", pickerCancel: "cancelar", pickerWholeVault: "Toda la bóveda", pickerLeave: "Salir del foco",
     pickerRecent: "RECIENTE", pickerLeaveText: "Toda la bóveda (salir del foco)",
-    cmdOpen: "Abrir el navegador", cmdChoose: "Elegir foco…", cmdFocusActive: "Enfocar la carpeta de la nota activa", cmdToggle: "Alternar el foco (salir o volver al último)",
+    cmdOpen: "Navegador", cmdDegree: "Plan de estudios", cmdChoose: "Elegir foco…", cmdFocusActive: "Enfocar la carpeta de la nota activa", cmdToggle: "Alternar el foco (salir o volver al último)",
     cmdLeave: "Salir del foco", cmdWiden: "Ampliar el foco a la carpeta superior", cmdReveal: "Revelar la nota activa en el navegador",
     setFolderNotes: "Notas de carpeta", setFolderNotesDesc: "Nombres de la nota que representa a una carpeta, por prioridad y separados por comas (sin «.md»). Un clic en el nombre de la carpeta la abre y no se lista aparte. Vacío: las carpetas no tienen nota.",
     setDensity: "Densidad", setDensityDesc: "Altura de las filas del navegador y del explorador nativo afinado.", comfortable: "Cómoda", compact: "Compacta",
     setStartup: "Abrir al iniciar", setStartupDesc: "Al iniciar Obsidian, el navegador queda como la pestaña visible de su panel lateral (salvo que el panel esté plegado). El explorador nativo sigue a un clic.",
     setReveal: "Revelar la nota activa", setRevealDesc: "Al abrir una nota dentro del alcance, el navegador despliega sus carpetas y la marca.",
-    setRestyle: "Afinar el explorador nativo", setRestyleDesc: "Aplica el lenguaje visual de Nexo al explorador de archivos de Obsidian: secciones, estados y botones más sobrios. Solo estilos: no cambia su contenido ni su configuración."
+    setRestyle: "Afinar el explorador nativo", setRestyleDesc: "Aplica el lenguaje visual de Nexo al explorador de archivos de Obsidian: secciones, estados y botones más sobrios. Solo estilos: no cambia su contenido ni su configuración.",
+    setNexoPath: "Comando nexo", setNexoPathDesc: "Dónde está el comando nexo, para el plan de estudios. Vacío: se busca solo (el instalador lo deja en ~/.local/bin).",
+    degreeTitle: "Plan de estudios", degreeNoCli: "No se encontró la línea de comandos de Nexo.", degreeNoCliDetail: "El plan de estudios funciona con el comando nexo. Instalá o repará Nexo (pedíselo a tu agente) o indicá dónde está en los ajustes de Nexo Navigator.",
+    degreeFailed: "No se pudo abrir el plan de estudios.", degreeOld: "El nexo instalado es anterior a este plugin: actualizá Nexo (pedíselo a tu agente).", degreeRetry: "Reintentar", degreeTimeout: "nexo no respondió a tiempo."
   }
 };
 

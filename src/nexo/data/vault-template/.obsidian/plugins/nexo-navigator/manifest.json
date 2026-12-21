@@ -3,7 +3,7 @@
   "name": "Nexo Navigator",
   "version": "0.1.0",
   "minAppVersion": "1.4.0",
-  "description": "A vault navigator in Nexo's visual language, with focus mode: narrow the sidebar to one folder (a subject, an area, a project) and switch between recent focuses in one click.",
+  "description": "A vault navigator in Nexo's visual language, with focus mode (narrow the sidebar to one folder and switch between recent focuses in one click), and your degree plan as an interactive graph you can edit (with Nexo's degree package).",
   "author": "Nexo",
   "isDesktopOnly": true
 }

@@ -1,7 +1,8 @@
 /* Nexo navigator · Obsidian plugin entry point. Built into a single CommonJS main.js by scripts/build_obsidian_plugin.py.
-   Registers the navigator view, its commands, the "Focus in Nexo" entry of folder context menus and the settings tab.
-   It only writes its own data.json: never a note. */
+   Registers the navigator view, the degree plan view, their commands, the "Focus in Nexo" entry of folder context menus
+   and the settings tab. It only writes its own data.json: never a note (the degree plan writes through nexo's CLI). */
 import { NavigatorView, FocusPicker, VIEW_TYPE } from "./navigator.js";
+import { DegreeView, DEGREE_VIEW } from "./degree.js";
 import { sanitize, remember, followRename, normalizePath, parent, parseNoteNames } from "./focus.js";
 import { t, setLanguage } from "./i18n.js";
 
@@ -13,12 +14,23 @@ module.exports = class NexoNavigatorPlugin extends Plugin {
     setLanguage(moment?.locale?.());
     this.settings = sanitize(await this.loadData());
     this.views = new Set();
+    this.degreeViews = new Set();
     this.registerView(VIEW_TYPE, (leaf) => new NavigatorView(leaf, this));
+    this.registerView(DEGREE_VIEW, (leaf) => new DegreeView(leaf, this));
     this.applyBodyClasses();
     this.addSettingTab(new NavigatorSettings(this.app, this));
+    this.registerEvent(this.app.workspace.on("css-change", () => this.degreeViews.forEach(v => v.syncTheme())));
 
-    const cmd = (id, name, fn, when) => this.addCommand(when ? { id, name, checkCallback: (check) => { if (!when()) return false; if (!check) fn(); return true; } } : { id, name, callback: fn });
+    // Every Nexo command reads "Nexo: …" in the command palette, whichever Nexo plugin adds it (Obsidian would prefix
+    // the plugin's name, "Nexo Navigator: …"); the command id keeps the plugin's prefix, so hotkeys are unaffected.
+    const cmd = (id, name, fn, when) => {
+      const c = this.addCommand(when ? { id, name, checkCallback: (check) => { if (!when()) return false; if (!check) fn(); return true; } } : { id, name, callback: fn });
+      if (c) c.name = "Nexo: " + name;
+      return c;
+    };
     cmd("open", t("cmdOpen"), () => this.openNavigator(true));
+    cmd("degree", t("cmdDegree"), () => this.openDegree());
+    this.addRibbonIcon("graduation-cap", "Nexo: " + t("cmdDegree"), () => this.openDegree());
     cmd("focus-choose", t("cmdChoose"), () => this.chooseFocus());
     cmd("focus-active-folder", t("cmdFocusActive"), () => this.setFocus(parent(this.app.workspace.getActiveFile().path)),
       () => { const f = this.app.workspace.getActiveFile?.(); return !!f && parent(f.path) !== ""; });
@@ -43,6 +55,9 @@ module.exports = class NexoNavigatorPlugin extends Plugin {
       const redraw = () => this.views.forEach(v => v.schedule());
       this.registerEvent(this.app.vault.on("create", redraw));
       this.registerEvent(this.app.vault.on("delete", redraw));
+      // the degree plan follows changes made outside it (an agent recorded a result)
+      const degreeChanged = (file, oldPath) => this.degreeViews.forEach(v => { v.onVaultChange(file?.path); if (oldPath) v.onVaultChange(oldPath); });
+      for (const ev of ["create", "modify", "delete", "rename"]) this.registerEvent(this.app.vault.on(ev, degreeChanged));
       this.registerEvent(this.app.vault.on("rename", (file, oldPath) => {
         const changed = followRename(this.settings, null, oldPath, file.path);
         this.views.forEach(v => { if (followRename({ focus: null, recent: [] }, v.expanded, oldPath, file.path)) v.saveState(); });
@@ -84,6 +99,12 @@ module.exports = class NexoNavigatorPlugin extends Plugin {
     last ? this.setFocus(last) : this.chooseFocus();
   }
   chooseFocus() { new FocusPicker(this.app, this).open(); }
+  async openDegree() {
+    const ws = this.app.workspace;
+    let leaf = ws.getLeavesOfType(DEGREE_VIEW)[0];
+    if (!leaf) { leaf = ws.getLeaf("tab"); await leaf.setViewState({ type: DEGREE_VIEW, active: true }); }
+    ws.revealLeaf(leaf);
+  }
   async openNavigator(reveal) {
     const ws = this.app.workspace;
     let leaf = ws.getLeavesOfType(VIEW_TYPE)[0];
@@ -132,5 +153,7 @@ class NavigatorSettings extends PluginSettingTab {
       .addToggle(x => x.setValue(s.revealActive).onChange(v => p.set("revealActive", v)));
     new Setting(containerEl).setName(t("setRestyle")).setDesc(t("setRestyleDesc"))
       .addToggle(x => x.setValue(s.restyleExplorer).onChange(v => p.set("restyleExplorer", v)));
+    new Setting(containerEl).setName(t("setNexoPath")).setDesc(t("setNexoPathDesc"))
+      .addText(x => x.setPlaceholder("~/.local/bin/nexo").setValue(s.nexoPath).onChange(v => { p.set("nexoPath", v.trim().replace(/^~(?=\/|$)/, require("os").homedir())); }));
   }
 }
