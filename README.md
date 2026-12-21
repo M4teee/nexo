@@ -134,7 +134,7 @@ Once Nexo is installed, ask your agent in plain language. For example:
 | "Check that my vault is healthy" | `nexo vault audit` |
 | "Save this link for later: https://example.org/tool" | `nexo discover add` |
 | "Research my discovery inbox" | the `nexo-discover` skill (`nexo discover plan`, `record`, `mark`) |
-| "Import my degree plan", "I passed the Calculus I final with a 7", "what can I enroll in?" | the `nexo-degree` skill (`nexo degree check`, `import`, `confirm`, `record`, `status`, `open`) |
+| "Import my degree plan", "fill my history from my transcript", "I passed the Calculus I final with a 7", "what can I enroll in?" | the `nexo-degree` skill (`nexo degree check`, `import`, `confirm`, `batch`, `record`, `status`, `open`) |
 | "Set up this repository for agents" | `nexo agent install .` |
 | "Fix the parser, but only touch `src/parser/`" | a task contract and `nexo project scope` before merging |
 | "Install the academic package" / "use cheaper workers" | the `nexo-setup` skill (`./install.sh --packages …`, `nexo orchestrate set`) |

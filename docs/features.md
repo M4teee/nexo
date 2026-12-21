@@ -93,6 +93,7 @@ See [Packages](packages.md) and [Orchestration](orchestration.md).
 | Plan validation: references, prerequisite cycles, unreachable subjects, review items; CSV/TSV conversion | Available | `nexo degree check`, `nexo degree convert` |
 | Draft import, review, confirmation; confirmed plans immutable | Available | `nexo degree import`, `nexo degree confirm` |
 | Academic history (course, final, equivalence; failures kept), corrections and voids with reasons, exceptions | Available | `nexo degree record`, `amend`, `void` |
+| History loaded from the student's transcript, previewed and written all at once | Available (skill `nexo-degree`) | `nexo degree batch` |
 | Status, enrollment and final availability, what remains, what unlocks | Available | `nexo degree status`, `nexo degree show` |
 | Personal planning by period, conditions, subjects outside the plan | Available | `nexo degree schedule`, `condition`, `extra` |
 | Curriculum version changes with subject mapping, history never rewritten | Available | `nexo degree use` |

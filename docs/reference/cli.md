@@ -91,6 +91,7 @@ nexo degree condition [--date D] [--note N] [--yes] [--vault VAULT] CONDITION {m
 nexo degree extra --name NAME [--credits N] [--counts] [--institution I] [--note N] [--yes] [--vault VAULT] ID
 nexo degree edit [--expected REV] [--yes] [--vault VAULT] OP_JSON
 nexo degree open [--port PORT] [--no-browser] [--vault VAULT]
+nexo degree batch [--expected REV] [--yes] [--vault VAULT] FILE|-   # many changes at once (a transcript)
 nexo degree api [--vault VAULT]            # one JSON request on stdin (the Obsidian plugin's interface)
 nexo vault validate PATH
 nexo doctor [--vault VAULT]
@@ -242,7 +243,8 @@ The degree plan, academic history and degree graph, explained in [Degree roadmap
 | `nexo degree schedule SUBJECT {planned,deferred,none} [--period P]` | Personal planning; `--period ""` clears the period. A passed subject cannot be planned. |
 | `nexo degree condition ID {met,unmet}` | Mark a plan condition. |
 | `nexo degree extra ID --name NAME [--credits N --counts]` | Add a subject outside the plan; record its events like any other. |
-| `nexo degree edit OP_JSON [--expected REV]` | The graph's plan editor as a command. `OP_JSON` is one change: `create` (degree, institution, version, duration_years; only with no active plan), `revise` (a draft `<id>-rN` copying the active plan, or the existing one), `meta`, `subject` (add or replace one subject; `"new": true` refuses an id in use), `remove`, `link`/`unlink` (`subject`, `requires`, `which`: enroll or final, `level`: course or passed), `reset`, `apply` (confirm the draft and make it active, moving the history as `use` does). Only drafts change. Returns the plan's remaining `issues`; `--expected` refuses if the draft changed since that revision (exit 3). `status --json` lists the draft under `draft` only from the graph. |
+| `nexo degree edit OP_JSON [--expected REV]` | The graph's plan editor as a command. `OP_JSON` is one change: `create` (degree, institution, version, duration_years; only with no active plan), `revise` (a draft `<id>-rN` copying the active plan, or the existing one), `meta`, `subject` (add or replace one subject; `"new": true` refuses an id in use), `every` (`promotion`, `final_exam`, `free_exam`: true, false or null on every subject, or on the ids in `subjects`), `remove`, `link`/`unlink` (`subject`, `requires`, `which`: enroll or final, `level`: course or passed), `reset`, `apply` (confirm the draft and make it active, moving the history as `use` does). Only drafts change. Returns the plan's remaining `issues`; `--expected` refuses if the draft changed since that revision (exit 3). `status --json` lists the draft under `draft` only from the graph. |
+| `nexo degree batch FILE [--expected REV]` | Many history changes at once, all or nothing: `FILE` (or `-` for stdin) holds a JSON list of the changes `record`, `amend`, `void`, `schedule`, `condition` and `extra` take, as objects with an `action` (for example a transcript, oldest first). Each change is checked against the history after the ones before it. The preview lists every change with its errors and warnings; nothing is written if any has errors without an `exception`. With `--yes`, everything is written in one transaction. Up to 500 changes. |
 | `nexo degree open [--port PORT] [--no-browser]` | Serve the degree graph on `127.0.0.1` until Ctrl-C. Prints the address with its access token first (one JSON line with `--json`) and opens the browser unless `--no-browser`. |
 
 ### nexo obsidian install
