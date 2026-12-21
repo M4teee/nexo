@@ -306,18 +306,22 @@ def build_parser():
                                     "requirements, apply")
     gedit.add_argument("op", help="the change as JSON, for example '{\"action\": \"revise\"}' (see docs/degree.md)")
     gedit.add_argument("--expected", help="the draft's revision as last read; refuses if it changed")
+    gbatch = deg_commands.add_parser("batch", help="record many changes at once, all or nothing (a transcript, a "
+                                     "term's results): a JSON list of changes from a file or - for stdin")
+    gbatch.add_argument("file", help="JSON file with a list of changes, or - to read it from stdin")
+    gbatch.add_argument("--expected", help="the history's revision as last read; refuses if it changed")
     gapi = deg_commands.add_parser("api", help="answer one request of the degree graph as JSON, read from stdin "
                                    "(the Obsidian plugin's interface)")
     gopen = deg_commands.add_parser("open", help="open the interactive degree graph (local web app; Ctrl-C stops it)")
     gopen.add_argument("--port", type=int, default=0, help="local port (default: any free port)")
     gopen.add_argument("--no-browser", action="store_true", help="print the address instead of opening a browser")
-    for sub in (ginit, gimport, gconfirm, guse, grecord, gamend, gvoid, gschedule, gcondition, gextra, gedit):
+    for sub in (ginit, gimport, gconfirm, guse, grecord, gamend, gvoid, gschedule, gcondition, gextra, gedit, gbatch):
         sub.add_argument("--yes", action="store_true", help="write the change (preview it without --yes first)")
     for sub in (ginit, gimport, gconfirm, guse, gstatus, gshow, grecord, gamend, gvoid, gschedule, gcondition, gextra, gedit,
-                gopen, gapi):
+                gopen, gapi, gbatch):
         sub.add_argument("--vault", type=Path, help="vault (default: the one in your user configuration)")
     for sub in (ginit, gcheck, gconvert, gimport, gconfirm, guse, gstatus, gshow, grecord, gamend, gvoid, gschedule,
-                gcondition, gextra, gedit, gopen, gapi):
+                gcondition, gextra, gedit, gopen, gapi, gbatch):
         _json_flag(sub)
 
     run = commands.add_parser("run", help="run a command of the configured vault's extension")
@@ -586,6 +590,20 @@ def _degree(args):
         except ValueError as exc:
             raise ValidationError("The change must be JSON: {}".format(exc)) from exc
         return degree.edit_plan(edit, args.vault, args.yes, args.expected)
+    if action == "batch":
+        if args.file == "-":
+            text = sys.stdin.read()
+        else:
+            path = Path(args.file).expanduser()
+            if not path.is_file():
+                raise ValidationError("No file {}.".format(path))
+            text = path.read_text(encoding="utf-8")
+        try:
+            ops = json.loads(text)
+        except ValueError as exc:
+            raise ValidationError("The changes must be a JSON list: {}".format(exc)) from exc
+        result = degree.change_batch(ops, args.vault, args.yes, args.expected)
+        return result if args.json else _Report(degree.render_batch(result), result["ok"])
     if action == "api":
         from . import degree_app
         data = sys.stdin.read(degree_app.MAX_BODY + 1)

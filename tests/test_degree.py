@@ -730,6 +730,69 @@ class EntryYearTests(VaultCase):
 
 # ---------------------------------------------------------------- large plans
 
+class PromotionAndBatchTests(VaultCase):
+    def test_promoting_a_subject_the_plan_says_nothing_about_needs_no_confirmation(self):
+        self.rec("A", "course", "promoted", grade=9)
+        result = self.rec("D", "course", "promoted", grade=8)          # D has promotion null in the plan
+        self.assertEqual((result["status"], result["warnings"]), ("applied", []))
+
+    def test_every_sets_a_rule_on_all_subjects_of_a_draft(self):
+        pid = d.edit_plan({"action": "revise"}, self.root, yes=True)["plan"]
+        preview = d.edit_plan({"action": "every", "plan": pid, "promotion": True}, self.root)
+        self.assertEqual((preview["status"], preview["changed"]), ("planned", 5))   # A already could be promoted
+        d.edit_plan({"action": "every", "plan": pid, "promotion": True}, self.root, yes=True)
+        draft = d.status(self.root, draft=True)["draft"]["plan"]
+        self.assertTrue(all(x["promotion"] for x in draft["subjects"]))
+        only = d.edit_plan({"action": "every", "plan": pid, "free_exam": False, "subjects": ["A", "B"]}, self.root, yes=True)
+        self.assertEqual(only["changed"], 2)
+        with self.assertRaises(d.ValidationError):
+            d.edit_plan({"action": "every", "plan": pid}, self.root)
+        with self.assertRaises(d.ValidationError):
+            d.edit_plan({"action": "every", "plan": pid, "promotion": "yes"}, self.root)
+        with self.assertRaises(d.ValidationError):
+            d.edit_plan({"action": "every", "plan": pid, "promotion": True, "subjects": ["Z"]}, self.root)
+
+    def transcript(self):
+        return [
+            {"action": "record", "subject": "A", "kind": "course", "outcome": "promoted", "grade": 9, "date": "2024-07-10",
+             "source": "transcript"},
+            {"action": "record", "subject": "B", "kind": "course", "outcome": "passed", "date": "2024-07-12"},
+            {"action": "record", "subject": "B", "kind": "final", "outcome": "failed", "grade": 2, "date": "2024-08-01"},
+            {"action": "record", "subject": "B", "kind": "final", "outcome": "passed", "grade": 6, "date": "2024-12-05"},
+            {"action": "record", "subject": "C", "kind": "course", "outcome": "passed", "date": "2025-07-01"},
+        ]
+
+    def test_batch_previews_then_writes_everything_at_once(self):
+        before = self.progress_bytes()
+        preview = d.change_batch(self.transcript(), self.root)
+        self.assertEqual((preview["status"], preview["count"], preview["refused"]), ("planned", 5, 0))
+        self.assertEqual(self.progress_bytes(), before)
+        done = d.change_batch(self.transcript(), self.root, yes=True)
+        self.assertEqual(done["status"], "applied")
+        self.assertEqual([c["event"]["id"] for c in done["changes"]], ["e0001", "e0002", "e0003", "e0004", "e0005"])
+        self.assertEqual(self.subject("B")["academic"]["attempts"]["final_failed"], 1)
+        self.assertEqual(self.subject("C")["state"], "course-approved")   # each change sees the ones before it
+
+    def test_batch_is_all_or_nothing(self):
+        ops = self.transcript()
+        ops.insert(1, {"action": "record", "subject": "A", "kind": "final", "outcome": "passed"})   # promoted: no final
+        ops.append({"action": "record", "subject": "NOPE", "kind": "course", "outcome": "passed"})
+        before = self.progress_bytes()
+        result = d.change_batch(ops, self.root, yes=True)
+        self.assertEqual((result["ok"], result["status"], result["refused"]), (False, "refused", 2))
+        self.assertEqual([c["index"] for c in result["changes"] if not c["ok"]], [1, 6])
+        self.assertEqual(self.progress_bytes(), before)
+        ops[1]["exception"] = "recorded twice by the faculty"
+        ops.pop()
+        self.assertEqual(d.change_batch(ops, self.root, yes=True)["status"], "applied")
+
+    def test_batch_refuses_a_stale_revision_and_bad_input(self):
+        with self.assertRaises(d.ValidationError):
+            d.change_batch([], self.root)
+        with self.assertRaises(d.ConflictError):
+            d.change_batch(self.transcript(), self.root, expected="stale")
+
+
 class LargePlanTests(Env):
     def test_large_plan_validates_and_evaluates_quickly(self):
         import time
@@ -1098,6 +1161,21 @@ class CliTests(Env):
         env = dict(os.environ, PYTHONPATH=SRC)
         proc = subprocess.run([sys.executable, "-m", "nexo", *args], capture_output=True, text=True, env=env)
         return proc.returncode, json.loads(proc.stdout) if proc.stdout.strip().startswith("{") else proc.stdout
+
+    def test_batch_from_a_file(self):
+        vault = self.tmp / "vault"
+        initialize_vault(vault)
+        self.run_cli("degree", "init", "--vault", str(vault), "--yes", "--json")
+        self.run_cli("degree", "import", str(FIXTURE), "--vault", str(vault), "--yes", "--json")
+        self.run_cli("degree", "confirm", "example-systems-2024", "--vault", str(vault), "--yes", "--json")
+        plan = json.loads(FIXTURE.read_text(encoding="utf-8"))
+        first = next(x["id"] for x in plan["subjects"] if not (x.get("requires") or {}).get("enroll"))
+        ops = self.tmp / "ops.json"
+        ops.write_text(json.dumps([{"action": "record", "subject": first, "kind": "course", "outcome": "passed"}]), encoding="utf-8")
+        code, out = self.run_cli("degree", "batch", str(ops), "--vault", str(vault), "--json")
+        self.assertEqual((code, out["status"]), (0, "planned"))
+        code, out = self.run_cli("degree", "batch", str(ops), "--vault", str(vault), "--yes", "--json")
+        self.assertEqual((code, out["status"], out["count"]), (0, "applied", 1))
 
     def test_cli_flow(self):
         vault = str(self.tmp / "vault")

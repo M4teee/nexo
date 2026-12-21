@@ -1200,8 +1200,6 @@ def check_event(plan, progress, event, ignore=None):
             errors.append("{} already has a course in progress; finish that attempt (amend its outcome) first".format(sid))
         if outcome == "promoted" and subject["promotion"] is False:
             errors.append("the plan says {} cannot be promoted".format(sid))
-        if outcome == "promoted" and subject["promotion"] is None:
-            warnings.append("the plan does not say whether {} can be promoted".format(sid))
         if (outcome == "promoted" or (outcome == "passed" and subject["final_exam"] is False)) and not item["final"]["ok"]:
             warnings.append("passing {} while its final-exam requirements are not met: {}".format(
                 sid, describe_missing(item["final"]["missing"], plan)))
@@ -1758,6 +1756,153 @@ def _next_event_id(progress):
     return "e{:04d}".format(max(numbers, default=0) + 1)
 
 
+CHANGE_ACTIONS = ("record", "amend", "void", "schedule", "condition", "extra")
+
+
+def _check_change_op(op):
+    if not isinstance(op, dict) or op.get("action") not in CHANGE_ACTIONS:
+        raise ValidationError("Unknown change; actions: {}.".format(", ".join(CHANGE_ACTIONS)))
+    for key in ("subject", "event", "reason", "exception", "condition", "planning", "period", "id"):
+        if op.get(key) is not None and type(op[key]) is not str:
+            raise ValidationError("{} must be text.".format(key))
+
+
+def _apply_change(plan, progress, op, today, result):
+    """Apply one change to progress in memory; fills result and returns (errors, warnings, exception)."""
+    action = op["action"]
+    errors, warnings = [], []
+    exception = (op.get("exception") or "").strip()
+    if action == "record":
+        event = {"id": _next_event_id(progress), "subject": op.get("subject"), "plan": plan["id"],
+                 "kind": op.get("kind"), "outcome": op.get("outcome"), "grade": op.get("grade"),
+                 "period": op.get("period"), "date": op.get("date"), "free": op.get("free", False),
+                 "source": op.get("source"), "note": op.get("note"), "exception": exception}
+        problems = []
+        event = _clean_event(event, problems)
+        event["recorded"] = today
+        event["revisions"] = []
+        if problems:
+            raise ValidationError("; ".join(problems))
+        if (event["subject"] not in {s["id"] for s in plan["subjects"]}
+                and event["subject"] not in {e["id"] for e in progress["extra"]}):
+            raise ValidationError("{} is not a subject of plan {}; add it with `nexo degree extra` if it is "
+                                  "outside the plan.".format(event["subject"], plan["id"]))
+        errors, warnings = check_event(plan, progress, event)
+        progress["events"].append(event)
+        result["event"] = event
+    elif action in ("amend", "void"):
+        target = next((e for e in progress["events"] if e["id"] == op.get("event")), None)
+        if target is None:
+            raise ValidationError("No event {} in the history.".format(op.get("event")))
+        reason = (op.get("reason") or "").strip()
+        if not reason or "\n" in reason:
+            raise ValidationError("Say why in one line (--reason); it is kept with the record.")
+        if target.get("void"):
+            raise ValidationError("Event {} is already voided.".format(target["id"]))
+        if action == "void":
+            target["void"] = {"reason": reason, "date": today}
+            result["event"] = target
+        else:
+            changed = {}
+            updated = dict(target)
+            for key in EDITABLE:
+                if key in op and op[key] is not None:
+                    changed[key] = target.get(key)
+                    updated[key] = op[key] if not (key in ("grade", "date", "period") and op[key] == "") else None
+            if not changed:
+                raise ValidationError("Nothing to amend: give a new outcome, grade, period, date, free, source or note.")
+            problems = []
+            clean = _clean_event(dict(updated, exception=exception or target.get("exception")), problems)
+            if problems:
+                raise ValidationError("; ".join(problems))
+            changed = {k: v for k, v in changed.items() if clean.get(k) != v}
+            if not changed:
+                raise ValidationError("Nothing changes: the event already has those values.")
+            if clean["exception"] != (target.get("exception") or ""):
+                changed["exception"] = target.get("exception") or ""
+            exception = clean["exception"]      # an exception already on the record still covers it
+            errors, warnings = check_event(plan, progress, clean, ignore=target["id"])
+            if "outcome" in changed:
+                position = progress["events"].index(target)
+                later = [e["id"] for i, e in enumerate(progress["events"]) if i > position and not e.get("void")
+                         and resolve_subject(progress, e, plan["id"], i)
+                         == resolve_subject(progress, target, plan["id"], position)]
+                if later:
+                    warnings.append("events recorded after this one for the same subject ({}) may no longer "
+                                    "hold; review them".format(", ".join(later)))
+            for key in ("recorded", "revisions", "void"):
+                if key in target:
+                    clean[key] = target[key]
+            clean["revisions"] = list(target.get("revisions") or []) + [
+                {"date": today, "reason": reason, "previous": changed}]
+            progress["events"][progress["events"].index(target)] = clean
+            result["event"] = clean
+    elif action == "schedule":
+        sid = op.get("subject")
+        item = Evaluation(plan, progress)
+        if sid not in item.by_id:
+            raise ValidationError("{} is not a subject of plan {}.".format(sid, plan["id"]))
+        planning = op.get("planning")
+        if planning not in PLANNING + (None,):
+            raise ValidationError("planning is planned, deferred or none.")
+        if planning and item.info[sid]["passed"]:
+            raise ValidationError("{} is already passed; there is nothing to plan.".format(sid))
+        entry = dict(progress["subjects"].get(sid, {}))
+        for key, value in (("planning", planning), ("period", op.get("period"))):
+            if value:
+                entry[key] = value
+            elif key in op or key == "planning":
+                entry.pop(key, None)
+        if "note" in op:
+            if op["note"]:
+                entry["note"] = op["note"]
+            else:
+                entry.pop("note", None)
+        problems = []
+        _text(entry.get("period"), "period", problems, limit=40)
+        _text(entry.get("note"), "note", problems, limit=4000, multiline=True)
+        if problems:
+            raise ValidationError("; ".join(problems))
+        if entry:
+            progress["subjects"][sid] = entry
+        else:
+            progress["subjects"].pop(sid, None)
+        status_now = item.subject(sid)
+        if planning == "planned" and not status_now["enroll"]["ok"]:
+            warnings.append("{} is still locked: {}".format(sid, describe_missing(status_now["enroll"]["missing"], plan)))
+        result["subject"] = sid
+        result["planning"] = progress["subjects"].get(sid, {})
+    elif action == "condition":
+        cid = op.get("condition")
+        if cid not in {c["id"] for c in plan["conditions"]}:
+            raise ValidationError("{} is not a condition of plan {}.".format(cid, plan["id"]))
+        if type(op.get("met")) is not bool:
+            raise ValidationError("Say whether the condition is met (true or false).")
+        problems = []
+        entry = {"met": op["met"], "date": _date(op.get("date"), "date", problems),
+                 "note": _text(op.get("note"), "note", problems, limit=2000) or ""}
+        if problems:
+            raise ValidationError("; ".join(problems))
+        progress["conditions"][cid] = entry
+        result["condition"] = dict(entry, id=cid)
+    else:
+        eid = op.get("id")
+        if type(eid) is not str or not _ID.match(eid):
+            raise ValidationError("An extra subject needs an id (letters, digits, '.', '_', '-').")
+        if eid in {s["id"] for s in plan["subjects"]} or eid in {e["id"] for e in progress["extra"]}:
+            raise ValidationError("{} already exists.".format(eid))
+        problems = []
+        entry = {"id": eid, "name": _text(op.get("name"), "name", problems, required=True, limit=200),
+                 "credits": _number(op.get("credits"), "credits", problems), "counts": bool(op.get("counts")),
+                 "institution": _text(op.get("institution"), "institution", problems, limit=200) or "",
+                 "note": _text(op.get("note"), "note", problems, limit=2000, multiline=True) or ""}
+        if problems:
+            raise ValidationError("; ".join(problems))
+        progress["extra"].append(entry)
+        result["extra"] = entry
+    return errors, warnings, exception
+
+
 def change(op, vault=None, yes=False, expected=None, today=None):
     """Apply one change to the student's data. Without yes, only validates and previews.
 
@@ -1770,11 +1915,7 @@ def change(op, vault=None, yes=False, expected=None, today=None):
       extra      id, name, credits, counts, institution, note
     expected, when given, is the revision the caller last read; a different one means someone else changed the data.
     """
-    if not isinstance(op, dict) or op.get("action") not in ("record", "amend", "void", "schedule", "condition", "extra"):
-        raise ValidationError("Unknown change; actions: record, amend, void, schedule, condition, extra.")
-    for key in ("subject", "event", "reason", "exception", "condition", "planning", "period", "id"):
-        if op.get(key) is not None and type(op[key]) is not str:
-            raise ValidationError("{} must be text.".format(key))
+    _check_change_op(op)
     ws = Workspace(vault)
     today = (today or date.today()).isoformat()
     with vault_lock(ws.root):
@@ -1784,138 +1925,8 @@ def change(op, vault=None, yes=False, expected=None, today=None):
         if expected is not None and expected != revision(data):
             raise ConflictError("Your academic data changed since it was read (another window, the agent or an editor); "
                                 "reload and try again.")
-        action = op["action"]
-        errors, warnings = [], []
-        result = {"ok": True, "action": action, "applied": False, "vault": str(ws.root)}
-        exception = (op.get("exception") or "").strip()
-        if action == "record":
-            event = {"id": _next_event_id(progress), "subject": op.get("subject"), "plan": plan["id"],
-                     "kind": op.get("kind"), "outcome": op.get("outcome"), "grade": op.get("grade"),
-                     "period": op.get("period"), "date": op.get("date"), "free": op.get("free", False),
-                     "source": op.get("source"), "note": op.get("note"), "exception": exception}
-            problems = []
-            event = _clean_event(event, problems)
-            event["recorded"] = today
-            event["revisions"] = []
-            if problems:
-                raise ValidationError("; ".join(problems))
-            if (event["subject"] not in {s["id"] for s in plan["subjects"]}
-                    and event["subject"] not in {e["id"] for e in progress["extra"]}):
-                raise ValidationError("{} is not a subject of plan {}; add it with `nexo degree extra` if it is "
-                                      "outside the plan.".format(event["subject"], plan["id"]))
-            errors, warnings = check_event(plan, progress, event)
-            progress["events"].append(event)
-            result["event"] = event
-        elif action in ("amend", "void"):
-            target = next((e for e in progress["events"] if e["id"] == op.get("event")), None)
-            if target is None:
-                raise ValidationError("No event {} in the history.".format(op.get("event")))
-            reason = (op.get("reason") or "").strip()
-            if not reason or "\n" in reason:
-                raise ValidationError("Say why in one line (--reason); it is kept with the record.")
-            if target.get("void"):
-                raise ValidationError("Event {} is already voided.".format(target["id"]))
-            if action == "void":
-                target["void"] = {"reason": reason, "date": today}
-                result["event"] = target
-            else:
-                changed = {}
-                updated = dict(target)
-                for key in EDITABLE:
-                    if key in op and op[key] is not None:
-                        changed[key] = target.get(key)
-                        updated[key] = op[key] if not (key in ("grade", "date", "period") and op[key] == "") else None
-                if not changed:
-                    raise ValidationError("Nothing to amend: give a new outcome, grade, period, date, free, source or note.")
-                problems = []
-                clean = _clean_event(dict(updated, exception=exception or target.get("exception")), problems)
-                if problems:
-                    raise ValidationError("; ".join(problems))
-                changed = {k: v for k, v in changed.items() if clean.get(k) != v}
-                if not changed:
-                    raise ValidationError("Nothing changes: the event already has those values.")
-                if clean["exception"] != (target.get("exception") or ""):
-                    changed["exception"] = target.get("exception") or ""
-                exception = clean["exception"]      # an exception already on the record still covers it
-                errors, warnings = check_event(plan, progress, clean, ignore=target["id"])
-                if "outcome" in changed:
-                    position = progress["events"].index(target)
-                    later = [e["id"] for i, e in enumerate(progress["events"]) if i > position and not e.get("void")
-                             and resolve_subject(progress, e, plan["id"], i)
-                             == resolve_subject(progress, target, plan["id"], position)]
-                    if later:
-                        warnings.append("events recorded after this one for the same subject ({}) may no longer "
-                                        "hold; review them".format(", ".join(later)))
-                for key in ("recorded", "revisions", "void"):
-                    if key in target:
-                        clean[key] = target[key]
-                clean["revisions"] = list(target.get("revisions") or []) + [
-                    {"date": today, "reason": reason, "previous": changed}]
-                progress["events"][progress["events"].index(target)] = clean
-                result["event"] = clean
-        elif action == "schedule":
-            sid = op.get("subject")
-            item = Evaluation(plan, progress)
-            if sid not in item.by_id:
-                raise ValidationError("{} is not a subject of plan {}.".format(sid, plan["id"]))
-            planning = op.get("planning")
-            if planning not in PLANNING + (None,):
-                raise ValidationError("planning is planned, deferred or none.")
-            if planning and item.info[sid]["passed"]:
-                raise ValidationError("{} is already passed; there is nothing to plan.".format(sid))
-            entry = dict(progress["subjects"].get(sid, {}))
-            for key, value in (("planning", planning), ("period", op.get("period"))):
-                if value:
-                    entry[key] = value
-                elif key in op or key == "planning":
-                    entry.pop(key, None)
-            if "note" in op:
-                if op["note"]:
-                    entry["note"] = op["note"]
-                else:
-                    entry.pop("note", None)
-            problems = []
-            _text(entry.get("period"), "period", problems, limit=40)
-            _text(entry.get("note"), "note", problems, limit=4000, multiline=True)
-            if problems:
-                raise ValidationError("; ".join(problems))
-            if entry:
-                progress["subjects"][sid] = entry
-            else:
-                progress["subjects"].pop(sid, None)
-            status_now = item.subject(sid)
-            if planning == "planned" and not status_now["enroll"]["ok"]:
-                warnings.append("{} is still locked: {}".format(sid, describe_missing(status_now["enroll"]["missing"], plan)))
-            result["subject"] = sid
-            result["planning"] = progress["subjects"].get(sid, {})
-        elif action == "condition":
-            cid = op.get("condition")
-            if cid not in {c["id"] for c in plan["conditions"]}:
-                raise ValidationError("{} is not a condition of plan {}.".format(cid, plan["id"]))
-            if type(op.get("met")) is not bool:
-                raise ValidationError("Say whether the condition is met (true or false).")
-            problems = []
-            entry = {"met": op["met"], "date": _date(op.get("date"), "date", problems),
-                     "note": _text(op.get("note"), "note", problems, limit=2000) or ""}
-            if problems:
-                raise ValidationError("; ".join(problems))
-            progress["conditions"][cid] = entry
-            result["condition"] = dict(entry, id=cid)
-        else:
-            eid = op.get("id")
-            if type(eid) is not str or not _ID.match(eid):
-                raise ValidationError("An extra subject needs an id (letters, digits, '.', '_', '-').")
-            if eid in {s["id"] for s in plan["subjects"]} or eid in {e["id"] for e in progress["extra"]}:
-                raise ValidationError("{} already exists.".format(eid))
-            problems = []
-            entry = {"id": eid, "name": _text(op.get("name"), "name", problems, required=True, limit=200),
-                     "credits": _number(op.get("credits"), "credits", problems), "counts": bool(op.get("counts")),
-                     "institution": _text(op.get("institution"), "institution", problems, limit=200) or "",
-                     "note": _text(op.get("note"), "note", problems, limit=2000, multiline=True) or ""}
-            if problems:
-                raise ValidationError("; ".join(problems))
-            progress["extra"].append(entry)
-            result["extra"] = entry
+        result = {"ok": True, "action": op["action"], "applied": False, "vault": str(ws.root)}
+        errors, warnings, exception = _apply_change(plan, progress, op, today, result)
         result["errors"], result["warnings"] = errors, warnings
         if errors and not exception:
             result.update(ok=False, status="refused",
@@ -1938,9 +1949,91 @@ def change(op, vault=None, yes=False, expected=None, today=None):
 
 
 
+MAX_BATCH = 500
+
+
+def change_batch(ops, vault=None, yes=False, expected=None, today=None):
+    """Apply many changes at once (an academic transcript, a term's results), in order, all or nothing.
+
+    ops is a list of the changes `change` takes. Each one is checked against the history as it stands after the
+    previous ones, so a transcript can be loaded oldest first exactly as it happened. Without yes, only previews:
+    every change with its errors and warnings. Nothing is written if any change is invalid, or has errors without
+    an exception that explains it; otherwise everything is written in one transaction.
+    """
+    if not isinstance(ops, list) or not ops:
+        raise ValidationError("Give a non-empty JSON list of changes.")
+    if len(ops) > MAX_BATCH:
+        raise ValidationError("At most {} changes at once; split the list.".format(MAX_BATCH))
+    ws = Workspace(vault)
+    today = (today or date.today()).isoformat()
+    with vault_lock(ws.root):
+        recover_unfinished(ws.root)
+        plan, progress, data = _load_active(ws)
+        progress_state = _read_state(ws, data)
+        if expected is not None and expected != revision(data):
+            raise ConflictError("Your academic data changed since it was read (another window, the agent or an editor); "
+                                "reload and try again.")
+        items, blocked = [], 0
+        for index, op in enumerate(ops):
+            item = {"index": index, "action": op.get("action") if isinstance(op, dict) else None}
+            try:
+                _check_change_op(op)
+                errors, warnings, exception = _apply_change(plan, progress, op, today, item)
+            except ValidationError as exc:
+                item.update(ok=False, errors=[str(exc)], warnings=[])
+                blocked += 1
+            else:
+                item.update(ok=not errors or bool(exception), errors=errors, warnings=warnings)
+                if errors and exception:
+                    item["exception"] = exception
+                blocked += 0 if item["ok"] else 1
+            item.pop("applied", None)
+            item.pop("vault", None)
+            items.append(item)
+        result = {"ok": not blocked, "action": "batch", "applied": False, "vault": str(ws.root), "changes": items,
+                  "count": len(items), "refused": blocked,
+                  "warnings": ["change {}: {}".format(i["index"] + 1, w) for i in items for w in i["warnings"]],
+                  "errors": ["change {}: {}".format(i["index"] + 1, e) for i in items if not i["ok"] for e in i["errors"]]}
+        if blocked:
+            result.update(status="refused",
+                          next="Nothing was written. Fix the changes with errors, or add an exception to those that "
+                               "really happened that way, and run the whole list again.")
+            return result
+        try:
+            normalize_progress(json.loads(_dump(progress)))
+        except ValidationError as exc:
+            raise ValidationError("The changes would leave Progress.json invalid: {}".format(exc)) from exc
+        if not yes:
+            result["status"] = "planned"
+            return result
+        result["transaction"], result["report"] = _write(ws, progress, progress_state)
+        result["applied"], result["status"] = True, "applied"
+        result["revision"] = revision(_dump(progress))
+    return result
+
+
+def render_batch(result):
+    """A batch result as text: one line per change, its problems under it, and what happened."""
+    lines = []
+    for item in result["changes"]:
+        op = item.get("event") or {}
+        what = " ".join(str(v) for v in (op.get("subject") or item.get("subject"), op.get("kind"), op.get("outcome"),
+                                         op.get("grade"), op.get("date")) if v not in (None, ""))
+        lines.append("{} {:>3}. {} {}".format("ok" if item["ok"] else "!!", item["index"] + 1, item["action"] or "?", what).rstrip())
+        lines += ["        error: {}".format(e) for e in item["errors"]]
+        lines += ["        warning: {}".format(w) for w in item["warnings"]]
+    status = {"applied": "Recorded {} changes.", "planned": "Preview of {} changes; nothing written (add --yes to record them).",
+              "refused": "Nothing was written: {} change(s) have errors."}[result["status"]]
+    lines += ["", status.format(result["refused"] if result["status"] == "refused" else result["count"])]
+    if result.get("report"):
+        lines.append(result["report"])
+    return "\n".join(lines)
+
+
 # ---------------------------------------------------------------- plan editor (used by the degree graph)
 
-EDIT_ACTIONS = ("create", "revise", "meta", "subject", "remove", "link", "unlink", "reset", "apply")
+EDIT_ACTIONS = ("create", "revise", "meta", "subject", "every", "remove", "link", "unlink", "reset", "apply")
+EVERY_FIELDS = ("promotion", "final_exam", "free_exam")
 META_FIELDS = ("degree", "institution", "version", "duration_years", "terms_per_year", "credit_unit", "notes")
 SUBJECT_FIELDS = ("code", "name", "year", "term", "credits", "hours", "kind", "group", "promotion", "final_exam",
                   "free_exam", "requires", "notes")
@@ -2064,6 +2157,9 @@ def edit_plan(op, vault=None, yes=False, expected=None, today=None):
       meta      plan, any of degree, institution, version, duration_years, terms_per_year, credit_unit, notes
       subject   plan, subject {id, name, year, ...}; replaces the subject with that id or adds it (new: true
                 refuses an id already in use)
+      every     plan, any of promotion, final_exam, free_exam (true, false or null), optionally subjects (a list
+                of ids; default every subject): sets those fields on all of them at once ("every subject can be
+                promoted")
       remove    plan, subject
       link      plan, subject, requires, which (enroll|final), level (course|passed)
       unlink    plan, subject, requires, which, level
@@ -2130,6 +2226,25 @@ def edit_plan(op, vault=None, yes=False, expected=None, today=None):
                         raise ValidationError("A plan has at most {} subjects.".format(MAX_SUBJECTS))
                     plan["subjects"].append(subject)
                 result["subject"] = subject
+            elif action == "every":
+                fields = {k: op[k] for k in EVERY_FIELDS if k in op}
+                if not fields:
+                    raise ValidationError("Say which of {} to set.".format(", ".join(EVERY_FIELDS)))
+                if any(v is not None and type(v) is not bool for v in fields.values()):
+                    raise ValidationError("promotion, final_exam and free_exam are true, false or null.")
+                ids = op.get("subjects")
+                if ids is None:
+                    ids = [x["id"] for x in plan["subjects"]]
+                if not isinstance(ids, list) or any(i not in by_id for i in ids):
+                    raise ValidationError("subjects must list ids of {}.".format(plan["id"]))
+                changed = 0
+                for sid in ids:
+                    current = by_id[sid]
+                    subject = _check_subject(plan, dict(current, **fields))
+                    if subject != current:
+                        changed += 1
+                    plan["subjects"][plan["subjects"].index(current)] = subject
+                result["changed"] = changed
             elif action == "remove":
                 sid = op.get("subject")
                 if sid not in by_id:
