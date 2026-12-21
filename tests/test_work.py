@@ -866,5 +866,25 @@ class CliAndAppTests(Base):
         self.assertEqual(caught.exception.code, 403)
 
 
+class DemoScriptTest(unittest.TestCase):
+    def test_demo_reaches_the_review_stage_with_captured_evidence(self):
+        import shutil
+        if not shutil.which("git"):
+            self.skipTest("git is not installed")
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "demo"
+            env = dict(os.environ, PYTHONPATH=str(REPO / "src"))
+            done = subprocess.run([sys.executable, str(REPO / "scripts" / "work_demo.py"), str(target)],
+                                  capture_output=True, text=True, env=env, timeout=300)
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+            vault = target / "vault"
+            got = work.get("notes-api", "W-1", vault)
+            self.assertEqual(got["gate"]["stage"], "review")
+            self.assertEqual(got["gate"]["missing"], ["review evidence that passed"])
+            data = json.loads((vault / "20-Projects/Workspace/notes-api/Project.json").read_text(encoding="utf-8"))
+            captured = [e["status"] for e in data["evidence"] if e.get("source") == "captured"]
+            self.assertEqual(captured, ["failed", "passed"])
+
+
 if __name__ == "__main__":
     unittest.main()
