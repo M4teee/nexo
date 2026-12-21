@@ -9,6 +9,8 @@ from .paths import safe_relative
 # "standard" vaults follow the packaged template; "custom" vaults keep the
 # user's own folder structure and only use Nexo state, audit, and extensions.
 LAYOUTS = ("standard", "custom")
+# Folders of optional features, recorded in .nexo/config.toml: discovery inbox, degree roadmap.
+FOLDER_KEYS = ("discovery", "degree")
 
 _LINE_BREAKS = "\r\n\x85\u2028\u2029"
 
@@ -43,18 +45,20 @@ def validate_vault_config(data):
                 safe_relative(extension)
             except ValidationError as exc:
                 errors.append("extension: {}".format(exc))
-    if "discovery" in data:
-        folder = data["discovery"]
+    for key in FOLDER_KEYS:
+        if key not in data:
+            continue
+        folder = data[key]
         if type(folder) is not str:
-            errors.append("discovery must be a vault-relative folder path")
+            errors.append("{} must be a vault-relative folder path".format(key))
         else:
             try:
                 parts = safe_relative(folder).parts
             except ValidationError as exc:
-                errors.append("discovery: {}".format(exc))
+                errors.append("{}: {}".format(key, exc))
             else:
                 if any(part.startswith(".") for part in parts):
-                    errors.append("discovery must not be or contain a hidden folder")
+                    errors.append("{} must not be or contain a hidden folder".format(key))
     if errors:
         raise ValidationError("Invalid vault configuration: " + "; ".join(errors))
     return data

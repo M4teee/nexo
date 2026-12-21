@@ -6,7 +6,7 @@ from pathlib import Path
 from . import __version__
 import json
 
-from .config import is_custom, load_vault_config
+from .config import FOLDER_KEYS, is_custom, load_vault_config
 from .errors import ConflictError, ValidationError
 from .manifest import MANIFEST_PATH, PRODUCT_OWNERSHIP, base_path, digest, encode_manifest, load_manifest, make_entry
 from .paths import checked_target
@@ -46,14 +46,15 @@ def ownership_for(relative):
 
 
 def config_bytes(config=None, version=None):
-    """Render .nexo/config.toml, keeping the layout and discovery keys of ``config``."""
+    """Render .nexo/config.toml, keeping the layout and feature folder keys of ``config``."""
     text = 'schema_version = 1\nproduct_version = "{}"\n'.format(version or __version__)
     if config and is_custom(config):
         text += 'layout = "custom"\n'
         if "extension" in config:
             text += "extension = {}\n".format(json.dumps(config["extension"], ensure_ascii=False))
-    if config and "discovery" in config:
-        text += "discovery = {}\n".format(json.dumps(config["discovery"], ensure_ascii=False))
+    for key in FOLDER_KEYS:
+        if config and key in config:
+            text += "{} = {}\n".format(key, json.dumps(config[key], ensure_ascii=False))
     return text.encode("utf-8")
 
 

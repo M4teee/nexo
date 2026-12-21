@@ -236,6 +236,83 @@ def build_parser():
         sub.add_argument("--vault", type=Path, help="vault (default: the one in your user configuration)")
         _json_flag(sub)
 
+    deg = commands.add_parser("degree", help="degree plan, personal roadmap, academic history and the degree graph")
+    deg_commands = deg.add_subparsers(dest="degree_command", required=True, metavar="ACTION")
+    ginit = deg_commands.add_parser("init", help="create the degree folder (plans, progress); --yes writes")
+    ginit.add_argument("--folder", help="vault-relative folder (default on standard vaults: 26-Degree)")
+    gcheck = deg_commands.add_parser("check", help="validate a draft plan file: errors, cycles, warnings, review (read-only)")
+    gcheck.add_argument("file", type=Path)
+    gconvert = deg_commands.add_parser("convert", help="turn a CSV/TSV table of subjects into a draft plan JSON file")
+    gconvert.add_argument("table", type=Path)
+    gconvert.add_argument("--output", type=Path, required=True, help="new JSON file (never overwritten)")
+    gconvert.add_argument("--id", required=True, help="plan id, e.g. example-engineering-2023")
+    gconvert.add_argument("--degree", required=True)
+    gconvert.add_argument("--institution")
+    gconvert.add_argument("--version", dest="plan_version", help="curriculum version or plan year")
+    gconvert.add_argument("--duration", type=int, help="official duration in years")
+    gimport = deg_commands.add_parser("import", help="store a reviewed draft plan in the vault (as a draft)")
+    gimport.add_argument("file", type=Path)
+    gimport.add_argument("--replace", action="store_true", help="replace an existing draft with the same id")
+    gconfirm = deg_commands.add_parser("confirm", help="confirm a reviewed draft as an official plan (immutable afterwards)")
+    gconfirm.add_argument("plan")
+    gconfirm.add_argument("--activate", action="store_true", help="make it the active plan (default when none is active)")
+    guse = deg_commands.add_parser("use", help="follow another confirmed plan, mapping your history onto it")
+    guse.add_argument("plan")
+    guse.add_argument("--map", action="append", default=[], metavar="OLD=NEW",
+                      help="subject equivalence between plans; OLD= means no equivalent (repeatable)")
+    guse.add_argument("--note", help="why the plan changed (one line)")
+    gstatus = deg_commands.add_parser("status", help="plans, progress, every subject's status and availability (read-only)")
+    gshow = deg_commands.add_parser("show", help="one subject: requirements, status, what it unlocks, history (read-only)")
+    gshow.add_argument("subject")
+    grecord = deg_commands.add_parser("record", help="record a course attempt, a final exam or an equivalence")
+    grecord.add_argument("subject")
+    grecord.add_argument("kind", choices=("course", "final", "equivalence"))
+    grecord.add_argument("outcome", help="course: in-progress, passed, promoted, failed, withdrawn; final: passed, "
+                                         "failed, absent; equivalence: passed, course")
+    gamend = deg_commands.add_parser("amend", help="correct a recorded event (previous values are kept)")
+    gamend.add_argument("event")
+    gamend.add_argument("--outcome")
+    gvoid = deg_commands.add_parser("void", help="void a recorded event that was a mistake (it stays in the file)")
+    gvoid.add_argument("event")
+    for sub in (gamend, gvoid):
+        sub.add_argument("--reason", required=True, help="why (one line, kept with the record)")
+    for sub in (grecord, gamend):
+        sub.add_argument("--grade", help="grade as given by the institution (number or short text)")
+        sub.add_argument("--period", help="academic period, e.g. 2026-1")
+        sub.add_argument("--date", help="YYYY-MM-DD")
+        sub.add_argument("--source", help="equivalence: where it was taken or recognized")
+        sub.add_argument("--note")
+        sub.add_argument("--exception", help="record anyway, explaining the academic exception")
+    grecord.add_argument("--free", action="store_true", help="final taken as a free exam (without the course)")
+    gamend.add_argument("--free", choices=("yes", "no"), help="change whether the final was a free exam")
+    gschedule = deg_commands.add_parser("schedule", help="plan, defer or unplan a subject in your personal roadmap")
+    gschedule.add_argument("subject")
+    gschedule.add_argument("planning", choices=("planned", "deferred", "none"))
+    gschedule.add_argument("--period", help="personal period, e.g. 2027-1 (empty to clear)")
+    gschedule.add_argument("--note")
+    gcondition = deg_commands.add_parser("condition", help="mark a plan condition (language test, internship...) as met or not")
+    gcondition.add_argument("condition")
+    gcondition.add_argument("met", choices=("met", "unmet"))
+    gcondition.add_argument("--date")
+    gcondition.add_argument("--note")
+    gextra = deg_commands.add_parser("extra", help="add a subject outside the plan (another degree, exchange, extra course)")
+    gextra.add_argument("id")
+    gextra.add_argument("--name", required=True)
+    gextra.add_argument("--credits", type=float)
+    gextra.add_argument("--counts", action="store_true", help="its credits count toward the degree")
+    gextra.add_argument("--institution")
+    gextra.add_argument("--note")
+    gopen = deg_commands.add_parser("open", help="open the interactive degree graph (local web app; Ctrl-C stops it)")
+    gopen.add_argument("--port", type=int, default=0, help="local port (default: any free port)")
+    gopen.add_argument("--no-browser", action="store_true", help="print the address instead of opening a browser")
+    for sub in (ginit, gimport, gconfirm, guse, grecord, gamend, gvoid, gschedule, gcondition, gextra):
+        sub.add_argument("--yes", action="store_true", help="write the change (preview it without --yes first)")
+    for sub in (ginit, gimport, gconfirm, guse, gstatus, gshow, grecord, gamend, gvoid, gschedule, gcondition, gextra, gopen):
+        sub.add_argument("--vault", type=Path, help="vault (default: the one in your user configuration)")
+    for sub in (ginit, gcheck, gconvert, gimport, gconfirm, guse, gstatus, gshow, grecord, gamend, gvoid, gschedule,
+                gcondition, gextra, gopen):
+        _json_flag(sub)
+
     run = commands.add_parser("run", help="run a command of the configured vault's extension")
     run.add_argument("arguments", nargs=argparse.REMAINDER, metavar="COMMAND [ARGS...]")
 
@@ -449,6 +526,8 @@ def _run(args):
         if action == "mark":
             return discovery.mark(args.target, args.state, args.reason, args.vault, args.recommendation, args.confidence)
         return discovery.plan(args.vault, args.project)
+    if command == "degree":
+        return _degree(args)
     if command == "obsidian":
         from .obsidian import install_plugin
         plugin_ids = [item.strip() for item in args.plugins.split(",") if item.strip()] if args.plugins else None
@@ -464,6 +543,65 @@ def _run(args):
             return build_template_archive(args.output, force=args.force)
         return extract_template_archive(args.archive, args.destination)
     raise AssertionError("unhandled command")  # pragma: no cover - argparse enforces choices
+
+
+def _degree(args):
+    from . import degree
+    action = args.degree_command
+    if action == "init":
+        return degree.init(args.vault, args.folder, args.yes)
+    if action == "check":
+        return degree.check_file(args.file)
+    if action == "convert":
+        meta = {"id": args.id, "degree": args.degree, "institution": args.institution, "version": args.plan_version,
+                "duration_years": args.duration}
+        return degree.convert(args.table, args.output, meta)
+    if action == "import":
+        return degree.import_plan(args.file, args.vault, args.yes, args.replace)
+    if action == "confirm":
+        return degree.confirm(args.plan, args.vault, args.yes, True if args.activate else None)
+    if action == "use":
+        maps = {}
+        for item in args.map:
+            old, sep, new = item.partition("=")
+            if not sep or not old.strip():
+                raise ValidationError("--map takes OLD=NEW (or OLD= for no equivalent): {}".format(item))
+            maps[old.strip()] = new.strip() or None
+        return degree.use(args.plan, args.vault, maps, args.yes, args.note)
+    if action == "status":
+        result = degree.status(args.vault)
+        return result if args.json else _Report(degree.render_status(result), result.get("ok", True))
+    if action == "show":
+        return degree.show(args.subject, args.vault)
+    if action == "open":
+        from . import degree_app
+        return degree_app.serve(args.vault, args.port, not args.no_browser, args.json)
+    op = {"action": action}
+    if action == "record":
+        op.update(subject=args.subject, kind=args.kind, outcome=args.outcome, free=args.free)
+    elif action in ("amend", "void"):
+        op.update(event=args.event, reason=args.reason)
+        if action == "amend":
+            op["outcome"] = args.outcome
+            if args.free is not None:
+                op["free"] = args.free == "yes"
+    elif action == "schedule":
+        op.update(subject=args.subject, planning=None if args.planning == "none" else args.planning)
+        if args.period is not None:
+            op["period"] = args.period
+        if args.note is not None:
+            op["note"] = args.note
+    elif action == "condition":
+        op.update(condition=args.condition, met=args.met == "met", date=args.date, note=args.note)
+    elif action == "extra":
+        op.update(id=args.id, name=args.name, credits=args.credits, counts=args.counts, institution=args.institution,
+                  note=args.note)
+    if action in ("record", "amend"):
+        for key in ("grade", "period", "date", "source", "note", "exception"):
+            value = getattr(args, key)
+            if value is not None:
+                op[key] = value
+    return degree.change(op, args.vault, args.yes)
 
 
 def _run_extension(arguments):

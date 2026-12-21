@@ -1,0 +1,960 @@
+{
+ "schema": 1,
+ "id": "example-systems-2024",
+ "degree": "Bachelor of Systems Engineering (synthetic example)",
+ "institution": "Example University",
+ "version": "2024",
+ "duration_years": 5,
+ "credit_unit": "credits",
+ "terms_per_year": 2,
+ "sources": [
+  {
+   "title": "Synthetic plan written for Nexo tests",
+   "path": "tests/fixtures/degree/example-systems-2024.json",
+   "retrieved": "2026-12-01"
+  }
+ ],
+ "groups": [
+  {
+   "id": "electives",
+   "name": "Electives",
+   "min_subjects": 3,
+   "min_credits": 18
+  }
+ ],
+ "conditions": [
+  {
+   "id": "english",
+   "text": "English proficiency certificate (B2)"
+  }
+ ],
+ "rules": [
+  {
+   "text": "Promotion requires a grade of 7 or more in every partial exam; otherwise the course is approved and the final is pending.",
+   "source": "synthetic"
+  },
+  {
+   "text": "Course approval expires after 2.5 years (not modeled by Nexo).",
+   "source": "synthetic"
+  }
+ ],
+ "review": [
+  {
+   "kind": "assumption",
+   "subject": "IND402",
+   "text": "The source says 'having approved 120 credits'; read as passed subjects."
+  },
+  {
+   "kind": "ambiguity",
+   "subject": "CS502",
+   "text": "The internship may also need Software Engineering II; the source is unclear."
+  }
+ ],
+ "subjects": [
+  {
+   "id": "MAT101",
+   "name": "Calculus I",
+   "year": 1,
+   "term": 1,
+   "credits": 8,
+   "kind": "mandatory",
+   "promotion": false,
+   "requires": {}
+  },
+  {
+   "id": "MAT102",
+   "name": "Linear Algebra",
+   "year": 1,
+   "term": 1,
+   "credits": 6,
+   "kind": "mandatory",
+   "promotion": true,
+   "requires": {}
+  },
+  {
+   "id": "CS101",
+   "name": "Introduction to Programming",
+   "year": 1,
+   "term": 1,
+   "credits": 8,
+   "kind": "mandatory",
+   "promotion": true,
+   "requires": {}
+  },
+  {
+   "id": "GEN101",
+   "name": "Academic Writing",
+   "year": 1,
+   "term": 1,
+   "credits": 4,
+   "kind": "mandatory",
+   "promotion": null,
+   "requires": {},
+   "final_exam": false
+  },
+  {
+   "id": "MAT103",
+   "name": "Calculus II",
+   "year": 1,
+   "term": 2,
+   "credits": 8,
+   "kind": "mandatory",
+   "promotion": false,
+   "requires": {
+    "enroll": [
+     {
+      "subject": "MAT101",
+      "level": "course"
+     }
+    ],
+    "final": [
+     {
+      "subject": "MAT101",
+      "level": "passed"
+     }
+    ]
+   }
+  },
+  {
+   "id": "PHY101",
+   "name": "Physics I",
+   "year": 1,
+   "term": 2,
+   "credits": 8,
+   "kind": "mandatory",
+   "promotion": null,
+   "requires": {
+    "enroll": [
+     {
+      "subject": "MAT101",
+      "level": "course"
+     }
+    ],
+    "final": [
+     {
+      "subject": "MAT101",
+      "level": "passed"
+     }
+    ]
+   }
+  },
+  {
+   "id": "CS102",
+   "name": "Data Structures",
+   "year": 1,
+   "term": 2,
+   "credits": 8,
+   "kind": "mandatory",
+   "promotion": true,
+   "requires": {
+    "enroll": [
+     {
+      "subject": "CS101",
+      "level": "course"
+     }
+    ],
+    "final": [
+     {
+      "subject": "CS101",
+      "level": "passed"
+     }
+    ]
+   }
+  },
+  {
+   "id": "MAT104",
+   "name": "Discrete Mathematics",
+   "year": 1,
+   "term": 2,
+   "credits": 6,
+   "kind": "mandatory",
+   "promotion": true,
+   "requires": {
+    "enroll": [
+     {
+      "subject": "MAT102",
+      "level": "course"
+     }
+    ],
+    "final": [
+     {
+      "subject": "MAT102",
+      "level": "passed"
+     }
+    ]
+   }
+  },
+  {
+   "id": "MAT201",
+   "name": "Probability and Statistics",
+   "year": 2,
+   "term": 1,
+   "credits": 6,
+   "kind": "mandatory",
+   "promotion": null,
+   "requires": {
+    "enroll": [
+     {
+      "subject": "MAT103",
+      "level": "course"
+     }
+    ],
+    "final": [
+     {
+      "subject": "MAT103",
+      "level": "passed"
+     }
+    ]
+   }
+  },
+  {
+   "id": "PHY201",
+   "name": "Physics II",
+   "year": 2,
+   "term": 1,
+   "credits": 8,
+   "kind": "mandatory",
+   "promotion": null,
+   "requires": {
+    "enroll": [
+     {
+      "subject": "PHY101",
+      "level": "course"
+     },
+     {
+      "subject": "MAT103",
+      "level": "course"
+     }
+    ],
+    "final": [
+     {
+      "subject": "PHY101",
+      "level": "passed"
+     },
+     {
+      "subject": "MAT103",
+      "level": "passed"
+     }
+    ]
+   }
+  },
+  {
+   "id": "CS201",
+   "name": "Algorithms",
+   "year": 2,
+   "term": 1,
+   "credits": 8,
+   "kind": "mandatory",
+   "promotion": true,
+   "requires": {
+    "enroll": [
+     {
+      "subject": "CS102",
+      "level": "course"
+     },
+     {
+      "subject": "MAT104",
+      "level": "course"
+     }
+    ],
+    "final": [
+     {
+      "subject": "CS102",
+      "level": "passed"
+     },
+     {
+      "subject": "MAT104",
+      "level": "passed"
+     }
+    ]
+   }
+  },
+  {
+   "id": "CS202",
+   "name": "Computer Architecture",
+   "year": 2,
+   "term": 1,
+   "credits": 6,
+   "kind": "mandatory",
+   "promotion": null,
+   "requires": {
+    "enroll": [
+     {
+      "subject": "CS101",
+      "level": "course"
+     }
+    ],
+    "final": [
+     {
+      "subject": "CS101",
+      "level": "passed"
+     }
+    ]
+   }
+  },
+  {
+   "id": "CS203",
+   "name": "Programming Paradigms",
+   "year": 2,
+   "term": 2,
+   "credits": 6,
+   "kind": "mandatory",
+   "promotion": true,
+   "requires": {
+    "enroll": [
+     {
+      "subject": "CS102",
+      "level": "course"
+     }
+    ],
+    "final": [
+     {
+      "subject": "CS102",
+      "level": "passed"
+     }
+    ]
+   }
+  },
+  {
+   "id": "CS204",
+   "name": "Operating Systems",
+   "year": 2,
+   "term": 2,
+   "credits": 8,
+   "kind": "mandatory",
+   "promotion": null,
+   "requires": {
+    "enroll": [
+     {
+      "subject": "CS202",
+      "level": "course"
+     },
+     {
+      "subject": "CS102",
+      "level": "course"
+     },
+     {
+      "subject": "CS101",
+      "level": "passed"
+     }
+    ],
+    "final": [
+     {
+      "subject": "CS202",
+      "level": "passed"
+     },
+     {
+      "subject": "CS102",
+      "level": "passed"
+     }
+    ]
+   }
+  },
+  {
+   "id": "MAT202",
+   "name": "Numerical Methods",
+   "year": 2,
+   "term": 2,
+   "credits": 6,
+   "kind": "mandatory",
+   "promotion": null,
+   "requires": {
+    "enroll": [
+     {
+      "subject": "MAT103",
+      "level": "course"
+     },
+     {
+      "subject": "CS101",
+      "level": "course"
+     },
+     {
+      "subject": "MAT101",
+      "level": "passed"
+     }
+    ],
+    "final": [
+     {
+      "subject": "MAT103",
+      "level": "passed"
+     }
+    ]
+   }
+  },
+  {
+   "id": "ENG201",
+   "name": "Technical English",
+   "year": 2,
+   "term": 2,
+   "credits": 4,
+   "kind": "mandatory",
+   "promotion": null,
+   "requires": {},
+   "final_exam": false
+  },
+  {
+   "id": "CS301",
+   "name": "Databases",
+   "year": 3,
+   "term": 1,
+   "credits": 8,
+   "kind": "mandatory",
+   "promotion": null,
+   "requires": {
+    "enroll": [
+     {
+      "subject": "CS201",
+      "level": "course"
+     },
+     {
+      "subject": "CS102",
+      "level": "passed"
+     }
+    ],
+    "final": [
+     {
+      "subject": "CS201",
+      "level": "passed"
+     }
+    ]
+   }
+  },
+  {
+   "id": "CS302",
+   "name": "Software Engineering I",
+   "year": 3,
+   "term": 1,
+   "credits": 8,
+   "kind": "mandatory",
+   "promotion": true,
+   "requires": {
+    "enroll": [
+     {
+      "subject": "CS203",
+      "level": "course"
+     },
+     {
+      "subject": "CS201",
+      "level": "course"
+     },
+     {
+      "subject": "CS102",
+      "level": "passed"
+     }
+    ],
+    "final": [
+     {
+      "subject": "CS203",
+      "level": "passed"
+     },
+     {
+      "subject": "CS201",
+      "level": "passed"
+     }
+    ]
+   }
+  },
+  {
+   "id": "CS303",
+   "name": "Computer Networks",
+   "year": 3,
+   "term": 1,
+   "credits": 6,
+   "kind": "mandatory",
+   "promotion": null,
+   "requires": {
+    "enroll": [
+     {
+      "subject": "CS204",
+      "level": "course"
+     },
+     {
+      "subject": "CS202",
+      "level": "passed"
+     }
+    ],
+    "final": [
+     {
+      "subject": "CS204",
+      "level": "passed"
+     }
+    ]
+   }
+  },
+  {
+   "id": "IND301",
+   "name": "Economics for Engineers",
+   "year": 3,
+   "term": 1,
+   "credits": 4,
+   "kind": "mandatory",
+   "promotion": true,
+   "requires": {
+    "enroll": [
+     {
+      "subject": "MAT201",
+      "level": "passed"
+     }
+    ]
+   }
+  },
+  {
+   "id": "CS304",
+   "name": "Theory of Computation",
+   "year": 3,
+   "term": 2,
+   "credits": 6,
+   "kind": "mandatory",
+   "promotion": null,
+   "requires": {
+    "enroll": [
+     {
+      "subject": "CS201",
+      "level": "course"
+     },
+     {
+      "subject": "MAT104",
+      "level": "passed"
+     }
+    ],
+    "final": [
+     {
+      "subject": "CS201",
+      "level": "passed"
+     }
+    ]
+   }
+  },
+  {
+   "id": "CS305",
+   "name": "Software Engineering II",
+   "year": 3,
+   "term": 2,
+   "credits": 8,
+   "kind": "mandatory",
+   "promotion": true,
+   "requires": {
+    "enroll": [
+     {
+      "subject": "CS302",
+      "level": "course"
+     },
+     {
+      "subject": "CS301",
+      "level": "course"
+     }
+    ],
+    "final": [
+     {
+      "subject": "CS302",
+      "level": "passed"
+     },
+     {
+      "subject": "CS301",
+      "level": "passed"
+     }
+    ]
+   }
+  },
+  {
+   "id": "CS306",
+   "name": "Distributed Systems",
+   "year": 3,
+   "term": 2,
+   "credits": 6,
+   "kind": "mandatory",
+   "promotion": null,
+   "requires": {
+    "enroll": [
+     {
+      "subject": "CS303",
+      "level": "course"
+     },
+     {
+      "subject": "CS204",
+      "level": "passed"
+     }
+    ],
+    "final": [
+     {
+      "subject": "CS303",
+      "level": "passed"
+     },
+     {
+      "subject": "CS204",
+      "level": "passed"
+     }
+    ]
+   }
+  },
+  {
+   "id": "MAT301",
+   "name": "Operations Research",
+   "year": 3,
+   "term": 2,
+   "credits": 6,
+   "kind": "mandatory",
+   "promotion": null,
+   "requires": {
+    "enroll": [
+     {
+      "subject": "MAT201",
+      "level": "course"
+     },
+     {
+      "subject": "MAT202",
+      "level": "course"
+     }
+    ],
+    "final": [
+     {
+      "subject": "MAT201",
+      "level": "passed"
+     },
+     {
+      "subject": "MAT202",
+      "level": "passed"
+     }
+    ]
+   }
+  },
+  {
+   "id": "CS401",
+   "name": "Artificial Intelligence",
+   "year": 4,
+   "term": 1,
+   "credits": 8,
+   "kind": "mandatory",
+   "promotion": null,
+   "requires": {
+    "enroll": [
+     {
+      "subject": "CS304",
+      "level": "course"
+     },
+     {
+      "subject": "MAT201",
+      "level": "course"
+     },
+     {
+      "subject": "CS201",
+      "level": "passed"
+     }
+    ],
+    "final": [
+     {
+      "subject": "CS304",
+      "level": "passed"
+     },
+     {
+      "subject": "MAT201",
+      "level": "passed"
+     }
+    ]
+   }
+  },
+  {
+   "id": "CS402",
+   "name": "Information Security",
+   "year": 4,
+   "term": 1,
+   "credits": 6,
+   "kind": "mandatory",
+   "promotion": null,
+   "requires": {
+    "enroll": [
+     {
+      "subject": "CS306",
+      "level": "course"
+     },
+     {
+      "subject": "CS303",
+      "level": "passed"
+     }
+    ],
+    "final": [
+     {
+      "subject": "CS306",
+      "level": "passed"
+     }
+    ]
+   }
+  },
+  {
+   "id": "IND401",
+   "name": "Project Management",
+   "year": 4,
+   "term": 1,
+   "credits": 6,
+   "kind": "mandatory",
+   "promotion": true,
+   "requires": {
+    "enroll": [
+     {
+      "subject": "CS305",
+      "level": "course"
+     },
+     {
+      "subject": "IND301",
+      "level": "passed"
+     }
+    ],
+    "final": [
+     {
+      "subject": "CS305",
+      "level": "passed"
+     }
+    ]
+   }
+  },
+  {
+   "id": "CS403",
+   "name": "Compilers",
+   "year": 4,
+   "term": 2,
+   "credits": 8,
+   "kind": "mandatory",
+   "promotion": null,
+   "requires": {
+    "enroll": [
+     {
+      "subject": "CS304",
+      "level": "course"
+     },
+     {
+      "subject": "CS203",
+      "level": "passed"
+     }
+    ],
+    "final": [
+     {
+      "subject": "CS304",
+      "level": "passed"
+     }
+    ]
+   }
+  },
+  {
+   "id": "IND402",
+   "name": "Law and Ethics in Engineering",
+   "year": 4,
+   "term": 2,
+   "credits": 4,
+   "kind": "mandatory",
+   "promotion": true,
+   "requires": {
+    "enroll": {
+     "credits": 120
+    }
+   }
+  },
+  {
+   "id": "CS404",
+   "name": "Simulation",
+   "year": 4,
+   "term": 2,
+   "credits": 6,
+   "kind": "mandatory",
+   "promotion": null,
+   "requires": {
+    "enroll": [
+     {
+      "subject": "MAT301",
+      "level": "course"
+     },
+     {
+      "subject": "MAT201",
+      "level": "passed"
+     }
+    ],
+    "final": [
+     {
+      "subject": "MAT301",
+      "level": "passed"
+     }
+    ]
+   }
+  },
+  {
+   "id": "CS501",
+   "name": "Final Project",
+   "year": 5,
+   "term": null,
+   "credits": 16,
+   "kind": "mandatory",
+   "promotion": null,
+   "requires": {
+    "enroll": [
+     {
+      "year": 3,
+      "level": "passed"
+     },
+     {
+      "condition": "english"
+     }
+    ],
+    "final": [
+     {
+      "year": 4,
+      "level": "passed"
+     }
+    ]
+   }
+  },
+  {
+   "id": "CS502",
+   "name": "Professional Internship",
+   "year": 5,
+   "term": null,
+   "credits": 10,
+   "kind": "mandatory",
+   "promotion": null,
+   "requires": {
+    "enroll": [
+     {
+      "credits": 180
+     }
+    ]
+   },
+   "final_exam": false
+  },
+  {
+   "id": "EL501",
+   "name": "Machine Learning",
+   "year": null,
+   "term": null,
+   "credits": 6,
+   "kind": "elective",
+   "promotion": true,
+   "requires": {
+    "enroll": {
+     "any": [
+      {
+       "subject": "CS401",
+       "level": "course"
+      },
+      {
+       "credits": 200
+      }
+     ]
+    }
+   },
+   "group": "electives"
+  },
+  {
+   "id": "EL502",
+   "name": "Cloud Computing",
+   "year": null,
+   "term": null,
+   "credits": 6,
+   "kind": "elective",
+   "promotion": true,
+   "requires": {
+    "enroll": {
+     "any": [
+      {
+       "subject": "CS306",
+       "level": "course"
+      },
+      {
+       "credits": 200
+      }
+     ]
+    }
+   },
+   "group": "electives"
+  },
+  {
+   "id": "EL503",
+   "name": "Computer Graphics",
+   "year": null,
+   "term": null,
+   "credits": 6,
+   "kind": "elective",
+   "promotion": true,
+   "requires": {
+    "enroll": {
+     "any": [
+      {
+       "subject": "MAT202",
+       "level": "course"
+      },
+      {
+       "credits": 200
+      }
+     ]
+    }
+   },
+   "group": "electives"
+  },
+  {
+   "id": "EL504",
+   "name": "Human-Computer Interaction",
+   "year": null,
+   "term": null,
+   "credits": 6,
+   "kind": "elective",
+   "promotion": true,
+   "requires": {
+    "enroll": {
+     "any": [
+      {
+       "subject": "CS305",
+       "level": "course"
+      },
+      {
+       "credits": 200
+      }
+     ]
+    }
+   },
+   "group": "electives"
+  },
+  {
+   "id": "EL505",
+   "name": "Data Engineering",
+   "year": null,
+   "term": null,
+   "credits": 6,
+   "kind": "elective",
+   "promotion": true,
+   "requires": {
+    "enroll": {
+     "any": [
+      {
+       "subject": "CS301",
+       "level": "course"
+      },
+      {
+       "credits": 200
+      }
+     ]
+    }
+   },
+   "group": "electives"
+  },
+  {
+   "id": "EL506",
+   "name": "Mobile Development",
+   "year": null,
+   "term": null,
+   "credits": 6,
+   "kind": "elective",
+   "promotion": true,
+   "requires": {
+    "enroll": {
+     "any": [
+      {
+       "subject": "CS302",
+       "level": "course"
+      },
+      {
+       "credits": 200
+      }
+     ]
+    }
+   },
+   "group": "electives"
+  }
+ ]
+}
