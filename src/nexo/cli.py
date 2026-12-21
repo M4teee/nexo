@@ -396,6 +396,108 @@ def build_parser():
         sub.add_argument("--vault", type=Path, help="vault (default: the one in your user configuration)")
         _json_flag(sub)
 
+    wk = commands.add_parser("work", help="project workspace: projects, tasks, specifications, prompts, workflows, evidence")
+    wk_commands = wk.add_subparsers(dest="work_command", required=True, metavar="ACTION")
+    winit = wk_commands.add_parser("init", help="create the project workspace folder; --yes writes")
+    winit.add_argument("--folder", help="vault-relative folder (default on standard vaults: 20-Projects/Workspace)")
+    wstatus = wk_commands.add_parser("status", help="projects with their stage, open tasks and active runs (read-only)")
+    wshow = wk_commands.add_parser("show", help="one project: progress, milestones, blockers, approvals, runs (read-only)")
+    wget = wk_commands.add_parser("get", help="one task, milestone, artifact, evidence, prompt, session or run (read-only)")
+    wget.add_argument("id")
+    wtasks = wk_commands.add_parser("tasks", help="filter, sort and group tasks (read-only)")
+    wtasks.add_argument("--status", help="comma-separated states")
+    wtasks.add_argument("--priority", help="comma-separated priorities")
+    wtasks.add_argument("--role")
+    wtasks.add_argument("--assignee")
+    wtasks.add_argument("--milestone")
+    wtasks.add_argument("--label")
+    wtasks.add_argument("--verification", help="none, pending, passed, failed, waived")
+    wtasks.add_argument("--run")
+    wtasks.add_argument("--search")
+    wtasks.add_argument("--due-before")
+    wtasks.add_argument("--ready", action="store_true", help="only tasks that can start now")
+    wtasks.add_argument("--archived", action="store_true", help="include archived tasks")
+    wtasks.add_argument("--sort", default="priority", help="priority, due, updated, status, id, title")
+    wtasks.add_argument("--group", help="status, priority, milestone, role, assignee, phase, verification, label")
+    wtasks.add_argument("--limit", type=int)
+    wboard = wk_commands.add_parser("board", help="tasks as Kanban columns (read-only)")
+    wplan = wk_commands.add_parser("plan", help="ready and blocked tasks, parallel waves, critical path (read-only)")
+    wplan.add_argument("--run")
+    wtrace = wk_commands.add_parser("trace", help="why a task exists and what verifies it (read-only)")
+    wtrace.add_argument("id")
+    wimpact = wk_commands.add_parser("impact", help="what a change to a task or artifact could affect (read-only)")
+    wimpact.add_argument("id")
+    wcontext = wk_commands.add_parser("context", help="the project's context pack for any agent (read-only)")
+    wcontext.add_argument("--include-private", action="store_true")
+    wactivity = wk_commands.add_parser("activity", help="history of changes, newest first (read-only)")
+    wactivity.add_argument("--limit", type=int, default=50)
+    wactivity.add_argument("--target")
+    wchange = wk_commands.add_parser("change", help="one change as JSON (task.add, task.move, artifact.add, prompt.generate, "
+                                     "run.start, run.complete...; see docs/work.md)")
+    wchange.add_argument("op", help="the change, for example '{\"action\": \"task.add\", \"title\": ...}'")
+    wbatch = wk_commands.add_parser("batch", help="many changes at once, all or nothing: a JSON list from a file or - for stdin")
+    wbatch.add_argument("file")
+    for sub in (wchange, wbatch):
+        sub.add_argument("--expected", help="the project's revision as last read; refuses if it changed")
+    wprompt = wk_commands.add_parser("prompt", help="a prompt version's text, a diff of two versions, or a freshness check")
+    wprompt.add_argument("id")
+    wprompt.add_argument("--version", type=int, dest="prompt_version")
+    wprompt.add_argument("--diff", type=int, metavar="N", help="compare version N with --version (default: latest)")
+    wprompt.add_argument("--check", action="store_true", help="is the prompt's context still current?")
+    whandoff = wk_commands.add_parser("handoff", help="the text an implementation session receives (approved prompt + reporting)")
+    whandoff.add_argument("session")
+    wrepo = wk_commands.add_parser("inspect", help="what Nexo can tell about a checkout from Git and file names (read-only)")
+    wrepo.add_argument("path", type=Path)
+    wtemplates = wk_commands.add_parser("templates", help="workflow templates, or one with --show (read-only)")
+    wtemplates.add_argument("--show", dest="template_id")
+    wtemplates.add_argument("--version", type=int, dest="template_version")
+    wtemplates.add_argument("--diff", dest="template_diff", help="compare with this template id")
+    wroles = wk_commands.add_parser("roles", help="agent role profiles (read-only)")
+    wrecommend = wk_commands.add_parser("recommend", help="which workflow template fits the work (read-only)")
+    wrecommend.add_argument("--type", dest="project_type", default="software")
+    wrecommend.add_argument("--size", default="medium", choices=("small", "medium", "large"))
+    wrecommend.add_argument("--risk", default="medium", choices=("low", "medium", "high"))
+    wrecommend.add_argument("--kind", help="a template id the work obviously is (bugfix, refactor...)")
+    wrecommend.add_argument("--flag", action="append", default=[], dest="flags", help="security, ui... (repeatable)")
+    wassign = wk_commands.add_parser("assign", help="route a stage's work under the orchestration policy and write the "
+                                     "worker brief; --yes records the assignment (starts nothing)")
+    wassign.add_argument("run")
+    wassign.add_argument("--stage")
+    wassign.add_argument("--task")
+    wassign.add_argument("--role")
+    wassign.add_argument("--probe", action="store_true", help="confirm the worker's agent and model with Orca")
+    wevidence = wk_commands.add_parser("evidence", help="run a check in the repository and record the result")
+    wev_commands = wevidence.add_subparsers(dest="evidence_command", required=True, metavar="KIND")
+    werun = wev_commands.add_parser("run", help="run a command (no shell) and record its exit code: nexo work evidence "
+                                    "run --project p --task T-1 --yes -- <command...>")
+    werun.add_argument("--kind", default="test", help="test, build, lint, typecheck, security, performance, other")
+    werun.add_argument("--name")
+    werun.add_argument("--task", action="append", default=[], dest="tasks")
+    werun.add_argument("--artifact", action="append", default=[], dest="artifacts")
+    werun.add_argument("--run", dest="run_id")
+    werun.add_argument("--stage")
+    werun.add_argument("--cwd", help="repository-relative folder to run in")
+    werun.add_argument("--timeout", type=int, default=900)
+    werun.add_argument("argv", nargs=argparse.REMAINDER, metavar="-- COMMAND")
+    wescope = wev_commands.add_parser("scope", help="run the task-contract scope check for a task and record it")
+    wescope.add_argument("--task", required=True)
+    wescope.add_argument("--contract", required=True, type=Path)
+    wescope.add_argument("--path", type=Path, help="the worker's checkout (default: the project's repository)")
+    wapi = wk_commands.add_parser("api", help="answer one request of the workspace page as JSON, read from stdin "
+                                  "(the Obsidian plugin's interface)")
+    wopen = wk_commands.add_parser("open", help="open the project workspace (local web app; Ctrl-C stops it)")
+    wopen.add_argument("--port", type=int, default=0, help="local port (default: any free port)")
+    wopen.add_argument("--no-browser", action="store_true", help="print the address instead of opening a browser")
+    for sub in (wshow, wget, wtasks, wboard, wplan, wtrace, wimpact, wcontext, wactivity, wchange, wbatch, wprompt,
+                whandoff, wassign, werun, wescope):
+        sub.add_argument("--project", help="project id (see `nexo work status`)")
+    for sub in (winit, wchange, wbatch, wassign, werun, wescope):
+        sub.add_argument("--yes", action="store_true", help="write the change (preview it without --yes first)")
+    for sub in (winit, wstatus, wshow, wget, wtasks, wboard, wplan, wtrace, wimpact, wcontext, wactivity, wchange, wbatch,
+                wprompt, whandoff, wrepo, wtemplates, wroles, wrecommend, wassign, werun, wescope, wapi, wopen):
+        sub.add_argument("--vault", type=Path, help="vault (default: the one in your user configuration)")
+        _json_flag(sub)
+
     run = commands.add_parser("run", help="run a command of the configured vault's extension")
     run.add_argument("arguments", nargs=argparse.REMAINDER, metavar="COMMAND [ARGS...]")
 
@@ -616,6 +718,8 @@ def _run(args):
         return _degree(args)
     if command == "calendar":
         return _calendar(args)
+    if command == "work":
+        return _work(args)
     if command == "obsidian":
         from .obsidian import install_plugin
         plugin_ids = [item.strip() for item in args.plugins.split(",") if item.strip()] if args.plugins else None
@@ -795,6 +899,91 @@ def _calendar(args):
     if action == "api":
         return calendar_app.api(_read_request(calendar_app.MAX_BODY), args.vault)
     return calendar_app.serve(args.vault, args.port, not args.no_browser, args.json)
+
+
+def _need_project(args):
+    if not args.project:
+        raise ValidationError("Name the project with --project <id> (see `nexo work status`).")
+    return args.project
+
+
+def _work(args):
+    from . import work
+    action = args.work_command
+    if action == "init":
+        return work.init(args.vault, args.folder, args.yes)
+    if action == "status":
+        result = work.status(args.vault)
+        return result if args.json else _Report(work.render_status(result), result.get("ok", True))
+    if action == "show":
+        result = work.show(_need_project(args), args.vault)
+        return result if args.json else _Report(work.render_show(result), True)
+    if action == "get":
+        return work.get(_need_project(args), args.id, args.vault)
+    if action == "tasks":
+        return work.tasks(_need_project(args), args.vault, status=args.status, priority=args.priority, role=args.role,
+                          assignee=args.assignee, milestone=args.milestone, label=args.label,
+                          verification_state=args.verification, run=args.run, search=args.search,
+                          due_before=args.due_before, ready=args.ready, include_archived=args.archived, sort=args.sort,
+                          group=args.group, limit=args.limit)
+    if action == "board":
+        return work.board(_need_project(args), args.vault)
+    if action == "plan":
+        return work.plan(_need_project(args), args.vault, args.run)
+    if action == "trace":
+        return work.trace(_need_project(args), args.id, args.vault)
+    if action == "impact":
+        return work.impact(_need_project(args), args.id, args.vault)
+    if action == "context":
+        result = work.context(_need_project(args), args.vault, args.include_private)
+        return result if args.json else _Report(result["text"], True)
+    if action == "activity":
+        return work.activity(_need_project(args), args.vault, args.limit, args.target)
+    if action == "change":
+        try:
+            op = json.loads(args.op)
+        except ValueError as exc:
+            raise ValidationError("The change must be JSON: {}".format(exc)) from exc
+        if isinstance(op, list):
+            return work.change_batch(op, args.project, args.vault, args.yes, args.expected)
+        return work.change(op, args.project, args.vault, args.yes, args.expected)
+    if action == "batch":
+        return work.change_batch(_json_list(args.file), args.project, args.vault, args.yes, args.expected)
+    if action == "prompt":
+        project = _need_project(args)
+        if args.check:
+            return work.prompt_check(project, args.id, args.prompt_version, args.vault)
+        if args.diff is not None:
+            return work.prompt_diff(project, args.id, args.diff, args.prompt_version, args.vault)
+        result = work.prompt_text(project, args.id, args.prompt_version, args.vault)
+        return result if args.json else _Report(result["text"], True)
+    if action == "handoff":
+        result = work.handoff(_need_project(args), args.session, args.vault)
+        return result if args.json else _Report(result["text"], True)
+    if action == "inspect":
+        return work.inspect_repository(args.path)
+    if action == "templates":
+        if args.template_id:
+            return work.templates(args.vault, args.template_id, args.template_version, args.template_diff)
+        return work.templates(args.vault)
+    if action == "roles":
+        return work.roles(args.vault)
+    if action == "recommend":
+        return work.recommend(args.vault, args.project_type, args.size, args.risk, args.kind, args.flags)
+    if action == "assign":
+        return work.assign(_need_project(args), args.run, args.stage, args.task, args.role, args.vault, args.yes,
+                           args.probe)
+    if action == "evidence":
+        project = _need_project(args)
+        if args.evidence_command == "scope":
+            return work.evidence_scope(project, args.task, args.contract, args.path, args.vault, args.yes)
+        argv = args.argv[1:] if args.argv[:1] == ["--"] else args.argv
+        return work.evidence_run(project, argv, args.kind, args.name, args.tasks, args.artifacts, args.run_id,
+                                 args.stage, args.vault, args.yes, args.timeout, args.cwd)
+    from . import work_app
+    if action == "api":
+        return work_app.api(_read_request(work_app.MAX_BODY), args.vault)
+    return work_app.serve(args.vault, args.port, not args.no_browser, args.json)
 
 
 def _run_extension(arguments):

@@ -1,0 +1,111 @@
+# Prompt types for the Prompt Studio (`nexo work` prompt.generate).
+#
+# A prompt is composed from reusable sections (defined in src/nexo/prompts.py) filled only with the project's recorded
+# data. Each type chooses its sections, adds its own guidance, and says whether the implementer may modify files.
+#
+# Fields
+#   name        for people
+#   mission     the first line of the prompt; {subject} is the task title or the user's intent
+#   writes      false: the prompt forbids modifying files (analysis, research and review prompts)
+#   sections    section ids, in order
+#   guidance    type-specific instructions added to the execution section
+
+schema = 1
+
+[type.feature]
+name = "Feature implementation"
+mission = "Implement {subject}."
+writes = true
+sections = ["mission", "intent", "project", "repository", "architecture", "requirements", "nfr", "security", "testing", "docs", "execution", "approvals", "acceptance", "dod", "previous", "reporting"]
+guidance = ["Inspect the existing code and conventions before changing anything; extend what exists instead of building a parallel solution.", "Work in small, reviewable increments and keep each inside the task's scope.", "If the change turns out larger or riskier than this prompt assumes, stop and propose a decomposition instead of continuing."]
+
+[type.bugfix]
+name = "Bug investigation and repair"
+mission = "Find the root cause of and fix: {subject}."
+writes = true
+sections = ["mission", "intent", "project", "repository", "requirements", "testing", "execution", "approvals", "acceptance", "previous", "reporting"]
+guidance = ["Reproduce the bug first and record how; a fix without a reproduction is a guess.", "Fix the root cause, not the symptom, and add a regression test that fails before the fix.", "Keep the change minimal; note unrelated problems as follow-ups instead of fixing them."]
+
+[type.refactor]
+name = "Refactoring"
+mission = "Refactor {subject} without changing behaviour."
+writes = true
+sections = ["mission", "intent", "project", "repository", "architecture", "testing", "execution", "approvals", "acceptance", "previous", "reporting"]
+guidance = ["Run the tests before changing anything; they are the definition of unchanged behaviour.", "Change structure in small steps, running the tests after each.", "Do not mix refactoring with new features or bug fixes."]
+
+[type.research]
+name = "Research and technology evaluation"
+mission = "Research {subject} and recommend what to do."
+writes = false
+sections = ["mission", "intent", "project", "repository", "requirements", "nfr", "execution", "previous", "reporting"]
+guidance = ["Prefer primary documentation, maintained repositories and papers; cite every source.", "Separate verified facts from claims and say how each was verified.", "Compare at least two options against the stated requirements, try to refute the favourite, and name what would change the recommendation.", "Do not install software or modify files."]
+
+[type.architecture]
+name = "Architecture research"
+mission = "Propose an architecture for {subject}."
+writes = false
+sections = ["mission", "intent", "project", "repository", "architecture", "requirements", "nfr", "security", "execution", "previous", "reporting"]
+guidance = ["Inspect the existing architecture and its recorded decisions first.", "Prefer the simplest design that meets the requirements; justify every added abstraction or pattern with a concrete problem it solves.", "Present options with tradeoffs and record the proposal as decisions (context, decision, consequences)."]
+
+[type.security-review]
+name = "Security review"
+mission = "Review {subject} for security problems."
+writes = false
+sections = ["mission", "intent", "project", "repository", "architecture", "requirements", "security", "execution", "previous", "reporting"]
+guidance = ["Identify assets, entry points and trust boundaries before looking for bugs.", "Check input handling, injection, secrets, permissions, path handling and data exposure.", "Rate every finding by severity with a reproduction or a precise code reference; do not modify code."]
+
+[type.testing]
+name = "Test development"
+mission = "Write tests for {subject}."
+writes = true
+sections = ["mission", "intent", "project", "repository", "requirements", "testing", "execution", "approvals", "acceptance", "previous", "reporting"]
+guidance = ["Cover the acceptance criteria first, then edge cases and failure paths.", "Do not change production code to make a test pass unless this prompt allows it; report the failure instead.", "Report skipped and failing tests honestly."]
+
+[type.docs]
+name = "Documentation"
+mission = "Update the documentation for {subject}."
+writes = true
+sections = ["mission", "intent", "project", "repository", "architecture", "requirements", "docs", "execution", "approvals", "acceptance", "reporting"]
+guidance = ["Document only implemented behaviour; check it in the code.", "Update the documents the change affects instead of adding new ones.", "Lead with what the reader needs to do."]
+
+[type.repo-analysis]
+name = "Repository analysis"
+mission = "Analyse the repository and describe {subject}."
+writes = false
+sections = ["mission", "intent", "project", "repository", "execution", "reporting"]
+guidance = ["Map structure, architecture, conventions, build and test commands, and how the parts communicate.", "Cite files for every statement.", "List open questions instead of guessing."]
+
+[type.integration]
+name = "Integration"
+mission = "Integrate {subject}."
+writes = true
+sections = ["mission", "intent", "project", "repository", "architecture", "requirements", "nfr", "security", "testing", "execution", "approvals", "acceptance", "previous", "reporting"]
+guidance = ["Integrate one result at a time against the agreed interfaces.", "Resolve conflicts explicitly and report each resolution.", "Run the full verification after integrating."]
+
+[type.migration]
+name = "Migration"
+mission = "Migrate {subject}."
+writes = true
+sections = ["mission", "intent", "project", "repository", "architecture", "requirements", "nfr", "testing", "execution", "approvals", "acceptance", "dod", "previous", "reporting"]
+guidance = ["Write the rollback before the migration and test both on a copy.", "Never run a migration on real data without explicit approval.", "Make the migration idempotent or detect a second run."]
+
+[type.performance]
+name = "Performance optimization"
+mission = "Improve the performance of {subject}."
+writes = true
+sections = ["mission", "intent", "project", "repository", "architecture", "requirements", "nfr", "testing", "execution", "approvals", "acceptance", "previous", "reporting"]
+guidance = ["Measure before changing anything and record the baseline and the method.", "Optimize the measured bottleneck only; keep behaviour identical.", "Report the result with the same measurement."]
+
+[type.maintenance]
+name = "Maintenance"
+mission = "Carry out this maintenance task: {subject}."
+writes = true
+sections = ["mission", "intent", "project", "repository", "testing", "execution", "approvals", "acceptance", "previous", "reporting"]
+guidance = ["Keep the change small and verifiable.", "Update dependencies only as far as the task requires and read their changelogs."]
+
+[type.release]
+name = "Release preparation"
+mission = "Prepare the release: {subject}."
+writes = true
+sections = ["mission", "intent", "project", "repository", "requirements", "testing", "docs", "execution", "approvals", "acceptance", "dod", "reporting"]
+guidance = ["Run the full verification and report it.", "Write release notes from the merged changes, not from memory.", "Stop before tagging, publishing or deploying: those need the user's approval."]

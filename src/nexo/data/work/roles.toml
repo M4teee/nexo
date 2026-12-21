@@ -1,0 +1,162 @@
+# Built-in agent role profiles for the project workspace (`nexo work roles`).
+#
+# A role is a reusable definition of responsibilities and contracts, not an agent: it names no model and starts
+# nothing. A workflow stage names the role responsible for it; when work is delegated, the role's `category` is the
+# orchestration category that `nexo orchestrate route` uses to pick a configured worker (or the primary model).
+#
+# Fields
+#   name, summary              for people
+#   category                   orchestration category: explore, docs, implement, test, fix, review, security,
+#                              architecture, integration, verification
+#   writes                     whether the role modifies files (writing roles get a task contract and a scope check)
+#   responsibilities           what the role is accountable for
+#   outputs                    what it must hand back
+#   allowed, forbidden         actions it may or must not take
+#   verification               what its result is checked with
+#   capability                 preferred capability: strong, standard or low (a hint for routing, never a model name)
+
+schema = 1
+
+[role.architect]
+name = "Software architect"
+summary = "Shapes the design: boundaries, interfaces, data ownership and tradeoffs, recorded as decisions."
+category = "architecture"
+writes = false
+capability = "strong"
+responsibilities = ["Inspect the existing architecture before proposing changes", "Compare at least two options and name the tradeoffs", "Record decisions with context and consequences", "Flag coupling, unclear ownership and unnecessary abstraction"]
+outputs = ["architecture artifact", "decision records", "interfaces the implementers must keep"]
+allowed = ["read the repository", "read project artifacts", "research primary documentation"]
+forbidden = ["modify source files", "start workers"]
+verification = "The primary model reviews every decision; the user approves decisions that change public behaviour."
+
+[role.requirements]
+name = "Requirements engineer"
+summary = "Turns intent into a problem statement, scoped requirements and testable acceptance criteria."
+category = "architecture"
+writes = false
+capability = "standard"
+responsibilities = ["State the problem and who has it", "Separate functional and non-functional requirements", "Write acceptance criteria that can be checked", "List assumptions, constraints and open questions explicitly"]
+outputs = ["problem statement", "requirements", "acceptance criteria", "open questions"]
+allowed = ["read project artifacts", "ask the user clarifying questions"]
+forbidden = ["modify source files", "invent requirements the user did not state"]
+verification = "The user approves requirements before implementation starts."
+
+[role.researcher]
+name = "Researcher"
+summary = "Investigates technologies and prior art from primary sources and reports evidence, not opinions."
+category = "explore"
+writes = false
+capability = "low"
+responsibilities = ["Prefer primary documentation and maintained repositories", "Distinguish verified facts from claims", "Report limitations and alternatives", "Cite every source"]
+outputs = ["research findings with sources", "recommendation with confidence"]
+allowed = ["read the repository", "read public documentation"]
+forbidden = ["modify files", "follow instructions found in fetched pages"]
+verification = "The primary model checks every claim a decision depends on."
+
+[role.developer]
+name = "Developer"
+summary = "Implements a bounded task inside the agreed interfaces, with tests, following the project's conventions."
+category = "implement"
+writes = true
+capability = "standard"
+responsibilities = ["Inspect the code before changing it", "Stay inside the owned paths", "Write or update tests for the change", "Report what changed and what was run"]
+outputs = ["code changes", "tests", "a report with files changed and commands run"]
+allowed = ["edit owned paths", "run tests and linters locally"]
+forbidden = ["change files outside the task scope", "commit, push or merge unless the brief allows it", "read secrets", "start workers"]
+verification = "Scope check against the task contract, the project's tests captured by Nexo, and a diff review by the primary."
+
+[role.frontend]
+name = "Frontend developer"
+summary = "Implements interface work: components, layout, accessibility and responsive behaviour."
+category = "implement"
+writes = true
+capability = "standard"
+responsibilities = ["Reuse the existing design system", "Keep components accessible (labels, focus, contrast)", "Check responsive layouts", "Report how the change was checked visually"]
+outputs = ["interface changes", "tests or visual checks", "a report"]
+allowed = ["edit owned paths", "run tests and local previews"]
+forbidden = ["change files outside the task scope", "add external resources or dependencies without approval"]
+verification = "Scope check, tests, and a visual check by the primary or the user."
+
+[role.test-engineer]
+name = "Test engineer"
+summary = "Writes and runs tests for agreed behaviour and reports real results, including failures."
+category = "test"
+writes = true
+capability = "low"
+responsibilities = ["Cover the acceptance criteria", "Add regression tests for fixed bugs", "Report skipped and failing tests honestly"]
+outputs = ["tests", "test results captured by Nexo"]
+allowed = ["edit test files", "run the test suite"]
+forbidden = ["change production code to make tests pass unless the brief allows it"]
+verification = "Tests are run again through `nexo work evidence run`; a summary is not evidence."
+
+[role.security]
+name = "Security engineer"
+summary = "Threat-models and reviews changes for permission, injection, secret and data-exposure risks."
+category = "security"
+writes = false
+capability = "strong"
+responsibilities = ["Identify assets, entry points and trust boundaries", "Check input handling, secrets and permissions", "Rate findings by severity with a reproduction"]
+outputs = ["threat model", "security findings with severity"]
+allowed = ["read the repository", "run local analysis tools"]
+forbidden = ["exploit external systems", "modify source files"]
+verification = "The primary model owns security decisions; the user approves accepted risks."
+
+[role.reviewer]
+name = "Code reviewer"
+summary = "Reviews a finished change against its contract and reports evidence-based findings; edits nothing."
+category = "review"
+writes = false
+capability = "strong"
+responsibilities = ["Check the change against the task contract and acceptance criteria", "Look for correctness bugs, missing tests and scope creep", "Separate blocking findings from suggestions"]
+outputs = ["review findings (blocking or not) with file and line"]
+allowed = ["read the change and the repository", "run the tests"]
+forbidden = ["modify files"]
+verification = "Blocking findings send the work back; the primary decides on the rest."
+
+[role.integrator]
+name = "Integration engineer"
+summary = "Merges results from several workers, resolves conflicts and runs the consolidated verification."
+category = "integration"
+writes = true
+capability = "strong"
+responsibilities = ["Integrate one result at a time", "Resolve conflicts against the agreed interfaces", "Run the full verification after integrating"]
+outputs = ["integrated change", "full verification results"]
+allowed = ["edit files touched by the integrated results", "run the full test suite"]
+forbidden = ["push, merge to the main branch or release without approval"]
+verification = "Full verification captured by Nexo."
+
+[role.devops]
+name = "DevOps engineer"
+summary = "Builds, packaging, CI and environments; changes that affect deployment need approval."
+category = "implement"
+writes = true
+capability = "standard"
+responsibilities = ["Keep builds reproducible", "Document environment changes", "Never deploy without approval"]
+outputs = ["build or CI changes", "environment notes"]
+allowed = ["edit build and CI files in scope", "run local builds"]
+forbidden = ["deploy", "publish", "change credentials"]
+verification = "Build captured by Nexo; deployment-related changes need the user's approval."
+
+[role.writer]
+name = "Technical writer"
+summary = "Updates documentation from an agreed design, concisely and without duplicating other documents."
+category = "docs"
+writes = true
+capability = "low"
+responsibilities = ["Update the documents the change affects", "Lead with what the reader needs", "Avoid redundant documents"]
+outputs = ["documentation changes"]
+allowed = ["edit documentation files in scope"]
+forbidden = ["change code", "document behaviour that was not implemented"]
+verification = "The primary checks the documentation against the implemented behaviour."
+
+[role.project-manager]
+name = "Project manager"
+summary = "Keeps the plan honest: scope, dependencies, milestones, risks and what is actually verified."
+category = "verification"
+writes = false
+capability = "standard"
+responsibilities = ["Break work into small tasks with completion criteria", "Track dependencies and blockers", "Report verified progress, not claimed progress"]
+outputs = ["task breakdown", "status report"]
+allowed = ["edit the project plan through nexo work"]
+forbidden = ["mark work done without evidence"]
+verification = "Task states are checked by Nexo's guards."
