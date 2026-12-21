@@ -935,6 +935,28 @@ class InstallScriptTests(unittest.TestCase):
         self.assertTrue((target / "uni" / "degree" / "Progress.json").is_file())
         self.assertEqual((target / "uni" / "a.md").read_text(encoding="utf-8"), "# A\n")
 
+    def test_plugin_update_while_obsidian_is_open_asks_for_a_reload(self):
+        (self.home / ".claude").mkdir(parents=True, exist_ok=True)
+        target = self.vault  # adopted: the installer replaces its plugin files (standard vaults update them in stage 4)
+        self.running = "0"
+        r1, rep1 = self.run_installer_json("--vault", target, "--adopt", "--no-cli", "--yes")
+        self.assertEqual(r1.returncode, 0, r1.stdout + r1.stderr)
+        self.assertFalse(any("Reload" in m for m in rep1["manual_actions"]), rep1["manual_actions"])
+        # an older plugin build is installed and Obsidian is open: the update needs a reload to show up
+        main = target / ".obsidian" / "plugins" / "nexo-navigator" / "main.js"
+        main.write_text("// an older Nexo Navigator\n", encoding="utf-8")
+        self.running = "1"
+        r2, rep2 = self.run_installer_json("--vault", target, "--no-cli", "--yes")
+        self.assertEqual(r2.returncode, 0, r2.stdout + r2.stderr)
+        self.assertNotEqual(main.read_text(encoding="utf-8"), "// an older Nexo Navigator\n")
+        reload = [m for m in rep2["manual_actions"] if "Reload app without saving" in m]
+        self.assertEqual(len(reload), 1, rep2["manual_actions"])
+        self.assertIn("Nexo Navigator", reload[0])
+        self.assertNotIn("Nexo City", reload[0])
+        # nothing changed this time: no reload asked
+        r3, rep3 = self.run_installer_json("--vault", target, "--no-cli", "--yes")
+        self.assertFalse(any("Reload app" in m for m in rep3["manual_actions"]), rep3["manual_actions"])
+
     def test_calendar_package_sets_up_its_folder_and_keeps_study_data(self):
         (self.home / ".claude").mkdir(parents=True, exist_ok=True)
         target = self.tmp / "CalendarVault"

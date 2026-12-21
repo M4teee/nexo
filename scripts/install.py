@@ -633,6 +633,7 @@ class StageRunner:
         self.packages = None
         self.agents = []
         self.kept_conflicts = []
+        self.plugin_digests = {}
 
     def add_manual(self, action):
         if action not in self.manual_actions:
@@ -1369,6 +1370,20 @@ def _verify_plugin_bytes(config_dir, plugins):
     return mismatches
 
 
+def _plugin_digests(config_dir, plugin_ids):
+    """SHA-256 of each installed plugin file (None when missing), to tell later whether this run changed it."""
+    out = {}
+    for pid in plugin_ids:
+        for name in PLUGIN_FILES:
+            path = os.path.join(config_dir, "plugins", pid, name)
+            if os.path.isfile(path) and not os.path.islink(path):
+                with open(path, "rb") as handle:
+                    out[(pid, name)] = digest(handle.read())
+            else:
+                out[(pid, name)] = None
+    return out
+
+
 def _selected_plugin_ids(all_plugins, selected_packages):
     if "obsidian" not in selected_packages:
         return []
@@ -1589,6 +1604,18 @@ def _stage_obsidian(runner, args, vault, layout, prereqs, cli_cmd, cli_env, sele
                 "" if running else " (or could not be checked)", plugin_label, SNIPPET_ID
             )
         )
+
+    # Obsidian keeps running the plugin code it loaded: an update made while it is open needs a reload to show up
+    updated = sorted({pid for (pid, name), before in runner.plugin_digests.items()
+                      if pid in plugin_ids and before is not None
+                      and before != _plugin_digests(config_dir, [pid]).get((pid, name))})
+    details["updated_plugins"] = updated
+    if updated and obsidian_running() is not False:
+        manual_here = True
+        runner.add_manual(
+            "Obsidian is open with the previous version of {}: reload it (Command palette › "
+            "“Reload app without saving”, or quit and reopen Obsidian) to use the update.".format(
+                _plugin_names_label(updated)))
 
     status = "manual" if manual_here else "ok"
     summary = "{} ({} files verified)".format(
@@ -2189,6 +2216,8 @@ def install(args):
             {"vault": None},
         )
     else:
+        # the vault update (stage 4) and the plugin install (stage 6) can both replace plugin files
+        runner.plugin_digests = _plugin_digests(os.path.join(vault, args.config_dir), sorted(prereqs.get("plugins") or {}))
         vault_ok, layout, _ = _stage_vault(runner, args, vault, cli_cmd, cli_env)
         if not vault_ok:
             for num, name in (
