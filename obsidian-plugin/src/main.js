@@ -1,9 +1,9 @@
 /* Nexo navigator · Obsidian plugin entry point. Built into a single CommonJS main.js by scripts/build_obsidian_plugin.py.
-   Registers the navigator view, the degree plan and study calendar views, their commands, the "Focus in Nexo" entry of
+   Registers the navigator view, the degree plan, study calendar and project workspace views, their commands, the "Focus in Nexo" entry of
    folder context menus and the settings tab. It only writes its own data.json: never a note (the degree plan and the
-   calendar write through nexo's CLI). */
+   calendar and the workspace write through nexo's CLI). */
 import { NavigatorView, FocusPicker, VIEW_TYPE } from "./navigator.js";
-import { PageView, DEGREE_VIEW, CALENDAR_VIEW } from "./pages.js";
+import { PageView, DEGREE_VIEW, CALENDAR_VIEW, WORK_VIEW } from "./pages.js";
 import { sanitize, remember, followRename, normalizePath, parent, parseNoteNames } from "./focus.js";
 import { t, setLanguage } from "./i18n.js";
 
@@ -19,6 +19,7 @@ module.exports = class NexoNavigatorPlugin extends Plugin {
     this.registerView(VIEW_TYPE, (leaf) => new NavigatorView(leaf, this));
     this.registerView(DEGREE_VIEW, (leaf) => new PageView(leaf, this, DEGREE_VIEW));
     this.registerView(CALENDAR_VIEW, (leaf) => new PageView(leaf, this, CALENDAR_VIEW));
+    this.registerView(WORK_VIEW, (leaf) => new PageView(leaf, this, WORK_VIEW));
     this.applyBodyClasses();
     this.addSettingTab(new NavigatorSettings(this.app, this));
     this.registerEvent(this.app.workspace.on("css-change", () => this.pageViews.forEach(v => v.syncTheme())));
@@ -35,6 +36,8 @@ module.exports = class NexoNavigatorPlugin extends Plugin {
     this.addRibbonIcon("graduation-cap", "Nexo: " + t("cmdDegree"), () => this.openPage(DEGREE_VIEW));
     cmd("calendar", t("cmdCalendar"), () => this.openPage(CALENDAR_VIEW));
     this.addRibbonIcon("calendar-days", "Nexo: " + t("cmdCalendar"), () => this.openPage(CALENDAR_VIEW));
+    cmd("work", t("cmdWork"), () => this.openPage(WORK_VIEW));
+    this.addRibbonIcon("kanban-square", "Nexo: " + t("cmdWork"), () => this.openPage(WORK_VIEW));
     cmd("focus-choose", t("cmdChoose"), () => this.chooseFocus());
     cmd("focus-active-folder", t("cmdFocusActive"), () => this.setFocus(parent(this.app.workspace.getActiveFile().path)),
       () => { const f = this.app.workspace.getActiveFile?.(); return !!f && parent(f.path) !== ""; });

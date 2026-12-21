@@ -1,6 +1,6 @@
-/* Nexo's pages inside Obsidian: the degree plan (`nexo degree open`: graph, list, roadmap, history, plan editor) and the
-   study calendar (`nexo calendar open`: month, week and agenda views, the study plan and its history), each shown in
-   an Obsidian tab. There is no server: the page asks this view, and the view runs `nexo <command> api` for each
+/* Nexo's pages inside Obsidian: the degree plan (`nexo degree open`: graph, list, roadmap, history, plan editor), the
+   study calendar (`nexo calendar open`: month, week and agenda views, the study plan and its history) and the project
+   workspace (`nexo work open`: projects, board, specifications, prompts, workflow runs), each shown in an Obsidian tab. There is no server: the page asks this view, and the view runs `nexo <command> api` for each
    request, so every read and write goes through Nexo's command line (same validation, same journaled writes). The
    page itself comes from the installed command line, so it always matches it. */
 import { t } from "./i18n.js";
@@ -8,12 +8,14 @@ import { t } from "./i18n.js";
 const { ItemView } = require("obsidian");
 export const DEGREE_VIEW = "nexo-degree";
 export const CALENDAR_VIEW = "nexo-calendar";
+export const WORK_VIEW = "nexo-work";
 /* view type -> the nexo command that answers it, its title, icon and the strings of its messages */
 export const PAGES = {
   [DEGREE_VIEW]: { command: "degree", title: "degreeTitle", icon: "graduation-cap", failed: "degreeFailed" },
   [CALENDAR_VIEW]: { command: "calendar", title: "calendarTitle", icon: "calendar-days", failed: "calendarFailed" },
+  [WORK_VIEW]: { command: "work", title: "workTitle", icon: "kanban-square", failed: "workFailed" },
 };
-const COMMANDS = ["degree", "calendar"];   // the only commands this plugin ever runs
+const COMMANDS = ["degree", "calendar", "work"];   // the only commands this plugin ever runs
 const QUIET_MS = 1500;   // vault events right after our own write are ours: no reload
 
 /* The nexo launcher. Obsidian started from the desktop does not see the shell's PATH, so the installer's default
