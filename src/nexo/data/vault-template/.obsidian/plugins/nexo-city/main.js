@@ -319,9 +319,9 @@ const STRINGS = {
     syncStatusUpToDate: "{vault} · {n} FILES · UP TO DATE",
     noticeReconciled: "Nexo City: {n} file(s) moved outside Obsidian kept their place.",
     ribbonOpen: "Open Nexo City",
-    cmdOpen: "Open the city",
-    cmdRefresh: "Refresh from the vault",
-    cmdRebuild: "Rebuild from scratch (forgets remembered places)",
+    cmdOpen: "City",
+    cmdRefresh: "Refresh the city from the vault",
+    cmdRebuild: "Rebuild the city from scratch (forgets remembered places)",
     cmdShowNote: "Show the current note in the city",
     noticeRebuilt: "Nexo City: rebuilt from the vault.",
     noticeRefreshed: "Nexo City refreshed.",
@@ -650,9 +650,9 @@ const STRINGS = {
     syncStatusUpToDate: "{vault} · {n} ARCHIVOS · AL DÍA",
     noticeReconciled: "Nexo City: {n} archivo(s) movido(s) fuera de Obsidian conservaron su lugar.",
     ribbonOpen: "Abrir Nexo City",
-    cmdOpen: "Abrir la ciudad",
-    cmdRefresh: "Actualizar desde la bóveda",
-    cmdRebuild: "Reconstruir desde cero (olvida los lugares recordados)",
+    cmdOpen: "Ciudad",
+    cmdRefresh: "Actualizar la ciudad desde la bóveda",
+    cmdRebuild: "Reconstruir la ciudad desde cero (olvida los lugares recordados)",
     cmdShowNote: "Mostrar la nota actual en la ciudad",
     noticeRebuilt: "Nexo City: reconstruida desde la bóveda.",
     noticeRefreshed: "Nexo City actualizada.",
@@ -3599,11 +3599,13 @@ module.exports = class NexoPlugin extends Plugin {
     this.datos.memoria = this.datos.memoria || memoriaVacia();
     this.vista = null;
     this.registerView(VISTA, (hoja) => new VistaNexo(hoja, this));
-    this.addRibbonIcon("building-2", t("ribbonOpen"), () => this.activar());
-    this.addCommand({ id: "open", name: t("cmdOpen"), callback: () => this.activar() });
-    this.addCommand({ id: "refresh", name: t("cmdRefresh"), callback: () => this.actualizar(true) });
-    this.addCommand({ id: "rebuild", name: t("cmdRebuild"), callback: () => { this.datos.memoria = memoriaVacia(); this.guardarLuego(); this.actualizar(true); new Notice(t("noticeRebuilt")); } });
-    this.addCommand({ id: "show-note", name: t("cmdShowNote"), callback: async () => { const f = this.app.workspace.getActiveFile(); await this.activar(); if (f) this.vista?.ui?.seguir(f.path); } });
+    this.addRibbonIcon("building-2", "Nexo: " + t("cmdOpen"), () => this.activar());
+    // every Nexo command reads "Nexo: …" in the palette (Obsidian would prefix "Nexo City: "); ids and hotkeys do not change
+    const comando = (id, nombre, callback) => { const c = this.addCommand({ id, name: nombre, callback }); if (c) c.name = "Nexo: " + nombre; return c; };
+    comando("open", t("cmdOpen"), () => this.activar());
+    comando("refresh", t("cmdRefresh"), () => this.actualizar(true));
+    comando("rebuild", t("cmdRebuild"), () => { this.datos.memoria = memoriaVacia(); this.guardarLuego(); this.actualizar(true); new Notice(t("noticeRebuilt")); });
+    comando("show-note", t("cmdShowNote"), async () => { const f = this.app.workspace.getActiveFile(); await this.activar(); if (f) this.vista?.ui?.seguir(f.path); });
     this.addSettingTab(new AjustesNexo(this.app, this));
     // obsidian://nexo-city opens the city; obsidian://nexo-city?file=<path> opens it showing that file
     this.registerObsidianProtocolHandler("nexo-city", async (p) => { await this.activar(); const f = p.file || p.archivo; if (f) setTimeout(() => this.vista?.ui?.seguir(f), 400); });
