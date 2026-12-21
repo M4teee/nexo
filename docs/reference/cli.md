@@ -62,6 +62,7 @@ nexo orchestrate runtimes [--probe] [--project PROJECT]
 nexo orchestrate route [--risk {low,medium,high}] [--size {trivial,small,medium,large}]
                        [--project PROJECT] [--probe] CATEGORY
 nexo orchestrate set [--profile PROFILE] [--add-worker NAME] [--primary MODEL] [--primary-family FAMILY]
+                     [--orca-worktree {child,shared}]
                      [--runtime {orca,claude-code,manual}] [--agent AGENT]
                      [--model MODEL] [--effort EFFORT]
                      [--tier {free,low,standard,strong}] [--categories IDS]
@@ -203,6 +204,7 @@ Built-in orchestration profiles, task categories, verification levels, and runti
 | `route CATEGORY [--risk {low,medium,high}] [--size {trivial,small,medium,large}] [--project DIR] [--probe]` | Deterministically decide `primary`, `delegate`, or `ask` under the active policy, along with `worker`, `automation` (`orca`, `subagent`, `manual`, `none`), `runtime_args` (for Orca), `verification`, `limits`, `alternatives`, and `notes`. `--risk` and `--size` default to `medium`. Launches nothing. |
 | `set --profile ID [--project DIR] [--yes]` | Preview (without `--yes`) or apply (`--yes`) a profile change to the global or project `orchestration.toml`, preserving other settings. |
 | `set --primary MODEL [--primary-family FAMILY] [--project DIR] [--yes]` | Preview or record the primary model and its family as top-level `primary` and `primary_family` lines, keeping every other line. Informational: the primary is the model of the orchestrating session. |
+| `set --orca-worktree {child,shared} [--project DIR] [--yes]` | Preview or record `orca_worktree`: `child` (default) makes `route` give every Orca worker in a Git project its own child worktree (`--worktree new-child`), which Orca shows nested under the coordinating chat; `shared` keeps read-only workers in the coordinator's workspace (`--worktree current`). |
 | `set --add-worker NAME --runtime {orca,claude-code,manual} --tier {free,low,standard,strong} [--agent ID] [--model ID] [--effort LEVEL] [--categories IDS] [--family NAME] [--project DIR] [--yes]` | Preview (without `--yes`) or append (`--yes`) a `[workers.NAME]` table. `--runtime orca` requires `--agent`; `--effort` requires `--model`. Refuses to overwrite an existing worker name (exit code 3). |
 
 Configuration lookup order (later layers win): built-in defaults, global file (`$NEXO_ORCHESTRATION_CONFIG`, else `$XDG_CONFIG_HOME/nexo/orchestration.toml`, else `~/.config/nexo/orchestration.toml`), and project file (`<checkout>/.nexo/orchestration.toml`, read from the active checkout else the Git main checkout so linked worktrees share it). `--project` writes to the active checkout's `.nexo/orchestration.toml`.
