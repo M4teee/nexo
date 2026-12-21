@@ -13,7 +13,7 @@ Running `./install.sh --vault ~/Documents/Nexo` on a new setup (or passing `--pa
 - **`obsidian`** (Nexo Navigator plugin and Nexo CSS snippet)
 - **`city`** (Nexo City 3D vault plugin; requires `obsidian`)
 
-Optional packages (`discovery`, `academic`, `degree`, `calendar`, `development`, and `orchestration`) can be added during initial setup or at any time later:
+Optional packages (`discovery`, `academic`, `degree`, `calendar`, `development`, `work`, and `orchestration`) can be added during initial setup or at any time later:
 
 ```sh
 # During installation from a clone
@@ -82,6 +82,12 @@ Task contracts, scope checks, independent reviews, and wrap-ups for Git projects
 - **Components:** `nexo-task-contract`, `nexo-review`, `nexo-wrapup` (skills)
 - **Prerequisites:** `git` (required — `nexo project` commands read Git state)
 
+#### `work` — Project workspace *(optional)*
+The [project workspace](work.md): projects with or without a repository, tasks with dependencies and milestones, specifications and decisions, a Prompt Studio that writes grounded implementation prompts with their gaps, AI workflow templates with gates and approvals, role-based delegation through the orchestration profile, and evidence Nexo runs itself. The `nexo-work` skill lets your agent discuss, plan and report with you; the page opens in Obsidian (*Nexo: Projects*, with the `obsidian` package) or in your browser (`nexo work open`). The installer creates the workspace folder (`20-Projects/Workspace/` on standard vaults; `--work-folder` on adopted ones). Removing it keeps the workspace and its projects.
+- **Requires:** `core`
+- **Components:** `nexo-work` (skill, with `references/changes.md` and `references/workflows.md`)
+- **Prerequisites:** `git` (optional — repository inspection, scope checks)
+
 ### Agents (`category = "agents"`)
 
 #### `orchestration` — AI orchestration *(optional)*
@@ -93,7 +99,7 @@ Task contracts, scope checks, independent reviews, and wrap-ups for Git projects
 ### Obsidian (`category = "obsidian"`)
 
 #### `obsidian` — Obsidian integration *(recommended)*
-[Nexo Navigator](obsidian.md) (sidebar file navigator with focus mode; with `degree` and `calendar`, also the degree plan and study calendar tabs) and the restrained light/dark Nexo CSS snippet (`nexo.css`). Standard vaults include them in the template; adopted vaults get them copied and enabled only while Obsidian is closed.
+[Nexo Navigator](obsidian.md) (sidebar file navigator with focus mode; with `degree`, `calendar` and `work`, also the degree plan, study calendar and projects tabs) and the restrained light/dark Nexo CSS snippet (`nexo.css`). Standard vaults include them in the template; adopted vaults get them copied and enabled only while Obsidian is closed.
 - **Requires:** `core`
 - **Components:** `nexo-navigator` (obsidian-plugin), `nexo-snippet` (`nexo`, obsidian-snippet)
 - **Prerequisites:** `obsidian` (optional — the desktop editor that runs the plugins)

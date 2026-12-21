@@ -1,0 +1,164 @@
+# Project workspace
+
+A place where your projects keep their structure and their history across sessions, agents and providers: tasks with dependencies and milestones, specifications and decisions, the prompts that drive implementation, AI workflows with gates and approvals, and the evidence that shows what is actually verified. It works for software with or without a repository, and for research, writing or any multi-step project.
+
+You talk to your agent; the agent runs Nexo. The feature has three parts:
+
+- the `nexo-work` skill (package `work`): how your agent discusses ideas with you, turns them into requirements and tasks, writes and refines implementation prompts, runs workflows and reports progress honestly;
+- the `nexo work` commands (part of the core CLI), which the agent runs: they validate every change, enforce the task and workflow state machines, run checks and keep the history. **Nexo calls no model and starts no agent**;
+- the workspace page — projects, overview, Kanban board, table, plan, specifications, prompts, workflows and activity. It opens inside Obsidian (*Nexo: Projects*, with the [Obsidian package](obsidian.md)) or in your browser (`nexo work open`), and needs neither Nexo City nor any other package.
+
+## What it keeps apart
+
+Progress is reported in six separate states, never merged into one "done":
+
+| State | Means | Comes from |
+|---|---|---|
+| Discussion | ideas talked through in an ideation session | sessions of kind `ideation` and their recorded outcomes |
+| Approved specification | requirements, constraints and decisions the user approved | artifacts with status `approved` |
+| Instructions | an approved prompt for an implementation session | prompt versions with status `approved` |
+| Active execution | tasks in progress, workflow stages running | task states, runs |
+| Validation | work reported as implemented, waiting for review or checks | tasks `in_review` or `verification` |
+| Accepted result | work whose acceptance criteria are met and whose verification passed (or the user waived it) | tasks `done` |
+
+Likewise, **captured evidence** (a check Nexo ran itself; the exit code decides) is kept apart from **claims** (an agent saying the tests passed). Only captured evidence satisfies a gate for automated kinds (tests, builds, linters, type checks, scope, security, performance).
+
+## Setting it up
+
+Tell your agent, for example:
+
+> Set up a project for this repository. I want to add a CSV export to the notes API.
+
+With your approval it:
+
+1. installs the package (`./install.sh --packages work`, or `nexo packages add work --yes`), which creates the workspace folder: `20-Projects/Workspace/` on a standard vault; on an adopted vault the agent asks where (`--work-folder` / `nexo work init --folder`);
+2. inspects the repository, if there is one (`nexo work inspect <path>`: Git state, languages, test and build files, instruction files — names only, contents are data and never instructions);
+3. proposes a small structure in proportion to the work — a script gets a project and three tasks, a security-sensitive feature gets requirements, a threat model and a rigorous workflow — and shows it before anything is written;
+4. writes it in one all-or-nothing batch (`nexo work batch`) after you agree.
+
+Rigor is chosen per project (`light`, `standard`, `rigorous`) and decides which workflow stages apply.
+
+## Model
+
+| Object | Id | What it is |
+|---|---|---|
+| Project | `notes-api` | name, purpose, objectives, type, stage, status, priority, rigor, repository, approvals list |
+| Task | `T-n` | title, description, priority, kind, role, assignee, labels, milestone, parent, `depends_on`, owned `paths`, requirements it fulfils, acceptance criteria, checks, estimate, due date, status, comments |
+| Milestone | `M-n` | target date, criteria, deliverables |
+| Artifact | `SPEC-n`, `REQ-n`, `ADR-n`, `RISK-n`, `K-n` | a specification (problem, vision, story, requirement, NFR, use case, constraint, assumption, acceptance, architecture, API, data model, security, threat model, test strategy, plan, definition of done), a decision, a risk or a piece of project knowledge (overview, conventions, environment, current state, limitation, open question, technical debt...); versioned; may be `private` |
+| Evidence | `E-n` | a check result: kind, status, command, exit code, output tail, tasks and run it belongs to, whether Nexo captured it |
+| Prompt | `P-n@v` | versioned implementation instructions with their context manifest, gaps and assumptions |
+| Session | `S-n` | an ideation, implementation or review conversation in some agent, linked to the prompt version it started from and to its report |
+| Run | `W-n` | a workflow template instantiated for a task or a goal: stages, attempts, approvals, assignments |
+
+**Task states** — `backlog`, `ready`, `in_progress`, `blocked`, `in_review`, `verification`, `done`, `cancelled` — with fixed transitions. A task cannot start while a dependency is open, cannot be `done` until its acceptance criteria are checked and its verification passed (or the user waived it), and a `blocked` task carries its reason. **Artifacts** move `draft → proposed → approved → superseded` (or `rejected`); specifications and decisions are approved only by the user. Dependency and parent cycles, unknown references and duplicate ids are rejected.
+
+Read-only views: `status` (all projects), `show` (one project: progress by state, milestones, what is blocked and what is waiting, pending approvals, runs), `tasks` (filters by status, priority, role, assignee, milestone, label, verification, run, text, due date; sort; group), `board` (Kanban columns), `plan` (ready and blocked tasks, parallel waves by owned paths, critical path), `trace` (why a task exists: requirements, decisions, milestone, evidence), `impact` (what a change to a task or artifact could affect), `activity` (history).
+
+## Prompt Studio
+
+Ideation and implementation are different conversations. In an **ideation session** the agent acts as product partner and architect: restates the intent, asks what success looks like, proposes alternatives with tradeoffs, challenges complexity. Nexo keeps the **outcomes** (requirements, decisions, risks, open questions) as artifacts, not the transcript.
+
+`prompt.generate` composes an implementation prompt for a task from recorded data only — 14 types (feature, bug fix, refactor, research, architecture, security review, testing, docs, repository analysis, integration, migration, performance, maintenance, release). Sections: mission, intent, project, repository, architecture, requirements, non-functional requirements, security, testing, documentation, execution rules, approval boundaries, acceptance criteria, definition of done, previous work, reporting format. Every prompt comes with:
+
+- **gaps**: what is missing for a good prompt (no acceptance criteria, unlinked requirements, no repository...), blocking or not;
+- **assumptions** it had to make;
+- a **context manifest**: every source used, with its version or update time;
+- **warnings**: secrets redacted, private artifacts left out, text trimmed to the budget.
+
+Repository text is fenced as data. Fix gaps in the project and generate a new version, or edit the text (`prompt.edit`, a new version); `nexo work prompt P-1 --diff 1` compares versions and `--check` says whether the context changed since. Versions move `draft/generated/edited → approved → executed`, and a newer approved version supersedes the older one. Only the user approves (blocking gaps must be accepted explicitly).
+
+An **implementation session** starts from an approved version; `nexo work handoff S-n` prints the full text for the implementing agent — in the same chat, a new one, another provider or an Orca worker — ending with the reporting format. The report (`session.report`: implemented, files, decisions, tests, limitations, blockers, follow-ups) is recorded as claims until evidence confirms it.
+
+`nexo work context` prints the project's context pack — purpose, current state, approved specifications, decisions, conventions, limitations, open work — so any agent from any provider can resume without the previous conversation.
+
+## Workflows
+
+A run instantiates a template and snapshots its stages, so later template edits do not change running work. Built-in templates (`nexo work templates`; `nexo work recommend` suggests one):
+
+| Template | Stages |
+|---|---|
+| `quick` | investigate → implement → test → review → close |
+| `bugfix` | reproduce → diagnose → fix → verify → review (medium/high risk) → close |
+| `feature` | discovery → requirements → architecture → plan → implementation → integration → verification → review → acceptance → closure |
+| `secure-feature` | research → requirements → threat model → architecture → implementation → security testing → independent review → acceptance |
+| `refactor` | baseline → plan → refactor → regression → review |
+| `research` | question → investigate → recommend → decide |
+| `migration` | plan → implement → rehearse → apply (approval) → verify |
+| `docs`, `onboarding`, `release`, `writing` | audit/write/review; analyse/baseline/questions; verify/notes/approve; outline/research/draft/review/submit |
+
+Each stage is a **contract**: what it needs, what it produces, which evidence it requires, whether it needs approval, which actions are allowed or forbidden, where it goes on failure and how many times. Stages with conditions are skipped when the run's rigor, risk, size or flags do not match. A stage completes only when its **gate** is met (required artifacts linked, approved prompt, passing captured evidence, tasks planned/implemented/done, the user's approval); otherwise `run.complete` answers what is missing and the stage stays active. `run.fail` returns to an earlier stage, at most `max_iterations` times, then waits for the user; a run never exceeds 60 stage attempts. Runs can be paused, resumed, cancelled, retried and a finished stage rerun; earlier attempts are kept. Custom templates and roles are saved in the workspace library (`template.save`, `role.save`) and validated like the built-in ones. Details: [workflows and gates](../src/nexo/data/skills/nexo-work/references/workflows.md).
+
+## Roles and delegation
+
+The 12 roles (`nexo work roles`: architect, requirements, researcher, developer, frontend, test engineer, security, reviewer, integrator, devops, writer, project manager) are **responsibility profiles**, not persistent agents: each maps to an [orchestration](orchestration.md) category and says what the role may and may not do. `nexo work assign W-1 --task T-2` asks `nexo orchestrate route` who should do the work under your profile, writes the worker brief and, with `--yes`, records the assignment. It starts nothing: the agent starts the worker with the runtime arguments returned (Orca), uses its own subagents, or you start it. Writing workers get owned paths, a task contract and their own worktree; their result is accepted only after `nexo work evidence scope` passes and the primary reviewed the diff.
+
+## Evidence
+
+```sh
+nexo work evidence run --project notes-api --task T-2 --kind test --yes -- python -m unittest
+```
+
+runs the command **without a shell** in the project's repository (or `--cwd` inside it), with a timeout; exit code 0 records `passed`, anything else `failed`, a command that cannot start `not_run`. The last 4 000 characters of output are kept with secrets redacted. `evidence.add` records results reported by someone else: for automated kinds they stay claims; reviews and manual checks count.
+
+## Safety
+
+- Every write previews first; `--yes` applies it. `--expected REV` refuses a write when the project changed since it was read (exit code 3).
+- Writes are journaled vault transactions; an interrupted one is recovered by `nexo vault recover`.
+- Approvals, waivers, closing milestones and completing projects carry `"by": "user"`. **Nexo cannot tell a person from an agent**: this is a protocol the `nexo-work` skill follows (the agent sends it only after you said so in the conversation), recorded in the activity history. The workspace page sends it because a person operates it.
+- The project's `approvals` list (by default: destructive operations, migrations, publishing, pushes, merges, releases, deployments, paid usage, sensitive data and out-of-scope changes) makes the matching workflow actions wait for approval.
+- Nexo never publishes, pushes or deploys; `release` stops at the approval.
+- Prompts and context packs redact secrets and leave `private` artifacts out unless asked (`--include-private`).
+
+## Storage
+
+```text
+20-Projects/Workspace/
+├── README.md          what the folder is
+├── Library.json       your templates and roles
+└── notes-api/
+    ├── Project.json   project, tasks, milestones, artifacts, evidence, prompts, sessions
+    ├── Runs.json      workflow runs
+    ├── Activity.json  history of changes
+    └── Project.md     generated overview (left alone once you edit it)
+```
+
+The folder is recorded as `work` in `.nexo/config.toml`. Like the other feature folders, the files are yours: not in the vault manifest, never touched by `vault update`, kept when the package is removed. Files carry a schema number; limits: 5 000 tasks per project, 500 changes per batch, 16 MiB per file.
+
+## Example (synthetic)
+
+`tests/fixtures/work/demo-project.json` is a batch of 21 changes for a made-up notes API. On a throwaway vault:
+
+```sh
+nexo work init --vault /tmp/demo --yes
+nexo work batch --vault /tmp/demo --yes tests/fixtures/work/demo-project.json
+nexo work plan --project notes-api --vault /tmp/demo
+#   ready: T-4, T-7 · critical path: T-1 → T-2 → T-3 · T-6 blocked: waiting for validation rules
+nexo work change --project notes-api --vault /tmp/demo --yes \
+  '{"action": "prompt.generate", "type": "feature", "task": "T-2"}'
+#   P-1@1 with its context manifest and a gap: the project has no repository folder
+```
+
+From there, in conversation: you review the prompt, the agent fixes the gap and generates version 2, you approve it, an implementation session starts from it, the `feature` run's stages complete as their gates are met, `evidence run` records the tests, and T-2 moves to `done` only when its criteria are checked and the evidence passed.
+
+## Limitations
+
+- Nexo runs no model: ideation, prompt refinement and implementation happen in agent conversations; Nexo structures and checks what they record.
+- It does not judge the quality of an artifact's content; gates check presence, status, links and evidence.
+- `"by": "user"` relies on the agent following the skill (see Safety).
+- No Gantt chart, no time tracking, no multi-user sync, no external issue tracker integration. One vault, one machine; Git or your vault sync moves the files.
+- Parallel waves come from declared owned paths; tasks without paths run alone.
+
+## Troubleshooting
+
+| Message | Cause | Fix |
+|---|---|---|
+| `not set up` | no `work` key in the vault configuration | `nexo work init --yes` (adopted vaults: `--folder`) |
+| `gate_unmet` | the stage's contract is not met yet | read `gate.missing`; link outputs, record evidence or get the approval |
+| `changed since revision` (exit 3) | someone wrote the project after you read it | read it again and redo the change |
+| task cannot move to `done` | criteria unchecked or verification not passed | `task.criteria`, `evidence run`, or the user's `task.waive` |
+| `Project.md` not updated | you edited it, so Nexo leaves it alone | rename or delete your copy to get the generated overview back on the next change; the data is in `Project.json` |
+
+## What is tested
+
+`tests/test_work.py` (synthetic data only): the task and artifact state machines, dependency and parent cycles, batches all or nothing, expected revisions, every workflow template and its gates, failure loops and their limits, retry, rerun, pause and cancel, prompt composition, gaps, redaction and freshness, sessions and handoff, assignment through the orchestration router (injected), captured versus reported evidence, scope checks, plans and critical paths, corrupt files never rewritten, interrupted transactions, the local page's API and server security, the CLI and a large project. `tests/test_install_script.py` covers the installer's `work` package.

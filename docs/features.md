@@ -85,6 +85,24 @@ See [AI agents](guides/agents.md).
 
 See [Packages](packages.md) and [Orchestration](orchestration.md).
 
+## Project workspace
+
+| Feature | Status | Command |
+|---|---|---|
+| Projects with or without a repository: tasks, dependencies, milestones, owned paths, acceptance criteria, fixed task state machine | Optional (package `work`) | `nexo work init`, `change`, `batch` |
+| Kanban board, filtered and grouped tables, plan with ready/blocked tasks, parallel waves and critical path | Available | `nexo work board`, `tasks`, `plan` |
+| Specifications, decisions, risks and project knowledge with versions, approvals and traceability | Available | `nexo work change` (`artifact.*`), `trace`, `impact` |
+| Prompt Studio: grounded prompts with gaps, assumptions, context manifest, redaction, versions, diffs and freshness checks | Available | `nexo work change` (`prompt.*`), `prompt` |
+| Ideation and implementation sessions, handoff text and structured reports | Available | `nexo work change` (`session.*`), `handoff` |
+| Workflow templates with stage contracts, gates, approvals, bounded loops, retry, rerun, pause, cancel; custom templates and roles | Available | `nexo work templates`, `recommend`, `change` (`run.*`) |
+| Role-based delegation under the orchestration profile (routes and writes briefs; never launches) | Available | `nexo work assign` |
+| Captured evidence (Nexo runs the check) kept apart from reported claims; scope checks | Available | `nexo work evidence run`, `scope` |
+| Context pack for any agent or provider | Available | `nexo work context` |
+| Workspace page in Obsidian or the browser | Available | *Nexo: Projects*; `nexo work open` |
+| Gantt charts, time tracking, multi-user sync, issue-tracker integration | Not available | — |
+
+See [Project workspace](work.md).
+
 ## Degree roadmap
 
 | Feature | Status | Command |

@@ -2,15 +2,15 @@
 
 **Nexo Navigator** (`nexo-navigator`) is Nexo's Obsidian plugin: a vault navigator for the left sidebar, drawn with the components of Nexo's interface, with a **focus mode** that narrows the tree to one folder, such as a course, an area or a project, and switches between recent focuses in one click. It also opens your [degree plan](degree.md) as an interactive graph in an Obsidian tab (*Nexo: Degree plan*), where you view and edit it.
 
-The navigator works in any Obsidian vault, not only in vaults managed by Nexo. It reads the vault through Obsidian's public plugin API and never creates, moves or deletes files; the degree plan and the study calendar write only through the `nexo` command (see [The degree plan](#the-degree-plan)).
+The navigator works in any Obsidian vault, not only in vaults managed by Nexo. It reads the vault through Obsidian's public plugin API and never creates, moves or deletes files; the degree plan, the study calendar and the projects tab write only through the `nexo` command (see [The degree plan](#the-degree-plan)).
 
-**Commands.** Every Nexo command in the command palette starts with **Nexo:** and names what it opens or does, from Nexo Navigator and [Nexo City](city.md) alike: *Nexo: Navigator*, *Nexo: Degree plan*, *Nexo: Study calendar*, *Nexo: City*, *Nexo: Choose focus…*, and so on. The interface is in English, or in Spanish when Obsidian is set to Spanish.
+**Commands.** Every Nexo command in the command palette starts with **Nexo:** and names what it opens or does, from Nexo Navigator and [Nexo City](city.md) alike: *Nexo: Navigator*, *Nexo: Degree plan*, *Nexo: Study calendar*, *Nexo: Projects*, *Nexo: City*, *Nexo: Choose focus…*, and so on. The interface is in English, or in Spanish when Obsidian is set to Spanish.
 
 ![Nexo Navigator in dark mode: the whole vault on the left, a focus on one course on the right](assets/navigator/navigator-dark.png)
 
 ## Contents
 
-[What it looks like](#what-it-looks-like) · [Install](#install) · [Using the navigator](#using-the-navigator) · [Focus mode](#focus-mode) · [The degree plan](#the-degree-plan) · [The study calendar](#the-study-calendar) · [Settings](#settings) · [Update, back up, uninstall](#update-back-up-uninstall) · [Compatibility and limitations](#compatibility-and-limitations) · [Design notes](#design-notes) · [Development](#development)
+[What it looks like](#what-it-looks-like) · [Install](#install) · [Using the navigator](#using-the-navigator) · [Focus mode](#focus-mode) · [The degree plan](#the-degree-plan) · [The study calendar](#the-study-calendar) · [Projects](#projects) · [Settings](#settings) · [Update, back up, uninstall](#update-back-up-uninstall) · [Compatibility and limitations](#compatibility-and-limitations) · [Design notes](#design-notes) · [Development](#development)
 
 ## What it looks like
 
@@ -145,6 +145,10 @@ The plugin holds no academic logic and does not write the degree files itself: f
 
 *Nexo: Study calendar* (command palette, or the calendar icon in the ribbon) opens the [study calendar](calendar.md) in an Obsidian tab: the same page as `nexo calendar open` — month, week and agenda views, filters, the session panel, drag-and-drop rescheduling, the plan preview and the version history. It needs the `calendar` package set up in the vault; without it, the tab explains what is missing. Like the degree plan, it runs `nexo calendar api` for every read and change and reloads when the calendar folder changes on disk.
 
+## Projects
+
+*Nexo: Projects* (command palette, or the Kanban icon in the ribbon) opens the [project workspace](work.md) in an Obsidian tab: the same page as `nexo work open` — projects, overview, board, table, plan, specifications, prompts, workflows and activity. It needs the `work` package set up in the vault; without it, the tab explains what is missing. It runs `nexo work api` for every read and change and reloads when the workspace folder changes on disk.
+
 ## Settings
 
 | Setting | Default | Effect |
@@ -154,7 +158,7 @@ The plugin holds no academic logic and does not write the degree files itself: f
 | Open at startup | On | Make the navigator the visible tab of its sidebar when Obsidian starts, without taking the keyboard from the note |
 | Reveal the active note | Off | When a note inside the scope opens, expand its folders and mark it |
 | Restyle the native file explorer | On | The CSS restyle described above |
-| Nexo command | empty | Path of the `nexo` command for the degree plan and the study calendar. Empty: found by itself (`~/.local/bin`, then the `PATH`) |
+| Nexo command | empty | Path of the `nexo` command for the degree plan, the study calendar and the projects tab. Empty: found by itself (`~/.local/bin`, then the `PATH`) |
 
 ## Update, back up, uninstall
 
@@ -181,7 +185,7 @@ Restoring puts back the backed-up plugin folders, snippet and settings files; re
 ## Compatibility and limitations
 
 - **Desktop only** (`isDesktopOnly`): macOS, Windows and Linux with Obsidian 1.4 or newer. It is not offered on Obsidian mobile.
-- **The degree plan and the study calendar run a local command**: `nexo degree api` or `nexo calendar api`, nothing else (a test checks the bundle). It needs Nexo installed on the same machine; the other features do not.
+- **The degree plan, the study calendar and the projects tab run a local command**: `nexo degree api`, `nexo calendar api` or `nexo work api`, nothing else (a test checks the bundle). It needs Nexo installed on the same machine; the other features do not.
 - **Themes.** Colors are fixed to Nexo's palette in light and dark mode rather than taken from the theme; fonts come from the theme. Third-party themes that restyle the file explorer heavily may combine oddly with the explorer restyle: turn that setting off. Styles are scoped to the navigator and the file explorer and are checked not to leak onto other buttons, trees or suggestions.
 - The navigator does not create, rename or delete by itself: those actions come from Obsidian's standard context menu, as in any plugin view. If one is missing, use the native explorer.
 - Its order is fixed: folders first, then natural alphabetical order. The native explorer's sort options do not apply.

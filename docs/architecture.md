@@ -14,7 +14,7 @@ Nexo touches these kinds of location:
 - **Projects**: Git repositories. Nexo reads their Git state and, on request, creates new files (a profile, a decision record, agent skills). It never writes locks or journals into them, and they work without Nexo.
 - **Obsidian plugins**: the vault template ships [Nexo Navigator](obsidian.md) (`.obsidian/plugins/nexo-navigator/`, built from `obsidian-plugin/`) and [Nexo City](city.md) (`.obsidian/plugins/nexo-city/`, built from `city/`), plus the `nexo.css` snippet. The CLI never runs them; Obsidian does.
 - **Installer**: `./install.sh` (`scripts/install.py`) implements the [installation standard](install/standard.md): CLI in `$NEXO_HOME/venv`, vault creation, upgrade or adoption through the CLI, plugins and snippet, City check, user configuration, validation and a report.
-- **Local pages** (optional): `nexo degree open` and `nexo calendar open` serve the [degree graph](degree.md) and the [study calendar](calendar.md) on `127.0.0.1` while they run; Nexo Navigator shows the same pages in Obsidian tabs and answers them with `nexo degree api` and `nexo calendar api`. They read and write the vault only through the `degree` and `academic_calendar` modules.
+- **Local pages** (optional): `nexo degree open`, `nexo calendar open` and `nexo work open` serve the [degree graph](degree.md), the [study calendar](calendar.md) and the [project workspace](work.md) on `127.0.0.1` while they run; Nexo Navigator shows the same pages in Obsidian tabs and answers them with `nexo degree api`, `nexo calendar api` and `nexo work api`. They read and write the vault only through the `degree`, `academic_calendar` and `work` modules.
 
 ## Modules
 
@@ -40,7 +40,8 @@ Nexo touches these kinds of location:
 | `discovery.py` | Discovery inbox parsing, link normalization, research records and their states, research plans (`nexo discover`) |
 | `degree.py`, `degree_app.py` | Degree plans, requirement validation and reachability, academic history and computed status, plan migrations (`nexo degree`); the degree graph's API (`nexo degree open`, `api`) |
 | `scheduler.py`, `academic_calendar.py`, `calendar_app.py` | The deterministic study scheduler (pure); calendar inputs, plan versions, study log, validation and views (`nexo calendar`); the calendar page's API (`nexo calendar open`, `api`) |
-| `localapp.py` | The loopback HTTP server and the Obsidian-host interface shared by the degree graph and the study calendar |
+| `workflows.py`, `work.py`, `prompts.py`, `work_app.py` | Workflow templates, roles and the run state machine (pure); projects, tasks, specifications, evidence, sessions and runs (`nexo work`); grounded prompt composition, redaction and freshness; the workspace page's API (`nexo work open`, `api`) |
+| `localapp.py` | The loopback HTTP server and the Obsidian-host interface shared by the degree graph, the study calendar and the project workspace |
 | `orchestration.py` | Orchestration profiles, worker configuration, runtime capabilities, routing decisions (`nexo orchestrate`) |
 | `privacy.py`, `archives.py` | Privacy scanner, template ZIP |
 | `obsidian.py` | Installs the template's Obsidian plugins and CSS snippet into adopted vaults (`nexo obsidian install`) |
@@ -159,13 +160,26 @@ The [study calendar](calendar.md) is a CLI module (`academic_calendar.py`), a pu
 - **Writes.** Every change takes the vault lock, recovers interrupted transactions, loads the three files with their states, optionally checks a client revision (a hash over the three files), applies the change in memory, revalidates, and writes the files that changed plus `Agenda.md` in one journaled transaction. `change_batch` applies a list in order and writes nothing if any change fails. With `auto_replan`, a conflict-free revision is appended in the same transaction.
 - **Pages.** `localapp.py` holds the loopback server (token in the URL fragment, Host and Origin checks, JSON bodies up to 256 KiB, strict Content Security Policy) and the Obsidian-host interface (`/assets` returns the page with its style inline); `degree_app.py` and `calendar_app.py` only declare their page folder and dispatch. Nexo Navigator's `PageView` (`obsidian-plugin/src/pages.js`) hosts either page and runs `nexo <command> api` for a fixed list of commands.
 
+## Project workspace
+
+The [project workspace](work.md) is a pure workflow engine (`workflows.py`), a CLI module (`work.py`), a prompt composer (`prompts.py`), a page with two hosts (`work_app.py` and `data/work-app/`), a skill (`nexo-work`, package `work`) and plain JSON files in the vault. It depends on no other feature package; it calls `orchestration.route` for assignments and `project.check_scope` for scope evidence, both read-only.
+
+- **Location.** `nexo work init` writes `work = "<folder>"` into `.nexo/config.toml` (default `20-Projects/Workspace`; adopted vaults choose) with `README.md` and `Library.json`. Each project is a subfolder with `Project.json` (project, tasks, milestones, artifacts, evidence, prompts, sessions), `Runs.json`, `Activity.json` and a generated `Project.md` (hash marker, left alone once edited). Same ownership rules as the other feature folders (`FOLDER_KEYS`).
+- **Changes.** Every write is an action (`task.add`, `artifact.status`, `prompt.generate`, `run.complete`...) dispatched through `HANDLERS`: take the vault lock, recover, load the files with their states, check an optional client revision (a hash over the project's files), apply in memory, check the whole project (`integrity`: references, duplicate ids, dependency and parent cycles), append to the activity log and write the changed files in one journaled transaction. `change_batch` writes nothing if any change fails. Without `--yes` nothing is written.
+- **Fixed state machines.** Task, artifact, prompt, session and assignment states are fixed tuples with explicit transitions; `done` needs checked criteria and passing verification. Configurable state machines were rejected: progress reports must mean the same thing in every project.
+- **Runs.** `workflows.new_run` snapshots a template's stages (conditions resolved against the run's rigor, risk, size and flags); `workflows.transition` is a pure function from a run, an operation and the facts (`gate` inputs taken from the project) to a new run or an error. Failure loops only go backwards, are bounded per stage and capped at 60 attempts per run. Templates and roles are TOML data (`data/work/`), validated by `normalize_template` and `normalize_role`; user versions live in `Library.json`.
+- **Prompts.** `prompts.Builder` composes sections only from recorded data, reports gaps and assumptions instead of filling them, fences repository text as data, redacts secrets (`secret_findings`), leaves private artifacts out and trims to a budget; the manifest records every source's version, which `stale_context` compares later.
+- **Evidence.** `evidence_run` runs an argument vector with `subprocess` (no shell) inside the project's repository, with a timeout, keeps a redacted output tail and records `captured: true`; only captured records satisfy automated evidence gates.
+- **Delegation.** Roles map to orchestration categories; `assign` calls `orchestration.route` and writes the worker brief, recording the assignment only with `--yes`. Nothing is launched.
+- **Page.** `work_app.py` declares the page folder and dispatches `/api/state`, `project`, `get`, `change`, `plan`, `trace`, `prompt`, `activity`, `templates` and `context` through `localapp.py`; changes are previewed and then applied with the revision that was shown.
+
 ## Transactions
 
 <p align="center">
   <img src="assets/diagrams/transaction.png" alt="Diagram: a transaction locks, recovers, stages, journals, applies, validates and commits; any failure rolls back to the previous vault state." width="100%">
 </p>
 
-Every change to several vault files (`init`, `adopt`, `index`, `update`, `resolve`, `migrate`, `rollback`, `obsidian install`, `discover init`, `discover add`, `discover mark`, `degree init`, `degree import`, `degree confirm`, `degree use`, every `degree` change, `calendar init` and every `calendar` change) is a transaction:
+Every change to several vault files (`init`, `adopt`, `index`, `update`, `resolve`, `migrate`, `rollback`, `obsidian install`, `discover init`, `discover add`, `discover mark`, `degree init`, `degree import`, `degree confirm`, `degree use`, every `degree` change, `calendar init`, every `calendar` change, `work init` and every `work` change or recorded evidence) is a transaction:
 
 1. Take the vault lock (`flock` on `.nexo/lock`, waiting at most 10 seconds). The OS releases it if the process dies.
 2. Roll back any interrupted transaction.
