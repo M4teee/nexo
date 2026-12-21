@@ -10,7 +10,7 @@ Nexo protects a vault against **interrupted writes** and lets you **undo updates
 
 ### Transactions
 
-Every command that changes several vault files (`init`, `adopt`, `index`, `update`, `resolve`, `migrate`, `rollback`, `obsidian install`, `discover init`, `discover add`, `discover mark`, and every `degree` and `calendar` change) runs as a transaction: it takes the vault lock, saves before-images, journals its plan, applies it, validates the result and only then marks it committed. If anything fails, including Ctrl-C, the change is rolled back immediately. After a crash, the next Nexo command rolls it back. To do only that:
+Every command that changes several vault files (`init`, `adopt`, `index`, `update`, `resolve`, `migrate`, `rollback`, `obsidian install`, `discover init`, `discover add`, `discover mark`, and every `degree`, `calendar` and `work` change) runs as a transaction: it takes the vault lock, saves before-images, journals its plan, applies it, validates the result and only then marks it committed. If anything fails, including Ctrl-C, the change is rolled back immediately. After a crash, the next Nexo command rolls it back. To do only that:
 
 ```console
 $ nexo vault recover Notes
@@ -36,7 +36,7 @@ $ nexo vault rollback Notes a7c3224ce8aa44fb95e24cb106957875
 
 - Undo the newest transaction first: if a later resolution touched the same file, rolling back the update exits with 3 (*"File changed after the transaction; refusing rollback"*).
 - Only the 10 most recent updates keep the data needed to revert them.
-- Only `update` and `resolve` transactions can be rolled back with this command; `init`, `adopt`, `index`, `migrate`, `obsidian install`, `discover`, `degree` and `calendar` changes cannot (exit code 3); academic records are corrected with `nexo degree amend` or `void`, study records with the calendar's `amend` or `void` instead, which keep the previous values. Indexes can always be rebuilt with `nexo vault index`.
+- Only `update` and `resolve` transactions can be rolled back with this command; `init`, `adopt`, `index`, `migrate`, `obsidian install`, `discover`, `degree`, `calendar` and `work` changes cannot (exit code 3); academic records are corrected with `nexo degree amend` or `void`, study records with the calendar's `amend` or `void` instead, which keep the previous values. Indexes can always be rebuilt with `nexo vault index`.
 
 The transaction id is printed by the command that created it. Journals live in `.nexo/transactions/<id>/journal.json`.
 

@@ -128,6 +128,16 @@ The optional `calendar` package puts classes, exams, deadlines and study session
 
 See [Study calendar](docs/calendar.md) for setup, how plans are made and revised, and storage.
 
+## Project workspace
+
+The optional `work` package gives your projects a memory that outlives any chat. Talk an idea through with your agent; the outcomes become requirements and decisions you approve, then tasks with acceptance criteria. Your agent writes an implementation prompt grounded only in what is recorded, tells you what is missing, and starts implementation from the version you approved — in the same agent, another provider or a delegated worker. Workflows move through stages with gates, and a task is done only when checks Nexo ran itself passed, never because an agent said so.
+
+<p align="center">
+  <img src="docs/assets/work/workflows.png" alt="A feature workflow in the project workspace: stages from discovery to review, the current stage's contract and gate, and the run log with a failed test run that sent the work back to implementation" width="100%">
+</p>
+
+See [Project workspace](docs/work.md) for the model, the Prompt Studio, workflows, evidence and safety.
+
 ## Install
 
 The easiest way is to ask your AI agent. [`AGENTS.md`](AGENTS.md) (imported by [`CLAUDE.md`](CLAUDE.md) and linked from [`GEMINI.md`](GEMINI.md)) tells coding agents (Claude Code, Codex, Gemini, OpenCode, Cursor, …) how to install Nexo with the official installer. Give your agent this prompt, from any folder:

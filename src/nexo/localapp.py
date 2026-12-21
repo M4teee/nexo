@@ -1,4 +1,4 @@
-"""The local web server shared by Nexo's pages (the degree graph, the study calendar).
+"""The local web server shared by Nexo's pages (the degree graph, the study calendar, the project workspace).
 
 A small standard-library HTTP server bound to 127.0.0.1 serves one page's static files from ``data/<folder>/`` and a
 JSON API that the page's module answers (``App.dispatch``). Inside Obsidian there is no server: Nexo Navigator shows

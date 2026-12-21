@@ -96,6 +96,7 @@ For the degree graph, build a synthetic vault with a plan and a realistic histor
 ```sh
 PYTHONPATH=src python3 scripts/degree_demo.py /tmp/degree-demo --open
 PYTHONPATH=src python3 scripts/calendar_demo.py /tmp/calendar-demo --open   # the study calendar, same idea
+PYTHONPATH=src python3 scripts/work_demo.py /tmp/work-demo --open           # the project workspace, a run at its review stage
 ```
 
 ## Privacy scan and diff hygiene

@@ -37,6 +37,7 @@ Nexo is meant to be used through your AI agent: you say what you want, and the a
 | [AI agents](guides/agents.md) | Instructions, skills, context packs, the contract-review-wrap-up workflow |
 | [AI orchestration](orchestration.md) | Primary-model orchestration, profiles (Economy, Balanced, Quality First), workers, runtimes, Orca integration |
 | [Discovery and research](discovery.md) | Discovery inbox, research records, recommendations and decisions, proactive discovery |
+| [Project workspace](work.md) | Projects, tasks and plans, specifications and decisions, the Prompt Studio, AI workflows with gates and approvals, evidence, the workspace page |
 | [Study calendar](calendar.md) | Academic calendar, automatic study plan, recording sessions, adaptive revisions and history, the calendar page |
 | [Degree roadmap](degree.md) | Degree plan import and review, academic history, prerequisites, personal roadmap, curriculum versions, the degree graph |
 | [Extensions](guides/extensions.md) | Writing personal commands for `nexo run`, with a working example |

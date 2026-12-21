@@ -8,6 +8,10 @@ You talk to your agent; the agent runs Nexo. The feature has three parts:
 - the `nexo work` commands (part of the core CLI), which the agent runs: they validate every change, enforce the task and workflow state machines, run checks and keep the history. **Nexo calls no model and starts no agent**;
 - the workspace page — projects, overview, Kanban board, table, plan, specifications, prompts, workflows and activity. It opens inside Obsidian (*Nexo: Projects*, with the [Obsidian package](obsidian.md)) or in your browser (`nexo work open`), and needs neither Nexo City nor any other package.
 
+<p align="center">
+  <img src="assets/work/overview.png" alt="The project overview of a synthetic notes API: six progress states from discussion to accepted results, pending approvals, project details, progress by task status, and the ready, blocked and waiting tasks" width="100%">
+</p>
+
 ## What it keeps apart
 
 Progress is reported in six separate states, never merged into one "done":
@@ -55,6 +59,10 @@ Rigor is chosen per project (`light`, `standard`, `rigorous`) and decides which 
 
 Read-only views: `status` (all projects), `show` (one project: progress by state, milestones, what is blocked and what is waiting, pending approvals, runs), `tasks` (filters by status, priority, role, assignee, milestone, label, verification, run, text, due date; sort; group), `board` (Kanban columns), `plan` (ready and blocked tasks, parallel waves by owned paths, critical path), `trace` (why a task exists: requirements, decisions, milestone, evidence), `impact` (what a change to a task or artifact could affect), `activity` (history).
 
+<p align="center">
+  <img src="assets/work/board.png" alt="The Kanban board: backlog, ready, in progress, blocked, in review and verification columns; each card shows priority, verification, role, milestone, criteria met and what it waits for" width="100%">
+</p>
+
 ## Prompt Studio
 
 Ideation and implementation are different conversations. In an **ideation session** the agent acts as product partner and architect: restates the intent, asks what success looks like, proposes alternatives with tradeoffs, challenges complexity. Nexo keeps the **outcomes** (requirements, decisions, risks, open questions) as artifacts, not the transcript.
@@ -72,6 +80,10 @@ An **implementation session** starts from an approved version; `nexo work handof
 
 `nexo work context` prints the project's context pack — purpose, current state, approved specifications, decisions, conventions, limitations, open work — so any agent from any provider can resume without the previous conversation.
 
+<p align="center">
+  <img src="assets/work/prompts.png" alt="The Prompt Studio: an executed, approved implementation prompt for task T-2 with its text, actions to copy, check freshness or make a new version, and its context manifest with the version of every source" width="100%">
+</p>
+
 ## Workflows
 
 A run instantiates a template and snapshots its stages, so later template edits do not change running work. Built-in templates (`nexo work templates`; `nexo work recommend` suggests one):
@@ -88,6 +100,10 @@ A run instantiates a template and snapshots its stages, so later template edits 
 | `docs`, `onboarding`, `release`, `writing` | audit/write/review; analyse/baseline/questions; verify/notes/approve; outline/research/draft/review/submit |
 
 Each stage is a **contract**: what it needs, what it produces, which evidence it requires, whether it needs approval, which actions are allowed or forbidden, where it goes on failure and how many times. Stages with conditions are skipped when the run's rigor, risk, size or flags do not match. A stage completes only when its **gate** is met (required artifacts linked, approved prompt, passing captured evidence, tasks planned/implemented/done, the user's approval); otherwise `run.complete` answers what is missing and the stage stays active. `run.fail` returns to an earlier stage, at most `max_iterations` times, then waits for the user; a run never exceeds 60 stage attempts. Runs can be paused, resumed, cancelled, retried and a finished stage rerun; earlier attempts are kept. Custom templates and roles are saved in the workspace library (`template.save`, `role.save`) and validated like the built-in ones. Details: [workflows and gates](../src/nexo/data/skills/nexo-work/references/workflows.md).
+
+<p align="center">
+  <img src="assets/work/workflows.png" alt="A feature workflow run: the stage pipeline from discovery to review, the current stage's contract with its actions, the gate listing what is missing, and the run log including a failed test run that sent the run back to implementation" width="100%">
+</p>
 
 ## Roles and delegation
 
@@ -127,7 +143,7 @@ The folder is recorded as `work` in `.nexo/config.toml`. Like the other feature 
 
 ## Example (synthetic)
 
-`tests/fixtures/work/demo-project.json` is a batch of 21 changes for a made-up notes API. On a throwaway vault:
+`tests/fixtures/work/demo-project.json` is a batch of 21 changes for a made-up notes API. `PYTHONPATH=src python scripts/work_demo.py /tmp/work-demo --open` builds a vault with it and takes the feature workflow to its review stage the way an agent would — approved requirements, an approved prompt, an implementation session, a failing test run that sends the run back, the fix and a passing run captured by Nexo — and opens the page (the screenshots on this page). By hand, on a throwaway vault:
 
 ```sh
 nexo work init --vault /tmp/demo --yes

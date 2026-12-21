@@ -66,6 +66,10 @@ Put the PNGs in `navigator/` and run `python3 docs/assets/src/optimize.py docs/a
 
 `calendar/month.png` and `calendar/week.png` are captures of the study calendar served by `nexo calendar open` on the synthetic demo vault, never on real data: build it with `PYTHONPATH=src python scripts/calendar_demo.py /tmp/calendar-demo` (dates move to the current semester), run `PYTHONPATH=src python -m nexo calendar open --vault /tmp/calendar-demo --no-browser`, open the printed address at a 1440 × 900 viewport (1x), and capture the month view and the week view with today's first study session selected.
 
+## Project workspace screenshots
+
+`work/overview.png`, `work/board.png`, `work/prompts.png` and `work/workflows.png` are captures of the project workspace served by `nexo work open` on the synthetic demo, never on real projects: build it with `PYTHONPATH=src python scripts/work_demo.py /tmp/work-demo`, run `PYTHONPATH=src python -m nexo work open --vault /tmp/work-demo/vault --no-browser`, open the printed address at a 1440 × 900 viewport (1x), open *Notes API* and capture the overview, board, prompts (P-1 selected) and workflows (W-1) views with the pointer away from the side rail.
+
 ## City screenshots
 
 The `city/` images are real captures of the Nexo City plugin running in Obsidian on a demo vault of synthetic notes. The demo-vault generator and the capture tool live with the plugin's source: the tool sets a camera position, renders the WebGL canvas at 3200 × 1600, and restores the previous view. Never capture a personal vault for public images. `src/city/banner-backdrop.jpg` is a 1600 × 500 render made the same way for the banner.
