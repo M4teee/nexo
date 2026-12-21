@@ -206,6 +206,8 @@ class InstallScriptTests(unittest.TestCase):
             encoding="utf-8",
         )
         venv_nexo.chmod(0o755)
+        # Record the checkout's source digest, as a real install does, so Stage 3 does not reinstall.
+        (self.nexo_home / "cli-source.sha256").write_text(load_installer().source_digest() + "\n", encoding="utf-8")
         return venv_nexo
 
     # ---------- fresh standard vault installs ----------
@@ -552,6 +554,35 @@ class InstallScriptTests(unittest.TestCase):
         self.assertTrue(launcher.is_symlink())
         self.assertEqual(self.stage_by_name(rep2, "cli")["status"], "manual")
 
+    def test_symlink_to_the_managed_cli_is_accepted_as_launcher(self):
+        venv_nexo = self.make_fake_venv()
+        self.bin_dir.mkdir(parents=True)
+        launcher = self.bin_dir / "nexo"
+        launcher.symlink_to(venv_nexo)
+        r, report = self.run_installer_json("--vault", self.tmp / "LinkedVault", "--yes")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertTrue(launcher.is_symlink())
+        self.assertFalse(any("not managed" in m for m in report["manual_actions"]), report["manual_actions"])
+        self.assertIn("links to the managed CLI", self.stage_by_name(report, "cli")["summary"])
+
+    def test_same_version_with_changed_sources_plans_a_reinstall(self):
+        self.make_fake_venv()
+        r, report = self.run_installer_json("--check", "--vault", self.tmp / "V")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("CLI already at", self.stage_by_name(report, "cli")["summary"])
+        (self.nexo_home / "cli-source.sha256").write_text("0" * 64 + "\n", encoding="utf-8")
+        r, report = self.run_installer_json("--check", "--vault", self.tmp / "V")
+        self.assertIn("the installed code differs from this checkout", self.stage_by_name(report, "cli")["summary"])
+        mod = load_installer()
+        snippet = self.tmp / "checkout" / "src" / "nexo" / "data" / "vault-template" / ".obsidian" / "snippets" / "x.css"
+        snippet.parent.mkdir(parents=True)
+        snippet.write_text("a {}\n", encoding="utf-8")
+        mod.ROOT = str(self.tmp / "checkout")
+        before = mod.source_digest()
+        self.assertEqual(before, mod.source_digest())
+        snippet.write_text("b {}\n", encoding="utf-8")
+        self.assertNotEqual(before, mod.source_digest())
+
     def test_managed_launcher_is_created_with_marker_and_warns_when_not_on_path(self):
         self.make_fake_venv()
         target = self.tmp / "ManagedLauncherVault"
@@ -818,6 +849,49 @@ class InstallScriptTests(unittest.TestCase):
             {p: (p.stat().st_mtime_ns, p.read_bytes()) for p in (self.nexo_home / "skills").rglob("*") if p.is_file()},
             skills_state,
         )
+
+    def test_discovery_package_sets_up_the_inbox_idempotently(self):
+        (self.home / ".claude").mkdir(parents=True, exist_ok=True)
+        target = self.tmp / "DiscoveryVault"
+        r_plan, plan = self.run_installer_json("--check", "--vault", target, "--packages", "discovery", "--no-cli")
+        self.assertEqual(r_plan.returncode, 0, r_plan.stdout + r_plan.stderr)
+        self.assertIn("would set up the discovery inbox in 60-Discovery", self.stage_by_name(plan, "templates")["summary"])
+        self.assertFalse(target.exists())
+
+        r1, rep1 = self.run_installer_json("--vault", target, "--packages", "recommended,discovery", "--no-cli", "--yes")
+        self.assertEqual(r1.returncode, 0, r1.stdout + r1.stderr)
+        self.assertIn("discovery", rep1["packages"]["selected"])
+        self.assertTrue((target / "60-Discovery" / "Inbox.md").is_file())
+        self.assertIn('discovery = "60-Discovery"', (target / ".nexo" / "config.toml").read_text(encoding="utf-8"))
+        self.assertTrue((self.nexo_home / "skills" / "nexo-discover" / "SKILL.md").is_file())
+        inbox = target / "60-Discovery" / "Inbox.md"
+        inbox.write_text(inbox.read_text(encoding="utf-8") + "\nhttps://example.com/kept\n", encoding="utf-8")
+        before = inbox.read_bytes()
+
+        r2, rep2 = self.run_installer_json("--vault", target, "--no-cli", "--yes")
+        self.assertEqual(r2.returncode, 0, r2.stdout + r2.stderr)
+        self.assertIn("discovery inbox: 60-Discovery", self.stage_by_name(rep2, "templates")["summary"])
+        self.assertEqual(inbox.read_bytes(), before)
+
+    def test_discovery_on_an_adopted_vault_asks_for_a_folder(self):
+        target = self.tmp / "AdoptedDiscovery"
+        (target / "notes").mkdir(parents=True)
+        (target / "notes" / "a.md").write_text("# A\n", encoding="utf-8")
+        r1, rep1 = self.run_installer_json("--vault", target, "--adopt", "--packages", "discovery", "--no-cli", "--yes")
+        self.assertEqual(r1.returncode, 0, r1.stdout + r1.stderr)
+        self.assertTrue(any("--discovery-folder" in step for step in rep1["manual_actions"]), rep1["manual_actions"])
+        self.assertFalse((target / "60-Discovery").exists())
+        r2, _ = self.run_installer_json("--vault", target, "--discovery-folder", "notes/leads", "--no-cli", "--yes")
+        self.assertEqual(r2.returncode, 0, r2.stdout + r2.stderr)
+        self.assertTrue((target / "notes" / "leads" / "Inbox.md").is_file())
+        self.assertEqual((target / "notes" / "a.md").read_text(encoding="utf-8"), "# A\n")
+        r3, rep3 = self.run_installer_json("--check", "--vault", target)
+        self.assertEqual(r3.returncode, 0, r3.stdout + r3.stderr)
+        self.assertEqual(self.stage_by_name(rep3, "templates")["details"]["discovery"], "discovery inbox: notes/leads")
+        for bad in ("../escape", "notes/other"):  # outside the vault, or a second inbox
+            r4, rep4 = self.run_installer_json("--check", "--vault", target, "--discovery-folder", bad)
+            self.assertNotEqual(r4.returncode, 0, bad)
+            self.assertEqual(self.stage_by_name(rep4, "templates")["status"], "failed")
 
     def test_add_and_remove_development_package_leaves_vault_untouched(self):
         (self.home / ".claude").mkdir(parents=True, exist_ok=True)

@@ -751,6 +751,38 @@ def _inspect_launcher(launcher_path):
     return "unmanaged", "missing Nexo installer marker"
 
 
+def source_digest():
+    """SHA-256 over the package sources of this checkout, so a same-version code change still reinstalls the CLI."""
+    digest_ = hashlib.sha256()
+    for name in ("pyproject.toml",):
+        path = os.path.join(ROOT, name)
+        if os.path.isfile(path):
+            with open(path, "rb") as handle:
+                digest_.update(name.encode() + b"\0" + handle.read() + b"\0")
+    src = os.path.join(ROOT, "src", "nexo")
+    for current, dirs, files in os.walk(src):
+        dirs[:] = sorted(d for d in dirs if d not in ("__pycache__", ".git", ".mypy_cache", ".pytest_cache"))
+        for name in sorted(files):
+            if name.endswith((".pyc", ".pyo")) or name == ".DS_Store":
+                continue
+            path = os.path.join(current, name)
+            with open(path, "rb") as handle:
+                digest_.update(os.path.relpath(path, ROOT).encode() + b"\0" + handle.read() + b"\0")
+    return digest_.hexdigest()
+
+
+def _source_marker():
+    return os.path.join(nexo_home(), "cli-source.sha256")
+
+
+def _installed_source_digest():
+    try:
+        with open(_source_marker(), encoding="utf-8") as handle:
+            return handle.read().strip() or None
+    except OSError:
+        return None
+
+
 def _installed_venv_version(venv_nexo):
     if not os.path.isfile(venv_nexo):
         return None
@@ -783,8 +815,12 @@ def _stage_cli(runner, args, version):
     launcher_path = os.path.join(bin_dir, "nexo")
     expected_version_str = "nexo {}".format(version)
     installed_ver = _installed_venv_version(venv_nexo)
-    needs_pip = args.reinstall or installed_ver != expected_version_str
+    current_source = source_digest()
+    source_changed = installed_ver == expected_version_str and _installed_source_digest() != current_source
+    needs_pip = args.reinstall or installed_ver != expected_version_str or source_changed
     launcher_state, launcher_info = _inspect_launcher(launcher_path)
+    if launcher_state == "symlink" and os.path.realpath(launcher_path) == os.path.realpath(venv_nexo):
+        launcher_state = "linked"  # a symbolic link to the CLI this installer manages is as good as its own launcher
     on_path = bin_dir_on_path(bin_dir)
 
     details = {
@@ -794,18 +830,21 @@ def _stage_cli(runner, args, version):
         "target_version": expected_version_str,
         "launcher_state": launcher_state,
         "bin_dir_on_path": on_path,
+        "source_changed": source_changed,
     }
 
     if args.check:
         plan = []
         if needs_pip:
             action = "create venv and pip install --upgrade (may download setuptools)" if not os.path.exists(venv_python) else "pip install --upgrade into existing venv (may download setuptools)"
+            if source_changed:
+                action += "; the installed code differs from this checkout"
             plan.append(action)
         else:
             plan.append("CLI already at {}".format(expected_version_str))
         status = "ok"
-        if launcher_state in ("missing", "managed"):
-            plan.append("write managed launcher {}".format(launcher_path) if launcher_state == "missing" else "keep managed launcher")
+        if launcher_state in ("missing", "managed", "linked"):
+            plan.append("write managed launcher {}".format(launcher_path) if launcher_state == "missing" else "keep launcher")
         else:
             status = "manual"
             plan.append("leave existing unmanaged launcher {} untouched".format(launcher_path))
@@ -823,7 +862,7 @@ def _stage_cli(runner, args, version):
             )
         details["plan"] = plan
         runner.record(3, "cli", status, "; ".join(plan), details)
-        if installed_ver == expected_version_str:
+        if installed_ver == expected_version_str and not source_changed:
             cmd, env = venv_cli_runner(venv_nexo)
         else:
             cmd, env = checkout_cli_runner()
@@ -863,6 +902,10 @@ def _stage_cli(runner, args, version):
             return False, None, None
         runner.installed.append("CLI {} in {}".format(version, venv_dir))
         details["pip_installed"] = True
+        try:
+            write_atomic(_source_marker(), (current_source + "\n").encode("utf-8"))
+        except OSError as exc:  # the CLI works; the next run just reinstalls it once more
+            details["source_marker_error"] = str(exc)
     else:
         details["pip_installed"] = False
 
@@ -890,6 +933,8 @@ def _stage_cli(runner, args, version):
         write_atomic(launcher_path, desired_launcher.encode("utf-8"), mode=0o755)
         runner.installed.append("launcher {}".format(launcher_path))
         notes.append("wrote launcher {}".format(launcher_path))
+    elif launcher_state == "linked":
+        notes.append("launcher {} links to the managed CLI".format(launcher_path))
     elif launcher_state == "managed":
         if launcher_info != desired_launcher:
             write_atomic(launcher_path, desired_launcher.encode("utf-8"), mode=0o755)
@@ -1123,6 +1168,56 @@ def _default_package_add(args):
     return ""
 
 
+DISCOVERY_DEFAULT_FOLDER = "60-Discovery"
+
+
+def _configured_discovery(vault):
+    """The `discovery` folder recorded in the vault's .nexo/config.toml, or None."""
+    try:
+        with open(os.path.join(vault, ".nexo", "config.toml"), "rb") as handle:
+            value = tomllib.load(handle).get("discovery")
+    except (OSError, tomllib.TOMLDecodeError):
+        return None
+    return value if isinstance(value, str) and value else None
+
+
+def _setup_discovery(args, vault, layout, cli_cmd, cli_env, selected):
+    """Create the discovery inbox when the `discovery` package is selected.
+
+    Returns (note, manual step or None, error or None); the check plans exactly what the run will do.
+    """
+    if "discovery" not in selected or not vault:
+        return None, None, None
+    folder = args.discovery_folder
+    if folder is not None:
+        parts = folder.strip().strip("/").split("/")
+        if not folder.strip() or folder.startswith(("/", "~", "\\")) or any(p in ("", ".", "..") for p in parts):
+            return None, None, "--discovery-folder must be a folder inside the vault, such as 60-Discovery"
+    current = _configured_discovery(vault)
+    if current and folder and folder.strip().strip("/") != current:
+        return None, None, ("discovery is already set up in {}; move it by hand and edit `discovery` in "
+                            ".nexo/config.toml, or drop --discovery-folder".format(current))
+    if layout == "custom" and not folder and not current:
+        # An adopted vault has no default folder: the user chooses where the inbox lives.
+        return "discovery inbox: needs a folder (adopted vault)", (
+            "Choose where the discovery inbox lives in your vault: ask your agent to set it up, or rerun ./install.sh "
+            "with --discovery-folder <vault-relative folder>."), None
+    if args.check:
+        if current:
+            return "discovery inbox: {}".format(current), None, None
+        return "would set up the discovery inbox in {}".format(folder or DISCOVERY_DEFAULT_FOLDER), None, None
+    cmd_args = ["discover", "init", "--vault", vault, "--yes", "--json"]
+    if folder:
+        cmd_args[4:4] = ["--folder", folder]
+    proc, payload = run_cli(cli_cmd, cli_env, *cmd_args)
+    if proc.returncode != 0 or not isinstance(payload, dict) or payload.get("ok") is False:
+        err = (payload or {}).get("error") or proc.stderr.strip() or "nexo discover init failed"
+        return None, None, "could not set up the discovery inbox: {}".format(err)
+    if payload.get("status") == "already_set_up":
+        return "discovery inbox: {}".format(payload["folder"]), None, None
+    return "discovery inbox created in {}".format(payload["folder"]), None, None
+
+
 def _stage_templates(runner, args, vault, layout, cli_cmd, cli_env):
     details = {"layout": layout}
     template_note = ""
@@ -1208,6 +1303,19 @@ def _stage_templates(runner, args, vault, layout, cli_cmd, cli_env):
         stage_manual.append(step)
         runner.add_manual(step)
 
+    discovery_note, discovery_manual, discovery_error = _setup_discovery(
+        args, vault, layout, cli_cmd, cli_env, pkg_summary["selected"])
+    if discovery_error:
+        runner.record(5, "templates", "failed", discovery_error, details)
+        return False, None
+    if discovery_manual:
+        stage_manual.append(discovery_manual)
+        runner.add_manual(discovery_manual)
+    if discovery_note:
+        details["discovery"] = discovery_note
+        if discovery_note.startswith("discovery inbox created"):
+            runner.configured.append(discovery_note)
+
     if not args.check:
         if pkg_summary["to_install"]:
             runner.installed.append("packages: {}".format(", ".join(pkg_summary["to_install"])))
@@ -1221,6 +1329,8 @@ def _stage_templates(runner, args, vault, layout, cli_cmd, cli_env):
     parts.append("{}: {}".format(verb, ", ".join(pkg_summary["selected"]) or "none"))
     if pkg_summary["to_remove"]:
         parts.append("remove: {}".format(", ".join(pkg_summary["to_remove"])))
+    if discovery_note:
+        parts.append(discovery_note)
     if pkg_summary["conflicts"]:
         kept_names = []
         for conflict in pkg_summary["conflicts"]:
@@ -2473,6 +2583,12 @@ def build_parser():
         default=None,
         metavar="IDS",
         help="comma-separated agent ids that receive skill links (default: every detected verified agent)",
+    )
+    parser.add_argument(
+        "--discovery-folder",
+        default=None,
+        metavar="FOLDER",
+        help="vault-relative folder for the discovery inbox (package `discovery`; default 60-Discovery on standard vaults)",
     )
     parser.add_argument("--yes", "-y", action="store_true", help="do not ask for confirmation")
     parser.add_argument("--json", action="store_true", help="print one machine-readable JSON report")
