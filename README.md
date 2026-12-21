@@ -104,6 +104,16 @@ Additional captures from an earlier synthetic demo vault:
 
 See [Nexo City](docs/city.md) for the vault-to-city mapping, JSON customization examples, CLI/browser previews, and limits.
 
+## Degree roadmap
+
+The optional `degree` package turns your university's official degree plan into an interactive graph by official year. Your agent imports the plan (PDF, web page, spreadsheet or by hand), reviews every subject and prerequisite with you, and can fill your history from your transcript; you record courses, promotions, finals and failed attempts, see what you can enroll in or take a final for, and plan your own path. The graph opens in Obsidian (*Nexo: Degree plan*) or in your browser, uses Nexo City's interface without depending on it, and edits the plan too.
+
+<p align="center">
+  <img src="docs/assets/degree/graph.png" alt="The degree graph: subjects in columns by official year, colored by status; Operating Systems is selected, with its prerequisite chain, what it unlocks and its detail panel" width="100%">
+</p>
+
+See [Degree roadmap](docs/degree.md) for setup, prerequisite rules, academic history and curriculum changes.
+
 ## Install
 
 The easiest way is to ask your AI agent. [`AGENTS.md`](AGENTS.md) (imported by [`CLAUDE.md`](CLAUDE.md) and linked from [`GEMINI.md`](GEMINI.md)) tells coding agents (Claude Code, Codex, Gemini, OpenCode, Cursor, …) how to install Nexo with the official installer. Give your agent this prompt, from any folder:

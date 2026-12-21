@@ -21,7 +21,8 @@ The Python suite requires Git and runs exclusively against temporary synthetic v
 
 - CLI, vault transactions, updates, migrations, projects, contracts, privacy scanner, and installer tests (`tests/test_*.py`);
 - `tests/test_obsidian_plugin.py` — checks the committed Nexo Navigator bundle, version sync, and runs `obsidian-plugin/tests/focus.test.js` via `jsc` or `node`;
-- `tests/test_city.py` — checks the committed Nexo City bundle, manifest version, privacy rules, demo vault, snapshot/preview tools, and runs `city/tests/*.test.mjs` via `jsc` or `node`.
+- `tests/test_city.py` — checks the committed Nexo City bundle, manifest version, privacy rules, demo vault, snapshot/preview tools, and runs `city/tests/*.test.mjs` via `jsc` or `node`;
+- `tests/test_degree.py` — the degree roadmap on synthetic plans (`tests/fixtures/degree/`): plan validation, history, unlocks, migrations, the plan editor, batches, the local server and `nexo degree api`.
 
 ### Running JavaScript tests directly
 
@@ -87,6 +88,12 @@ python3 city/tools/snapshot.py /tmp/nexo-demo --out city/demo/snapshot.json
 ```
 
 `city/demo/` is git-ignored; `tests/test_city.py` fails if any JSON snapshot is left tracked inside `city/`.
+
+For the degree graph, build a synthetic vault with a plan and a realistic history and open it in the browser (the page has no automated visual test):
+
+```sh
+PYTHONPATH=src python3 scripts/degree_demo.py /tmp/degree-demo --open
+```
 
 ## Privacy scan and diff hygiene
 

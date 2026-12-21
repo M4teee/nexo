@@ -3,7 +3,7 @@
 Import your university's official degree plan (or build it yourself in the graph), check it with your agent, and see it as an interactive graph grouped by official year. Record what actually happens — courses passed, promotions, final exams, grades, failed attempts, equivalencies — and plan your own path, which rarely follows the official order. Nexo keeps the official plan and your trajectory apart, keeps every attempt, and tells you what you can enroll in or take a final for.
 
 <p align="center">
-  <img src="assets/degree/graph.png" alt="The degree graph: subjects in columns by official year and term, colored by status; Operating Systems is selected, its prerequisite chain is drawn in white and the subjects it unlocks in amber; the side panel shows progress by year and the detail panel lists its requirements, what remains and its history." width="100%">
+  <img src="assets/degree/graph.png" alt="The degree graph in Nexo City's style: a top bar with the Graph, List, Roadmap and History tabs, a status filter under it, and subjects in columns by official year and term, colored by status; Operating Systems is selected, its prerequisite chain is drawn in white and the subjects it unlocks in amber; the progress panel on the left shows credits and progress by year, and the subject's panel on the right lists its status, requirements, what remains, what it unlocks and its history." width="100%">
 </p>
 
 You talk to your agent; the agent runs Nexo. The feature has three parts:
