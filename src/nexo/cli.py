@@ -196,6 +196,12 @@ def build_parser():
     oset.add_argument("--categories", metavar="IDS", help="comma-separated categories this worker may take")
     oset.add_argument("--family", help="model family, e.g. the provider, for cross-family reviews")
     oset.add_argument("--yes", action="store_true", help="write the change (preview it without --yes first)")
+    oenable = orch_commands.add_parser("enable", help="add the standing orchestration instruction to agent instruction files")
+    oenable.add_argument("--agents", metavar="IDS", help="claude, codex, gemini (default: every agent folder found)")
+    oenable.add_argument("--project", type=Path, help="write the project's AGENTS.md instead of the agents' global files")
+    oenable.add_argument("--disable", action="store_true", help="remove the block instead")
+    oenable.add_argument("--yes", action="store_true", help="write the change (preview it without --yes first)")
+    _json_flag(oenable)
     for sub in (oprofiles, oshow, oroute):
         sub.add_argument("--project", type=Path, help="project checkout whose .nexo/orchestration.toml applies")
     oset.add_argument("--project", type=Path, help="write the project's .nexo/orchestration.toml instead of the global file")
@@ -509,6 +515,8 @@ def _run(args):
             return orch.show(args.project)
         if action == "runtimes":
             return orch.runtimes_report(args.project, args.probe)
+        if action == "enable":
+            return orch.enable(args.agents, args.project, args.disable, args.yes)
         if action == "route":
             return orch.route(args.category, args.risk, args.size, args.project, args.probe)
         settings = bool(args.primary or args.primary_family or args.orca_worktree)

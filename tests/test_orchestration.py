@@ -20,7 +20,8 @@ class OrchestrationTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
-        self.env = {key: os.environ.get(key) for key in ("NEXO_ORCHESTRATION_CONFIG", "XDG_CONFIG_HOME", "HOME")}
+        self.env = {key: os.environ.get(key) for key in ("NEXO_ORCHESTRATION_CONFIG", "XDG_CONFIG_HOME", "HOME", "CODEX_HOME")}
+        os.environ.pop("CODEX_HOME", None)
         os.environ["NEXO_ORCHESTRATION_CONFIG"] = str(self.root / "global.toml")
         os.environ["XDG_CONFIG_HOME"] = str(self.root / "xdg")
         os.environ["HOME"] = str(self.root / "home")
@@ -210,6 +211,70 @@ class OrchestrationTests(unittest.TestCase):
         self.assertEqual(worktree("implement", project), ["--worktree", "new-child"])
         with self.assertRaises(ValidationError):
             orch.set_primary(orca_worktree="sideways")
+
+    def test_enable_adds_updates_and_removes_only_its_block(self):
+        home = self.root / "home"
+        (home / ".claude").mkdir(parents=True)
+        (home / ".codex").mkdir()
+        claude = home / ".claude" / "CLAUDE.md"
+        original = "# My rules\n\nkeep me\n"
+        claude.write_text(original)
+
+        preview = orch.enable()
+        self.assertFalse(preview["applied"])
+        self.assertEqual({c["agent"]: c["action"] for c in preview["changes"]}, {"claude": "add", "codex": "add"})
+        self.assertEqual(claude.read_text(), original)
+        self.assertFalse((home / ".codex" / "AGENTS.md").exists())
+
+        orch.enable(yes=True)
+        text = claude.read_text()
+        self.assertTrue(text.startswith(original))
+        self.assertEqual(text.count(orch.BLOCK_BEGIN), 1)
+        self.assertIn("nexo-orchestrate", text)
+        self.assertEqual((home / ".codex" / "AGENTS.md").read_text(), orch.BLOCK)
+        self.assertTrue(all(c["action"] == "unchanged" for c in orch.enable(yes=True)["changes"]))
+
+        stale = text.replace("standing, explicit request", "old wording")
+        claude.write_text(stale + "after\n")
+        self.assertEqual(orch.enable(agents="claude", yes=True)["changes"][0]["action"], "update")
+        self.assertEqual(claude.read_text(), text + "after\n")
+
+        orch.enable(agents="claude", disable=True, yes=True)
+        self.assertEqual(claude.read_text(), original + "after\n")
+        self.assertEqual(orch.enable(agents="claude", disable=True)["changes"][0]["action"], "unchanged")
+
+    def test_enable_writes_through_a_symlinked_instruction_file(self):
+        home = self.root / "home"
+        (home / ".claude").mkdir(parents=True)
+        shared = self.root / "shared.md"
+        shared.write_text("shared\n")
+        link = home / ".claude" / "CLAUDE.md"
+        link.symlink_to(shared)
+        change = orch.enable(agents="claude", yes=True)["changes"][0]
+        self.assertEqual(Path(change["writes_to"]), shared.resolve())
+        self.assertTrue(link.is_symlink())
+        self.assertIn(orch.BLOCK_BEGIN, shared.read_text())
+
+    def test_enable_refuses_damaged_markers_and_unknown_agents(self):
+        home = self.root / "home"
+        (home / ".claude").mkdir(parents=True)
+        claude = home / ".claude" / "CLAUDE.md"
+        claude.write_text("x\n" + orch.BLOCK_BEGIN + "\nno end\n")
+        before = claude.read_text()
+        with self.assertRaises(ConflictError):
+            orch.enable(agents="claude", yes=True)
+        self.assertEqual(claude.read_text(), before)
+        with self.assertRaises(ValidationError):
+            orch.enable(agents="nobody")
+
+    def test_enable_for_a_project_uses_its_agents_md(self):
+        project = self.root / "project"
+        project.mkdir()
+        (project / "AGENTS.md").write_text("# Project\n")
+        change = orch.enable(project=project, yes=True)["changes"][0]
+        self.assertEqual(change["agent"], "project")
+        self.assertIn(orch.BLOCK_BEGIN, (project / "AGENTS.md").read_text())
+        self.assertFalse((self.root / "home" / ".claude").exists())
 
     def test_claude_and_manual_automation_labels(self):
         self.add_worker_config("claude", "claude-code", "low")

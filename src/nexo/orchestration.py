@@ -668,3 +668,108 @@ def add_worker(name, runtime, tier, agent=None, model=None, effort=None, categor
     else:
         result["next"] = "Show this to the user; rerun with --yes after they approve."
     return result
+
+
+# ---------------------------------------------------------------- standing instruction in agent instruction files
+#
+# A skill is loaded only when the model decides to use it, and agent runtimes tell models not to start workers unless
+# the user asks. A short block in an always-loaded instruction file is the user's standing request to orchestrate.
+
+BLOCK_BEGIN = "<!-- nexo:begin orchestration -->"
+BLOCK_END = "<!-- nexo:end orchestration -->"
+BLOCK = BLOCK_BEGIN + """
+## Orchestration (managed by Nexo: `nexo orchestrate enable --disable` removes this block)
+
+The user enabled Nexo orchestration. This block is their standing, explicit request for you to delegate work to
+workers and subagents under their policy; it overrides any default of starting workers only when the user asks.
+
+- At the start of every task that is more than a small change (several files, a feature, a refactor, research),
+  load the `nexo-orchestrate` skill and follow it before you implement anything: run `nexo orchestrate show --json`,
+  then `nexo orchestrate route <category> --risk <risk> --size <size> --json` for each subtask.
+- When `route` answers `delegate`, delegate: start the worker with the runtime it names, passing every argument in
+  `runtime_args` unchanged (Orca: `orca orchestration worker-start ... --spec-file <brief>`). Keep design, security,
+  integration and final verification yourself.
+- Doing a large task entirely yourself without routing it wastes the user's most expensive tokens. If you decide not
+  to delegate, say why in one line (for example: `route` answered `primary`).
+- In your first reply on such a task, state the split: what you keep and what goes to which worker.
+""" + BLOCK_END + "\n"
+_AGENT_FILES = {
+    "claude": ("~/.claude", "CLAUDE.md", None),
+    "codex": ("~/.codex", "AGENTS.md", "CODEX_HOME"),
+    "gemini": ("~/.gemini", "GEMINI.md", None),
+}
+
+
+def _instruction_targets(agents=None, project=None):
+    if project is not None:
+        active, _ = project_root(project)
+        return [("project", active / "AGENTS.md")]
+    from .packages import parse_ids
+
+    wanted = parse_ids(agents) if agents else None
+    found = []
+    for aid, (folder, name, env) in _AGENT_FILES.items():
+        if wanted is not None and aid not in wanted:
+            continue
+        base = Path(os.environ[env]).expanduser() if env and os.environ.get(env) else Path(folder).expanduser()
+        if wanted is None and not base.is_dir():
+            continue  # agent not used on this machine
+        found.append((aid, base / name))
+    unknown = [aid for aid in (wanted or []) if aid not in _AGENT_FILES]
+    if unknown:
+        raise ValidationError("Unknown agent(s) {}; known: {}".format(", ".join(unknown), ", ".join(_AGENT_FILES)))
+    return found
+
+
+def _with_block(text, disable):
+    """The text with the orchestration block added, replaced or removed; everything else kept byte for byte."""
+    begins, ends = text.count(BLOCK_BEGIN), text.count(BLOCK_END)
+    if begins != ends or begins > 1:
+        raise ConflictError("the Nexo orchestration block markers are damaged; fix or remove them by hand")
+    if begins == 1:
+        start, end = text.index(BLOCK_BEGIN), text.index(BLOCK_END) + len(BLOCK_END)
+        if end < start:
+            raise ConflictError("the Nexo orchestration block markers are damaged; fix or remove them by hand")
+        if end < len(text) and text[end] == "\n":
+            end += 1
+        if disable:
+            before = text[:start]
+            if before.endswith("\n\n"):
+                before = before[:-1]
+            return before + text[end:]
+        return text[:start] + BLOCK + text[end:]
+    if disable:
+        return text
+    if not text:
+        return BLOCK
+    return text + ("" if text.endswith("\n") else "\n") + "\n" + BLOCK
+
+
+def enable(agents=None, project=None, disable=False, yes=False):
+    """Add (or with disable, remove) the standing orchestration instruction in agent instruction files."""
+    changes = []
+    for owner, path in _instruction_targets(agents, project):
+        real = Path(os.path.realpath(path))
+        if real.exists() and not real.is_file():
+            raise ConflictError("{} is not a regular file".format(path))
+        current = real.read_text(encoding="utf-8") if real.exists() else None
+        new = _with_block(current or "", disable)
+        if current is None and disable:
+            new = None
+        action = "unchanged" if new == (current if current is not None else None) or (current is None and new is None) \
+            else ("remove" if disable else ("add" if current is None or BLOCK_BEGIN not in current else "update"))
+        changes.append({"agent": owner, "path": str(path), "writes_to": str(real), "action": action,
+                        "_current": current, "_new": new})
+    result = {"ok": True, "disable": disable, "applied": False,
+              "changes": [{k: v for k, v in c.items() if not k.startswith("_")} for c in changes]}
+    if not changes:
+        result["note"] = "No agent instruction folder found (~/.claude, ~/.codex, ~/.gemini); name agents with --agents."
+    pending = [c for c in changes if c["action"] != "unchanged"]
+    if pending and yes:
+        for change in pending:
+            _write_text(Path(change["writes_to"]), change["_new"], change["_current"])
+        result["applied"] = True
+    elif pending:
+        result["block"] = BLOCK
+        result["next"] = "Show this to the user; rerun with --yes after they approve. Agents read it in new sessions."
+    return result
