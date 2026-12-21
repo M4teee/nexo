@@ -222,16 +222,17 @@ const STRINGS = {
     menuFocusFolder: "Focus this folder", menuOpenNoteTab: "Open its note in a new tab", menuOpenTab: "Open in new tab", menuFocusParent: "Focus its folder", menuShowInCity: "Show in Nexo City",
     menuFocusNexo: "Focus in Nexo", pickerPlaceholder: "Focus a folder…", pickerFocus: "focus", pickerCancel: "cancel", pickerWholeVault: "Whole vault", pickerLeave: "Leave focus",
     pickerRecent: "RECENT", pickerLeaveText: "Whole vault (leave focus)",
-    cmdOpen: "Navigator", cmdDegree: "Degree plan", cmdChoose: "Choose focus…", cmdFocusActive: "Focus the folder of the active note", cmdToggle: "Toggle focus (leave, or return to the last one)",
+    cmdOpen: "Navigator", cmdDegree: "Degree plan", cmdCalendar: "Study calendar", cmdChoose: "Choose focus…", cmdFocusActive: "Focus the folder of the active note", cmdToggle: "Toggle focus (leave, or return to the last one)",
     cmdLeave: "Leave focus", cmdWiden: "Widen the focus to the parent folder", cmdReveal: "Reveal the active note in the navigator",
     setFolderNotes: "Folder notes", setFolderNotesDesc: "Names of the note that represents a folder, in priority order and separated by commas (without “.md”). Clicking a folder's name opens it, and it is not listed separately. Empty: folders have no note.",
     setDensity: "Density", setDensityDesc: "Row height in the navigator and in the restyled native explorer.", comfortable: "Comfortable", compact: "Compact",
     setStartup: "Open at startup", setStartupDesc: "When Obsidian starts, the navigator is the visible tab of its sidebar (unless the sidebar is collapsed). The native file explorer stays one click away.",
     setReveal: "Reveal the active note", setRevealDesc: "When a note inside the scope opens, the navigator expands its folders and marks it.",
     setRestyle: "Restyle the native file explorer", setRestyleDesc: "Applies Nexo's visual language to Obsidian's file explorer: section labels, quieter states and buttons. Styles only: its contents and settings do not change.",
-    setNexoPath: "Nexo command", setNexoPathDesc: "Where the nexo command is, for the degree plan. Empty: found by itself (the installer puts it in ~/.local/bin).",
-    degreeTitle: "Degree plan", degreeNoCli: "Nexo's command line was not found.", degreeNoCliDetail: "The degree plan runs through the nexo command. Install or repair Nexo (ask your agent), or set where it is in the settings of Nexo Navigator.",
-    degreeFailed: "The degree plan could not be opened.", degreeOld: "The installed nexo is older than this plugin: update Nexo (ask your agent).", degreeRetry: "Try again", degreeTimeout: "nexo did not answer in time."
+    setNexoPath: "Nexo command", setNexoPathDesc: "Where the nexo command is, for the degree plan and the study calendar. Empty: found by itself (the installer puts it in ~/.local/bin).",
+    degreeTitle: "Degree plan", degreeNoCli: "Nexo's command line was not found.", degreeNoCliDetail: "The degree plan and the study calendar run through the nexo command. Install or repair Nexo (ask your agent), or set where it is in the settings of Nexo Navigator.",
+    degreeFailed: "The degree plan could not be opened.", degreeOld: "The installed nexo is older than this plugin: update Nexo (ask your agent).", degreeRetry: "Try again", degreeTimeout: "nexo did not answer in time.",
+    calendarTitle: "Study calendar", calendarFailed: "The study calendar could not be opened."
   },
   es: {
     focusRegion: "Foco actual", scopeLabel: "Alcance", vaultTabLabel: "Mostrar toda la bóveda", focusTabSwitch: "Cambiar a otro foco…", focusTabReturn: "Volver al último foco o elegir uno",
@@ -248,16 +249,17 @@ const STRINGS = {
     menuFocusFolder: "Enfocar esta carpeta", menuOpenNoteTab: "Abrir su nota en una pestaña nueva", menuOpenTab: "Abrir en una pestaña nueva", menuFocusParent: "Enfocar su carpeta", menuShowInCity: "Mostrar en la ciudad",
     menuFocusNexo: "Enfocar en Nexo", pickerPlaceholder: "Enfocar una carpeta…", pickerFocus: "enfocar", pickerCancel: "cancelar", pickerWholeVault: "Toda la bóveda", pickerLeave: "Salir del foco",
     pickerRecent: "RECIENTE", pickerLeaveText: "Toda la bóveda (salir del foco)",
-    cmdOpen: "Navegador", cmdDegree: "Plan de estudios", cmdChoose: "Elegir foco…", cmdFocusActive: "Enfocar la carpeta de la nota activa", cmdToggle: "Alternar el foco (salir o volver al último)",
+    cmdOpen: "Navegador", cmdDegree: "Plan de estudios", cmdCalendar: "Calendario de estudio", cmdChoose: "Elegir foco…", cmdFocusActive: "Enfocar la carpeta de la nota activa", cmdToggle: "Alternar el foco (salir o volver al último)",
     cmdLeave: "Salir del foco", cmdWiden: "Ampliar el foco a la carpeta superior", cmdReveal: "Revelar la nota activa en el navegador",
     setFolderNotes: "Notas de carpeta", setFolderNotesDesc: "Nombres de la nota que representa a una carpeta, por prioridad y separados por comas (sin «.md»). Un clic en el nombre de la carpeta la abre y no se lista aparte. Vacío: las carpetas no tienen nota.",
     setDensity: "Densidad", setDensityDesc: "Altura de las filas del navegador y del explorador nativo afinado.", comfortable: "Cómoda", compact: "Compacta",
     setStartup: "Abrir al iniciar", setStartupDesc: "Al iniciar Obsidian, el navegador queda como la pestaña visible de su panel lateral (salvo que el panel esté plegado). El explorador nativo sigue a un clic.",
     setReveal: "Revelar la nota activa", setRevealDesc: "Al abrir una nota dentro del alcance, el navegador despliega sus carpetas y la marca.",
     setRestyle: "Afinar el explorador nativo", setRestyleDesc: "Aplica el lenguaje visual de Nexo al explorador de archivos de Obsidian: secciones, estados y botones más sobrios. Solo estilos: no cambia su contenido ni su configuración.",
-    setNexoPath: "Comando nexo", setNexoPathDesc: "Dónde está el comando nexo, para el plan de estudios. Vacío: se busca solo (el instalador lo deja en ~/.local/bin).",
-    degreeTitle: "Plan de estudios", degreeNoCli: "No se encontró la línea de comandos de Nexo.", degreeNoCliDetail: "El plan de estudios funciona con el comando nexo. Instalá o repará Nexo (pedíselo a tu agente) o indicá dónde está en los ajustes de Nexo Navigator.",
-    degreeFailed: "No se pudo abrir el plan de estudios.", degreeOld: "El nexo instalado es anterior a este plugin: actualizá Nexo (pedíselo a tu agente).", degreeRetry: "Reintentar", degreeTimeout: "nexo no respondió a tiempo."
+    setNexoPath: "Comando nexo", setNexoPathDesc: "Dónde está el comando nexo, para el plan de estudios y el calendario de estudio. Vacío: se busca solo (el instalador lo deja en ~/.local/bin).",
+    degreeTitle: "Plan de estudios", degreeNoCli: "No se encontró la línea de comandos de Nexo.", degreeNoCliDetail: "El plan de estudios y el calendario funcionan con el comando nexo. Instalá o repará Nexo (pedíselo a tu agente) o indicá dónde está en los ajustes de Nexo Navigator.",
+    degreeFailed: "No se pudo abrir el plan de estudios.", degreeOld: "El nexo instalado es anterior a este plugin: actualizá Nexo (pedíselo a tu agente).", degreeRetry: "Reintentar", degreeTimeout: "nexo no respondió a tiempo.",
+    calendarTitle: "Calendario de estudio", calendarFailed: "No se pudo abrir el calendario de estudio."
   }
 };
 
@@ -662,17 +664,25 @@ class FocusPicker extends FuzzySuggestModal {
 
 return { VIEW_TYPE, NavigatorView, FocusPicker };
 })();
-/* ---- src/degree.js ---- */
-const __m1_degree = (function () {
+/* ---- src/pages.js ---- */
+const __m1_pages = (function () {
 "use strict";
-/* The degree plan inside Obsidian: the same page as `nexo degree open` (the graph, the list, the roadmap, the history and
-   the plan editor), shown in an Obsidian tab. There is no server: the page asks this view, and the view runs
-   `nexo degree api` for each request, so every read and write goes through Nexo's command line (same validation,
-   same journaled writes). The page itself comes from the installed command line, so it always matches it. */
+/* Nexo's pages inside Obsidian: the degree plan (`nexo degree open`: graph, list, roadmap, history, plan editor) and the
+   study calendar (`nexo calendar open`: month, week and agenda views, the study plan and its history), each shown in
+   an Obsidian tab. There is no server: the page asks this view, and the view runs `nexo <command> api` for each
+   request, so every read and write goes through Nexo's command line (same validation, same journaled writes). The
+   page itself comes from the installed command line, so it always matches it. */
 const { t } = __m3_i18n;
 
 const { ItemView } = require("obsidian");
 const DEGREE_VIEW = "nexo-degree";
+const CALENDAR_VIEW = "nexo-calendar";
+/* view type -> the nexo command that answers it, its title, icon and the strings of its messages */
+const PAGES = {
+  [DEGREE_VIEW]: { command: "degree", title: "degreeTitle", icon: "graduation-cap", failed: "degreeFailed" },
+  [CALENDAR_VIEW]: { command: "calendar", title: "calendarTitle", icon: "calendar-days", failed: "calendarFailed" },
+};
+const COMMANDS = ["degree", "calendar"];   // the only commands this plugin ever runs
 const QUIET_MS = 1500;   // vault events right after our own write are ours: no reload
 
 /* The nexo launcher. Obsidian started from the desktop does not see the shell's PATH, so the installer's default
@@ -689,10 +699,11 @@ function findNexo(configured, env = process.env, exists = defaultExists) {
 }
 function defaultExists(p) { try { return require("fs").statSync(p).isFile(); } catch (_) { return false; } }
 
-/* One request to `nexo degree api`: JSON in on stdin, JSON out on stdout (also when the command reports an error). */
-function runApi(nexo, vault, request) {
+/* One request to `nexo <command> api`: JSON in on stdin, JSON out on stdout (also when the command reports an error). */
+function runApi(nexo, vault, request, command = "degree") {
   return new Promise((resolve, reject) => {
-    const child = require("child_process").spawn(nexo, ["degree", "api", "--vault", vault, "--json"], { windowsHide: true });
+    if (!COMMANDS.includes(command)) { reject(new Error("unknown Nexo page: " + command)); return; }
+    const child = require("child_process").spawn(nexo, [command, "api", "--vault", vault, "--json"], { windowsHide: true });
     let out = "", err = "";
     const timer = setTimeout(() => { child.kill(); reject(new Error(t("degreeTimeout"))); }, 60000);
     child.stdout.on("data", (d) => { out += d; });
@@ -706,25 +717,25 @@ function runApi(nexo, vault, request) {
   });
 }
 
-class DegreeView extends ItemView {
-  constructor(leaf, plugin) { super(leaf); this.plugin = plugin; this.frame = null; this.host = null; this.queue = Promise.resolve(); this.lastWrite = 0; this.folder = null; }
-  getViewType() { return DEGREE_VIEW; }
-  getDisplayText() { return t("degreeTitle"); }
-  getIcon() { return "graduation-cap"; }
+class PageView extends ItemView {
+  constructor(leaf, plugin, type) { super(leaf); this.plugin = plugin; this.type = type; this.page = PAGES[type]; this.frame = null; this.host = null; this.queue = Promise.resolve(); this.lastWrite = 0; this.folder = null; }
+  getViewType() { return this.type; }
+  getDisplayText() { return t(this.page.title); }
+  getIcon() { return this.page.icon; }
 
   async onOpen() {
-    this.plugin.degreeViews.add(this);
-    this.contentEl.addClass("nexo-degree-view");
+    this.plugin.pageViews.add(this);
+    this.contentEl.addClass("nexo-page-view");
     await this.mount();
   }
-  async onClose() { this.plugin.degreeViews.delete(this); this.unmount(); }
+  async onClose() { this.plugin.pageViews.delete(this); this.unmount(); }
 
   theme() { return document.body.classList.contains("theme-light") ? "light" : "dark"; }
   message(title, detail) {
     this.unmount();
-    const box = this.contentEl.createDiv({ cls: "nexo-degree-msg" });
-    box.createDiv({ cls: "nexo-degree-msg-title", text: title });
-    if (detail) box.createDiv({ cls: "nexo-degree-msg-detail", text: detail });
+    const box = this.contentEl.createDiv({ cls: "nexo-page-msg" });
+    box.createDiv({ cls: "nexo-page-msg-title", text: title });
+    if (detail) box.createDiv({ cls: "nexo-page-msg-detail", text: detail });
     const again = box.createEl("button", { text: t("degreeRetry") });
     again.onclick = () => this.mount();
   }
@@ -732,7 +743,7 @@ class DegreeView extends ItemView {
   call(request) {
     const vault = this.plugin.basePath(), nexo = findNexo(this.plugin.settings.nexoPath);
     if (!nexo) return Promise.reject(new Error(t("degreeNoCli")));
-    const run = this.queue.then(() => runApi(nexo, vault, request));
+    const run = this.queue.then(() => runApi(nexo, vault, request, this.page.command));
     this.queue = run.catch(() => {});
     return run;
   }
@@ -743,8 +754,8 @@ class DegreeView extends ItemView {
     if (!findNexo(this.plugin.settings.nexoPath)) return this.message(t("degreeNoCli"), t("degreeNoCliDetail"));
     let assets;
     try { assets = await this.call({ path: "/assets" }); }
-    catch (e) { return this.message(t("degreeFailed"), String(e.message || e)); }
-    if (!assets || assets.ok === false || !assets.html) return this.message(t("degreeFailed"), (assets && assets.error) || t("degreeOld"));
+    catch (e) { return this.message(t(this.page.failed), String(e.message || e)); }
+    if (!assets || assets.ok === false || !assets.html) return this.message(t(this.page.failed), (assets && assets.error) || t("degreeOld"));
     const view = this;
     this.host = {
       lang: (window.moment && window.moment.locale && window.moment.locale()) || "en",
@@ -759,8 +770,8 @@ class DegreeView extends ItemView {
       },
       reload: null,   // set by the page
     };
-    const frame = this.contentEl.createEl("iframe", { cls: "nexo-degree-frame" });
-    frame.setAttribute("title", t("degreeTitle"));
+    const frame = this.contentEl.createEl("iframe", { cls: "nexo-page-frame" });
+    frame.setAttribute("title", t(this.page.title));
     frame.addEventListener("load", () => {
       const win = frame.contentWindow, doc = frame.contentDocument;
       if (!win || !doc || doc.getElementById("app") == null) return;
@@ -780,7 +791,7 @@ class DegreeView extends ItemView {
     const doc = this.frame && this.frame.contentDocument;
     if (doc && doc.documentElement) doc.documentElement.dataset.theme = this.theme();
   }
-  /* A file of the degree folder changed outside the page (an agent recorded a result): show it */
+  /* A file of the page's folder changed outside the page (an agent recorded a result or moved a session): show it */
   onVaultChange(path) {
     if (!this.host || !this.folder || !path || !(path === this.folder || path.startsWith(this.folder + "/"))) return;
     if (Date.now() - this.lastWrite < QUIET_MS) return;
@@ -789,14 +800,15 @@ class DegreeView extends ItemView {
   }
 }
 
-return { findNexo, runApi, DEGREE_VIEW, DegreeView };
+return { findNexo, runApi, DEGREE_VIEW, CALENDAR_VIEW, PAGES, PageView };
 })();
 /* ---- src/main.js ---- */
 /* Nexo navigator · Obsidian plugin entry point. Built into a single CommonJS main.js by scripts/build_obsidian_plugin.py.
-   Registers the navigator view, the degree plan view, their commands, the "Focus in Nexo" entry of folder context menus
-   and the settings tab. It only writes its own data.json: never a note (the degree plan writes through nexo's CLI). */
+   Registers the navigator view, the degree plan and study calendar views, their commands, the "Focus in Nexo" entry of
+   folder context menus and the settings tab. It only writes its own data.json: never a note (the degree plan and the
+   calendar write through nexo's CLI). */
 const { NavigatorView, FocusPicker, VIEW_TYPE } = __m0_navigator;
-const { DegreeView, DEGREE_VIEW } = __m1_degree;
+const { PageView, DEGREE_VIEW, CALENDAR_VIEW } = __m1_pages;
 const { sanitize, remember, followRename, normalizePath, parent, parseNoteNames } = __m2_focus;
 const { t, setLanguage } = __m3_i18n;
 
@@ -808,12 +820,13 @@ module.exports = class NexoNavigatorPlugin extends Plugin {
     setLanguage(moment?.locale?.());
     this.settings = sanitize(await this.loadData());
     this.views = new Set();
-    this.degreeViews = new Set();
+    this.pageViews = new Set();
     this.registerView(VIEW_TYPE, (leaf) => new NavigatorView(leaf, this));
-    this.registerView(DEGREE_VIEW, (leaf) => new DegreeView(leaf, this));
+    this.registerView(DEGREE_VIEW, (leaf) => new PageView(leaf, this, DEGREE_VIEW));
+    this.registerView(CALENDAR_VIEW, (leaf) => new PageView(leaf, this, CALENDAR_VIEW));
     this.applyBodyClasses();
     this.addSettingTab(new NavigatorSettings(this.app, this));
-    this.registerEvent(this.app.workspace.on("css-change", () => this.degreeViews.forEach(v => v.syncTheme())));
+    this.registerEvent(this.app.workspace.on("css-change", () => this.pageViews.forEach(v => v.syncTheme())));
 
     // Every Nexo command reads "Nexo: …" in the command palette, whichever Nexo plugin adds it (Obsidian would prefix
     // the plugin's name, "Nexo Navigator: …"); the command id keeps the plugin's prefix, so hotkeys are unaffected.
@@ -823,8 +836,10 @@ module.exports = class NexoNavigatorPlugin extends Plugin {
       return c;
     };
     cmd("open", t("cmdOpen"), () => this.openNavigator(true));
-    cmd("degree", t("cmdDegree"), () => this.openDegree());
-    this.addRibbonIcon("graduation-cap", "Nexo: " + t("cmdDegree"), () => this.openDegree());
+    cmd("degree", t("cmdDegree"), () => this.openPage(DEGREE_VIEW));
+    this.addRibbonIcon("graduation-cap", "Nexo: " + t("cmdDegree"), () => this.openPage(DEGREE_VIEW));
+    cmd("calendar", t("cmdCalendar"), () => this.openPage(CALENDAR_VIEW));
+    this.addRibbonIcon("calendar-days", "Nexo: " + t("cmdCalendar"), () => this.openPage(CALENDAR_VIEW));
     cmd("focus-choose", t("cmdChoose"), () => this.chooseFocus());
     cmd("focus-active-folder", t("cmdFocusActive"), () => this.setFocus(parent(this.app.workspace.getActiveFile().path)),
       () => { const f = this.app.workspace.getActiveFile?.(); return !!f && parent(f.path) !== ""; });
@@ -849,9 +864,9 @@ module.exports = class NexoNavigatorPlugin extends Plugin {
       const redraw = () => this.views.forEach(v => v.schedule());
       this.registerEvent(this.app.vault.on("create", redraw));
       this.registerEvent(this.app.vault.on("delete", redraw));
-      // the degree plan follows changes made outside it (an agent recorded a result)
-      const degreeChanged = (file, oldPath) => this.degreeViews.forEach(v => { v.onVaultChange(file?.path); if (oldPath) v.onVaultChange(oldPath); });
-      for (const ev of ["create", "modify", "delete", "rename"]) this.registerEvent(this.app.vault.on(ev, degreeChanged));
+      // the degree plan and the calendar follow changes made outside them (an agent recorded a result)
+      const pageChanged = (file, oldPath) => this.pageViews.forEach(v => { v.onVaultChange(file?.path); if (oldPath) v.onVaultChange(oldPath); });
+      for (const ev of ["create", "modify", "delete", "rename"]) this.registerEvent(this.app.vault.on(ev, pageChanged));
       this.registerEvent(this.app.vault.on("rename", (file, oldPath) => {
         const changed = followRename(this.settings, null, oldPath, file.path);
         this.views.forEach(v => { if (followRename({ focus: null, recent: [] }, v.expanded, oldPath, file.path)) v.saveState(); });
@@ -893,10 +908,10 @@ module.exports = class NexoNavigatorPlugin extends Plugin {
     last ? this.setFocus(last) : this.chooseFocus();
   }
   chooseFocus() { new FocusPicker(this.app, this).open(); }
-  async openDegree() {
+  async openPage(type) {
     const ws = this.app.workspace;
-    let leaf = ws.getLeavesOfType(DEGREE_VIEW)[0];
-    if (!leaf) { leaf = ws.getLeaf("tab"); await leaf.setViewState({ type: DEGREE_VIEW, active: true }); }
+    let leaf = ws.getLeavesOfType(type)[0];
+    if (!leaf) { leaf = ws.getLeaf("tab"); await leaf.setViewState({ type, active: true }); }
     ws.revealLeaf(leaf);
   }
   async openNavigator(reveal) {

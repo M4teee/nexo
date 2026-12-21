@@ -71,10 +71,13 @@ class PluginPackageTests(unittest.TestCase):
         code = plugin_files(PLUGIN_ID)[PLUGIN_DIR + "main.js"].decode("utf-8")
         self.assertNotRegex(code, r"(?m)^\s*(import|export)\s")
         self.assertTrue(code.endswith("\n") and not code.endswith("\n\n"), "the bundle must end with exactly one newline")
-        # child_process, fs and os only find and run the nexo command for the degree plan (nothing else is executed)
+        # child_process, fs and os only find and run the nexo command for the degree plan and the study calendar (nothing
+        # else is executed): `nexo <command> api` with the command checked against a fixed list
         self.assertEqual(set(re.findall(r'require\("([^"]+)"\)', code)),
                          {"obsidian", "electron", "path", "child_process", "fs", "os"})
-        self.assertEqual(re.findall(r'spawn\(([^,]+),\s*(\[[^\]]*\])', code), [("nexo", '["degree", "api", "--vault", vault, "--json"]')])
+        self.assertEqual(re.findall(r'spawn\(([^,]+),\s*(\[[^\]]*\])', code), [("nexo", '[command, "api", "--vault", vault, "--json"]')])
+        self.assertIn('const COMMANDS = ["degree", "calendar"];', code)
+        self.assertIn("if (!COMMANDS.includes(command))", code)
 
     @unittest.skipUnless(
         (REPO / "obsidian-plugin" / "src").is_dir() and (REPO / "scripts" / "build_obsidian_plugin.py").is_file(),

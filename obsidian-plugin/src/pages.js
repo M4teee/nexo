@@ -1,11 +1,19 @@
-/* The degree plan inside Obsidian: the same page as `nexo degree open` (the graph, the list, the roadmap, the history and
-   the plan editor), shown in an Obsidian tab. There is no server: the page asks this view, and the view runs
-   `nexo degree api` for each request, so every read and write goes through Nexo's command line (same validation,
-   same journaled writes). The page itself comes from the installed command line, so it always matches it. */
+/* Nexo's pages inside Obsidian: the degree plan (`nexo degree open`: graph, list, roadmap, history, plan editor) and the
+   study calendar (`nexo calendar open`: month, week and agenda views, the study plan and its history), each shown in
+   an Obsidian tab. There is no server: the page asks this view, and the view runs `nexo <command> api` for each
+   request, so every read and write goes through Nexo's command line (same validation, same journaled writes). The
+   page itself comes from the installed command line, so it always matches it. */
 import { t } from "./i18n.js";
 
 const { ItemView } = require("obsidian");
 export const DEGREE_VIEW = "nexo-degree";
+export const CALENDAR_VIEW = "nexo-calendar";
+/* view type -> the nexo command that answers it, its title, icon and the strings of its messages */
+export const PAGES = {
+  [DEGREE_VIEW]: { command: "degree", title: "degreeTitle", icon: "graduation-cap", failed: "degreeFailed" },
+  [CALENDAR_VIEW]: { command: "calendar", title: "calendarTitle", icon: "calendar-days", failed: "calendarFailed" },
+};
+const COMMANDS = ["degree", "calendar"];   // the only commands this plugin ever runs
 const QUIET_MS = 1500;   // vault events right after our own write are ours: no reload
 
 /* The nexo launcher. Obsidian started from the desktop does not see the shell's PATH, so the installer's default
@@ -22,10 +30,11 @@ export function findNexo(configured, env = process.env, exists = defaultExists) 
 }
 function defaultExists(p) { try { return require("fs").statSync(p).isFile(); } catch (_) { return false; } }
 
-/* One request to `nexo degree api`: JSON in on stdin, JSON out on stdout (also when the command reports an error). */
-export function runApi(nexo, vault, request) {
+/* One request to `nexo <command> api`: JSON in on stdin, JSON out on stdout (also when the command reports an error). */
+export function runApi(nexo, vault, request, command = "degree") {
   return new Promise((resolve, reject) => {
-    const child = require("child_process").spawn(nexo, ["degree", "api", "--vault", vault, "--json"], { windowsHide: true });
+    if (!COMMANDS.includes(command)) { reject(new Error("unknown Nexo page: " + command)); return; }
+    const child = require("child_process").spawn(nexo, [command, "api", "--vault", vault, "--json"], { windowsHide: true });
     let out = "", err = "";
     const timer = setTimeout(() => { child.kill(); reject(new Error(t("degreeTimeout"))); }, 60000);
     child.stdout.on("data", (d) => { out += d; });
@@ -39,25 +48,25 @@ export function runApi(nexo, vault, request) {
   });
 }
 
-export class DegreeView extends ItemView {
-  constructor(leaf, plugin) { super(leaf); this.plugin = plugin; this.frame = null; this.host = null; this.queue = Promise.resolve(); this.lastWrite = 0; this.folder = null; }
-  getViewType() { return DEGREE_VIEW; }
-  getDisplayText() { return t("degreeTitle"); }
-  getIcon() { return "graduation-cap"; }
+export class PageView extends ItemView {
+  constructor(leaf, plugin, type) { super(leaf); this.plugin = plugin; this.type = type; this.page = PAGES[type]; this.frame = null; this.host = null; this.queue = Promise.resolve(); this.lastWrite = 0; this.folder = null; }
+  getViewType() { return this.type; }
+  getDisplayText() { return t(this.page.title); }
+  getIcon() { return this.page.icon; }
 
   async onOpen() {
-    this.plugin.degreeViews.add(this);
-    this.contentEl.addClass("nexo-degree-view");
+    this.plugin.pageViews.add(this);
+    this.contentEl.addClass("nexo-page-view");
     await this.mount();
   }
-  async onClose() { this.plugin.degreeViews.delete(this); this.unmount(); }
+  async onClose() { this.plugin.pageViews.delete(this); this.unmount(); }
 
   theme() { return document.body.classList.contains("theme-light") ? "light" : "dark"; }
   message(title, detail) {
     this.unmount();
-    const box = this.contentEl.createDiv({ cls: "nexo-degree-msg" });
-    box.createDiv({ cls: "nexo-degree-msg-title", text: title });
-    if (detail) box.createDiv({ cls: "nexo-degree-msg-detail", text: detail });
+    const box = this.contentEl.createDiv({ cls: "nexo-page-msg" });
+    box.createDiv({ cls: "nexo-page-msg-title", text: title });
+    if (detail) box.createDiv({ cls: "nexo-page-msg-detail", text: detail });
     const again = box.createEl("button", { text: t("degreeRetry") });
     again.onclick = () => this.mount();
   }
@@ -65,7 +74,7 @@ export class DegreeView extends ItemView {
   call(request) {
     const vault = this.plugin.basePath(), nexo = findNexo(this.plugin.settings.nexoPath);
     if (!nexo) return Promise.reject(new Error(t("degreeNoCli")));
-    const run = this.queue.then(() => runApi(nexo, vault, request));
+    const run = this.queue.then(() => runApi(nexo, vault, request, this.page.command));
     this.queue = run.catch(() => {});
     return run;
   }
@@ -76,8 +85,8 @@ export class DegreeView extends ItemView {
     if (!findNexo(this.plugin.settings.nexoPath)) return this.message(t("degreeNoCli"), t("degreeNoCliDetail"));
     let assets;
     try { assets = await this.call({ path: "/assets" }); }
-    catch (e) { return this.message(t("degreeFailed"), String(e.message || e)); }
-    if (!assets || assets.ok === false || !assets.html) return this.message(t("degreeFailed"), (assets && assets.error) || t("degreeOld"));
+    catch (e) { return this.message(t(this.page.failed), String(e.message || e)); }
+    if (!assets || assets.ok === false || !assets.html) return this.message(t(this.page.failed), (assets && assets.error) || t("degreeOld"));
     const view = this;
     this.host = {
       lang: (window.moment && window.moment.locale && window.moment.locale()) || "en",
@@ -92,8 +101,8 @@ export class DegreeView extends ItemView {
       },
       reload: null,   // set by the page
     };
-    const frame = this.contentEl.createEl("iframe", { cls: "nexo-degree-frame" });
-    frame.setAttribute("title", t("degreeTitle"));
+    const frame = this.contentEl.createEl("iframe", { cls: "nexo-page-frame" });
+    frame.setAttribute("title", t(this.page.title));
     frame.addEventListener("load", () => {
       const win = frame.contentWindow, doc = frame.contentDocument;
       if (!win || !doc || doc.getElementById("app") == null) return;
@@ -113,7 +122,7 @@ export class DegreeView extends ItemView {
     const doc = this.frame && this.frame.contentDocument;
     if (doc && doc.documentElement) doc.documentElement.dataset.theme = this.theme();
   }
-  /* A file of the degree folder changed outside the page (an agent recorded a result): show it */
+  /* A file of the page's folder changed outside the page (an agent recorded a result or moved a session): show it */
   onVaultChange(path) {
     if (!this.host || !this.folder || !path || !(path === this.folder || path.startsWith(this.folder + "/"))) return;
     if (Date.now() - this.lastWrite < QUIET_MS) return;
