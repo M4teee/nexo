@@ -1,5 +1,5 @@
 /* Nexo Degree · the interactive degree graph.
-   A page served by `nexo degree open`. It shows what the server computes (`nexo degree status`) and sends every change
+   A page served by `nexo degree open`, or hosted inside Obsidian by the Nexo plugin (window.NEXO_HOST). It shows what the server computes (`nexo degree status`) and sends every change
    to `/api/change`, which runs the same validation and journaled writes as the command line: this file holds no
    academic rules of its own beyond marking which requirement items are already met. No framework, no network access
    beyond its own server. */
@@ -111,7 +111,10 @@
       "rv-ambiguity": "Ambigüedad", "rv-missing": "Falta", "rv-assumption": "Supuesto", "rv-note": "Nota", sourceL: "Fuente", rules: "Reglas",
     },
   };
-  const LANG = (navigator.language || "en").toLowerCase().startsWith("es") ? "es" : "en";
+  // Inside Obsidian the Nexo plugin hosts this page: it answers the API through the nexo command line instead of a
+  // local server, and passes Obsidian's language and theme. In a browser there is no host.
+  const HOST = window.NEXO_HOST || null;
+  const LANG = ((HOST && HOST.lang) || navigator.language || "en").toLowerCase().startsWith("es") ? "es" : "en";
   const t = (key, vars) => {
     let s = (STR[LANG][key] ?? STR.en[key] ?? key);
     for (const [k, v] of Object.entries(vars || {})) s = s.replace("{" + k + "}", v);
@@ -177,10 +180,11 @@
     edit: sessionStorage.getItem("nexo-degree-edit") === "1", real: null,
   };
   function setEdit(on) { st.edit = on; sessionStorage.setItem("nexo-degree-edit", on ? "1" : "0"); }
-  const theme = localStorage.getItem("nexo-degree-theme") || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+  const theme = (HOST && HOST.theme) || localStorage.getItem("nexo-degree-theme") || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
   document.documentElement.dataset.theme = theme;
 
   async function api(path, body) {
+    if (HOST) return HOST.api(path, body || null);
     const opts = { headers: { "X-Nexo-Token": token } };
     if (body) Object.assign(opts, { method: "POST", body: JSON.stringify(body), headers: { "X-Nexo-Token": token, "Content-Type": "application/json" } });
     const res = await fetch(path, opts);
@@ -1079,5 +1083,7 @@
   window.addEventListener("focus", () => { if (st.data && !dialog.open) load(true); });
   let resizeTimer = 0;
   window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { if (st.data && st.data.plan) { app.classList.toggle("no-detail", !st.selected && window.innerWidth <= 980); } }, 120); });
+  // the host reloads the page's data when the plan or the history change on disk (an agent recorded something)
+  if (HOST) HOST.reload = () => { if (st.data && !dialog.open) load(true); };
   load();
 })();

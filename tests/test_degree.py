@@ -1125,6 +1125,33 @@ class CliTests(Env):
         code, text = self.run_cli("degree", "status", "--vault", vault)
         self.assertIn("Can take the final: MAT101 Calculus I", text)
 
+    def test_api_answers_the_obsidian_plugin(self):
+        vault = str(self.tmp / "vault")
+        initialize_vault(Path(vault))
+        self.run_cli("degree", "init", "--vault", vault, "--yes", "--json")
+        self.run_cli("degree", "import", str(FIXTURE), "--vault", vault, "--yes", "--json")
+
+        def api(request):
+            env = dict(os.environ, PYTHONPATH=SRC)
+            proc = subprocess.run([sys.executable, "-m", "nexo", "degree", "api", "--vault", vault, "--json"],
+                                  input=json.dumps(request), capture_output=True, text=True, env=env)
+            return proc.returncode, json.loads(proc.stdout)
+
+        code, state = api({"path": "/api/state"})
+        self.assertEqual((code, state["draft"]["id"], state["folder"]), (0, "example-systems-2024", d.DEFAULT_FOLDER))
+        code, assets = api({"path": "/assets"})
+        self.assertIn("<style>", assets["html"])
+        self.assertNotIn("app.js", assets["html"])
+        self.assertIn("NEXO_HOST", assets["js"])
+        code, out = api({"path": "/api/plan", "op": {"action": "apply", "plan": "example-systems-2024"}, "yes": True})
+        self.assertEqual(code, 0, out)
+        code, out = api({"path": "/api/change", "op": {"action": "record", "subject": "MAT101", "kind": "course",
+                                                       "outcome": "passed"}, "yes": True})
+        self.assertEqual((code, out["ok"]), (0, True))
+        self.assertEqual(api({"path": "/api/state"})[1]["subjects"]["MAT101"]["academic"]["course_approved"], True)
+        self.assertEqual(api({"path": "/elsewhere"})[0], 2)
+        self.assertEqual(api({"op": {}})[0], 2)
+
     def test_convert_from_cli(self):
         table = self.tmp / "plan.tsv"
         table.write_text("id\tname\tyear\tenroll_course\nA\tAlpha\t1\t\nB\tBeta\t2\tA\n")

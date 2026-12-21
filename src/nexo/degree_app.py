@@ -1,8 +1,11 @@
 """Local web app for the degree graph (`nexo degree open`).
 
 A small standard-library HTTP server bound to 127.0.0.1 serves the static app in ``data/degree-app/`` and a JSON
-API over the same functions the command line uses (``degree.status`` and ``degree.change``), so every write is a
-journaled vault transaction with the same validation. It is independent of Obsidian and of Nexo City.
+API over the same functions the command line uses (``degree.status``, ``degree.change`` and ``degree.edit_plan``), so
+every write is a journaled vault transaction with the same validation. It is independent of Obsidian and of Nexo City.
+
+Inside Obsidian there is no server: the Nexo plugin shows the same page in its own view and answers each request by
+running ``nexo degree api`` (``api`` below), which goes through the same ``dispatch``.
 
 Safety: the server listens on the loopback interface only; every API request must carry a random token that is
 handed to the page in the URL fragment (never sent to the server in a request line or a referrer); the Host header
@@ -27,6 +30,40 @@ MAX_BODY = 256 * 1024
 HEADERS = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer",
            "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
                                       "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"}
+
+
+def dispatch(vault, path, body=None):
+    """Answer one API request of the page: the server and `nexo degree api` both go through here."""
+    if path == "/api/state":
+        return degree.status(vault, draft=True)
+    if path in ("/api/change", "/api/plan"):
+        if not isinstance(body, dict) or not isinstance(body.get("op"), dict):
+            raise ValidationError("Expected {\"op\": {...}}.")
+        run = degree.change if path == "/api/change" else degree.edit_plan
+        return run(body["op"], vault, body.get("yes") is True, body.get("expected"))
+    raise ValidationError("Unknown request: {}".format(path))
+
+
+def api(request, vault=None):
+    """`nexo degree api`: one request from the Obsidian plugin, {"path": ..., "op": ..., "yes": ..., "expected": ...}.
+
+    "/assets" returns the page itself (script and style), so the plugin always shows the app of the installed CLI."""
+    if not isinstance(request, dict) or not isinstance(request.get("path"), str):
+        raise ValidationError("Expected {\"path\": \"/api/state\"} (and \"op\" for changes).")
+    if request["path"] == "/assets":
+        return dict(page(), ok=True)
+    return dispatch(degree.Workspace(vault).root, request["path"], request)
+
+
+def page():
+    """The page for a host without a server: the HTML with its style inline and without its script, plus the script
+    (the host injects it once it has set window.NEXO_HOST)."""
+    html, css = _static("index.html").decode("utf-8"), _static("app.css").decode("utf-8")
+    link, script = '<link rel="stylesheet" href="/app.css">', '<script src="/app.js"></script>'
+    if link not in html or script not in html:
+        raise NexoError("the degree page's index.html changed: update degree_app.page()")
+    html = html.replace(link, "<style>\n" + css.replace("</style", "<\\/style") + "</style>").replace(script, "")
+    return {"html": html, "js": _static("app.js").decode("utf-8")}
 
 
 def _static(name):
@@ -79,7 +116,7 @@ class _Handler(BaseHTTPRequestHandler):
         if path == "/api/state":
             if not self._api_ok():
                 return None
-            return self._respond(lambda: degree.status(self.server.vault, draft=True))
+            return self._respond(lambda: dispatch(self.server.vault, path))
         return self._send(HTTPStatus.NOT_FOUND, b"not found", "text/plain")
 
     do_HEAD = do_GET
@@ -106,8 +143,7 @@ class _Handler(BaseHTTPRequestHandler):
         if not isinstance(body, dict) or not isinstance(body.get("op"), dict):
             return self._json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Expected {\"op\": {...}}."})
         with self.server.write_lock:
-            run = degree.change if self.path == "/api/change" else degree.edit_plan
-            return self._respond(lambda: run(body["op"], self.server.vault, body.get("yes") is True, body.get("expected")))
+            return self._respond(lambda: dispatch(self.server.vault, self.path, body))
 
     def _respond(self, call):
         try:

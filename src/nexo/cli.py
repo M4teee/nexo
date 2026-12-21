@@ -306,16 +306,18 @@ def build_parser():
                                     "requirements, apply")
     gedit.add_argument("op", help="the change as JSON, for example '{\"action\": \"revise\"}' (see docs/degree.md)")
     gedit.add_argument("--expected", help="the draft's revision as last read; refuses if it changed")
+    gapi = deg_commands.add_parser("api", help="answer one request of the degree graph as JSON, read from stdin "
+                                   "(the Obsidian plugin's interface)")
     gopen = deg_commands.add_parser("open", help="open the interactive degree graph (local web app; Ctrl-C stops it)")
     gopen.add_argument("--port", type=int, default=0, help="local port (default: any free port)")
     gopen.add_argument("--no-browser", action="store_true", help="print the address instead of opening a browser")
     for sub in (ginit, gimport, gconfirm, guse, grecord, gamend, gvoid, gschedule, gcondition, gextra, gedit):
         sub.add_argument("--yes", action="store_true", help="write the change (preview it without --yes first)")
     for sub in (ginit, gimport, gconfirm, guse, gstatus, gshow, grecord, gamend, gvoid, gschedule, gcondition, gextra, gedit,
-                gopen):
+                gopen, gapi):
         sub.add_argument("--vault", type=Path, help="vault (default: the one in your user configuration)")
     for sub in (ginit, gcheck, gconvert, gimport, gconfirm, guse, gstatus, gshow, grecord, gamend, gvoid, gschedule,
-                gcondition, gextra, gedit, gopen):
+                gcondition, gextra, gedit, gopen, gapi):
         _json_flag(sub)
 
     run = commands.add_parser("run", help="run a command of the configured vault's extension")
@@ -584,6 +586,16 @@ def _degree(args):
         except ValueError as exc:
             raise ValidationError("The change must be JSON: {}".format(exc)) from exc
         return degree.edit_plan(edit, args.vault, args.yes, args.expected)
+    if action == "api":
+        from . import degree_app
+        data = sys.stdin.read(degree_app.MAX_BODY + 1)
+        if len(data) > degree_app.MAX_BODY:
+            raise ValidationError("The request is too large.")
+        try:
+            request = json.loads(data or "null")
+        except ValueError as exc:
+            raise ValidationError("The request must be JSON: {}".format(exc)) from exc
+        return degree_app.api(request, args.vault)
     if action == "open":
         from . import degree_app
         return degree_app.serve(args.vault, args.port, not args.no_browser, args.json)
