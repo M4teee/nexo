@@ -423,6 +423,13 @@ def build_parser():
     wboard = wk_commands.add_parser("board", help="tasks as Kanban columns (read-only)")
     wplan = wk_commands.add_parser("plan", help="ready and blocked tasks, parallel waves, critical path (read-only)")
     wplan.add_argument("--run")
+    wkickoff = wk_commands.add_parser("kickoff", help="what must be settled with the user before work starts (read-only)")
+    wcoverage = wk_commands.add_parser("coverage", help="each requirement, its tasks and how far they are (read-only)")
+    wcoverage.add_argument("--milestone", help="only the requirements of this delivery")
+    wlanes = wk_commands.add_parser("lanes", help="how the open work splits into branches and agents under the "
+                                    "orchestration policy (read-only, starts nothing)")
+    wlanes.add_argument("--run")
+    wlanes.add_argument("--probe", action="store_true", help="confirm the workers' agents and models with Orca")
     wtrace = wk_commands.add_parser("trace", help="why a task exists and what verifies it (read-only)")
     wtrace.add_argument("id")
     wimpact = wk_commands.add_parser("impact", help="what a change to a task or artifact could affect (read-only)")
@@ -464,6 +471,7 @@ def build_parser():
     wassign.add_argument("run")
     wassign.add_argument("--stage")
     wassign.add_argument("--task")
+    wassign.add_argument("--lane", help="a lane of `nexo work lanes`: its tasks, role and brief in one assignment")
     wassign.add_argument("--role")
     wassign.add_argument("--probe", action="store_true", help="confirm the worker's agent and model with Orca")
     wevidence = wk_commands.add_parser("evidence", help="run a check in the repository and record the result")
@@ -488,13 +496,13 @@ def build_parser():
     wopen = wk_commands.add_parser("open", help="open the project workspace (local web app; Ctrl-C stops it)")
     wopen.add_argument("--port", type=int, default=0, help="local port (default: any free port)")
     wopen.add_argument("--no-browser", action="store_true", help="print the address instead of opening a browser")
-    for sub in (wshow, wget, wtasks, wboard, wplan, wtrace, wimpact, wcontext, wactivity, wchange, wbatch, wprompt,
+    for sub in (wshow, wget, wtasks, wboard, wplan, wkickoff, wcoverage, wlanes, wtrace, wimpact, wcontext, wactivity, wchange, wbatch, wprompt,
                 whandoff, wassign, werun, wescope):
         sub.add_argument("--project", help="project id (see `nexo work status`)")
     for sub in (winit, wchange, wbatch, wassign, werun, wescope):
         sub.add_argument("--yes", action="store_true", help="write the change (preview it without --yes first)")
-    for sub in (winit, wstatus, wshow, wget, wtasks, wboard, wplan, wtrace, wimpact, wcontext, wactivity, wchange, wbatch,
-                wprompt, whandoff, wrepo, wtemplates, wroles, wrecommend, wassign, werun, wescope, wapi, wopen):
+    for sub in (winit, wstatus, wshow, wget, wtasks, wboard, wplan, wkickoff, wcoverage, wlanes, wtrace, wimpact, wcontext,
+                wactivity, wchange, wbatch, wprompt, whandoff, wrepo, wtemplates, wroles, wrecommend, wassign, werun, wescope, wapi, wopen):
         sub.add_argument("--vault", type=Path, help="vault (default: the one in your user configuration)")
         _json_flag(sub)
 
@@ -930,6 +938,12 @@ def _work(args):
         return work.board(_need_project(args), args.vault)
     if action == "plan":
         return work.plan(_need_project(args), args.vault, args.run)
+    if action == "kickoff":
+        return work.kickoff(_need_project(args), args.vault)
+    if action == "coverage":
+        return work.coverage(_need_project(args), args.vault, args.milestone)
+    if action == "lanes":
+        return work.lanes(_need_project(args), args.vault, args.run, args.probe)
     if action == "trace":
         return work.trace(_need_project(args), args.id, args.vault)
     if action == "impact":
@@ -972,7 +986,7 @@ def _work(args):
         return work.recommend(args.vault, args.project_type, args.size, args.risk, args.kind, args.flags)
     if action == "assign":
         return work.assign(_need_project(args), args.run, args.stage, args.task, args.role, args.vault, args.yes,
-                           args.probe)
+                           args.probe, lane=args.lane)
     if action == "evidence":
         project = _need_project(args)
         if args.evidence_command == "scope":

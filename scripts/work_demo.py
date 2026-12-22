@@ -7,6 +7,10 @@ Everything is invented (tests/fixtures/work/demo-project.json): a made-up notes 
 inside the folder. The feature workflow is taken to its review stage the way an agent would: discovery, approved
 requirements, a decision, an approved implementation prompt, an implementation session, one failing test run that
 sends the run back to implementation, the fix, and a passing test run captured by Nexo.
+
+A second project, "Campus Shuttle", belongs to an invented course (tests/fixtures/work/course-project.json): the
+assignment and theory live in the course folder, the code in its own repository, and the kickoff is complete. It waits
+at the planning stage, with its lanes computed and one item of the assignment still without a task.
 """
 
 import argparse
@@ -23,7 +27,17 @@ from nexo import work  # noqa: E402
 from nexo.vault import initialize_vault  # noqa: E402
 
 FIXTURE = ROOT / "tests" / "fixtures" / "work" / "demo-project.json"
+COURSE_FIXTURE = FIXTURE.with_name("course-project.json")
 P = "notes-api"
+COURSE = "25-Courses/Software Engineering"
+COURSE_NOTES = {
+    "Home.md": "---\ntype: course\nstatus: active\n---\n\n# Software Engineering\n\nAn invented course.\n\n## Projects\n\n"
+               "- [[20-Projects/Workspace/campus-shuttle/Project|Campus Shuttle]]\n",
+    "practice/Assignment.md": "# Assignment\n\n1. Students book and cancel a seat.\n2. Only the owner sees a booking.\n"
+                              "3. Occupancy report per route.\n4. Written report with the design decisions.\n",
+    "practice/Rubric.md": "# Rubric\n\nDesign 40, working app 40, defence 20.\n",
+    "theory/Layered architecture.md": "# Layered architecture\n\nPresentation, domain, data access.\n",
+}
 
 EXPORT_BUG = '''import csv
 import io
@@ -66,6 +80,31 @@ if __name__ == "__main__":
 '''
 
 
+def git_init(repo):
+    for args in (["init", "-q"], ["add", "."], ["-c", "user.name=Demo", "-c", "user.email=demo@example.org",
+                                                 "commit", "-q", "-m", "Initial commit"]):
+        subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True)
+    return repo
+
+
+def course_project(target, vault):
+    """A course in the vault, its repository beside it, and the project that joins them."""
+    for name, text in COURSE_NOTES.items():
+        path = vault / COURSE / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    repo = target / "campus-shuttle"
+    (repo / "shuttle").mkdir(parents=True)
+    (repo / "shuttle" / "__init__.py").write_text("", encoding="utf-8")
+    (repo / "README.md").write_text("# Campus Shuttle\n\nA synthetic course project for Nexo's demo.\n", encoding="utf-8")
+    git_init(repo)
+    ops = json.loads(COURSE_FIXTURE.read_text(encoding="utf-8"))
+    ops[0]["repository"] = str(repo)
+    result = work.change_batch(ops, None, vault, yes=True)
+    if not result.get("ok"):
+        raise SystemExit(json.dumps(result, indent=2)[:4000])
+
+
 def repository(folder):
     repo = folder / "notes-api"
     (repo / "notes").mkdir(parents=True)
@@ -75,10 +114,7 @@ def repository(folder):
     (repo / "tests" / "__init__.py").write_text("", encoding="utf-8")
     (repo / "tests" / "test_export.py").write_text(TEST, encoding="utf-8")
     (repo / "README.md").write_text("# Notes API\n\nA synthetic project for Nexo's demo.\n", encoding="utf-8")
-    for args in (["init", "-q"], ["add", "."], ["-c", "user.name=Demo", "-c", "user.email=demo@example.org",
-                                                 "commit", "-q", "-m", "Initial commit"]):
-        subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True)
-    return repo
+    return git_init(repo)
 
 
 def apply(vault, *ops):
@@ -145,6 +181,7 @@ def build(target):
 
     # Something else is moving: the search index is in progress.
     apply(vault, {"action": "task.move", "id": "T-4", "to": "in_progress"})
+    course_project(target, vault)
     return vault
 
 

@@ -30,7 +30,6 @@ all or nothing. Nothing here calls a model or the network. Agents reach this dat
 
 import copy
 import difflib
-import fnmatch
 import hashlib
 import json
 import os
@@ -40,6 +39,8 @@ import time
 from datetime import date, datetime, timezone
 from pathlib import Path
 
+from . import kickoff as ko
+from . import lanes as lanes_
 from . import workflows as wf
 from .config import is_custom
 from .errors import ConflictError, ValidationError
@@ -88,7 +89,7 @@ ARTIFACT_KINDS = {
     "nfr": ("spec", "REQ"), "use-case": ("spec", "REQ"), "constraint": ("spec", "REQ"), "assumption": ("spec", "REQ"),
     "acceptance": ("spec", "REQ"), "architecture": ("spec", "SPEC"), "api": ("spec", "SPEC"),
     "data-model": ("spec", "SPEC"), "security": ("spec", "SPEC"), "threat-model": ("spec", "SPEC"),
-    "test-strategy": ("spec", "SPEC"), "plan": ("spec", "SPEC"), "dod": ("spec", "SPEC"),
+    "brief": ("spec", "SPEC"), "test-strategy": ("spec", "SPEC"), "plan": ("spec", "SPEC"), "dod": ("spec", "SPEC"),
     "decision": ("decision", "ADR"),
     "overview": ("knowledge", "K"), "conventions": ("knowledge", "K"), "environment": ("knowledge", "K"),
     "current-state": ("knowledge", "K"), "limitation": ("knowledge", "K"), "open-question": ("knowledge", "K"),
@@ -600,7 +601,7 @@ class Ctx:
 
 PROJECT_FIELDS = ("name", "description", "purpose", "objectives", "type", "stage", "status", "priority", "rigor",
                   "start", "target", "completed", "repository", "docs", "stack", "instructions", "related",
-                  "approvals", "accept_reported", "labels")
+                  "approvals", "accept_reported", "labels", "course", "sources", "worker_commits")
 
 
 def _project_fields(op, check, base):
@@ -643,7 +644,80 @@ def _project_fields(op, check, base):
         out["approvals"] = values
     if "accept_reported" in op:
         out["accept_reported"] = check.flag(op.get("accept_reported"), "accept_reported")
+    if "worker_commits" in op:
+        out["worker_commits"] = check.flag(op.get("worker_commits"), "worker_commits", None)
+    if "course" in op:
+        out["course"] = _vault_path(check, op.get("course"), "course")
+    if "sources" in op:
+        out["sources"] = _sources(check, op.get("sources"))
     return out
+
+
+def _vault_path(check, value, label):
+    if value in (None, ""):
+        return None
+    if not isinstance(value, str):
+        check.fail(label, "must be a path inside the vault")
+        return None
+    try:
+        return safe_relative(value.strip().rstrip("/")).as_posix()
+    except ValidationError as exc:
+        check.fail(label, "must be a path inside the vault, for example \"25-Courses/<Course>\" ({})".format(exc))
+        return None
+
+
+def _sources(check, value):
+    """Course material the project relies on: where it is and what it is for. Nexo stores the path, never the content."""
+    out = []
+    if not isinstance(value, list) or len(value) > 60 or not all(isinstance(v, dict) for v in value):
+        check.fail("sources", "must be a list (up to 60) of {\"path\", \"role\", \"note\"}")
+        return out
+    for n, item in enumerate(value, 1):
+        label = "sources[{}]".format(n)
+        check.unknown(item, ("path", "role", "note"), label)
+        path = _vault_path(check, item.get("path"), label + ".path")
+        if path is None:
+            check.fail(label, "needs a path")
+        role = check.choice(item.get("role"), label + ".role", ko.SOURCE_ROLES, "reference")
+        note = check.text(item.get("note"), label + ".note", limit=300)
+        out.append({"path": path, "role": role, **({"note": note} if note else {})})
+    return out
+
+
+def _check_course(ctx, fields, op):
+    """The course folder and its material must exist in the vault when they are recorded."""
+    if "course" in op and fields.get("course") and not checked_target(ctx.ws.root, fields["course"]).is_dir():
+        raise ValidationError("The vault has no course folder {}; create the course first (the nexo-course "
+                              "skill).".format(fields["course"]))
+    gone = _missing_sources(ctx.ws.root, fields) if "sources" in op else []
+    if gone:
+        raise ValidationError("Not found in the vault: {}.".format(", ".join(gone)))
+
+
+def _missing_sources(root, fields):
+    gone = []
+    for source in fields.get("sources") or []:
+        try:
+            found = checked_target(root, source["path"]).exists()
+        except ValidationError:
+            found = False
+        if not found:
+            gone.append(source["path"])
+    return gone
+
+
+def kickoff_state(root, data):
+    """The kickoff checklist with the checks that need the disk: the repository and the course material."""
+    repo, state = data["project"].get("repository"), None
+    if repo:
+        path = Path(repo)
+        if not path.is_dir():
+            state = "missing"
+        elif Path(os.path.realpath(path)).is_relative_to(os.path.realpath(root)):
+            state = "in_vault"
+        else:
+            state = "ok" if inspect_repository(repo)["git"] else "not_git"
+    return ko.checklist(data, {"repository": state, "sources_missing": _missing_sources(root, data["project"])})
 
 
 def _project_create(ctx, op):
@@ -656,6 +730,7 @@ def _project_create(ctx, op):
     check.done()
     if pid in ctx.ws.projects() or ctx.created_project:
         raise ValidationError("Project {} already exists.".format(pid))
+    _check_course(ctx, fields, op)
     fields.setdefault("approvals", list(wf.DEFAULT_APPROVALS))
     fields.setdefault("accept_reported", False)
     data = empty_project()
@@ -679,6 +754,7 @@ def _project_update(ctx, op):
     before = ctx.data["project"]
     fields = _project_fields(op, check, before)
     check.done()
+    _check_course(ctx, fields, op)
     if fields.get("status") == "completed" and before.get("status") != "completed":
         open_tasks = [t["id"] for t in ctx.data["tasks"] if t["status"] in OPEN_STATES and not t.get("archived")]
         if open_tasks:
@@ -1410,14 +1486,30 @@ def _facts(ctx):
 
 def _run_start(ctx, op):
     check = Check()
-    check.unknown(op, ("template", "version", "task", "title", "rigor", "risk", "size", "flags"), "run.start")
+    check.unknown(op, ("template", "version", "task", "title", "rigor", "risk", "size", "flags", "milestone",
+                       "skip_kickoff"), "run.start")
     rigor = check.choice(op.get("rigor"), "rigor", wf.RIGOR, ctx.data["project"].get("rigor"))
     risk = check.choice(op.get("risk"), "risk", wf.RISK, "medium")
     size = check.choice(op.get("size"), "size", wf.SIZE, "medium")
     flags = check.texts(op.get("flags"), "flags", 10, 30)
     title = check.text(op.get("title"), "title", limit=200)
+    skip = check.text(op.get("skip_kickoff"), "skip_kickoff", limit=600)
     check.done()
     template = resolve_template(ctx.library, op.get("template"), op.get("version"))
+    if op.get("milestone"):
+        _find(ctx.data["milestones"], op["milestone"], "milestone")
+    if template["kickoff"] and (rigor != "light" or ctx.data["project"].get("course")):
+        state = kickoff_state(ctx.ws.root, ctx.data)
+        if skip:
+            _require_user(op, "start without a complete kickoff")
+            if not state["ready"]:
+                ctx.warn("Started without a complete kickoff ({}): {}".format(", ".join(state["missing"]), skip))
+        elif not state["ready"]:
+            raise ValidationError("The project's kickoff is not complete, so {} cannot start: {}. See `nexo work "
+                                  "kickoff --project {}`. Only the user can start anyway (\"skip_kickoff\": \"<reason>\", "
+                                  "\"by\": \"user\").".format(template["id"], ", ".join(
+                                      i["title"].lower() for i in state["items"] if i["state"] == "missing"),
+                                      ctx.data["project"]["id"]))
     if op.get("task"):
         _find(ctx.data["tasks"], op["task"], "task")
     rid = _next_id(ctx.data, "W")
@@ -1429,7 +1521,9 @@ def _run_start(ctx, op):
     except Exception:  # noqa: BLE001 - the profile is informational; a broken config must not block planning
         profile = None
     run = wf.new_run(rid, template, {"rigor": rigor, "risk": risk, "size": size, "flags": flags}, ctx.now,
-                     task=op.get("task"), title=title, profile=profile)
+                     task=op.get("task"), title=title, profile=profile, milestone=op.get("milestone"))
+    if skip and template["kickoff"]:
+        run["skip_kickoff"] = skip
     ctx.runs["runs"].append(run)
     if op.get("task"):
         task = _find(ctx.data["tasks"], op["task"], "task")
@@ -1471,7 +1565,7 @@ def _run_op(ctx, op):
 def _assignment(ctx, op):
     check = Check()
     check.unknown(op, ("run", "id", "stage", "task", "role", "status", "worker", "runtime", "decision", "brief",
-                       "report", "note", "external"), "assignment")
+                       "report", "note", "external", "lane", "tasks"), "assignment")
     run = _find(ctx.runs["runs"], op.get("run"), "run")
     status = check.choice(op.get("status"), "status", ASSIGNMENT_STATES, "planned")
     note = check.text(op.get("note"), "note", limit=2000, multiline=True)
@@ -1513,6 +1607,9 @@ def _assignment(ctx, op):
             "decision": op.get("decision") if isinstance(op.get("decision"), dict) else None,
             "worker": op.get("worker"), "runtime": op.get("runtime"), "brief": (op.get("brief") or "")[:MAX_BODY],
             "history": [{"at": ctx.now, "to": "planned", "by": by, "note": note}]}
+    if op.get("lane"):
+        item.update(lane=str(op["lane"])[:60], tasks=[_find(ctx.data["tasks"], t, "task")["id"]
+                                                      for t in op.get("tasks") or []])
     run["assignments"].append(item)
     ctx.result.setdefault("created", []).append(aid)
     ctx.log(by, "assignment", aid, "{} {} -> {}".format(stage["id"], role_id, item.get("worker") or "unassigned"))
@@ -2006,15 +2103,6 @@ def _waves(open_tasks, by_id):
     return waves
 
 
-def _overlap(a, b):
-    for pa in a:
-        for pb in b:
-            if fnmatch.fnmatch(pa, pb) or fnmatch.fnmatch(pb, pa) or pa.rstrip("*/") == pb.rstrip("*/") or \
-                    pa.startswith(pb.rstrip("*")) or pb.startswith(pa.rstrip("*")):
-                return True
-    return False
-
-
 def plan(project, vault=None, run=None):
     """What can start now, what is blocked and by what, and which tasks can run in parallel safely."""
     ws = Workspace(vault).load(project)
@@ -2037,7 +2125,7 @@ def plan(project, vault=None, run=None):
                 groups.append([tid])
                 continue
             for group in groups:
-                if all(by_id[o].get("paths") and not _overlap(task["paths"], by_id[o]["paths"]) for o in group):
+                if all(by_id[o].get("paths") and not lanes_.overlap(task["paths"], by_id[o]["paths"]) for o in group):
                     group.append(tid)
                     break
             else:
@@ -2049,6 +2137,45 @@ def plan(project, vault=None, run=None):
             "critical_path": critical,
             "advice": "Run tasks of one parallel group in separate worktrees with their own task contracts; tasks "
                       "without owned paths, or whose paths overlap, run one after another."}
+
+
+def kickoff(project, vault=None):
+    """What must be settled before work starts, with the question for the user and the change that settles each item."""
+    ws = Workspace(vault).load(project)
+    return dict(kickoff_state(ws.root, ws.project), ok=True, project=project)
+
+
+def coverage(project, vault=None, milestone=None):
+    """Each requirement with the tasks that fulfil it and how far they are."""
+    ws = Workspace(vault).load(project)
+    if milestone:
+        _find(ws.project["milestones"], milestone, "milestone")
+    return dict(ko.coverage(ws.project, milestone), ok=True, project=project, milestone=milestone)
+
+
+def _layout(ws, run, probe, route):
+    from . import orchestration
+    data = ws.project
+    repo = data["project"].get("repository")
+    start = repo if repo and Path(repo).is_dir() else None
+
+    def decide(category, risk, size):
+        try:
+            return (route or orchestration.route)(category, risk, size, start=start, probe=probe)
+        except ValidationError as exc:
+            return {"decision": "primary", "reason": "routing unavailable: {}".format(exc)}
+
+    params = run["params"] if run else {}
+    return lanes_.layout(data, all_roles(ws.library), decide, params.get("risk", "medium"), params.get("rigor"),
+                         params.get("size", "medium"), run["id"] if run else None)
+
+
+def lanes(project, vault=None, run=None, probe=False, route=None):
+    """How the open work splits into branches and agents under the orchestration policy. Starts nothing."""
+    ws = Workspace(vault).load(project)
+    found = _find(ws.runs["runs"], run, "run") if run else None
+    return dict(_layout(ws, found, probe, route), ok=True, project=project, run=run,
+                honesty="Nothing was started: `start.command` is what the agent runs once the lane's brief is written.")
 
 
 def _critical_path(pool, by_id):
@@ -2174,6 +2301,7 @@ def show(project, vault=None, today=None):
                 [t for t in live if verification(data, t)["state"] in ("passed", "waived")]),
                          "by_status": counts},
             "milestones": [dict(m, progress=milestone_progress(data, m)) for m in data["milestones"]],
+            "kickoff": kickoff_state(ws.root, data), "coverage": ko.coverage(data),
             "ready": [t["id"] for t in live if t["status"] in ("backlog", "ready") and not dependency_status(by_id, t)],
             "blocked": [t["id"] for t in live if t["status"] == "blocked"],
             "waiting": [t["id"] for t in live if t["status"] in ("backlog", "ready") and dependency_status(by_id, t)],
@@ -2316,7 +2444,7 @@ def recommend(vault=None, project_type="software", size="medium", risk="medium",
 
 
 def assign(project, run_id, stage=None, task_id=None, role_id=None, vault=None, yes=False, probe=False, now=None,
-           route=None):
+           route=None, lane=None):
     """Route a stage's work under the orchestration policy and write the worker brief; --yes records the assignment.
 
     Nexo launches nothing: the decision names who should do it and how the runtime starts it."""
@@ -2328,6 +2456,17 @@ def assign(project, run_id, stage=None, task_id=None, role_id=None, vault=None, 
     if stage_id is None:
         raise ValidationError("Run {} has no current stage; name one with --stage.".format(run_id))
     stage_def = wf._stage_def(run, stage_id)
+    chosen, others = None, []
+    if lane:
+        if task_id or role_id:
+            raise ValidationError("A lane already names its tasks and its role; leave --task and --role out.")
+        layout = _layout(ws, run, probe, route)
+        chosen = lanes_.find(layout, lane)
+        if chosen is None:
+            raise ValidationError("Run {} has no lane {!r}; its lanes: {}.".format(
+                run_id, lane, ", ".join(x["id"] for x in layout["lanes"]) or "none, the lead does the work"))
+        task_id, role_id = chosen["tasks"][0], chosen["role"]
+        others = [_find(data["tasks"], t, "task") for t in chosen["tasks"][1:]]
     task = _find(data["tasks"], task_id, "task") if task_id else None
     roles_ = all_roles(ws.library)
     rid = role_id or (task or {}).get("role") or stage_def["role"]
@@ -2339,11 +2478,11 @@ def assign(project, run_id, stage=None, task_id=None, role_id=None, vault=None, 
         size = "small" if task["estimate"] <= 2 else ("medium" if task["estimate"] <= 8 else "large")
     repo = data["project"].get("repository")
     try:
-        decision = (route or orchestration.route)(role["category"], risk, size,
-                                                  start=repo if repo and Path(repo).is_dir() else None, probe=probe)
+        decision = chosen["decision"] if chosen else (route or orchestration.route)(
+            role["category"], risk, size, start=repo if repo and Path(repo).is_dir() else None, probe=probe)
     except ValidationError as exc:
         decision = {"decision": "primary", "reason": "routing unavailable: {}".format(exc)}
-    brief = prompts.worker_brief(data, run, stage_def, role, task)
+    brief = prompts.worker_brief(data, run, stage_def, role, task, others, chosen)
     result = {"ok": True, "project": project, "run": run_id, "stage": stage_id, "role": rid, "task": task_id,
               "decision": {k: decision.get(k) for k in ("decision", "reason", "worker", "automation", "runtime_args",
                                                          "verification", "notes", "profile")},
@@ -2351,6 +2490,8 @@ def assign(project, run_id, stage=None, task_id=None, role_id=None, vault=None, 
               "honesty": "Nothing was started. `delegate` names the worker and the runtime arguments; the agent starts "
                          "it (Orca: `orca orchestration worker-start ... --spec-file <brief>`), then records progress "
                          "with the assignment change."}
+    if chosen:
+        result["lane"] = chosen
     if role["writes"] and task and not task.get("paths"):
         result.setdefault("warnings", []).append("Task {} declares no owned paths; give it paths before a writing "
                                                  "worker starts, and create a task contract.".format(task["id"]))
@@ -2360,7 +2501,8 @@ def assign(project, run_id, stage=None, task_id=None, role_id=None, vault=None, 
     worker = (decision.get("worker") or {}).get("name") if isinstance(decision.get("worker"), dict) else None
     op = {"action": "assignment", "run": run_id, "stage": stage_id, "task": task_id, "role": rid,
           "decision": result["decision"], "brief": brief, "worker": worker or decision.get("decision"),
-          "runtime": decision.get("automation")}
+          "runtime": decision.get("automation"), "lane": chosen["id"] if chosen else None,
+          "tasks": chosen["tasks"] if chosen else None}
     applied = change({k: v for k, v in op.items() if v is not None}, project, vault, True, None, now)
     result.update(applied=True, status="recorded", assignment=applied.get("created", [None])[0],
                   transaction=applied.get("transaction"))
@@ -2417,6 +2559,9 @@ def render_overview(data, runs):
     lines += [" · ".join(meta), ""]
     if p.get("description"):
         lines += [p["description"], ""]
+    if p.get("course"):
+        lines += ["## Course", "", "- [[{}/Home|{}]]".format(p["course"], p["course"].rsplit("/", 1)[-1])]
+        lines += ["- {}: [[{}]]".format(s["role"], s["path"]) for s in p.get("sources") or []] + [""]
     if p.get("objectives"):
         lines += ["## Objectives", ""] + ["- " + o for o in p["objectives"]] + [""]
     live = [t for t in data["tasks"] if not t.get("archived")]
@@ -2484,6 +2629,12 @@ def render_show(result):
     lines = ["{} ({}) — {} · {} · rigor {}".format(p["name"], p["id"], p.get("stage"), p.get("status"), p.get("rigor")),
              "Tasks: {} done of {}, {} verified · {}".format(prog["done"], prog["tasks"], prog["verified"], ", ".join(
                  "{} {}".format(v, k) for k, v in prog["by_status"].items() if v))]
+    if not result["kickoff"]["ready"]:
+        lines.append("Kickoff not complete: " + ", ".join(
+            i["title"].lower() for i in result["kickoff"]["items"] if i["state"] == "missing"))
+    if result["coverage"]["counts"]["uncovered"]:
+        lines.append("Requirements without a task: " + ", ".join(
+            r["id"] for r in result["coverage"]["requirements"] if r["state"] == "uncovered"))
     for key, label in (("ready", "Ready to start"), ("blocked", "Blocked"), ("overdue", "Overdue"),
                        ("awaiting_verification", "Awaiting verification"), ("unverified_claims", "Unverified claims")):
         if result[key]:

@@ -10,6 +10,9 @@
   {"action": "artifact.add", "kind": "decision", "title": "Use SQLite FTS5 for search", "body": "Context: search must be fast without a server.\nDecision: SQLite FTS5.\nConsequences: one file, no extra service.", "links": ["REQ-2"], "status": "approved", "by": "user"},
   {"action": "artifact.add", "kind": "risk", "title": "CSV injection in spreadsheet apps", "meta": {"likelihood": "medium", "impact": "medium", "mitigation": "Prefix cells starting with = + - @"}},
   {"action": "artifact.add", "kind": "conventions", "title": "Code conventions", "body": "Functions are small; errors are explicit exceptions; tests live in tests/."},
+  {"action": "artifact.add", "kind": "brief", "title": "Brief: export and search", "body": "Problem and who has it: users cannot take their notes elsewhere or find them quickly.\nGoal and what success looks like: a CSV anyone can open and answers in under 100 ms.\nIn scope: CSV export, full-text search.\nOut of scope: attachments, sharing, other formats.\nDeliverables and dates: export in February 2027, search in March 2027.\nConstraints: standard library only.\nRisks and unknowns: CSV injection.", "status": "approved", "by": "user"},
+  {"action": "artifact.add", "kind": "dod", "title": "Definition of done", "body": "Acceptance criteria met; tests added and passing, run by Nexo; documentation updated; nothing changed outside the task's scope.", "status": "approved", "by": "user"},
+  {"action": "artifact.add", "kind": "test-strategy", "title": "How it is tested", "body": "python -m unittest covers every endpoint. Opening the CSV in a spreadsheet is a manual check.", "status": "approved", "by": "user"},
   {"action": "milestone.add", "title": "Export released", "target": "2027-02-12", "criteria": ["Export works for 10 000 notes", "Documented in the README"], "deliverables": ["Export endpoint", "User documentation"]},
   {"action": "milestone.add", "title": "Fast search", "target": "2027-03-19", "criteria": ["p95 under 100 ms on the benchmark"]},
   {"action": "task.add", "title": "Design the CSV format", "kind": "design", "priority": "high", "milestone": "M-1", "requirements": ["REQ-1"], "acceptance": ["Columns and encoding documented"], "paths": ["docs/export.md"], "role": "architect", "estimate": 2},
@@ -23,5 +26,5 @@
   {"action": "task.move", "id": "T-6", "to": "in_progress"},
   {"action": "task.move", "id": "T-6", "to": "blocked", "reason": "Waiting for the validation rules from the user"},
   {"action": "task.comment", "id": "T-2", "text": "Keep the column order stable; users script against it."},
-  {"action": "run.start", "template": "feature", "task": "T-2", "title": "CSV export", "risk": "medium", "size": "medium"}
+  {"action": "run.start", "template": "feature", "task": "T-2", "title": "CSV export", "risk": "medium", "size": "medium", "by": "user", "skip_kickoff": "synthetic fixture without a repository folder"}
 ]

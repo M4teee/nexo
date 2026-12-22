@@ -26,6 +26,7 @@ import tomllib
 from importlib import resources
 
 from .errors import ValidationError
+from .kickoff import coverage_missing
 
 SCHEMA = 1
 RIGOR = ("light", "standard", "rigorous")
@@ -39,6 +40,7 @@ EVIDENCE_KINDS = ("test", "build", "lint", "typecheck", "scope", "review", "secu
 # Evidence a person or a reviewing agent produces by judgement; every other kind must be run by Nexo to count.
 JUDGEMENT_KINDS = ("review", "manual")
 TASK_GATES = ("planned", "implemented", "done")
+COVERAGE_GATES = ("planned", "accepted")
 # Actions that need the user's approval by default (a project can change the list).
 DEFAULT_APPROVALS = ("destructive", "migration", "publish", "push", "merge", "release", "deploy", "paid", "sensitive",
                      "out-of-scope")
@@ -69,8 +71,8 @@ RUN_OPS = {
 
 _ID = re.compile(r"^[a-z][a-z0-9-]{0,47}$")
 _STAGE_FIELDS = {"id", "name", "purpose", "role", "needs", "produces", "evidence", "approval", "actions", "forbidden",
-                 "on_fail", "max_iterations", "when", "optional", "parallel", "tasks"}
-_TEMPLATE_FIELDS = {"id", "name", "version", "summary", "project_types", "rigor", "stage", "base"}
+                 "on_fail", "max_iterations", "when", "optional", "parallel", "tasks", "coverage"}
+_TEMPLATE_FIELDS = {"id", "name", "version", "summary", "project_types", "rigor", "stage", "base", "kickoff"}
 _ROLE_FIELDS = {"id", "name", "summary", "category", "writes", "capability", "responsibilities", "outputs", "allowed",
                 "forbidden", "verification"}
 _WHEN_KEYS = {"rigor": RIGOR, "risk": RISK, "size": SIZE, "flags": None}
@@ -172,7 +174,9 @@ def normalize_template(raw, roles, artifact_kinds=None, builtin=False):
     template = {"id": tid, "name": _text(raw.get("name"), "name", errors, True, 100), "version": version,
                 "summary": _text(raw.get("summary"), "summary", errors, False, 400),
                 "project_types": raw.get("project_types") or list(PROJECT_TYPES),
-                "rigor": raw.get("rigor", "standard"), "builtin": builtin}
+                "rigor": raw.get("rigor", "standard"), "builtin": builtin, "kickoff": raw.get("kickoff", False)}
+    if type(template["kickoff"]) is not bool:
+        errors.append("kickoff must be true or false")
     if raw.get("base") is not None:
         template["base"] = _text(raw.get("base"), "base", errors, False, 100)
     if not isinstance(template["project_types"], list) or not set(template["project_types"]) <= set(PROJECT_TYPES):
@@ -214,7 +218,8 @@ def normalize_template(raw, roles, artifact_kinds=None, builtin=False):
                 "forbidden": _texts(stage.get("forbidden"), label + " forbidden", errors, 20),
                 "on_fail": stage.get("on_fail"), "max_iterations": stage.get("max_iterations", DEFAULT_ITERATIONS),
                 "when": stage.get("when") or {}, "optional": stage.get("optional", False),
-                "parallel": stage.get("parallel", False), "tasks": stage.get("tasks")}
+                "parallel": stage.get("parallel", False), "tasks": stage.get("tasks"),
+                "coverage": stage.get("coverage")}
         for key in ("approval", "optional", "parallel"):
             if type(item[key]) is not bool:
                 errors.append("{}: {} must be true or false".format(label, key))
@@ -227,6 +232,8 @@ def normalize_template(raw, roles, artifact_kinds=None, builtin=False):
                 errors.append("{}: unknown evidence kind {!r}".format(label, kind))
         if item["tasks"] is not None and item["tasks"] not in TASK_GATES:
             errors.append("{}: tasks must be one of {}".format(label, ", ".join(TASK_GATES)))
+        if item["coverage"] is not None and item["coverage"] not in COVERAGE_GATES:
+            errors.append("{}: coverage must be one of {}".format(label, ", ".join(COVERAGE_GATES)))
         if item["on_fail"] is not None and item["on_fail"] not in seen + [sid]:
             errors.append("{}: on_fail must name an earlier stage (loops only go backwards)".format(label))
         if type(item["max_iterations"]) is not int or not 1 <= item["max_iterations"] <= MAX_ITERATIONS:
@@ -256,10 +263,12 @@ def template_source(template):
     out = {key: template[key] for key in ("id", "name", "version", "summary", "project_types", "rigor")}
     if template.get("base"):
         out["base"] = template["base"]
+    if template.get("kickoff"):
+        out["kickoff"] = True
     out["stage"] = []
     defaults = {"purpose": "", "needs": [], "produces": [], "evidence": [], "approval": False, "actions": [],
                 "forbidden": [], "on_fail": None, "max_iterations": DEFAULT_ITERATIONS, "when": {}, "optional": False,
-                "parallel": False, "tasks": None}
+                "parallel": False, "tasks": None, "coverage": None}
     for stage in template["stages"]:
         out["stage"].append({k: v for k, v in stage.items() if k not in defaults or defaults[k] != v})
     return out
@@ -281,6 +290,8 @@ def recommend(templates, project_type="software", size="medium", risk="medium", 
     reasons = []
     if kind in templates:
         wanted, reasons = kind, ["the work is a {}".format(kind)]
+    elif "course" in flags and "coursework" in templates:
+        wanted, reasons = "coursework", ["a course project is checked against every item of its assignment"]
     elif "security" in flags or (risk == "high" and project_type in ("software", "infrastructure", "automation")):
         wanted, reasons = "secure-feature", ["high risk or security-sensitive work needs a threat model and an independent review"]
     elif project_type in ("academic", "research") and "writing" in templates:
@@ -308,7 +319,7 @@ def applies(stage, params):
     return True
 
 
-def new_run(rid, template, params, now, task=None, title=None, profile=None):
+def new_run(rid, template, params, now, task=None, title=None, profile=None, milestone=None):
     """A run of ``template`` with its stages copied; stages whose `when` does not match are skipped."""
     params = {"rigor": params.get("rigor", template["rigor"]), "risk": params.get("risk", "medium"),
               "size": params.get("size", "medium"), "flags": sorted(set(params.get("flags") or ()))}
@@ -325,6 +336,8 @@ def new_run(rid, template, params, now, task=None, title=None, profile=None):
            "template_version": template["version"], "definition": copy.deepcopy(template["stages"]),
            "params": params, "task": task, "profile": profile, "state": "running", "created": now, "updated": now,
            "stages": stages, "assignments": [], "attempts_total": 0, "log": []}
+    if milestone:
+        run["milestone"] = milestone
     _activate_next(run, now, None)
     return run
 
@@ -440,6 +453,11 @@ def gate(run, sid, facts, approvals=DEFAULT_APPROVALS):
              else satisfied.append("tasks done: {}".format(len(tasks))))
         else:
             satisfied.append("tasks planned: {}".format(len(tasks)))
+    if stage.get("coverage"):
+        late = coverage_missing(facts, stage["coverage"], run.get("milestone"))
+        missing += late
+        if not late:
+            satisfied.append("every requirement is " + stage["coverage"])
     needs_approval = stage["approval"] or bool(set(stage["actions"]) & set(approvals))
     return {"stage": sid, "missing": missing, "satisfied": satisfied, "approval": needs_approval,
             "approved": bool(state.get("approval") and state["approval"].get("decision") == "approved")}

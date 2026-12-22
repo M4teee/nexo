@@ -17,7 +17,7 @@ import urllib.request
 from pathlib import Path
 
 from nexo import prompts, work, work_app
-from nexo import workflows as wf
+from nexo import kickoff, lanes, workflows as wf
 from nexo.errors import ConflictError, ValidationError
 from nexo.vault import adopt_vault, initialize_vault, validate_vault
 
@@ -29,6 +29,10 @@ FIXTURE = REPO / "tests" / "fixtures" / "work" / "demo-project.json"
 def cli(*args, stdin=None):
     env = dict(os.environ, PYTHONPATH=SRC)
     return subprocess.run([sys.executable, "-m", "nexo", *args], capture_output=True, text=True, env=env, input=stdin)
+
+
+# Runs of a template with `kickoff = true` in tests that are not about the kickoff.
+SKIP = {"by": "user", "skip_kickoff": "synthetic test"}
 
 
 class Base(unittest.TestCase):
@@ -406,7 +410,7 @@ class WorkflowTests(Base):
         small = self.do({"action": "run.start", "template": "feature", "size": "small", "rigor": "light"})["run"]
         states = {s["id"]: s["state"] for s in small["stages"]}
         self.assertEqual((states["architecture"], states["integration"]), ("skipped", "skipped"))
-        large = self.do({"action": "run.start", "template": "feature", "size": "large"})["run"]
+        large = self.do({"action": "run.start", "template": "feature", "size": "large", **SKIP})["run"]
         states = {s["id"]: s["state"] for s in large["stages"]}
         self.assertEqual((states["architecture"], states["integration"]), ("pending", "pending"))
 
@@ -864,6 +868,277 @@ class CliAndAppTests(Base):
         with self.assertRaises(urllib.error.HTTPError) as caught:
             urllib.request.urlopen(bad_origin)
         self.assertEqual(caught.exception.code, 403)
+
+
+COURSE_FIXTURE = FIXTURE.with_name("course-project.json")
+COURSE = "25-Courses/Software Engineering"
+
+
+def router(min_size="medium", parallel=2):
+    """A routing policy without the user's configuration: delegates from ``min_size`` up, keeps the primary's work."""
+    order = ["small", "medium", "large"]
+
+    def route(category, risk, size, start=None, probe=False):
+        out = {"limits": {"max_parallel": parallel}, "verification": {"independent_review": risk == "high"},
+               "automation": "none", "profile": "test"}
+        if category in ("architecture", "security", "integration", "verification") or \
+                order.index(size) < order.index(min_size):
+            return dict(out, decision="primary", reason="the primary keeps it")
+        return dict(out, decision="delegate", reason="big enough", worker={"name": "cheap"}, automation="orca",
+                    runtime_args=["--worktree", "new-child", "--agent", "x"])
+    return route
+
+
+class CourseBase(Base):
+    def setUp(self):
+        super().setUp()
+        for name in ("practice/Assignment.md", "practice/Rubric.md", "theory/Layered architecture.md"):
+            path = self.vault / COURSE / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("SECRET-COURSE-TEXT\n", encoding="utf-8")
+
+    def course_project(self):
+        ops = json.loads(COURSE_FIXTURE.read_text(encoding="utf-8"))
+        ops[0]["repository"] = str(self.repo())
+        self.batch(ops)
+        return "campus-shuttle"
+
+
+class KickoffTests(CourseBase):
+    def states(self, pid="p"):
+        return {i["id"]: i["state"] for i in work.kickoff(pid, self.vault)["items"]}
+
+    def settle(self, *skip):
+        ops = [{"action": "artifact.add", "kind": k, "title": k, "body": "b", "status": "approved", "by": "user"}
+               for k in ("brief", "dod", "test-strategy") if k not in skip]
+        return ops + [{"action": "milestone.add", "title": "M", "deliverables": ["d"], "target": "2027-01-01"}]
+
+    def test_run_waits_for_the_kickoff_and_only_the_user_skips_it(self):
+        self.project(repository=str(self.repo()))
+        run = {"action": "run.start", "template": "feature"}
+        self.refuse(run, "kickoff is not complete.*brief is approved")
+        self.refuse(dict(run, skip_kickoff="hurry"), "Only the user")
+        skipped = self.do(dict(run, skip_kickoff="hurry", by="user"))
+        self.assertIn("without a complete kickoff", " ".join(skipped["warnings"]))
+        self.batch(self.settle("dod"), "p")
+        self.assertEqual(work.kickoff("p", self.vault)["missing"], ["dod"])
+        self.do({"action": "artifact.add", "kind": "dod", "title": "Done"})
+        item = next(i for i in work.kickoff("p", self.vault)["items"] if i["id"] == "dod")
+        self.assertIn("waiting for the user's approval", item["detail"])
+        self.do({"action": "artifact.status", "id": item["detail"].split()[-1], "to": "approved", "by": "user"})
+        self.assertTrue(work.kickoff("p", self.vault)["ready"])
+        self.do(run)
+
+    def test_small_work_and_light_projects_start_without_ceremony(self):
+        self.project()
+        self.do({"action": "run.start", "template": "bugfix"})
+        self.project("tiny", rigor="light")
+        self.do({"action": "run.start", "template": "feature"}, "tiny")
+        self.assertEqual(work.kickoff("tiny", self.vault)["missing"], ["brief"])
+
+    def test_blocking_question_and_repository_place(self):
+        inside = self.vault / "20-Projects" / "code"
+        inside.mkdir(parents=True)
+        self.project(repository=str(inside))
+        self.batch(self.settle(), "p")
+        self.do({"action": "artifact.add", "kind": "open-question", "title": "Which database?", "tags": ["blocking"]})
+        state = {i["id"]: i for i in work.kickoff("p", self.vault)["items"]}
+        self.assertIn("inside the vault", state["repository"]["detail"])
+        self.assertEqual(state["questions"]["ask"], "Which database?")
+        plain = self.dir / "plain"
+        plain.mkdir()
+        self.do({"action": "project.update", "repository": str(plain)})
+        state = {i["id"]: i for i in work.kickoff("p", self.vault)["items"]}
+        self.assertIn("not a Git repository", state["repository"]["detail"])
+
+    def test_course_paths_stay_inside_the_vault_and_must_exist(self):
+        create = {"action": "project.create", "id": "x", "name": "X"}
+        for course, pattern in (("../elsewhere", "inside the vault"), ("/etc", "inside the vault"),
+                                ("25-Courses/Nope", "no course folder")):
+            self.refuse(dict(create, course=course), pattern, None)
+        self.refuse(dict(create, course=COURSE, sources=[{"path": COURSE + "/nope.pdf", "role": "assignment"}]),
+                    "Not found", None)
+        self.refuse(dict(create, course=COURSE, sources=[{"path": COURSE, "role": "magic"}]), "role", None)
+
+    def test_course_kickoff_needs_assignment_rules_and_sourced_requirements(self):
+        self.project(course=COURSE, rigor="light", type="academic")
+        self.refuse({"action": "run.start", "template": "coursework"}, "assignment is identified")
+        states = self.states()
+        for key in ("assignment", "course-rules", "requirements", "deliveries", "dod"):
+            self.assertEqual(states[key], "missing", key)
+        self.assertNotIn("repository", states)  # a written course project has no code
+        self.do({"action": "artifact.add", "kind": "requirement", "title": "R", "status": "approved", "by": "user"})
+        item = next(i for i in work.kickoff("p", self.vault)["items"] if i["id"] == "requirements")
+        self.assertIn("REQ-1", item["detail"])
+        self.do({"action": "artifact.update", "id": "REQ-1", "meta": {"source": "Assignment.md, 1"}})
+        self.assertEqual(self.states()["requirements"], "done")
+
+    def test_complete_course_project_and_lost_assignment(self):
+        pid = self.course_project()
+        self.assertTrue(work.kickoff(pid, self.vault)["ready"])
+        text = (self.vault / "20-Projects/Workspace" / pid / "Project.md").read_text(encoding="utf-8")
+        self.assertIn("[[25-Courses/Software Engineering/Home|Software Engineering]]", text)
+        self.assertIn("assignment: `{}/practice/Assignment.md`".format(COURSE), work.context(pid, self.vault)["text"])
+        (self.vault / COURSE / "practice/Assignment.md").unlink()
+        self.assertEqual(work.kickoff(pid, self.vault)["missing"], ["assignment"])
+        self.do({"action": "project.update", "priority": "high"}, pid)  # unrelated changes still work
+
+    def test_recommend_coursework(self):
+        self.assertEqual(work.recommend(self.vault, "software", flags=["course"])["recommended"], "coursework")
+
+
+class CoverageTests(CourseBase):
+    def test_plan_gate_needs_a_task_for_every_item_of_the_assignment(self):
+        pid = self.course_project()
+        found = work.coverage(pid, self.vault)
+        self.assertEqual(found["counts"], {"uncovered": 1, "planned": 3, "implemented": 0, "accepted": 0})
+        result = self.do({"action": "run.complete", "run": "W-1"}, pid)
+        self.assertEqual(result["status"], "gate_unmet")
+        self.assertIn("requirements without a task: REQ-5", result["runs"][0]["gate"]["missing"])
+        self.do({"action": "task.add", "title": "Report", "kind": "docs", "run": "W-1", "requirements": ["REQ-5"],
+                 "paths": ["docs/report.md"], "estimate": 4}, pid)
+        self.assertEqual(self.do({"action": "run.complete", "run": "W-1"}, pid)["runs"][0]["status"], "waiting_approval")
+
+    def test_a_delivery_from_plan_to_hand_in(self):
+        pid = self.course_project()
+        step = lambda op: self.do(dict({"action": "run.complete", "run": "W-1"}, **op), pid)["runs"][0]  # noqa: E731
+        self.do({"action": "task.add", "title": "Report", "kind": "docs", "run": "W-1", "requirements": ["REQ-5"],
+                 "acceptance": ["Decisions explained"]}, pid)
+        step({})
+        self.assertEqual(step({"action": "run.approve", "by": "user"})["next_stage"], "implementation")
+        tasks = ("T-1", "T-2", "T-3", "T-4", "T-5")
+        for tid in tasks:
+            for state in ("in_progress", "in_review"):
+                self.do({"action": "task.move", "id": tid, "to": state}, pid)
+            if tid == "T-1":  # the occupancy report depends on booking being accepted
+                self.finish(pid, tid)
+        self.assertEqual(step({})["next_stage"], "verification")
+        work.evidence_run(pid, [sys.executable, "-c", "pass"], run="W-1", vault=self.vault, yes=True)
+        self.assertEqual(step({})["next_stage"], "security")
+        self.do({"action": "artifact.add", "kind": "security", "title": "Findings", "run": "W-1"}, pid)
+        self.assertEqual(step({})["next_stage"], "review")
+        self.do({"action": "evidence.add", "kind": "review", "status": "passed", "summary": "ok", "run": "W-1"}, pid)
+        self.assertEqual(step({})["next_stage"], "documentation")
+        self.do({"action": "artifact.add", "kind": "current-state", "title": "Delivered", "run": "W-1"}, pid)
+        self.assertEqual(step({})["next_stage"], "delivery")
+        missing = " ".join(step({})["gate"]["missing"])
+        self.assertIn("tasks not done", missing)
+        self.assertIn("requirements whose tasks are not all done", missing)
+        for tid in tasks[1:]:
+            self.finish(pid, tid)
+        self.assertEqual(work.coverage(pid, self.vault, "M-1")["counts"]["accepted"], 4)
+        self.assertEqual(step({})["status"], "waiting_approval")
+        self.assertEqual(step({"action": "run.approve", "by": "user"})["status"], "completed")
+
+    def finish(self, pid, tid):
+        task = next(t for t in self.load(pid).project["tasks"] if t["id"] == tid)
+        for c in task["acceptance"]:
+            self.do({"action": "task.criteria", "id": tid, "criterion": c["id"], "met": True}, pid)
+        self.do({"action": "task.waive", "id": tid, "reason": "synthetic", "by": "user"}, pid)
+        self.do({"action": "task.move", "id": tid, "to": "done"}, pid)
+
+    def test_requirements_of_another_delivery_do_not_count(self):
+        pid = self.course_project()
+        self.do({"action": "milestone.add", "title": "Second", "target": "2027-07-01", "deliverables": ["x"]}, pid)
+        self.do({"action": "artifact.update", "id": "REQ-5", "meta": {"source": "a", "milestone": "M-2"}}, pid)
+        self.assertEqual(work.coverage(pid, self.vault, "M-1")["counts"]["uncovered"], 0)
+        self.assertEqual(self.do({"action": "run.complete", "run": "W-1"}, pid)["runs"][0]["status"], "waiting_approval")
+
+    def test_accepted_needs_every_task_done(self):
+        data = {"artifacts": [{"id": "REQ-1", "kind": "requirement", "title": "R", "status": "approved"}],
+                "tasks": [{"id": "T-1", "requirements": ["REQ-1"], "status": "done"},
+                          {"id": "T-2", "requirements": ["REQ-1"], "status": "in_review"}]}
+        self.assertEqual(kickoff.coverage(data)["requirements"][0]["state"], "implemented")
+        self.assertTrue(kickoff.coverage_missing(data, "accepted"))
+        data["tasks"][1]["status"] = "done"
+        self.assertEqual(kickoff.coverage_missing(data, "accepted"), [])
+        self.assertTrue(kickoff.coverage_missing({"artifacts": [], "tasks": []}, "planned"))
+
+
+class LaneTests(CourseBase):
+    def plan(self, tasks, route=None, **options):
+        base = {"status": "ready", "kind": "feature", "depends_on": [], "paths": []}
+        data = {"project": {"id": "p", "rigor": "standard", **options.pop("project", {})},
+                "tasks": [dict(base, title="Task " + t["id"], **t) for t in tasks]}
+        return lanes.layout(data, wf.builtin_roles(), route or router(), **options)
+
+    def test_course_project_gets_one_lane_per_feature_and_no_phase_lanes(self):
+        pid = self.course_project()
+        plan = work.lanes(pid, self.vault, "W-1", route=router())
+        self.assertEqual([x["id"] for x in plan["lanes"]], ["t-1", "t-2", "t-3"])
+        self.assertEqual(plan["rounds"], [["t-1", "t-2"], ["t-3"]])
+        self.assertEqual(plan["lanes"][2]["after"], ["t-1"])
+        self.assertEqual([k["task"] for k in plan["lead"]["tasks"]], ["T-4"])  # small: not worth a second context
+        command = plan["lanes"][0]["start"]["command"]
+        self.assertEqual(command[command.index("--name") + 1], "campus-shuttle-t-1-booking-and-cancelling")
+        self.assertIn("Nothing was started", plan["honesty"])
+
+    def test_policy_decides_what_leaves_the_lead(self):
+        tasks = [{"id": "T-1", "estimate": 4, "paths": ["a.py"]}]
+        self.assertEqual(self.plan(tasks, router("large"))["lanes"], [])
+        self.assertEqual(len(self.plan(tasks)["lanes"]), 1)
+
+    def test_subtasks_and_loose_tests_stay_with_their_feature(self):
+        plan = self.plan([{"id": "T-1"}, {"id": "T-2", "parent": "T-1", "estimate": 3, "paths": ["a.py"]},
+                          {"id": "T-3", "parent": "T-1", "kind": "test", "estimate": 2, "paths": ["test_a.py"]},
+                          {"id": "T-4", "kind": "test", "depends_on": ["T-2"], "estimate": 1, "paths": ["test_b.py"]}])
+        self.assertEqual([x["tasks"] for x in plan["lanes"]], [["T-2", "T-3", "T-4"]])
+
+    def test_overlapping_or_undeclared_paths_run_in_sequence(self):
+        plan = self.plan([{"id": "T-1", "estimate": 4, "paths": ["src/**"]}, {"id": "T-2", "estimate": 4, "paths": ["src/a.py"]},
+                          {"id": "T-3", "estimate": 4}], router(parallel=4))
+        self.assertEqual(plan["rounds"], [["t-1"], ["t-2"], ["t-3"]])
+        self.assertIn("No owned paths", " ".join(plan["lanes"][2]["warnings"]))
+
+    def test_checks_lane_only_for_high_risk_or_rigorous_work(self):
+        tasks = [{"id": "T-1", "estimate": 4, "paths": ["a.py"]}]
+        self.assertEqual([x["kind"] for x in self.plan(tasks)["lanes"]], ["feature"])
+        high = self.plan(tasks, risk="high", project={"worker_commits": True})
+        checks = high["lanes"][1]
+        self.assertEqual((checks["kind"], checks["parent"], checks["after"]), ("checks", "t-1", ["t-1"]))
+        self.assertIn("--base-branch", checks["start"]["command"])
+        self.assertIn("--parent-worktree", checks["start"]["nest"])
+        self.assertTrue(high["review"]["independent"])
+        self.assertNotIn("--base-branch", self.plan(tasks, rigor="rigorous")["lanes"][1]["start"]["command"])
+
+    def test_docs_come_last_and_analysis_stays_with_the_lead(self):
+        plan = self.plan([{"id": "T-1", "estimate": 4, "paths": ["a.py"]}, {"id": "T-2", "kind": "docs", "estimate": 4},
+                          {"id": "T-3", "kind": "research", "estimate": 5}, {"id": "T-4", "role": "security", "estimate": 5}])
+        self.assertEqual(plan["integration"], ["t-1", "docs"])
+        self.assertEqual([k["task"] for k in plan["lead"]["tasks"]], ["T-3", "T-4"])
+
+    def test_features_that_wait_for_each_other_share_a_lane(self):
+        parts = [{"id": "T-1"}, {"id": "T-2"}, {"id": "T-3"}]
+        parts += [{"id": "T-{}".format(10 + n), "parent": "T-{}".format(1 + n % 3), "estimate": 4, "paths": ["f{}.py".format(n)],
+                   "depends_on": dep} for n, dep in enumerate([["T-14"], ["T-15"], ["T-13"], [], [], []])]
+        plan = self.plan(parts)
+        self.assertEqual(len(plan["lanes"]), 1)
+        self.assertIn("depend on each other", " ".join(plan["notes"]))
+
+    def test_lane_brief_carries_the_knowledge_and_not_the_course_material(self):
+        pid = self.course_project()
+        result = work.assign(pid, "W-1", vault=self.vault, yes=True, route=router(), lane="t-1")
+        brief = result["brief"]
+        for text in ("A booking takes one seat", "the domain does not know the database", "Individual work",
+                     "`shuttle/booking.py`", "A full departure is refused", "Commit your work in your own branch"):
+            self.assertIn(text, brief)
+        self.assertNotIn("SECRET-COURSE-TEXT", brief)
+        self.assertNotIn("Occupancy", brief)
+        item = self.load(pid).runs["runs"][0]["assignments"][0]
+        self.assertEqual((item["lane"], item["tasks"]), ("t-1", ["T-1"]))
+        with self.assertRaisesRegex(ValidationError, "no lane"):
+            work.assign(pid, "W-1", vault=self.vault, route=router(), lane="nope")
+
+    def test_cli_and_page(self):
+        pid = self.course_project()
+        for command in ("kickoff", "coverage", "lanes"):
+            out = cli("work", command, "--project", pid, "--vault", str(self.vault), "--json")
+            self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+            self.assertTrue(json.loads(out.stdout)["ok"])
+        page = work_app.dispatch(self.vault, "/api/project", {"op": {"project": pid}})
+        self.assertTrue(page["kickoff"]["ready"])
+        self.assertEqual(page["coverage"]["total"], 4)
+        self.assertIn("lanes", work_app.dispatch(self.vault, "/api/lanes", {"op": {"project": pid, "run": "W-1"}}))
 
 
 class DemoScriptTest(unittest.TestCase):

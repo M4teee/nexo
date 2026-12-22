@@ -8,6 +8,7 @@
 #   id, name, version, summary   identity (version increases when the stages change)
 #   project_types                where it fits (software, research, academic, infrastructure, automation, personal, other)
 #   rigor                        the rigor it is meant for: light, standard or rigorous
+#   kickoff                      true: a run starts only when the project's kickoff is complete (`nexo work kickoff`)
 #
 # Stage fields (only id, name and role are required)
 #   purpose          one line: why the stage exists
@@ -17,6 +18,7 @@
 #                    linked to the run)
 #   tasks            "planned": the run has at least one task; "implemented": every task of the run reached review or
 #                    later; "done": every task of the run is done (cancelled tasks are ignored)
+#   coverage         "planned": every requirement of the delivery has a task; "accepted": all those tasks are done
 #   evidence         evidence kinds that must have passed for the run (test, build, lint, typecheck, scope, review,
 #                    security, performance, manual); automated kinds count only when Nexo ran the command
 #   approval         the user must approve before the stage completes
@@ -146,6 +148,7 @@ version = 1
 summary = "From requirements to accepted, documented feature; design and integration stages scale with rigor and size."
 project_types = ["software", "automation", "infrastructure"]
 rigor = "standard"
+kickoff = true
 
 [[template.stage]]
 id = "discovery"
@@ -242,6 +245,7 @@ version = 1
 summary = "Adds a threat model, security testing and an independent review that sends findings back for remediation."
 project_types = ["software", "infrastructure", "automation"]
 rigor = "rigorous"
+kickoff = true
 
 [[template.stage]]
 id = "research"
@@ -593,3 +597,90 @@ purpose = "The user submits; Nexo records that it happened."
 role = "project-manager"
 actions = ["publish"]
 approval = true
+
+[[template]]
+id = "coursework"
+name = "Course project delivery"
+version = 1
+summary = "One delivery of a university project: designed from the course's theory, planned against every item of the assignment, tested, reviewed and handed in by the student."
+project_types = ["software", "academic"]
+rigor = "standard"
+kickoff = true
+
+[[template.stage]]
+id = "design"
+name = "Design"
+purpose = "Read the theory and practice the assignment relies on once, record what applies as notes, and decide the design with it."
+role = "architect"
+needs = ["requirement"]
+produces = ["decision"]
+actions = ["read"]
+approval = true
+forbidden = ["modify files"]
+
+[[template.stage]]
+id = "plan"
+name = "Plan"
+purpose = "Small tasks with owned paths, criteria and estimates that together cover every requirement; the user sees the lanes."
+role = "project-manager"
+tasks = "planned"
+coverage = "planned"
+approval = true
+forbidden = ["modify files"]
+
+[[template.stage]]
+id = "implementation"
+name = "Implementation"
+purpose = "Each lane writes its feature and its tests; the lead integrates them one at a time."
+role = "developer"
+tasks = "implemented"
+actions = ["write-code"]
+parallel = true
+
+[[template.stage]]
+id = "verification"
+name = "Testing"
+purpose = "The full suite on the integrated result, run by Nexo."
+role = "test-engineer"
+evidence = ["test"]
+on_fail = "implementation"
+max_iterations = 3
+
+[[template.stage]]
+id = "security"
+name = "Security check"
+purpose = "Input handling, access, secrets and personal data on the integrated result; findings go back to implementation."
+role = "security"
+produces = ["security"]
+on_fail = "implementation"
+max_iterations = 2
+when = { flags = ["security"] }
+forbidden = ["modify files"]
+
+[[template.stage]]
+id = "review"
+name = "Review against the assignment"
+purpose = "Each requirement is checked in the result the way the course will grade it."
+role = "reviewer"
+evidence = ["review"]
+on_fail = "implementation"
+max_iterations = 3
+forbidden = ["modify files"]
+
+[[template.stage]]
+id = "documentation"
+name = "Documentation"
+purpose = "The report, README or manual the assignment asks for, and the project's current state."
+role = "writer"
+produces = ["current-state"]
+actions = ["write-docs"]
+
+[[template.stage]]
+id = "delivery"
+name = "Delivery"
+purpose = "The student goes through the whole result, can explain it, and submits it. Nexo submits nothing."
+role = "project-manager"
+tasks = "done"
+coverage = "accepted"
+approval = true
+forbidden = ["submit the work"]

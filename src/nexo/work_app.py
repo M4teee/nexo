@@ -11,6 +11,7 @@ Requests
   POST /api/get        {"op": {"project", "id"}}: one item in full (a run includes its current gate)
   POST /api/change     {"op": change or [changes], "project", "yes", "expected"}: ``work.change`` / ``change_batch``
   POST /api/plan       {"op": {"project", "run"?}}: ready, blocked, parallel waves, critical path
+  POST /api/lanes      {"op": {"project", "run"?}}: branches and agents the open work splits into
   POST /api/trace      {"op": {"project", "id", "impact"?}}: traceability of a task, or impact of a change
   POST /api/prompt     {"op": {"project", "id", "version"?, "diff"?, "check"?}}: text, diff or freshness
   POST /api/activity   {"op": {"project", "limit"?}}: history, newest first
@@ -96,6 +97,8 @@ def dispatch(vault, path, body=None):
         return work.get(pid, op.get("id"), vault)
     if path == "/api/plan":
         return work.plan(pid, vault, op.get("run"))
+    if path == "/api/lanes":
+        return work.lanes(pid, vault, op.get("run"))
     if path == "/api/trace":
         return work.impact(pid, op.get("id"), vault) if op.get("impact") else work.trace(pid, op.get("id"), vault)
     if path == "/api/prompt":
@@ -115,7 +118,7 @@ def dispatch(vault, path, body=None):
 
 
 APP = localapp.App("work", "work-app", "Project workspace", dispatch, ("/api/state",),
-                   ("/api/project", "/api/get", "/api/change", "/api/plan", "/api/trace", "/api/prompt",
+                   ("/api/project", "/api/get", "/api/change", "/api/plan", "/api/lanes", "/api/trace", "/api/prompt",
                     "/api/activity", "/api/templates", "/api/context"))
 
 
