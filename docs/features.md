@@ -70,7 +70,7 @@ Everything else is yours. Adopted vaults own nothing: their manifest is empty.
 | Review bundle for an independent reviewer | Available | `nexo project review-context` |
 | Decision records in the project | Available | `nexo project decision` |
 | Task wrap-ups stored in a vault | Available | `nexo project wrapup` |
-| Portable `AGENTS.md` and skills (`nexo-task-contract`, `nexo-review`, `nexo-wrapup`, `nexo-orchestrate`) | Available | `nexo agent install` |
+| Portable `AGENTS.md` and skills (`nexo-task-contract`, `nexo-review`, `nexo-orchestrate`) | Available | `nexo agent install` |
 
 See [AI agents](guides/agents.md).
 

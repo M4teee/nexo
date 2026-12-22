@@ -13,7 +13,7 @@ nexo packages plan --add orchestration --json
 nexo packages add orchestration --yes
 ```
 
-For repository-local installation in a Git project, `nexo agent install <dir>` also copies `nexo-orchestrate` (along with `nexo-task-contract`, `nexo-review`, and `nexo-wrapup`) into `<dir>/.nexo/skills/`.
+For repository-local installation in a Git project, `nexo agent install <dir>` also copies `nexo-orchestrate` (along with `nexo-task-contract` and `nexo-review`) into `<dir>/.nexo/skills/`.
 
 ## Who decides
 

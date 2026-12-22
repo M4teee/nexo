@@ -15,8 +15,10 @@ Nexo is provider-independent. It never calls an AI service; instead it gives any
 | "Import my degree plan" / "I passed the final" / "what can I enroll in?" / "open my degree graph" | the `nexo-degree` skill: `nexo degree check`, `import`, `confirm`, `record`, `status`, `open` ([Degree roadmap](../degree.md)) |
 | "Set up this repository for agents" | `nexo agent install .` |
 | "Implement X" on a project | A task contract and a scope check for significant work; delegation to workers when it pays off ([Orchestration](../orchestration.md)) |
-| "Review this change" | The `nexo-review` skill against the task contract |
-| "Wrap up" | The `nexo-wrapup` skill (`nexo project wrapup`) |
+| "Does it do what we agreed?" / "review this spec first" | The `nexo-review` skill, with a reviewer that does not know the conversation when the risk calls for it |
+| "Wrap up" | The `nexo-close` skill: checks, status note, decisions, proposed commit |
+| "Record the outcome of this task" | The `nexo-task-contract` skill (`nexo project wrapup`) |
+| "Turn these slides, or this lecture recording, into notes" / "quiz me" | The `nexo-process-class` and `nexo-study` skills ([all skills](../skills.md)) |
 
 ## What Nexo provides
 
@@ -28,13 +30,12 @@ Nexo is provider-independent. It never calls an AI service; instead it gives any
 | Context packs | `nexo vault context`, `nexo project context` | Bounded Markdown to hand to an agent instead of letting it read everything |
 | JSON output | `--json` on every command | One JSON object per call, stable exit codes |
 
-### The four project skills
+### The project skills
 
 | Skill | What it asks the agent to do |
 |---|---|
-| `nexo-task-contract` | Create a contract outside the worker's checkout, fill in allowed and forbidden paths, shared-file owners, deliverables, verification and completion criteria; check scope before integrating |
-| `nexo-review` | Review a finished change against its contract without editing files; classify findings as blocking, important or minor, with evidence; end with `APPROVED` or `OBSERVED` |
-| `nexo-wrapup` | Record objective, work, files, tests with real results, decisions, risks, lessons and next action, with `nexo project wrapup` when a vault exists |
+| `nexo-task-contract` | Create a contract outside the worker's checkout, fill in allowed and forbidden paths, shared-file owners, deliverables, verification and completion criteria; check scope before integrating; record the outcome with `nexo project wrapup` when a vault exists |
+| `nexo-review` | Compare a finished change with what was agreed, or read a specification before it is implemented, without editing files; for medium and high risk the reviewer does not get the conversation; say what is missing, intentional or unexplained; classify findings with evidence; end with `APPROVED` or `OBSERVED` |
 | `nexo-orchestrate` | Decide on its own whether delegating a non-trivial task pays off, route each subtask to a configured worker under the active profile, brief it with a bounded contract, then integrate and verify ([Orchestration](../orchestration.md)) |
 
 Install them into any repository:
@@ -48,7 +49,6 @@ $ nexo agent install .
     ".nexo/skills/nexo-orchestrate/references/worker-brief.md",
     ".nexo/skills/nexo-review/SKILL.md",
     ".nexo/skills/nexo-task-contract/SKILL.md",
-    ".nexo/skills/nexo-wrapup/SKILL.md",
     "AGENTS.md"
   ],
   "skipped": []

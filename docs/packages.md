@@ -57,7 +57,7 @@ A [discovery inbox](discovery.md) where you paste links and ideas without sortin
 ### Academic (`category = "academic"`)
 
 #### `academic` — Academic workflows *(optional)*
-Courses, class notes from slides and PDFs, study sessions, exercises, and exam preparation for students of any discipline. Includes a standard-library text extractor (`extract.py`) for PPTX, DOCX, PDF, and plain text.
+Courses, class notes from slides, PDFs and transcripts of recorded lectures, study sessions that start from memory, graded attempts, mock exams, and a bank of missed questions with spaced review, for students of any discipline. Includes two standard-library programs: a text extractor (`extract.py`: PPTX, DOCX, PDF, SRT, VTT, plain text) and the question bank (`review.py`).
 - **Requires:** `knowledge` (and transitively `core`)
 - **Components:** `nexo-course`, `nexo-process-class`, `nexo-study` (skills)
 - **Prerequisites:** `pdftotext` (optional — extracts text from PDFs via poppler; PPTX and DOCX need nothing)
@@ -65,7 +65,7 @@ Courses, class notes from slides and PDFs, study sessions, exercises, and exam p
 #### `degree` — Degree roadmap *(optional)*
 The [degree roadmap](degree.md): import your official degree plan (PDF, web page, spreadsheet or by hand), review every subject, year and prerequisite with your agent before it is confirmed, fill your history from your transcript if you are already studying, record course results, promotions, finals, grades, failed attempts and equivalencies, plan your own path, move to new curriculum versions without losing history, and explore and edit it all in an interactive graph — in Obsidian (*Nexo: Degree plan*, with the `obsidian` package) or in your browser (`nexo degree open`, no Obsidian needed): build or correct the plan, record grades and plan periods without a terminal. The installer creates the degree folder (`25-Courses/Degree/` on standard vaults; `--degree-folder` on adopted ones). Offered to students together with `academic`, but independent of it.
 - **Requires:** `core`
-- **Components:** `nexo-degree` (skill, with `references/plan-format.md`)
+- **Components:** `nexo-degree` (skill, with references for importing the plan, its format, and the transcript)
 - **Prerequisites:** `pdftotext` (optional — reads plans published as PDF when the agent cannot read PDFs itself)
 
 #### `calendar` — Study calendar *(optional)*
@@ -77,15 +77,15 @@ The [study calendar](calendar.md): classes, exams, finals and deadlines in one c
 ### Development (`category = "development"`)
 
 #### `development` — Software development *(optional)*
-Task contracts, scope checks, independent reviews, and wrap-ups for Git projects using `nexo project` commands.
+Bounded tasks with a contract, a scope check and a wrap-up note, and reviews by someone who does not know the conversation, for Git projects, using `nexo project` commands.
 - **Requires:** `core`
-- **Components:** `nexo-task-contract`, `nexo-review`, `nexo-wrapup` (skills)
+- **Components:** `nexo-task-contract`, `nexo-review` (skills)
 - **Prerequisites:** `git` (required — `nexo project` commands read Git state)
 
 #### `work` — Project workspace *(optional)*
 The [project workspace](work.md): projects with or without a repository, tasks with dependencies and milestones, specifications and decisions, a Prompt Studio that writes grounded implementation prompts with their gaps, AI workflow templates with gates and approvals, role-based delegation through the orchestration profile, and evidence Nexo runs itself. The `nexo-work` skill lets your agent discuss, plan and report with you; the page opens in Obsidian (*Nexo: Projects*, with the `obsidian` package) or in your browser (`nexo work open`). The installer creates the workspace folder (`20-Projects/Workspace/` on standard vaults; `--work-folder` on adopted ones). Removing it keeps the workspace and its projects.
 - **Requires:** `core`
-- **Components:** `nexo-work` (skill, with references for changes, workflows, the kickoff and lanes)
+- **Components:** `nexo-work` (skill, with references for changes, workflows, the kickoff, lanes and web delivery)
 - **Prerequisites:** `git` (optional — repository inspection, scope checks)
 
 ### Agents (`category = "agents"`)

@@ -60,7 +60,7 @@ Later conversations ("add the academic package", "remove development", "update N
 
 - `--catalog --json`: `{ "packages": [{ id, name, category, summary, description, required, recommended, requires, components, prerequisites, installed, installed_version }], "components": {...}, "agents": [{ id, name, detected, skills_dir, verified, usable }] }`.
 - `--check --json` (plan): the stage list of the standard plus `packages: { selected, resolved, added_by_dependency, already_installed, to_install, to_remove, conflicts }` and `agents`.
-- `--status --json`: installed packages with versions, each skill with its integrity (`ok`, `modified`, `missing`, `not-installed`) and its links per agent (`ok`, `missing`, `foreign`, `manual`).
+- `--status --json`: installed packages with versions, each skill with its integrity (`ok`, `modified`, `missing`, `not-installed`) and its links per agent (`ok`, `missing`, `foreign`, `manual`); a skill that Nexo no longer ships is listed under `problems` until the next install removes it.
 
 Field lists are stable additions to the formats in the standard; agents must ignore fields they do not know.
 

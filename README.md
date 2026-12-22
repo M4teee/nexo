@@ -59,7 +59,7 @@ The repository contains the `nexo` CLI, the vault template, two Obsidian plugins
 | Existing vaults | `vault adopt` keeps your layout; Nexo adds only `.nexo/` | Available |
 | Agent context | Bounded Markdown context packs for a vault or a project | Available |
 | Task contracts | Base commit, path rules, scope checks across commits, index, working tree, Git config and hooks | Available |
-| Agent skills | `nexo-task-contract`, `nexo-review`, `nexo-wrapup`, `nexo-orchestrate`, plus a project `AGENTS.md` | Available |
+| Agent skills | 16 workflows for your agent: capture and research, studying, projects, reviews, orchestration ([catalog](docs/skills.md)), plus a project `AGENTS.md` | Available |
 | Packages | Optional groups of skills and components (knowledge, discovery, academic, degree, calendar, development, work, orchestration, Obsidian, City) that your agent adds or removes for you (`nexo packages`) | Available |
 | AI orchestration | Profiles (Economy, Balanced, Quality First) and workers; the primary agent decides when to delegate (`nexo orchestrate`, package `orchestration`) | Optional |
 | Discovery inbox | Paste links and ideas without sorting; your agent later researches, challenges and recommends each one; you decide (`nexo discover`, package `discovery`) | Optional |

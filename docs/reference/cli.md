@@ -206,7 +206,7 @@ Path rules: `src` matches `src` and everything below it; `src/` matches only pat
 
 | Command | Effect |
 |---|---|
-| `nexo agent install DIR` | Create `AGENTS.md` if absent and `.nexo/skills/{nexo-orchestrate,nexo-review,nexo-task-contract,nexo-wrapup}/` (including `nexo-orchestrate/references/`). Identical files are skipped; a differing skill aborts the install before anything is written. |
+| `nexo agent install DIR` | Create `AGENTS.md` if absent and `.nexo/skills/{nexo-orchestrate,nexo-review,nexo-task-contract}/` (including `nexo-orchestrate/references/`). Identical files are skipped; a differing skill aborts the install before anything is written. To renew the skills of a repository after updating Nexo, commit, delete `.nexo/skills/` and run it again. |
 | `nexo doctor [--vault PATH]` | Python, platform, and Git support, plus an optional vault audit. |
 | `nexo privacy scan PATH [--denylist FILE]` | Scan a directory, file, or archive. In a Git working tree, only files Git would publish are scanned. Findings name a path and a rule, never the matched value. `FILE` lists relative paths that must not be published, one per line. |
 | `nexo template archive OUTPUT [--force]` | Write the reproducible template ZIP. |

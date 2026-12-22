@@ -245,7 +245,6 @@ $ nexo agent install .
     ".nexo/skills/nexo-orchestrate/references/worker-brief.md",
     ".nexo/skills/nexo-review/SKILL.md",
     ".nexo/skills/nexo-task-contract/SKILL.md",
-    ".nexo/skills/nexo-wrapup/SKILL.md",
     "AGENTS.md"
   ],
   "skipped": []
