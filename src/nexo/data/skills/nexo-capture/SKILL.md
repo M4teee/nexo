@@ -1,13 +1,13 @@
 ---
 name: nexo-capture
-description: Process incoming material in 10-Inbox or provided by the user (PDFs, slides, images, links, ideas, notes, learnings) — classify each item, place or link it in Knowledge, References, Resources, Projects or a course, extend existing notes instead of duplicating, and update vault indexes. Use when the user asks to "process the inbox", "sort my inbox", "capture this link or file", "file these materials", or "save what I learned".
+description: File loose material where it belongs in the vault - the items in 10-Inbox, or files, links, ideas and short learnings the user hands over - extending existing notes instead of duplicating them. Use for "process my inbox", "file these", "save what I learned today", or "keep this article as a reference". Not for a source that has to be studied (nexo-research), class material (nexo-process-class) or tools to evaluate later (nexo-discover).
 ---
 
 # Capture and sort incoming material
 
 ## When to use
 
-Use this skill when the user wants to sort items sitting in `10-Inbox/` or incorporate new links, files, ideas, or learnings into their vault. Not for deep multi-source research (use `nexo-research`) or full lecture-to-study-note conversion (use `nexo-process-class`) Leave the discovery inbox (the folder set up by `nexo discover init`) to `nexo-discover`: its links are leads to research, not references to file.
+Use this skill when the user wants to sort items sitting in `10-Inbox/` or incorporate new links, files, ideas, or learnings into their vault. Not for deep multi-source research (use `nexo-research`) or full lecture-to-study-note conversion (use `nexo-process-class`). Leave the discovery inbox (the folder set up by `nexo discover init`) to `nexo-discover`: its links are leads to research, not references to file.
 
 ## Inputs
 

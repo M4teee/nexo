@@ -1,6 +1,6 @@
 ---
 name: nexo-course
-description: Create, organize, update or archive a course in the vault under 25-Courses/<Course>/ — initialize its home page and subfolders (theory, practice, exams, sources), incorporate or update its syllabus, units and bibliography, and link its notes. Use when the user asks to "create a course", "set up a folder for course X", "update the syllabus or bibliography of X", "add units to course X", or "archive course X".
+description: Create and maintain the structure of a course in the vault - home page, folders, syllabus, units and bibliography. Use for "create a course", "set up a folder for this subject", "update the syllabus", "add these units", or "archive this course". Not for the content of the classes (nexo-process-class) or for studying (nexo-study).
 ---
 
 # Create or update a course

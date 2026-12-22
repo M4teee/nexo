@@ -1,6 +1,6 @@
 ---
 name: nexo-calendar
-description: Study calendar and adaptive study planner - set up the academic calendar, choose which subjects are planned automatically, load classes, exams, finals, deadlines and availability, turn syllabi and course notes into theory units and practical work, generate a realistic daily study plan with Nexo's deterministic scheduler, record completed, partial or missed sessions, and revise the plan when reality changes without losing history. Use for "set up my study calendar", "plan my study for the midterm", "what do I study today?", "I missed yesterday's session", "I finished unit 3", "my exam moved to next week", "add assignment 2", "I can't study on Fridays", "why is Physics on Tuesday?", "move this to Saturday", or "open my calendar".
+description: Plan study time - classes, exams, deadlines and availability, and a daily plan made by Nexo's scheduler that adapts when things change. Use for "set up my study calendar", "what do I study today?", "I missed yesterday's session", "I finished unit 3", "my exam moved", "I can't study on Fridays", "why is Physics on Tuesday?", or "plan my study for the midterm".
 ---
 
 # Study calendar

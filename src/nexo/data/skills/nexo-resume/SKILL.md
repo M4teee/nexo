@@ -1,6 +1,6 @@
 ---
 name: nexo-resume
-description: Resume work on a vault, knowledge area, course or Git project by recovering its current context, verified progress, open tasks and stale-status warnings without asking the user to re-explain everything. Use when the user says "resume", "pick up where we left off", "what was I working on?", or starts a new session on an area, course or project.
+description: Recover the context of a project, course, area or vault at the start of a session - where it stands, what is verified, what is open and which notes are stale. Use for "resume", "where did we leave off?", "what was I working on?", or a first message that continues earlier work.
 ---
 
 # Resume work with context

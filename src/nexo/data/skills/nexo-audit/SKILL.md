@@ -1,6 +1,6 @@
 ---
 name: nexo-audit
-description: Audit a Nexo vault for structural, link and content consistency — stale indexes, outdated status notes, broken links, AGENTS.md mismatches, near-duplicate notes, forgotten drafts and accumulated inbox items — then propose fixes and apply only what the user approves. Use when the user asks to "audit the vault", "check for broken links or duplicates", "clean up the vault", or do a periodic review.
+description: Check the health of a whole vault - broken links, stale indexes and status notes, duplicates, forgotten drafts, an accumulated inbox - and fix only what the user approves. Use for "audit my vault", "any broken links or duplicates?", "clean up the vault", or a periodic review.
 ---
 
 # Audit the vault
