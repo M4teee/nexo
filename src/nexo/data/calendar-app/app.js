@@ -386,15 +386,9 @@
     const replan = st.state.replan && st.state.replan.suggested;
     els.rail.replaceChildren(
       h("hr"),
-      railButton("cal", t("month"), () => setView(st.view === "history" || st.view === "upcoming" ? "month" : st.view), ["month", "week", "agenda"].includes(st.view)),
-      h("hr", { class: "s" }),
       railButton("filter", t("filters"), () => toggleSide(), st.side),
       h("hr", { class: "s" }),
       railButton("plan", t("plan"), () => togglePlan(), st.pin === "plan", replan),
-      h("hr", { class: "s" }),
-      railButton("history", t("history"), () => setView("history"), st.view === "history"),
-      h("hr", { class: "s" }),
-      railButton("add", t("add"), () => addDialog()),
       h("div", { class: "grow" }), h("hr"),
       railButton("theme", t("theme"), toggleTheme));
     const tabs = VIEWS.map((v) => h("button", { "aria-current": st.view === v ? "page" : null, onclick: () => setView(v) }, t(v)));
