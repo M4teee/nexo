@@ -16,7 +16,7 @@ With nothing agreed beforehand, use your agent's own code review, or write the c
 
 ## Inputs
 
-- **Change**: the contract or criteria, the checkout, and `nexo project review-context <task.json> --path <checkout> --json` (base revision, diff, project instructions).
+- **Change**: the contract or criteria, the checkout, and `nexo project review-context <task.json> --path <checkout> --json` (base revision, summary of the diff, project instructions; read the full diff with `git diff <base revision>`).
 - **Document**: the text to review and the files it names.
 
 ## Workflow

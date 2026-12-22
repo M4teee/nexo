@@ -18,7 +18,7 @@ What the user wants, in their words. Everything else comes from Nexo's own repor
 ## Workflow
 
 1. **Discover.** Run `nexo packages status --json`. If `nexo` is missing, Nexo is not installed: tell the user and follow the repository's `AGENTS.md` instead. The report names the installed packages, the vault, the detected agents and the repository Nexo was installed from (`source`).
-2. **Present few choices.** Run `nexo packages catalog --json`. Describe categories in one line each, then the packages relevant to the request. Ask at most two or three questions at a time. Recommend from what the user does (studying, research, software), never from reading their notes.
+2. **Present few choices.** Run `nexo packages catalog --json`. Describe categories in one line each, then the packages relevant to the request. Ask at most two or three questions at a time. Recommend from what the user does (studying, research, software), never from reading their notes: with `academic` offer `degree` and `calendar` too; to people who build software or run long projects, `work`.
 3. **Preview.** Run `nexo packages plan --add <ids> [--remove <ids>] --json`. Explain the plan: packages added automatically as dependencies, files and links that will be created, existing items kept as conflicts, manual steps that remain.
 4. **Authorize.** Ask for explicit approval of that plan. Removals and anything touching an existing user file need their own clear yes.
 5. **Apply.** Run `nexo packages add <ids> --yes` or `nexo packages remove <ids> --yes` with exactly the approved ids.

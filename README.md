@@ -25,7 +25,7 @@
 - **A vault that stays yours.** `nexo init` creates a plain Markdown vault; `nexo vault adopt` manages one you already have without moving a file. Template updates never overwrite your edits: they leave a `.nexo-new` copy beside the file and let you decide.
 - **Safe writes.** Every multi-file change runs as a locked, journaled transaction that rolls back after a crash, a Ctrl-C, or a concurrent edit.
 - **Bounded agent work.** A task contract fixes the base commit and the paths a worker may touch; `nexo project scope` checks the result before you merge.
-- **Portable agent instructions.** `AGENTS.md` and four project skills (contracts, reviews, wrap-ups, orchestration) that any agent can read, from any provider, plus vault skills grouped in optional packages.
+- **Portable agent instructions.** `AGENTS.md` and three project skills (contracts and wrap-ups, reviews, orchestration) that any agent can read, from any provider, plus vault skills grouped in optional packages.
 - **A discovery inbox.** Paste links and ideas without sorting them; your agent researches each one, tries to refute it, and recommends; you decide.
 - **A degree roadmap.** Your official degree plan as an interactive graph by year, in Obsidian (*Nexo: Degree plan*) or your browser, that you can also build and edit yourself, every course, final and failed attempt kept, what you can enroll in or take a final for, and your own study plan.
 - **A study calendar that plans for you.** Classes, exams and deadlines in one calendar, and study sessions planned around them by a deterministic scheduler; tell your agent what you studied or missed and the plan adapts, keeping its history (*Nexo: Study calendar* in Obsidian, or your browser).

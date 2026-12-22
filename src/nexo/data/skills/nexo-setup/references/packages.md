@@ -10,7 +10,7 @@ After installing a package, offer its first step. All of them are optional, prev
 | `work` | Would you like a workspace that keeps tasks, specifications, prompts and verified results? | `nexo work init [--folder <folder>] --json` (standard: `20-Projects/Workspace`) | `nexo-work`: the first project, from a conversation |
 | `orchestration` | See below | | |
 
-The installer creates these folders by itself on standard vaults; on adopted ones it takes `--degree-folder`, `--calendar-folder` and `--work-folder`. None of these packages needs Obsidian, Nexo City or each other.
+The installer creates these folders by itself on standard vaults; on adopted ones it takes `--discovery-folder`, `--degree-folder`, `--calendar-folder` and `--work-folder`. None of these packages needs Obsidian, Nexo City or each other.
 
 ## Orchestration: profile and workers
 

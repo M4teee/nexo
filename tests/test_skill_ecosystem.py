@@ -47,7 +47,7 @@ class SkillEcosystemTests(unittest.TestCase):
                 front = skill["text"].split("---\n")[1].strip().split("\n")
                 self.assertEqual([line.split(":")[0] for line in front], ["name", "description"])
                 self.assertNotRegex(skill["description"], r": |\s#|:$", "a strict YAML parser rejects this unquoted text")
-                self.assertNotRegex(skill["description"], r"^[\"'&*!|>%@`\[{]")
+                self.assertNotRegex(skill["description"], r"^([\"'&*!|>%@`\[{]|[-?:] )")
 
     def test_descriptions_say_when_and_fit_the_listing(self):
         for cid, skill in self.skills.items():
@@ -64,6 +64,10 @@ class SkillEcosystemTests(unittest.TestCase):
                     text = path.read_text(encoding="utf-8")
                     for target in re.findall(r"\]\((?!https?:|#)([^)#]+)", text):
                         self.assertTrue((path.parent / target).is_file(), "broken link: " + target)
+                    for target, anchor in re.findall(r"\]\((?!https?:)([^)#]*)#([^)]+)\)", text):
+                        titles = re.findall(r"(?m)^#+ (.+)$", (path.parent / target if target else path).read_text(encoding="utf-8"))
+                        slugs = {re.sub(r"[^\w\- ]", "", title.lower()).replace(" ", "-") for title in titles}
+                        self.assertIn(anchor, slugs)
                     self.assertEqual(set(LISTED.findall(text)) - known, set(), "names something that is not in the catalog")
             for reference in skill["path"].glob("references/*.md"):
                 self.assertIn("references/" + reference.name, skill["text"], "nothing in SKILL.md leads to this file")

@@ -16,7 +16,7 @@ Read this only for projects that run in a browser. Take the levels that apply, t
 |---|---|
 | No secret reaches the browser (keys, tokens, connection strings) | Search the **built** files, not the source; watch the variables the bundler exposes |
 | The server validates input and checks permissions, whatever the form does | Send the request without the page, with bad data and as another user |
-| Works on a phone: 360 px wide without horizontal scroll, text readable without zoom | Resize the browser, and one real device if there is one |
+| Works on a phone: 320 px wide without horizontal scroll, text readable without zoom | Resize the browser, and one real device if there is one |
 | Usable with the keyboard alone, with visible focus | Tab through the main task from start to end |
 | Every field has a label; every image that carries meaning has alternative text; `lang` is set | An automatic accessibility checker, then read the result |
 | Text contrast of at least 4.5:1 (3:1 for large text) | The same checker |
