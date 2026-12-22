@@ -35,4 +35,4 @@ nexo = "nexo.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-nexo = ["data/catalog.toml", "data/orchestration.toml", "data/skills/*/*", "data/degree-app/*", "data/calendar-app/*", "data/work/*", "data/work-app/*", "data/**/*.md", "data/vault-template/.obsidian/*.json", "data/vault-template/.obsidian/plugins/*/*", "data/vault-template/.obsidian/snippets/*.css"]
+nexo = ["data/catalog.toml", "data/orchestration.toml", "data/page-base.css", "data/skills/*/*", "data/degree-app/*", "data/calendar-app/*", "data/work/*", "data/work-app/*", "data/**/*.md", "data/vault-template/.obsidian/*.json", "data/vault-template/.obsidian/plugins/*/*", "data/vault-template/.obsidian/snippets/*.css"]

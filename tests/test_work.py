@@ -1141,6 +1141,29 @@ class LaneTests(CourseBase):
         self.assertIn("lanes", work_app.dispatch(self.vault, "/api/lanes", {"op": {"project": pid, "run": "W-1"}}))
 
 
+class SharedPageBaseTest(unittest.TestCase):
+    """The degree plan, the calendar and the workspace are one system: one base stylesheet, one palette."""
+    DATA = REPO / "src" / "nexo" / "data"
+
+    def test_every_page_starts_with_the_shared_base(self):
+        from nexo import calendar_app, degree_app
+        base = (self.DATA / "page-base.css").read_text(encoding="utf-8")
+        for module, folder in ((degree_app, "degree-app"), (calendar_app, "calendar-app"), (work_app, "work-app")):
+            own = (self.DATA / folder / "app.css").read_text(encoding="utf-8")
+            css = module.APP.static("app.css").decode("utf-8")
+            self.assertTrue(css.startswith(base), folder)
+            self.assertTrue(css.endswith(own), folder)
+            self.assertIn(base, module.APP.page()["html"], folder)
+
+    def test_base_loads_nothing_external(self):
+        self.assertNotRegex((self.DATA / "page-base.css").read_text(encoding="utf-8"), r"https?://|@import|url\(")
+
+    def test_workspace_page_adds_no_colours(self):
+        css = (self.DATA / "work-app" / "app.css").read_text(encoding="utf-8")
+        self.assertNotRegex(css, r"#[0-9a-fA-F]{3,8}\b(?=[^{}]*[;}])")
+        self.assertNotRegex(css, r"\bhsla?\(")
+
+
 class DemoScriptTest(unittest.TestCase):
     def test_demo_reaches_the_review_stage_with_captured_evidence(self):
         import shutil

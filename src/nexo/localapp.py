@@ -39,7 +39,10 @@ class App:
         self.dispatch, self.get_paths, self.post_paths = dispatch, tuple(get_paths), tuple(post_paths)
 
     def static(self, name):
-        return resources.files("nexo").joinpath("data", self.folder, name).read_bytes()
+        """A file of the page. Its stylesheet comes after the base every page shares, so they all look the same."""
+        data = resources.files("nexo").joinpath("data")
+        own = data.joinpath(self.folder, name).read_bytes()
+        return data.joinpath("page-base.css").read_bytes() + b"\n" + own if name == "app.css" else own
 
     def page(self):
         """The page for a host without a server: the HTML with its style inline and without its script, plus the
