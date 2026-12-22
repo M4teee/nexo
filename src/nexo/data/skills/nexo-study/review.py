@@ -25,6 +25,7 @@ HEADER = "---\ntype: study\nstatus: active\n---\n\n# Review questions\n\n" \
          "One block per question. Edit the text freely; keep the `Q` number and the field names.\n"
 HEADING = re.compile(r"^## Q(\d+) · (.+)$")
 FIELD = re.compile(r"^- (answer|topic|source|mistake|streak|misses|due): ?(.*)$")
+FENCE = re.compile(r"^ {0,3}(`{3,}(?=[^`]*$)|~{3,})")  # a line that opens or closes a code block
 FIELDS = ("answer", "topic", "source", "mistake", "streak", "misses", "due")
 
 
@@ -38,8 +39,16 @@ def one_line(text):
 
 def parse(text):
     """Questions of the note: {number: {question, fields, line numbers}}. Raises on a block that cannot be scheduled."""
-    questions, current = {}, None
-    for index, line in enumerate(text.split("\n")):
+    questions, current, fence, opened = {}, None, "", 0
+    for index, line in enumerate(text.lstrip("\ufeff").split("\n")):
+        mark = FENCE.match(line)
+        if fence:
+            if mark and mark.group(1).startswith(fence) and not line[mark.end():].strip():
+                fence = ""
+            continue
+        if mark:
+            fence, opened = mark.group(1), index + 1
+            continue
         heading = HEADING.match(line)
         if heading:
             number = int(heading.group(1))
@@ -47,23 +56,34 @@ def parse(text):
                 raise ReviewError("Q{} appears twice; give one of them a new number".format(number))
             current = questions[number] = {"question": heading.group(2).strip(), "at": index, "lines": {}}
             continue
-        if line.startswith("#"):
+        if re.match(r"#{1,6}\s", line):  # another section; "#tag" is not one
             current = None
         field = FIELD.match(line) if current else None
         if field and field.group(1) not in current["lines"]:
             current[field.group(1)] = field.group(2).strip()
             current["lines"][field.group(1)] = index
+    if fence:
+        raise ReviewError("the code block opened on line {} is not closed".format(opened))
     for number, item in questions.items():
         try:
             item["due"] = datetime.date.fromisoformat(item.get("due", ""))
             item["streak"], item["misses"] = int(item.get("streak") or 0), int(item.get("misses") or 0)
+            if min(item["streak"], item["misses"]) < 0:
+                raise ValueError("a count below zero")
         except ValueError as exc:
             raise ReviewError("Q{} has an invalid due date, streak or misses: {}".format(number, exc)) from exc
     return questions
 
 
+def read(note):
+    """The text with \\n line ends; write() restores the ones of the file."""
+    return note.read_bytes().decode("utf-8").replace("\r\n", "\n")
+
+
 def write(note, text):
-    """Replace the note atomically, keeping its permissions."""
+    """Replace the note atomically, keeping its line ends and permissions."""
+    if note.exists() and b"\r\n" in note.read_bytes():
+        text = text.replace("\n", "\r\n")
     fd, tmp = tempfile.mkstemp(prefix=".review-", dir=note.parent)
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="") as handle:
@@ -81,7 +101,7 @@ def public(number, item, answers=False):
 
 
 def add(note, args, today):
-    text = note.read_text(encoding="utf-8") if note.exists() else HEADER
+    text = read(note) if note.exists() else HEADER
     questions = parse(text)
     question, answer = one_line(args.question), one_line(args.answer)
     if not question or not answer:
@@ -91,22 +111,25 @@ def add(note, args, today):
             raise ReviewError("Q{} already asks that".format(number))
     number = max(questions, default=0) + 1
     values = {"answer": answer, "topic": one_line(args.topic), "source": one_line(args.source),
-              "mistake": one_line(args.mistake), "streak": "0", "misses": "1" if args.mistake else "0",
+              "mistake": one_line(args.mistake), "streak": "0", "misses": "1" if one_line(args.mistake) else "0",
               "due": (today + datetime.timedelta(days=1)).isoformat()}
     block = ["## Q{} · {}".format(number, question)] + ["- {}: {}".format(key, values[key]) for key in FIELDS if values[key]]
+    note.parent.mkdir(exist_ok=True)
     write(note, text.rstrip("\n") + "\n\n" + "\n".join(block) + "\n")
     return {"added": "Q{}".format(number), "due": values["due"]}
 
 
 def due(note, args, today):
-    items = [(number, item) for number, item in parse(note.read_text(encoding="utf-8")).items()
+    if args.limit < 1:
+        raise ReviewError("--limit must be at least 1")
+    items = [(number, item) for number, item in parse(read(note)).items()
              if item["due"] <= today and (not args.topic or args.topic.casefold() in item.get("topic", "").casefold())]
     items.sort(key=lambda pair: (-pair[1]["misses"], pair[1]["due"], pair[0]))
     return {"due": len(items), "questions": [public(number, item, args.answers) for number, item in items[:args.limit]]}
 
 
 def answer(note, args, today):
-    text = note.read_text(encoding="utf-8")
+    text = read(note)
     questions = parse(text)
     match = re.fullmatch(r"[Qq]?(\d+)", args.id)
     item = questions.get(int(match.group(1))) if match else None
@@ -131,8 +154,7 @@ def answer(note, args, today):
     for key, value in changes.items():
         entry = "- {}: {}".format(key, value)
         if key in item["lines"]:
-            end = "\r" if lines[item["lines"][key]].endswith("\r") else ""
-            lines[item["lines"][key]] = entry + end
+            lines[item["lines"][key]] = entry
         else:
             missing.append(entry)
     lines[item["at"] + 1:item["at"] + 1] = missing
@@ -141,7 +163,7 @@ def answer(note, args, today):
 
 
 def stats(note, args, today):
-    questions = parse(note.read_text(encoding="utf-8"))
+    questions = parse(read(note))
     topics = {}
     for item in questions.values():
         topic = topics.setdefault(item.get("topic") or "(no topic)", {"questions": 0, "due": 0, "misses": 0})

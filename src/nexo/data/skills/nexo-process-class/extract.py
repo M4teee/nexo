@@ -264,8 +264,17 @@ def extract_pdf(path, pages):
     return ("\n\n".join(blocks).rstrip() + "\n") if blocks else ""
 
 
-TIMING = re.compile(r"^\s*(?:(\d+):)?(\d{1,2}):(\d{2})[.,]\d{1,3}\s*-->")
+CLOCK = r"(?:(\d+):)?(\d{1,2}):(\d{2})[.,](\d{1,3})"
+TIMING = re.compile(r"^\s*" + CLOCK + r"\s*-->\s*" + CLOCK)
 BLOCK_SECONDS = 300
+# only caption markup: "x<5 and y>2" or "vector<int>" is what the lecturer wrote
+MARKUP = re.compile(r"</?(?:b|i|u|s|c|ruby|rt)(?:\.[^\s>]*)?>|</?font(?:\s[^>]*)?>|<[\d:]+[.,]\d{1,3}>", re.IGNORECASE)
+VTT_VOICE = re.compile(r"<v(?:\.[^\s>]*)?\s([^>]+)>")
+VTT_MARKUP = re.compile(r"</v>|</?lang(?:\s[^>]*)?>")
+
+
+def _seconds(hours, minutes, seconds, fraction):
+    return int(hours or 0) * 3600 + int(minutes) * 60 + int(seconds) + float("0." + fraction)
 
 
 def _clock(seconds):
@@ -278,35 +287,41 @@ def extract_transcript(path, pages):
         text = path.read_text(encoding="utf-8-sig", errors="replace")
     except OSError as exc:
         raise ExtractError(f"cannot read {path}: {exc}") from exc
-    blocks, previous = {}, []
+    blocks, previous, ended = {}, [], None
     for cue in re.split(r"\n\s*\n", text.replace("\r\n", "\n").replace("\r", "\n")):
         lines = cue.split("\n")
         at = next((i for i, line in enumerate(lines) if TIMING.match(line)), None)
-        if at is None:  # file header, style or comment
+        if at is None or re.match(r"\s*(NOTE|STYLE|REGION)(\s|$)", cue):  # file header, style or comment
             continue
-        hours, minutes, seconds = TIMING.match(lines[at]).groups()
-        start = int(hours or 0) * 3600 + int(minutes) * 60 + int(seconds)
+        times = TIMING.match(lines[at]).groups()
+        start, end = _seconds(*times[:4]), _seconds(*times[4:])
         spoken = []
         for line in lines[at + 1:]:
-            line = re.sub(r"<v(?:\.[^ >]*)? ([^>]+)>", r"\1: ", line)
-            line = html.unescape(re.sub(r"</?[a-zA-Z0-9][^>]*>", "", line))
+            if path.suffix.lower() == ".vtt":
+                line = VTT_MARKUP.sub("", VTT_VOICE.sub(r"\1: ", line))
+            line = html.unescape(MARKUP.sub("", line))
             line = " ".join(line.split())
             if line:
                 spoken.append(line)
-        # a rolling caption starts with the last lines of the caption before it
-        overlap = next((n for n in range(min(len(previous), len(spoken)), 0, -1) if previous[-n:] == spoken[:n]), 0)
-        blocks.setdefault(start // BLOCK_SECONDS, []).extend(spoken[overlap:])
-        previous = spoken or previous
+        if not spoken:
+            continue
+        # a rolling caption repeats the last lines of the one before it, without a pause; after a pause it was said twice
+        rolling = ended is not None and start <= ended + 0.1
+        overlap = next((n for n in range(min(len(previous), len(spoken)), 0, -1) if previous[-n:] == spoken[:n]), 0) if rolling else 0
+        if spoken[overlap:]:
+            blocks.setdefault(int(start // BLOCK_SECONDS), []).extend(spoken[overlap:])
+        previous, ended = spoken, end
     if not blocks:
         raise ExtractError(f"no timed captions found in {path}")
     parts = []
-    for index in range(max(blocks) + 1):
+    for index, spoken in sorted(blocks.items()):
         if pages and not (pages[0] <= index + 1 <= pages[1]):
             continue
-        heading = f"## Block {index + 1} ({_clock(index * BLOCK_SECONDS)}-{_clock((index + 1) * BLOCK_SECONDS)})"
-        body = " ".join(blocks.get(index, []))
-        parts.append(f"{heading}\n\n{body}" if body else heading)
-    return ("\n\n".join(parts) + "\n") if parts else ""
+        times = f"{_clock(index * BLOCK_SECONDS)}-{_clock((index + 1) * BLOCK_SECONDS)}"
+        parts.append(f"## Block {index + 1} ({times})\n\n" + " ".join(spoken))
+    if not parts:
+        raise ExtractError(f"nobody speaks in those blocks; {path.name} ends in block {max(blocks) + 1}")
+    return "\n\n".join(parts) + "\n"
 
 
 def extract_text(path):

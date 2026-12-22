@@ -242,7 +242,7 @@ class ExtractToolTests(unittest.TestCase):
             self.assertEqual(proc.stdout, "Hello signals\n")
 
     def test_extract_transcript_blocks_speakers_and_rolling_captions(self):
-        vtt = ("WEBVTT\n\nNOTE made by a tool\n\n00:01.000 --> 00:04.000\n<v Lecturer>A graph is <c.key>bipartite</c>\n\n"
+        vtt = ("WEBVTT\n\nNOTE made by a tool\n00:00.000 --> 00:01.000\nold cue\n\n00:01.000 --> 00:04.000\n<v Lecturer>A graph is <c.key>bipartite</c>\n\n"
                "00:04.000 --> 00:06.000\nLecturer: A graph is bipartite\nif it has no odd cycles.\n\n"
                "01:05:00.500 --> 01:05:04.000\nThat &amp; the proof\n")
         srt = "1\r\n00:00:01,000 --> 00:00:03,000\r\nFirst idea\r\n\r\n2\r\n00:05:01,000 --> 00:05:03,000\r\nSecond idea\r\n"
@@ -250,13 +250,36 @@ class ExtractToolTests(unittest.TestCase):
             for name, text in (("a.vtt", vtt), ("b.srt", srt), ("empty.srt", "no captions here\n")):
                 (Path(tmp) / name).write_bytes(text.encode("utf-8"))
             run = lambda *args: subprocess.run([sys.executable, str(EXTRACT), *args], capture_output=True, text=True)
-            out = run(str(Path(tmp) / "a.vtt")).stdout
+            first = run(str(Path(tmp) / "a.vtt"))
+            self.assertEqual(first.returncode, 0, first.stderr)
+            out = first.stdout
             self.assertIn("## Block 1 (00:00:00-00:05:00)\n\nLecturer: A graph is bipartite if it has no odd cycles.\n", out)
             self.assertIn("## Block 14 (01:05:00-01:10:00)\n\nThat & the proof\n", out)
             self.assertNotIn("made by a tool", out)
+            self.assertNotIn("old cue", out)
             second = run(str(Path(tmp) / "b.srt"), "--pages", "2").stdout
             self.assertEqual(second, "## Block 2 (00:05:00-00:10:00)\n\nSecond idea\n")
             self.assertEqual(run(str(Path(tmp) / "empty.srt")).returncode, 2)
+            self.assertNotIn("## Block 2 ", out, "a block where nobody speaks is left out")
+            self.assertEqual(run(str(Path(tmp) / "b.srt"), "--pages", "9").returncode, 2)
+
+    def test_repeated_speech_after_a_pause_is_kept(self):
+        srt = "1\n00:00:01,000 --> 00:00:02,000\nYes\n\n2\n00:00:04,000 --> 00:00:05,000\nYes\n\n3\n00:00:05,000 --> 00:00:06,000\nYes\nit is\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "a.srt").write_text(srt, encoding="utf-8")
+            proc = subprocess.run([sys.executable, str(EXTRACT), str(Path(tmp) / "a.srt")], capture_output=True, text=True)
+        self.assertTrue(proc.stdout.endswith("\n\nYes Yes it is\n"), proc.stdout)
+
+    def test_only_caption_markup_is_removed(self):
+        said = "If x<5 and y>2, or u<v and v>w, vector<int> <i>works</i> <00:00:01.500><c>here</c>"
+        with tempfile.TemporaryDirectory() as tmp:
+            srt = Path(tmp) / "a.srt"
+            srt.write_text("1\n00:00:01,000 --> 00:00:02,000\n" + said + "\n", encoding="utf-8")
+            proc = subprocess.run([sys.executable, str(EXTRACT), str(srt)], capture_output=True, text=True)
+            self.assertIn("\n\nIf x<5 and y>2, or u<v and v>w, vector<int> works here\n", proc.stdout)
+            srt.write_text("1\n00:00:01,000 --> 00:00:02,000\n<i> </i>\n", encoding="utf-8")
+            proc = subprocess.run([sys.executable, str(EXTRACT), str(srt)], capture_output=True, text=True)
+            self.assertEqual(proc.returncode, 2)
 
     def test_missing_file_and_bad_pages_exit_2(self):
         proc = subprocess.run(
@@ -338,6 +361,40 @@ class ReviewToolTests(unittest.TestCase):
         after = self.note.read_text(encoding="utf-8")
         self.assertIn("My own remark.\n\n## Other section\n- due: soon\n", after)
         self.assertIn("- streak: 1\n", after)
+
+    def test_line_ends_are_kept(self):
+        self.add()
+        self.note.write_bytes(self.note.read_bytes().replace(b"\n", b"\r\n"))
+        self.run_tool("answer", "Q1", "right", today="2026-03-02")
+        self.add("Another one?")
+        data = self.note.read_bytes()
+        self.assertEqual(data.count(b"\n"), data.count(b"\r\n"))
+
+    def test_tags_and_code_inside_a_question_do_not_end_it(self):
+        self.add()
+        extra = "- due: 2026-03-02\n#algebra\n```python\n# a comment\n## Q1 · not a question\n- streak: 9\n```\n- streak: 4\n- misses: 2"
+        text = self.note.read_text(encoding="utf-8").replace("- streak: 0\n- misses: 0\n", "").replace("- due: 2026-03-02", extra)
+        self.note.write_text(text, encoding="utf-8")
+        result = self.run_tool("answer", "Q1", "right", today="2026-03-02")
+        self.assertEqual((result["streak"], result["misses"]), (5, 2))
+        self.assertEqual(self.note.read_text(encoding="utf-8"),
+                         text.replace("- streak: 4", "- streak: 5").replace("- due: 2026-03-02", "- due: 2026-04-01"))
+
+    def test_hand_edited_notes_that_cannot_be_scheduled_are_refused(self):
+        self.add()
+        good = self.note.read_text(encoding="utf-8")
+        for bad in (good.replace("- streak: 0", "- streak: -1"), good.replace("- misses: 0", "- misses: -2"), good + "\n```\nopen\n"):
+            self.note.write_text(bad, encoding="utf-8")
+            self.run_tool("answer", "Q1", "right", code=2)
+            self.assertEqual(self.note.read_text(encoding="utf-8"), bad)
+
+    def test_small_inputs(self):
+        self.note = self.note.parent / "Exams" / self.note.name
+        self.add(mistake="  ")
+        self.assertIn("- misses: 0", self.note.read_text(encoding="utf-8"))
+        self.run_tool("due", "--limit", "0", code=2)
+        self.note.write_text("\ufeff## Q1 · First line\n- due: 2026-03-01\n", encoding="utf-8")
+        self.assertEqual(self.run_tool("stats")["questions"], 1)
 
     def test_errors_leave_the_note_untouched(self):
         self.run_tool("due", code=2)
