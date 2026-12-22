@@ -1,17 +1,20 @@
 ---
 name: nexo-research
-description: Research a topic, technical question or tool comparison, verify claims against primary sources, save each source in 40-References and write or extend a linked note in 30-Knowledge. Use when the user asks to "research X", "compare A and B", "investigate how X works", or "dig into this topic and save a note".
+description: Investigate a question, or study one source in depth (a repository, online course, book, paper or documentation), check claims against primary sources, and leave linked notes in 30-Knowledge with their references. Use for "research X", "compare A and B", "how does X really work?", "study this repository and keep what is valuable", or "turn this book into notes". Not for deciding whether to adopt a tool (nexo-discover).
 ---
 
 # Research a topic into the vault
 
 ## When to use
 
-Use this skill when the user wants to investigate a question, compare options, or learn a topic in depth and keep a durable, cited note in their vault. Not for quick inbox triage (`nexo-capture`) or turning existing course slides into notes (`nexo-process-class`).
+- The user wants to investigate a question, compare options or learn a topic, and keep a durable, cited note.
+- The user points at one source (a repository, an online course, a book, a paper, documentation) and wants its valuable content in the vault: follow [studying a source](references/distill-source.md) for steps 3 to 6.
+
+Not for filing a link or a file (`nexo-capture`), material of a course the user takes (`nexo-process-class`), or deciding whether to adopt a tool (`nexo-discover`).
 
 ## Inputs
 
-- The topic, question, or comparison to research, and its intended purpose (learn, decide, compare).
+- The topic, question, comparison or source to research, and its intended purpose (learn, decide, compare).
 - Vault path (from the user or `~/.config/nexo/config.toml`).
 - Optional user-provided documents, links, or notes.
 

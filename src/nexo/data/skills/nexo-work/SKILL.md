@@ -1,6 +1,6 @@
 ---
 name: nexo-work
-description: Project workspace and engineering workflows - start any project with a standard kickoff (with or without a repository), join university projects to their course and assignment, turn ideas into requirements and decisions, plan tasks and milestones, split the work into branches and agents, write implementation prompts the user approves, run workflow templates with gates and approvals, delegate under the orchestration profile, record test evidence that Nexo runs, and report verified progress. Use for "set up a project for this repo", "I have to build an app for a course", "here is the assignment", "let's discuss this feature before implementing", "turn this into requirements", "plan this", "split this into branches", "what's blocked?", "generate the implementation prompt", "start implementing", "run the tests and record them", "is this verified?", "why does this task exist?", "create an agent role that reviews architecture", or "open my projects".
+description: Run a project in the vault's project workspace - kickoff, requirements and decisions, tasks and milestones, implementation prompts, workflows with approvals, and progress backed by tests that Nexo ran. Use for "set up a project", "I have to build an app for a course", "let's discuss this feature first", "plan this", "split this into branches", "what's blocked?", "generate the implementation prompt", "is this verified?", "is this site ready to publish?", or "open my projects".
 ---
 
 # Project workspace
@@ -56,7 +56,7 @@ For a plan with several tasks, follow [the lanes guide](references/lanes.md): on
 
 ### 8. Verify and accept
 
-Run checks through Nexo so they count: `nexo work evidence run --project <id> --task <T> [--run <W>] --yes -- <command>` (no shell, timeout, exit code decides). Reported results are claims. Mark criteria (`task.criteria`), move the task to `in_review`, then to `done`: Nexo refuses until criteria are met and verification passed (or the user waived it). Before closing, update knowledge (`current-state`, `decision`, `limitation`), not raw conversation.
+Run checks through Nexo so they count: `nexo work evidence run --project <id> --task <T> [--run <W>] --yes -- <command>` (no shell, timeout, exit code decides). Reported results are claims. Three rules keep a check honest: the test of a fix was seen failing without the fix; "no data", "0 tests" or "skipped" is not a pass; and the exit code comes from the command itself, not from a pipe after it. Mark criteria (`task.criteria`), move the task to `in_review`, then to `done`: Nexo refuses until criteria are met and verification passed (or the user waived it). For anything that runs in a browser, agree on the points of [web delivery](references/web-delivery.md) that apply when the definition of done is written, and check them here. Before closing, update knowledge (`current-state`, `decision`, `limitation`), not raw conversation.
 
 ## Outputs
 

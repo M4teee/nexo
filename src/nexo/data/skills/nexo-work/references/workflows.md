@@ -42,4 +42,11 @@ Roles (`nexo work roles`) are responsibility profiles mapped to orchestration ca
 
 ## Evidence
 
-`nexo work evidence run --project <id> --task <T> --kind test --yes -- python -m unittest` runs without a shell in the repository (or `--cwd` inside it), with a timeout; exit code 0 is `passed`, anything else `failed`, a command that cannot start is `not_run`. The last 4 000 characters of output are kept, with secrets redacted. `nexo work evidence scope --task <T> --contract <file> --path <worker checkout> --yes` records the contract scope check. Reported evidence (`evidence.add`) is kept as a claim for automated kinds; reviews and manual checks (manual: by the user) count.
+`nexo work evidence run --project <id> --task <T> --kind test --yes -- python -m unittest` runs without a shell in the repository (or `--cwd` inside it), with a timeout; exit code 0 is `passed`, anything else `failed`, a command that cannot start is `not_run`. The last 4 000 characters of output are kept, with secrets redacted. `nexo work evidence scope --task <T> --contract <file> --path <worker checkout> --yes` records the contract scope check. Before trusting a check, ask whether it could have failed:
+
+- **A fix**: run its test on the code without the fix first and see it fail for the expected reason. In the `bugfix` template this is the `reproduce` stage.
+- **An empty result**: 0 tests collected, everything skipped, an empty report or a metric without samples means "not checked". Record it as such.
+- **A pipe**: `tests | tail` ends with the exit code of `tail`. Give `evidence run` the command alone; it already keeps the end of the output.
+- **A threshold**: decide the number before measuring, and do not lower it to pass.
+
+Reported evidence (`evidence.add`) is kept as a claim for automated kinds; reviews and manual checks (manual: by the user) count.

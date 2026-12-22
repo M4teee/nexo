@@ -1,6 +1,6 @@
 ---
 name: nexo-discover
-description: Research the discovery inbox - investigate each captured link or idea, verify its claims against primary sources, compare alternatives and what the user already has, try to refute adopting it, write a research record and recommend adopt, reject, defer or investigate further; record the user's decisions; optionally search for new candidates. Use for "research my discovery inbox", "which of these tools are worth it", "accept 2 and 5, reject 3", "find new tools for X", or "save this link for later".
+description: Judge tools, repositories, skills and ideas before adopting them - check their claims, risks and overlap with what the user has, try to refute them, recommend, and record the user's decisions. Also keeps links to evaluate later. Use for "is this tool worth it?", "research my discovery inbox", "which of these are worth adopting?", "find tools for X", "save this link to evaluate later", or "accept 2 and 5, reject 3".
 ---
 
 # Research the discovery inbox
@@ -9,6 +9,7 @@ description: Research the discovery inbox - investigate each captured link or id
 
 - The user wants captured leads investigated and judged ("analyze my discovery inbox", "is this tool worth integrating?").
 - The user decides on candidates ("accept 2 and 5, reject 3, defer the rest").
+- The user brings many candidates at once (a list of repositories, a pack of skills): screen them all before researching any ([many candidates](references/research-method.md#many-candidates-at-once)).
 - The user asks you to find new candidates for a goal ("find tools that could improve project setup"): proactive discovery.
 - The user hands you a link to keep for later: capture it with `nexo discover add "<link>" [--note "..."]` and stop.
 
