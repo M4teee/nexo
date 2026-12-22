@@ -18,7 +18,7 @@ The same by hand: `python -m venv .venv && . .venv/bin/activate && python -m pip
 ```sh
 PYTHONPATH=src python -m unittest discover -s tests
 PYTHONPATH=src python -m nexo privacy scan .
-git diff --check
+git diff --check "$(git hash-object -t tree /dev/null)"   # every tracked file, as CI does
 ```
 
 ### Obsidian plugins and CSS snippet

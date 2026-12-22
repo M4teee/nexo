@@ -85,4 +85,3 @@ def make_server(vault=None, port=0):
 
 def serve(vault=None, port=0, browser=True, as_json=False):
     return localapp.serve(make_server(vault, port), browser, as_json)
-

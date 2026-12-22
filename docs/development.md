@@ -105,7 +105,7 @@ Run before committing or opening a pull request:
 
 ```sh
 PYTHONPATH=src python3 -m nexo privacy scan .
-git diff --check
+git diff --check "$(git hash-object -t tree /dev/null)"   # every tracked file, as CI does
 ```
 
 ## Continuous integration
