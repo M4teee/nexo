@@ -2317,6 +2317,10 @@ def show_catalog(args):
                 say("      {}".format(pkg["summary"]))
             if pkg.get("requires"):
                 say("      requires: {}".format(", ".join(pkg["requires"])))
+            for cid in pkg.get("components", []):
+                comp = payload.get("components", {}).get(cid, {})
+                if comp.get("kind") == "skill":
+                    say("      - skill {}: {}".format(cid, comp.get("summary", "")))
     agents = payload.get("agents", [])
     if agents:
         say()

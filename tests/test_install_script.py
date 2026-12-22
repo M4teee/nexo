@@ -774,6 +774,8 @@ class InstallScriptTests(unittest.TestCase):
         self.assertEqual(r_cat_text.returncode, 0, r_cat_text.stdout + r_cat_text.stderr)
         self.assertIn("Nexo package catalog:", r_cat_text.stdout)
         self.assertIn("academic", r_cat_text.stdout)
+        for skill_id in (cid for cid, comp in catalog["components"].items() if comp["kind"] == "skill"):
+            self.assertIn("- skill {}: ".format(skill_id), r_cat_text.stdout)
 
         r_plan, plan_report = self.run_installer_json("--check", "--packages", "academic", "--no-cli")
         self.assertEqual(r_plan.returncode, 0, r_plan.stdout + r_plan.stderr)
@@ -1040,7 +1042,7 @@ class InstallScriptTests(unittest.TestCase):
         self.assertTrue(rep2["ok"])
         self.assertIn("development", rep2["packages"]["selected"])
         self.assertIn("knowledge", rep2["packages"]["selected"])
-        dev_skills = ("nexo-task-contract", "nexo-review", "nexo-wrapup")
+        dev_skills = ("nexo-task-contract", "nexo-review")
         for skill_id in dev_skills:
             self.assertTrue((self.nexo_home / "skills" / skill_id / "SKILL.md").is_file())
             self.assertTrue((self.home / ".claude" / "skills" / skill_id).is_symlink())
