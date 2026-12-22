@@ -3,7 +3,7 @@
 Usage:
     python3 extract.py <file> [--pages A-B] [--out DIR]
 
-Standard library only (Python 3.11+). Never modifies the input file.
+Standard library only (Python 3.9+). Never modifies the input file.
 Exit codes: 0 ok, 2 bad input, 3 missing optional program (pdftotext / poppler).
 """
 

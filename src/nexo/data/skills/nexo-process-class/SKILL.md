@@ -57,7 +57,7 @@ Work **one class/source at a time, end to end** — write, verify, and review on
 ## Dependencies
 
 - Package: `academic` (requires `knowledge` and `core`).
-- Programs: `python3` (3.11+, runs bundled `extract.py`), `nexo` CLI (`vault validate`); optional `pdftotext` (poppler) for PDFs.
+- Programs: `python3` (3.9+, the one macOS brings is enough; runs bundled `extract.py`), `nexo` CLI (`vault validate`); optional `pdftotext` (poppler) for PDFs.
 - Related skills: `nexo-course`, `nexo-study`, `nexo-capture`.
 
 ## Agents
