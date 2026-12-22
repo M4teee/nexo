@@ -1,4 +1,4 @@
-"""Read-only text extractor for class material (PPTX, DOCX, PDF, TXT/MD).
+"""Read-only text extractor for class material (PPTX, DOCX, PDF, TXT/MD) and lecture transcripts (SRT, VTT).
 
 Usage:
     python3 extract.py <file> [--pages A-B] [--out DIR]
@@ -8,6 +8,7 @@ Exit codes: 0 ok, 2 bad input, 3 missing optional program (pdftotext / poppler).
 """
 
 import argparse
+import html
 import posixpath
 import re
 import shutil
@@ -263,6 +264,51 @@ def extract_pdf(path, pages):
     return ("\n\n".join(blocks).rstrip() + "\n") if blocks else ""
 
 
+TIMING = re.compile(r"^\s*(?:(\d+):)?(\d{1,2}):(\d{2})[.,]\d{1,3}\s*-->")
+BLOCK_SECONDS = 300
+
+
+def _clock(seconds):
+    return "{:02d}:{:02d}:{:02d}".format(seconds // 3600, seconds % 3600 // 60, seconds % 60)
+
+
+def extract_transcript(path, pages):
+    """Subtitles grouped in five-minute blocks; the text that rolling captions repeat is kept once."""
+    try:
+        text = path.read_text(encoding="utf-8-sig", errors="replace")
+    except OSError as exc:
+        raise ExtractError(f"cannot read {path}: {exc}") from exc
+    blocks, previous = {}, []
+    for cue in re.split(r"\n\s*\n", text.replace("\r\n", "\n").replace("\r", "\n")):
+        lines = cue.split("\n")
+        at = next((i for i, line in enumerate(lines) if TIMING.match(line)), None)
+        if at is None:  # file header, style or comment
+            continue
+        hours, minutes, seconds = TIMING.match(lines[at]).groups()
+        start = int(hours or 0) * 3600 + int(minutes) * 60 + int(seconds)
+        spoken = []
+        for line in lines[at + 1:]:
+            line = re.sub(r"<v(?:\.[^ >]*)? ([^>]+)>", r"\1: ", line)
+            line = html.unescape(re.sub(r"</?[a-zA-Z0-9][^>]*>", "", line))
+            line = " ".join(line.split())
+            if line:
+                spoken.append(line)
+        # a rolling caption starts with the last lines of the caption before it
+        overlap = next((n for n in range(min(len(previous), len(spoken)), 0, -1) if previous[-n:] == spoken[:n]), 0)
+        blocks.setdefault(start // BLOCK_SECONDS, []).extend(spoken[overlap:])
+        previous = spoken or previous
+    if not blocks:
+        raise ExtractError(f"no timed captions found in {path}")
+    parts = []
+    for index in range(max(blocks) + 1):
+        if pages and not (pages[0] <= index + 1 <= pages[1]):
+            continue
+        heading = f"## Block {index + 1} ({_clock(index * BLOCK_SECONDS)}-{_clock((index + 1) * BLOCK_SECONDS)})"
+        body = " ".join(blocks.get(index, []))
+        parts.append(f"{heading}\n\n{body}" if body else heading)
+    return ("\n\n".join(parts) + "\n") if parts else ""
+
+
 def extract_text(path):
     try:
         text = path.read_text(encoding="utf-8", errors="replace")
@@ -286,16 +332,19 @@ def extract_file(path, pages=None):
         return extract_pdf(path, pages)
     if ext in (".txt", ".md", ".markdown"):
         return extract_text(path)
-    raise ExtractError(f"unsupported file format {ext or '(none)'}; supported: .pptx, .docx, .pdf, .txt, .md")
+    if ext in (".srt", ".vtt"):
+        return extract_transcript(path, pages)
+    raise ExtractError(f"unsupported file format {ext or '(none)'}; supported: .pptx, .docx, .pdf, .srt, .vtt, .txt, .md "
+                       "(transcribe audio and video first)")
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="extract.py",
-        description="Extract class material (PPTX, DOCX, PDF, TXT, MD) to Markdown without modifying the input.",
+        description="Extract class material (PPTX, DOCX, PDF, SRT, VTT, TXT, MD) to Markdown without modifying the input.",
     )
     parser.add_argument("file", help="path to the source file")
-    parser.add_argument("--pages", help="1-indexed page/slide range A-B or single page N (PPTX, PDF)")
+    parser.add_argument("--pages", help="1-indexed page/slide range A-B or single page N (PPTX, PDF; five-minute blocks in SRT, VTT)")
     parser.add_argument("--out", help="output directory; writes <DIR>/<stem>.md instead of stdout")
     args = parser.parse_args(argv)
     try:

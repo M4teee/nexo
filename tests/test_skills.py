@@ -1,5 +1,6 @@
 """Tests for public Nexo skills, catalog skill entries, privacy rules, and extract.py."""
 import hashlib
+import json
 import os
 import re
 import subprocess
@@ -13,6 +14,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 DATA = REPO / "src" / "nexo" / "data"
 CATALOG = DATA / "catalog.toml"
+REVIEW = DATA / "skills" / "nexo-study" / "review.py"
 EXTRACT = DATA / "skills" / "nexo-process-class" / "extract.py"
 
 REQUIRED_SECTIONS = (
@@ -39,6 +41,8 @@ PUBLIC_SKILL_IDS = (
     "nexo-degree",
     "nexo-calendar",
     "nexo-work",
+    "nexo-task-contract",
+    "nexo-review",
 )
 
 PRIVATE_PATTERNS = (
@@ -237,6 +241,23 @@ class ExtractToolTests(unittest.TestCase):
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.assertEqual(proc.stdout, "Hello signals\n")
 
+    def test_extract_transcript_blocks_speakers_and_rolling_captions(self):
+        vtt = ("WEBVTT\n\nNOTE made by a tool\n\n00:01.000 --> 00:04.000\n<v Lecturer>A graph is <c.key>bipartite</c>\n\n"
+               "00:04.000 --> 00:06.000\nLecturer: A graph is bipartite\nif it has no odd cycles.\n\n"
+               "01:05:00.500 --> 01:05:04.000\nThat &amp; the proof\n")
+        srt = "1\r\n00:00:01,000 --> 00:00:03,000\r\nFirst idea\r\n\r\n2\r\n00:05:01,000 --> 00:05:03,000\r\nSecond idea\r\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, text in (("a.vtt", vtt), ("b.srt", srt), ("empty.srt", "no captions here\n")):
+                (Path(tmp) / name).write_bytes(text.encode("utf-8"))
+            run = lambda *args: subprocess.run([sys.executable, str(EXTRACT), *args], capture_output=True, text=True)
+            out = run(str(Path(tmp) / "a.vtt")).stdout
+            self.assertIn("## Block 1 (00:00:00-00:05:00)\n\nLecturer: A graph is bipartite if it has no odd cycles.\n", out)
+            self.assertIn("## Block 14 (01:05:00-01:10:00)\n\nThat & the proof\n", out)
+            self.assertNotIn("made by a tool", out)
+            second = run(str(Path(tmp) / "b.srt"), "--pages", "2").stdout
+            self.assertEqual(second, "## Block 2 (00:05:00-00:10:00)\n\nSecond idea\n")
+            self.assertEqual(run(str(Path(tmp) / "empty.srt")).returncode, 2)
+
     def test_missing_file_and_bad_pages_exit_2(self):
         proc = subprocess.run(
             [sys.executable, str(EXTRACT), "/nonexistent/nexo-slide.pptx"],
@@ -269,6 +290,64 @@ class ExtractToolTests(unittest.TestCase):
             )
             self.assertEqual(proc.returncode, 3, proc.stdout + proc.stderr)
             self.assertIn("poppler", proc.stderr.lower())
+
+
+class ReviewToolTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.note = Path(tmp.name) / "Review questions.md"
+
+    def run_tool(self, command, *args, today="2026-03-01", code=0):
+        proc = subprocess.run([sys.executable, str(REVIEW), command, str(self.note), *args, "--today", today],
+                              capture_output=True, text=True)
+        self.assertEqual(proc.returncode, code, proc.stderr)
+        return json.loads(proc.stdout) if code == 0 else proc.stderr
+
+    def add(self, question="What is a monoid?", **options):
+        extra = [part for key, value in options.items() for part in ("--" + key, value)]
+        return self.run_tool("add", "--question", question, "--answer", "A set with an associative operation", *extra)
+
+    def test_answers_are_withheld_and_misses_come_first(self):
+        self.add()
+        self.add("Why does it need an identity?", mistake="forgot the identity", topic="Algebra")
+        self.assertEqual(self.run_tool("due")["due"], 0)
+        listed = self.run_tool("due", today="2026-03-02")
+        self.assertEqual([q["id"] for q in listed["questions"]], ["Q2", "Q1"])
+        self.assertNotIn("answer", listed["questions"][0])
+        self.assertIn("answer", self.run_tool("due", "--answers", today="2026-03-02")["questions"][0])
+        self.assertEqual(self.run_tool("due", "--topic", "algebra", today="2026-03-02")["due"], 1)
+        self.assertEqual(self.run_tool("stats", today="2026-03-02")["topics"]["Algebra"], {"questions": 1, "due": 1, "misses": 1})
+
+    def test_spacing_grows_resets_and_respects_the_exam(self):
+        self.add()
+        self.assertEqual(self.run_tool("answer", "Q1", "right", today="2026-03-02")["due"], "2026-03-04")
+        self.assertEqual(self.run_tool("answer", "1", "right", today="2026-03-04")["due"], "2026-03-09")
+        partial = self.run_tool("answer", "Q1", "partial", today="2026-03-09")
+        self.assertEqual((partial["due"], partial["streak"]), ("2026-03-11", 2))
+        self.assertEqual(self.run_tool("answer", "Q1", "right", "--exam", "2026-03-15", today="2026-03-11")["due"], "2026-03-14")
+        wrong = self.run_tool("answer", "Q1", "wrong", "--mistake", "mixed it up with a group", today="2026-03-14")
+        self.assertEqual((wrong["due"], wrong["streak"], wrong["misses"]), ("2026-03-15", 0, 1))
+        self.assertIn("- mistake: mixed it up with a group", self.note.read_text(encoding="utf-8"))
+
+    def test_text_the_student_wrote_is_kept(self):
+        self.add()
+        text = self.note.read_text(encoding="utf-8").replace("- streak: 0\n", "") + "\nMy own remark.\n\n## Other section\n- due: soon\n"
+        self.note.write_text(text, encoding="utf-8")
+        self.run_tool("answer", "Q1", "right", today="2026-03-02")
+        after = self.note.read_text(encoding="utf-8")
+        self.assertIn("My own remark.\n\n## Other section\n- due: soon\n", after)
+        self.assertIn("- streak: 1\n", after)
+
+    def test_errors_leave_the_note_untouched(self):
+        self.run_tool("due", code=2)
+        self.add()
+        self.assertIn("already asks", self.run_tool("add", "--question", "what is a MONOID?", "--answer", "x", code=2))
+        self.run_tool("answer", "Q9", "right", code=2)
+        broken = self.note.read_text(encoding="utf-8").replace("- due: 2026-03-02", "- due: tomorrow")
+        self.note.write_text(broken, encoding="utf-8")
+        self.assertIn("Q1", self.run_tool("answer", "Q1", "right", code=2))
+        self.assertEqual(self.note.read_text(encoding="utf-8"), broken)
 
 
 if __name__ == "__main__":
