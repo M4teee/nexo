@@ -90,6 +90,9 @@ See [Packages](packages.md) and [Orchestration](orchestration.md).
 | Feature | Status | Command |
 |---|---|---|
 | Projects with or without a repository: tasks, dependencies, milestones, owned paths, acceptance criteria, fixed task state machine | Optional (package `work`) | `nexo work init`, `change`, `batch` |
+| Standard kickoff: a computed checklist that feature work waits for | Available | `nexo work kickoff` |
+| Course projects: linked to the course folder and its assignment, every item covered by a task before the plan is accepted | Available | `nexo work change` (`project.*`), `coverage`, template `coursework` |
+| Work lanes: which branch and agent does each part, under the orchestration profile (starts nothing) | Available | `nexo work lanes`, `assign --lane` |
 | Kanban board, filtered and grouped tables, plan with ready/blocked tasks, parallel waves and critical path | Available | `nexo work board`, `tasks`, `plan` |
 | Specifications, decisions, risks and project knowledge with versions, approvals and traceability | Available | `nexo work change` (`artifact.*`), `trace`, `impact` |
 | Prompt Studio: grounded prompts with gaps, assumptions, context manifest, redaction, versions, diffs and freshness checks | Available | `nexo work change` (`prompt.*`), `prompt` |

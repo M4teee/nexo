@@ -9,7 +9,7 @@ You talk to your agent; the agent runs Nexo. The feature has three parts:
 - the workspace page — projects, overview, Kanban board, table, plan, specifications, prompts, workflows and activity. It opens inside Obsidian (*Nexo: Projects*, with the [Obsidian package](obsidian.md)) or in your browser (`nexo work open`), and needs neither Nexo City nor any other package.
 
 <p align="center">
-  <img src="assets/work/overview.png" alt="The project overview of a synthetic notes API: six progress states from discussion to accepted results, pending approvals, project details, progress by task status, and the ready, blocked and waiting tasks" width="100%">
+  <img src="assets/work/overview.png" alt="The project overview of a synthetic notes API: six progress states from discussion to accepted results, pending approvals, the kickoff checklist, the coverage of the requirements, project details and progress by task status" width="100%">
 </p>
 
 ## What it keeps apart
@@ -63,6 +63,47 @@ Read-only views: `status` (all projects), `show` (one project: progress by state
   <img src="assets/work/board.png" alt="The Kanban board: backlog, ready, in progress, blocked, in review and verification columns; each card shows priority, verification, role, milestone, criteria met and what it waits for" width="100%">
 </p>
 
+## Kickoff: every project starts the same way
+
+Before feature work starts, your agent settles the same list with you: the brief (problem, goal, in and out of scope, deliveries, constraints, risks), the deliveries and their dates, the definition of done, how it is tested, where the code lives and any question that blocks the design. It drafts what it can prove, asks only for the rest and records your approvals. `nexo work kickoff` computes the list from what is recorded, and `feature`, `secure-feature` and `coursework` runs refuse to start until it is complete. Small fixes and projects of `light` rigor skip it, and you can always say "start anyway": the reason stays in the history.
+
+## Course projects
+
+> "I have to build an app for Software Engineering. The assignment is in the course folder."
+
+A course project lives in three places, each with one job:
+
+| Place | Holds |
+|---|---|
+| `25-Courses/<Course>/` | the assignment, the rubric, theory and practice, where you already study them |
+| the project workspace | requirements, decisions, tasks, workflow and evidence |
+| a repository outside the vault | the code and its tests |
+
+The project points to the course and to its material (paths only; nothing is copied), and `Project.md` links back to it. On top of the normal kickoff, your agent turns **each item of the assignment into a requirement** that says where it comes from, and records the course's rules: group or individual, what it says about using AI, required technologies, how it is submitted and graded.
+
+The `coursework` workflow then takes one delivery from design to hand-in. The plan is not accepted while an item of the assignment has no task, and the delivery is not accepted until all their tasks are done; `nexo work coverage` and the *Overview* show that at any time. Your agent reads the theory once and records what applies as notes, so the workers get it in their brief and never open the course material. You review the result, make sure you can explain it, and submit it yourself.
+
+<p align="center">
+  <img src="assets/work/course.png" alt="Overview of a synthetic course project: the kickoff complete, and the coverage of the assignment with three items planned and one, the written report, marked as having no task" width="100%">
+</p>
+
+## Lanes: branches and agents
+
+`nexo work lanes` decides how the open work splits into branches and agents, so it does not depend on how you phrase the request:
+
+- **Your chat is the lead.** Kickoff, plan, prompts, design, security, integration and acceptance stay there. They share one context and produce decisions, not code, so they get no branch.
+- **One lane per feature**, in its own child worktree. The worker writes the feature and its tests.
+- **A checks lane under the feature** only for high risk or rigorous work: another agent tests it from the acceptance criteria without having written it.
+- **One documentation lane** at the end, when there is enough to delegate.
+
+Your [orchestration profile](orchestration.md) decides what is big enough to leave the lead, which worker takes it and how many run at once; small tasks stay in your chat. Lanes whose files overlap run one after another. `nexo work assign --lane` writes the brief with the requirements, decisions and notes the worker needs. Nexo starts nothing: your agent does, after you approve the plan.
+
+<p align="center">
+  <img src="assets/work/lanes.png" alt="The plan of a synthetic course project: the lead keeps a small task without a branch, two features run together in the first round and a third waits for the second round" width="100%">
+</p>
+
+**Why not a branch per phase** (prompts, planning, implementation, testing)? Every agent starts from zero and pays for its own context. Anthropic reports that multi-agent setups typically use 3 to 10 times more tokens than a single agent for equivalent tasks, that agents split by role spent more on coordination than on the work, and that the agent that builds a feature should also handle its tests ([when to use multi-agent systems](https://claude.com/blog/building-multi-agent-systems-when-and-how-to-use-them)). The same article finds that a separate verifier works well, which is what the checks lane and the independent review are for.
+
 ## Prompt Studio
 
 Ideation and implementation are different conversations. In an **ideation session** the agent acts as product partner and architect: restates the intent, asks what success looks like, proposes alternatives with tradeoffs, challenges complexity. Nexo keeps the **outcomes** (requirements, decisions, risks, open questions) as artifacts, not the transcript.
@@ -97,9 +138,10 @@ A run instantiates a template and snapshots its stages, so later template edits 
 | `refactor` | baseline → plan → refactor → regression → review |
 | `research` | question → investigate → recommend → decide |
 | `migration` | plan → implement → rehearse → apply (approval) → verify |
+| `coursework` | design → plan → implementation → testing → security (flag) → review → documentation → delivery |
 | `docs`, `onboarding`, `release`, `writing` | audit/write/review; analyse/baseline/questions; verify/notes/approve; outline/research/draft/review/submit |
 
-Each stage is a **contract**: what it needs, what it produces, which evidence it requires, whether it needs approval, which actions are allowed or forbidden, where it goes on failure and how many times. Stages with conditions are skipped when the run's rigor, risk, size or flags do not match. A stage completes only when its **gate** is met (required artifacts linked, approved prompt, passing captured evidence, tasks planned/implemented/done, the user's approval); otherwise `run.complete` answers what is missing and the stage stays active. `run.fail` returns to an earlier stage, at most `max_iterations` times, then waits for the user; a run never exceeds 60 stage attempts. Runs can be paused, resumed, cancelled, retried and a finished stage rerun; earlier attempts are kept. Custom templates and roles are saved in the workspace library (`template.save`, `role.save`) and validated like the built-in ones. Details: [workflows and gates](../src/nexo/data/skills/nexo-work/references/workflows.md).
+Each stage is a **contract**: what it needs, what it produces, which evidence it requires, whether it needs approval, which actions are allowed or forbidden, where it goes on failure and how many times. Stages with conditions are skipped when the run's rigor, risk, size or flags do not match. A stage completes only when its **gate** is met (required artifacts linked, approved prompt, passing captured evidence, tasks planned/implemented/done, every requirement covered, the user's approval); otherwise `run.complete` answers what is missing and the stage stays active. `run.fail` returns to an earlier stage, at most `max_iterations` times, then waits for the user; a run never exceeds 60 stage attempts. Runs can be paused, resumed, cancelled, retried and a finished stage rerun; earlier attempts are kept. Custom templates and roles are saved in the workspace library (`template.save`, `role.save`) and validated like the built-in ones. Details: [workflows and gates](../src/nexo/data/skills/nexo-work/references/workflows.md).
 
 <p align="center">
   <img src="assets/work/workflows.png" alt="A feature workflow run: the stage pipeline from discovery to review, the current stage's contract with its actions, the gate listing what is missing, and the run log including a failed test run that sent the run back to implementation" width="100%">
@@ -143,7 +185,7 @@ The folder is recorded as `work` in `.nexo/config.toml`. Like the other feature 
 
 ## Example (synthetic)
 
-`tests/fixtures/work/demo-project.json` is a batch of 21 changes for a made-up notes API. `PYTHONPATH=src python scripts/work_demo.py /tmp/work-demo --open` builds a vault with it and takes the feature workflow to its review stage the way an agent would — approved requirements, an approved prompt, an implementation session, a failing test run that sends the run back, the fix and a passing run captured by Nexo — and opens the page (the screenshots on this page). By hand, on a throwaway vault:
+`tests/fixtures/work/demo-project.json` is a batch of 24 changes for a made-up notes API (`course-project.json` is a made-up course project). `PYTHONPATH=src python scripts/work_demo.py /tmp/work-demo --open` builds a vault with it and takes the feature workflow to its review stage the way an agent would — approved requirements, an approved prompt, an implementation session, a failing test run that sends the run back, the fix and a passing run captured by Nexo — and opens the page (the screenshots on this page). By hand, on a throwaway vault:
 
 ```sh
 nexo work init --vault /tmp/demo --yes
@@ -163,6 +205,8 @@ From there, in conversation: you review the prompt, the agent fixes the gap and 
 - It does not judge the quality of an artifact's content; gates check presence, status, links and evidence.
 - `"by": "user"` relies on the agent following the skill (see Safety).
 - No Gantt chart, no time tracking, no multi-user sync, no external issue tracker integration. One vault, one machine; Git or your vault sync moves the files.
+- Lanes come from what the tasks declare (parents, dependencies, owned paths, estimates); a poor plan gives poor lanes. Token savings are not measured: no supported runtime reports usage.
+- Nexo checks that each requirement names its source, not that the list matches the assignment: that is what your approval is for.
 - Parallel waves come from declared owned paths; tasks without paths run alone.
 
 ## Troubleshooting
@@ -170,6 +214,7 @@ From there, in conversation: you review the prompt, the agent fixes the gap and 
 | Message | Cause | Fix |
 |---|---|---|
 | `not set up` | no `work` key in the vault configuration | `nexo work init --yes` (adopted vaults: `--folder`) |
+| `kickoff is not complete` | something was not settled with you | answer what `nexo work kickoff` lists, or tell your agent to start anyway |
 | `gate_unmet` | the stage's contract is not met yet | read `gate.missing`; link outputs, record evidence or get the approval |
 | `changed since revision` (exit 3) | someone wrote the project after you read it | read it again and redo the change |
 | task cannot move to `done` | criteria unchecked or verification not passed | `task.criteria`, `evidence run`, or the user's `task.waive` |
@@ -177,4 +222,4 @@ From there, in conversation: you review the prompt, the agent fixes the gap and 
 
 ## What is tested
 
-`tests/test_work.py` (synthetic data only): the task and artifact state machines, dependency and parent cycles, batches all or nothing, expected revisions, every workflow template and its gates, failure loops and their limits, retry, rerun, pause and cancel, prompt composition, gaps, redaction and freshness, sessions and handoff, assignment through the orchestration router (injected), captured versus reported evidence, scope checks, plans and critical paths, corrupt files never rewritten, interrupted transactions, the local page's API and server security, the CLI and a large project. `tests/test_install_script.py` covers the installer's `work` package.
+`tests/test_work.py` (synthetic data only): the task and artifact state machines, dependency and parent cycles, batches all or nothing, expected revisions, the kickoff checklist and its guard, course projects and requirement coverage, lanes (grouping, order, policy, checks, briefs), every workflow template and its gates, failure loops and their limits, retry, rerun, pause and cancel, prompt composition, gaps, redaction and freshness, sessions and handoff, assignment through the orchestration router (injected), captured versus reported evidence, scope checks, plans and critical paths, corrupt files never rewritten, interrupted transactions, the local page's API and server security, the CLI and a large project. `tests/test_install_script.py` covers the installer's `work` package.

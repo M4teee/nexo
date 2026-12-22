@@ -85,7 +85,7 @@ Task contracts, scope checks, independent reviews, and wrap-ups for Git projects
 #### `work` — Project workspace *(optional)*
 The [project workspace](work.md): projects with or without a repository, tasks with dependencies and milestones, specifications and decisions, a Prompt Studio that writes grounded implementation prompts with their gaps, AI workflow templates with gates and approvals, role-based delegation through the orchestration profile, and evidence Nexo runs itself. The `nexo-work` skill lets your agent discuss, plan and report with you; the page opens in Obsidian (*Nexo: Projects*, with the `obsidian` package) or in your browser (`nexo work open`). The installer creates the workspace folder (`20-Projects/Workspace/` on standard vaults; `--work-folder` on adopted ones). Removing it keeps the workspace and its projects.
 - **Requires:** `core`
-- **Components:** `nexo-work` (skill, with `references/changes.md` and `references/workflows.md`)
+- **Components:** `nexo-work` (skill, with references for changes, workflows, the kickoff and lanes)
 - **Prerequisites:** `git` (optional — repository inspection, scope checks)
 
 ### Agents (`category = "agents"`)

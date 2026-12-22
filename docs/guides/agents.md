@@ -9,6 +9,7 @@ Nexo is provider-independent. It never calls an AI service; instead it gives any
 | "Install Nexo" / "add the academic package" / "update Nexo" | Follows the [setup protocol](../install/protocol.md) (skill `nexo-setup`): plan, your approval, `./install.sh` |
 | "Add a note about X" / "check my vault" | `nexo vault note`, `nexo vault index`, `nexo vault audit` |
 | "Save this link for later" / "research my discovery inbox" | `nexo discover add`; the `nexo-discover` skill ([Discovery](../discovery.md)) |
+| "I have to build an app for this course" / "split this into branches" | the `nexo-work` skill: `nexo work kickoff`, `coverage`, `lanes`, `assign --lane` ([Course projects](../work.md#course-projects)) |
 | "Set up a project for this repo" / "let's discuss this feature" / "generate the implementation prompt" / "what's blocked?" / "is this verified?" | the `nexo-work` skill: `nexo work init`, `batch`, `change`, `plan`, `prompt`, `handoff`, `evidence run`, `open` ([Project workspace](../work.md)) |
 | "Set up my study calendar" / "what do I study today?" / "I missed yesterday's session" / "my exam moved" | the `nexo-calendar` skill: `nexo calendar init`, `batch`, `plan`, `agenda`, `log`, `change`, `open` ([Study calendar](../calendar.md)) |
 | "Import my degree plan" / "I passed the final" / "what can I enroll in?" / "open my degree graph" | the `nexo-degree` skill: `nexo degree check`, `import`, `confirm`, `record`, `status`, `open` ([Degree roadmap](../degree.md)) |

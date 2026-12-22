@@ -68,7 +68,7 @@ Put the PNGs in `navigator/` and run `python3 docs/assets/src/optimize.py docs/a
 
 ## Project workspace screenshots
 
-`work/overview.png`, `work/board.png`, `work/prompts.png` and `work/workflows.png` are captures of the project workspace served by `nexo work open` on the synthetic demo, never on real projects: build it with `PYTHONPATH=src python scripts/work_demo.py /tmp/work-demo`, run `PYTHONPATH=src python -m nexo work open --vault /tmp/work-demo/vault --no-browser`, open the printed address at a 1440 × 900 viewport (1x), open *Notes API* and capture the overview, board, prompts (P-1 selected) and workflows (W-1) views with the pointer away from the side rail.
+`work/overview.png`, `work/board.png`, `work/prompts.png` and `work/workflows.png` are captures of the project workspace served by `nexo work open` on the synthetic demo, never on real projects: build it with `PYTHONPATH=src python scripts/work_demo.py /tmp/work-demo`, run `PYTHONPATH=src python -m nexo work open --vault /tmp/work-demo/vault --no-browser`, open the printed address at a 1440 × 900 viewport (1x), open *Notes API* and capture the overview, board, prompts (P-1 selected) and workflows (W-1) views with the pointer away from the side rail. `work/course.png` and `work/lanes.png` are the overview and the plan of *Campus Shuttle*, the invented course project of the same demo.
 
 ## City screenshots
 

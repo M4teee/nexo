@@ -132,6 +132,8 @@ See [Study calendar](docs/calendar.md) for setup, how plans are made and revised
 
 The optional `work` package gives your projects a memory that outlives any chat. Talk an idea through with your agent; the outcomes become requirements and decisions you approve, then tasks with acceptance criteria. Your agent writes an implementation prompt grounded only in what is recorded, tells you what is missing, and starts implementation from the version you approved — in the same agent, another provider or a delegated worker. Workflows move through stages with gates, and a task is done only when checks Nexo ran itself passed, never because an agent said so.
 
+Every project starts with the same short kickoff, and the plan says which branch and which agent does each part. **University projects** stay joined to their course: the assignment and theory remain in the course folder, the code in its own repository, and the plan is not accepted while an item of the assignment has no task.
+
 <p align="center">
   <img src="docs/assets/work/workflows.png" alt="A feature workflow in the project workspace: stages from discovery to review, the current stage's contract and gate, and the run log with a failed test run that sent the work back to implementation" width="100%">
 </p>
@@ -170,6 +172,7 @@ Once Nexo is installed, ask your agent in plain language. For example:
 | "Research my discovery inbox" | the `nexo-discover` skill (`nexo discover plan`, `record`, `mark`) |
 | "Import my degree plan", "fill my history from my transcript", "I passed the Calculus I final with a 7", "what can I enroll in?" | the `nexo-degree` skill (`nexo degree check`, `import`, `confirm`, `batch`, `record`, `status`, `open`) |
 | "Plan my study for the Calculus final", "I missed yesterday's session", "I finished unit 3 in 50 minutes", "I'm free Saturday morning" | the `nexo-calendar` skill (`nexo calendar change`, `log`, `plan`) |
+| "I have to build an app for this course, here is the assignment" | the `nexo-work` skill (`nexo work kickoff`, `coverage`, `lanes`) |
 | "Set up a project for this repo", "let's discuss this feature first", "generate the implementation prompt", "is this verified?" | the `nexo-work` skill (`nexo work batch`, `change`, `plan`, `prompt`, `evidence run`) |
 | "Set up this repository for agents" | `nexo agent install .` |
 | "Fix the parser, but only touch `src/parser/`" | a task contract and `nexo project scope` before merging |

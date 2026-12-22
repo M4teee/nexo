@@ -112,7 +112,9 @@ nexo calendar open [--port PORT] [--no-browser] [--vault VAULT]
 nexo calendar api [--vault VAULT]          # one JSON request on stdin (the Obsidian plugin's interface)
 nexo work init [--folder FOLDER] [--yes] [--vault VAULT]
 nexo work status|templates|roles [--vault VAULT]
-nexo work show|board|plan|context|activity --project ID [--vault VAULT]
+nexo work show|board|plan|kickoff|context|activity --project ID [--vault VAULT]
+nexo work coverage --project ID [--milestone M-N]
+nexo work lanes --project ID [--run W-N] [--probe]
 nexo work get|trace|impact ID --project ID [--vault VAULT]
 nexo work tasks --project ID [--status S] [--ready] [--sort KEY] [--group KEY] ...
 nexo work change [--expected REV] [--yes] --project ID OP_JSON
@@ -121,7 +123,7 @@ nexo work prompt P-N --project ID [--version V] [--diff N] [--check]
 nexo work handoff S-N --project ID
 nexo work inspect PATH
 nexo work recommend [--type T] [--size S] [--risk R] [--kind TEMPLATE] [--flag F ...]
-nexo work assign W-N --project ID [--stage S] [--task T] [--role R] [--probe] [--yes]
+nexo work assign W-N --project ID [--stage S] [--task T] [--role R] [--lane LANE] [--probe] [--yes]
 nexo work evidence run --project ID --task T [--kind K] [--run W] [--cwd DIR] [--timeout S] [--yes] -- COMMAND...
 nexo work evidence scope --project ID --task T --contract FILE [--path CHECKOUT] [--yes]
 nexo work open [--port PORT] [--no-browser] [--vault VAULT]
@@ -287,6 +289,8 @@ The degree plan, academic history and degree graph, explained in [Degree roadmap
 The [study calendar](../calendar.md). `init` creates the calendar folder (`25-Courses/Calendar` on standard vaults, `--folder` on adopted ones) and records it as `calendar` in `.nexo/config.toml`. `change` applies one change given as JSON and `batch` a list of them, all or nothing: inputs (`subject`, `item`, `class`, `exam`, `event`, `availability`, `exception`, `settings`, `remove`, `archive`), the study log (`log`, `study`, `amend`, `void`) and the active plan (`move`, `lock`, `unlock`, `add`); the fields are in [the change reference](../../src/nexo/data/skills/nexo-calendar/references/changes.md). `plan` previews the study plan from `--from` (default today), keeping still-valid sessions of the active version unless `--full`, and accepts it as a new version with `--yes`; a plan where required work does not fit is accepted only with `--allow-conflicts`. `log` and `move` are shortcuts for the `log` and `move` changes. `status`, `agenda`, `history`, `explain` and `sources` are read-only; `agenda` filters by subject, type (`classes`, `exams`, `finals`, `deadlines`, `study`, `theory`, `practice`, `reviews`, `events`) and status (`completed`, `pending`, `missed`, `partial`, `rescheduled`), and `--version N` shows a plan version as it was planned. Every write previews without `--yes`; `--expected` refuses the write when the calendar changed since that revision was read (exit code 3). `open` serves the calendar page on `127.0.0.1` until Ctrl-C; `api` answers one request of that page read from stdin (Nexo Navigator's *Study calendar* tab).
 
 ### nexo work
+
+`kickoff` lists what must be settled before feature work starts, `coverage` each requirement with its tasks, and `lanes` how the open work splits into branches and agents; the three only read.
 
 The [project workspace](../work.md). `init` creates the workspace folder (`20-Projects/Workspace` on standard vaults, `--folder` on adopted ones) and records it as `work` in `.nexo/config.toml`. `change` applies one change given as JSON (`{"action": "task.add", ...}`) and `batch` a list of them, all or nothing; the actions and their fields are in [the change reference](../../src/nexo/data/skills/nexo-work/references/changes.md): `project.*`, `task.*`, `milestone.*`, `artifact.*`, `evidence.add`, `prompt.*`, `session.*`, `run.*`, `assignment`, `template.save`, `role.save`. Every write previews without `--yes`; `--expected` refuses it when the project changed since that revision was read (exit code 3); a workflow stage whose gate is not met answers `gate_unmet` with what is missing. `status`, `show`, `get`, `tasks`, `board`, `plan`, `trace`, `impact`, `context`, `activity`, `prompt`, `handoff`, `inspect`, `templates`, `roles` and `recommend` are read-only. `assign` routes work through `nexo orchestrate route` and writes the worker brief; it starts nothing. `evidence run` runs the command after `--` without a shell in the project's repository and records its exit code; `evidence scope` records a task contract's scope check. `open` serves the workspace page on `127.0.0.1` until Ctrl-C; `api` answers one request of that page read from stdin (Nexo Navigator's *Projects* tab).
 
