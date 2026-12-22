@@ -222,6 +222,47 @@ class PackagesTest(unittest.TestCase):
         self.assertNotIn("study", state["packages"])
         self.assertNotIn("course", state["skills"])
 
+    def retire_course(self):
+        """The catalog of a later Nexo that no longer ships the `course` skill (its package stays, with another one)."""
+        skill(self.data, "lessons")
+        text = CATALOG.replace('components = ["course"]', 'components = ["lessons"]')
+        text = text.replace("[component.course]", "[component.lessons]").replace("skills/course", "skills/lessons")
+        (self.data / "catalog.toml").write_text(text, encoding="utf-8")
+
+    def test_retired_skill_is_removed_on_update(self):
+        self.apply("study")
+        link = self.home / ".claude" / "skills" / "course"
+        self.assertTrue(link.is_symlink())
+        self.retire_course()
+        self.assertTrue(any("course is no longer part of Nexo" in p for p in pkgs.verify(catalog=self.catalog())["problems"]))
+        self.apply("study")
+        self.assertFalse(link.is_symlink())
+        self.assertFalse(self.store("course").exists())
+        self.assertTrue((self.home / ".claude" / "skills" / "lessons").is_symlink())
+        self.assertNotIn("course", pkgs.load_state()["skills"])
+        self.assertTrue(pkgs.verify(catalog=self.catalog())["ok"])
+        self.assertFalse(self.apply("study")["changed"])
+
+    def test_retired_skill_the_user_modified_is_kept_and_reported(self):
+        self.apply("study")
+        (self.store("course") / "SKILL.md").write_text("my version", encoding="utf-8")
+        self.retire_course()
+        result = self.apply("study")
+        self.assertTrue(any(c["component"] == "course" and "no longer ships" in c["reason"] for c in result["conflicts"]))
+        self.assertEqual((self.store("course") / "SKILL.md").read_text(encoding="utf-8"), "my version")
+        self.assertTrue((self.home / ".claude" / "skills" / "course").is_symlink())
+        self.assertTrue(pkgs.verify(catalog=self.catalog())["ok"])
+
+    def test_retired_skill_already_deleted_by_the_user_is_forgotten(self):
+        import shutil
+
+        self.apply("study")
+        shutil.rmtree(self.store("course"))
+        self.retire_course()
+        self.apply("study")
+        self.assertNotIn("course", pkgs.load_state()["skills"])
+        self.assertFalse((self.home / ".claude" / "skills" / "course").is_symlink())
+
     def test_interrupted_or_damaged_install_is_repaired_by_rerunning(self):
         self.apply("notes")
         (self.codex / "skills" / "capture").unlink()
