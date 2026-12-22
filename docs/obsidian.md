@@ -147,7 +147,7 @@ The plugin holds no academic logic and does not write the degree files itself: f
 
 ## Projects
 
-*Nexo: Projects* (command palette, or the Kanban icon in the ribbon) opens the [project workspace](work.md) in an Obsidian tab: the same page as `nexo work open` — projects, overview, board, table, plan, specifications, prompts, workflows and activity. It needs the `work` package set up in the vault; without it, the tab explains what is missing. It runs `nexo work api` for every read and change and reloads when the workspace folder changes on disk.
+*Nexo: Projects* (command palette, or the Kanban icon in the ribbon) opens the [project workspace](work.md) in an Obsidian tab: the same page as `nexo work open` — with its Overview, Tasks, Specs and Execution tabs. It needs the `work` package set up in the vault; without it, the tab explains what is missing. It runs `nexo work api` for every read and change and reloads when the workspace folder changes on disk.
 
 ## Settings
 

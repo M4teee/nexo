@@ -6,10 +6,10 @@ You talk to your agent; the agent runs Nexo. The feature has three parts:
 
 - the `nexo-work` skill (package `work`): how your agent discusses ideas with you, turns them into requirements and tasks, writes and refines implementation prompts, runs workflows and reports progress honestly;
 - the `nexo work` commands (part of the core CLI), which the agent runs: they validate every change, enforce the task and workflow state machines, run checks and keep the history. **Nexo calls no model and starts no agent**;
-- the workspace page — projects, overview, Kanban board, table, plan, specifications, prompts, workflows and activity. It opens inside Obsidian (*Nexo: Projects*, with the [Obsidian package](obsidian.md)) or in your browser (`nexo work open`), and needs neither Nexo City nor any other package.
+- the workspace page, with four tabs: **Overview** (summary, requirements, activity), **Tasks** (board, table, plan), **Specs** (requirements, decisions, knowledge, risks) and **Execution** (workflows, prompts, sessions). It looks and works like the degree graph, the calendar and Nexo City, and colour only marks a state: green is settled, amber waits for someone, red is wrong. It opens inside Obsidian (*Nexo: Projects*, with the [Obsidian package](obsidian.md)) or in your browser (`nexo work open`), and needs neither Nexo City nor any other package.
 
 <p align="center">
-  <img src="assets/work/overview.png" alt="The project overview of a synthetic notes API: six progress states from discussion to accepted results, pending approvals, the kickoff checklist, the coverage of the requirements, project details and progress by task status" width="100%">
+  <img src="assets/work/overview.png" alt="The project summary of a synthetic notes API: stage, requirements, deliveries and target date, progress with how many tasks Nexo checked, what waits for you, what is in motion and the deliveries" width="100%">
 </p>
 
 ## What it keeps apart
@@ -60,7 +60,7 @@ Rigor is chosen per project (`light`, `standard`, `rigorous`) and decides which 
 Read-only views: `status` (all projects), `show` (one project: progress by state, milestones, what is blocked and what is waiting, pending approvals, runs), `tasks` (filters by status, priority, role, assignee, milestone, label, verification, run, text, due date; sort; group), `board` (Kanban columns), `plan` (ready and blocked tasks, parallel waves by owned paths, critical path), `trace` (why a task exists: requirements, decisions, milestone, evidence), `impact` (what a change to a task or artifact could affect), `activity` (history).
 
 <p align="center">
-  <img src="assets/work/board.png" alt="The Kanban board: backlog, ready, in progress, blocked, in review and verification columns; each card shows priority, verification, role, milestone, criteria met and what it waits for" width="100%">
+  <img src="assets/work/board.png" alt="The board: planned, in progress, review and closed columns; each card shows its delivery, its priority when it matters and one state, such as verified, blocked or what it waits for" width="100%">
 </p>
 
 ## Kickoff: every project starts the same way
@@ -84,7 +84,7 @@ The project points to the course and to its material (paths only; nothing is cop
 The `coursework` workflow then takes one delivery from design to hand-in. The plan is not accepted while an item of the assignment has no task, and the delivery is not accepted until all their tasks are done; `nexo work coverage` and the *Overview* show that at any time. Your agent reads the theory once and records what applies as notes, so the workers get it in their brief and never open the course material. You review the result, make sure you can explain it, and submit it yourself.
 
 <p align="center">
-  <img src="assets/work/course.png" alt="Overview of a synthetic course project: the kickoff complete, and the coverage of the assignment with three items planned and one, the written report, marked as having no task" width="100%">
+  <img src="assets/work/course.png" alt="Requirements of a synthetic course project: three items of the assignment have a task and one, the written report, has none" width="100%">
 </p>
 
 ## Lanes: branches and agents
@@ -122,7 +122,7 @@ An **implementation session** starts from an approved version; `nexo work handof
 `nexo work context` prints the project's context pack — purpose, current state, approved specifications, decisions, conventions, limitations, open work — so any agent from any provider can resume without the previous conversation.
 
 <p align="center">
-  <img src="assets/work/prompts.png" alt="The Prompt Studio: an executed, approved implementation prompt for task T-2 with its text, actions to copy, check freshness or make a new version, and its context manifest with the version of every source" width="100%">
+  <img src="assets/work/prompts.png" alt="The Prompt Studio: an executed, approved implementation prompt for task T-2 with its text and the actions to copy it, edit it or generate a new version" width="100%">
 </p>
 
 ## Workflows
@@ -144,7 +144,7 @@ A run instantiates a template and snapshots its stages, so later template edits 
 Each stage is a **contract**: what it needs, what it produces, which evidence it requires, whether it needs approval, which actions are allowed or forbidden, where it goes on failure and how many times. Stages with conditions are skipped when the run's rigor, risk, size or flags do not match. A stage completes only when its **gate** is met (required artifacts linked, approved prompt, passing captured evidence, tasks planned/implemented/done, every requirement covered, the user's approval); otherwise `run.complete` answers what is missing and the stage stays active. `run.fail` returns to an earlier stage, at most `max_iterations` times, then waits for the user; a run never exceeds 60 stage attempts. Runs can be paused, resumed, cancelled, retried and a finished stage rerun; earlier attempts are kept. Custom templates and roles are saved in the workspace library (`template.save`, `role.save`) and validated like the built-in ones. Details: [workflows and gates](../src/nexo/data/skills/nexo-work/references/workflows.md).
 
 <p align="center">
-  <img src="assets/work/workflows.png" alt="A feature workflow run: the stage pipeline from discovery to review, the current stage's contract with its actions, the gate listing what is missing, and the run log including a failed test run that sent the run back to implementation" width="100%">
+  <img src="assets/work/workflows.png" alt="A feature workflow run: the stage pipeline from discovery to review, the current stage's contract with its actions, and what its gate is missing" width="100%">
 </p>
 
 ## Roles and delegation
