@@ -6,23 +6,11 @@ You talk to your agent; the agent runs Nexo. The feature has three parts:
 
 - the `nexo-work` skill (package `work`): how your agent discusses ideas with you, turns them into requirements and tasks, writes and refines implementation prompts, runs workflows and reports progress honestly;
 - the `nexo work` commands (part of the core CLI), which the agent runs: they validate every change, enforce the task and workflow state machines, run checks and keep the history. **Nexo calls no model and starts no agent**;
-- the workspace page, to see how a project is going and decide what only you can decide. **Projects** lists them; **Tasks** shows one project like the degree graph, with a column per delivery and a card per task; **Documents** holds the requirements, decisions, notes, risks and prompts. It shares its parts with the degree graph and the calendar, and colour is only a dot: green is settled, amber waits for you, red is wrong. It opens inside Obsidian (*Nexo: Projects*, with the [Obsidian package](obsidian.md)) or in your browser (`nexo work open`), and needs neither Nexo City nor any other package.
+- the workspace page, with four tabs: **Overview** (summary, requirements, activity), **Tasks** (board, table, plan), **Specs** (requirements, decisions, knowledge, risks) and **Execution** (workflows, prompts, sessions). It looks and works like the degree graph, the calendar and Nexo City, and colour only marks a state: green is settled, amber waits for someone, red is wrong. It opens inside Obsidian (*Nexo: Projects*, with the [Obsidian package](obsidian.md)) or in your browser (`nexo work open`), and needs neither Nexo City nor any other package.
 
 <p align="center">
-  <img src="assets/work/tasks.png" alt="The tasks of a synthetic notes API: one column per delivery with its date and progress, one card per task with its state, and a panel with the project, its progress, what waits for the user and what the agent is working on" width="100%">
+  <img src="assets/work/overview.png" alt="The project summary of a synthetic notes API: stage, requirements, deliveries and target date, progress with how many tasks Nexo checked, what waits for you, what is in motion and the deliveries" width="100%">
 </p>
-
-## What you do on the page
-
-| You want to | Where |
-|---|---|
-| know what needs you | *Waiting for you*, in the panel on the left: approvals, tasks to review, overdue tasks, what to settle before starting |
-| move a task, tick what it must meet, or mark it as done | click the task. If Nexo has not checked it, the page asks why you accept it and records that you did |
-| read what was agreed, approve or reject it, copy a prompt | *Documents* |
-| see how far your agent is | *Your agent is on*, in the same panel |
-| tick what a delivery includes, close it or reopen it | click the title of its column |
-
-Creating projects and tasks, planning, writing prompts and running workflows are your agent's work, so the page has no buttons for them: ask in the chat.
 
 ## What it keeps apart
 
@@ -71,6 +59,10 @@ Rigor is chosen per project (`light`, `standard`, `rigorous`) and decides which 
 
 Read-only views: `status` (all projects), `show` (one project: progress by state, milestones, what is blocked and what is waiting, pending approvals, runs), `tasks` (filters by status, priority, role, assignee, milestone, label, verification, run, text, due date; sort; group), `board` (Kanban columns), `plan` (ready and blocked tasks, parallel waves by owned paths, critical path), `trace` (why a task exists: requirements, decisions, milestone, evidence), `impact` (what a change to a task or artifact could affect), `activity` (history).
 
+<p align="center">
+  <img src="assets/work/board.png" alt="The board: planned, in progress, review and closed columns; each card shows its delivery, its priority when it matters and one state, such as verified, blocked or what it waits for" width="100%">
+</p>
+
 ## Kickoff: every project starts the same way
 
 Before feature work starts, your agent settles the same list with you: the brief (problem, goal, in and out of scope, deliveries, constraints, risks), the deliveries and their dates, the definition of done, how it is tested, where the code lives and any question that blocks the design. It drafts what it can prove, asks only for the rest and records your approvals. `nexo work kickoff` computes the list from what is recorded, and `feature`, `secure-feature` and `coursework` runs refuse to start until it is complete. Small fixes and projects of `light` rigor skip it, and you can always say "start anyway": the reason stays in the history.
@@ -92,7 +84,7 @@ The project points to the course and to its material (paths only; nothing is cop
 The `coursework` workflow then takes one delivery from design to hand-in. The plan is not accepted while an item of the assignment has no task, and the delivery is not accepted until all their tasks are done; `nexo work coverage` and the *Overview* show that at any time. Your agent reads the theory once and records what applies as notes, so the workers get it in their brief and never open the course material. You review the result, make sure you can explain it, and submit it yourself.
 
 <p align="center">
-  <img src="assets/work/course.png" alt="Requirements of a synthetic course project: the written report, item 4 of the assignment, has no task yet, so it comes first and is marked in amber" width="100%">
+  <img src="assets/work/course.png" alt="Requirements of a synthetic course project: three items of the assignment have a task and one, the written report, has none" width="100%">
 </p>
 
 ## Lanes: branches and agents
@@ -105,6 +97,10 @@ The `coursework` workflow then takes one delivery from design to hand-in. The pl
 - **One documentation lane** at the end, when there is enough to delegate.
 
 Your [orchestration profile](orchestration.md) decides what is big enough to leave the lead, which worker takes it and how many run at once; small tasks stay in your chat. Lanes whose files overlap run one after another. `nexo work assign --lane` writes the brief with the requirements, decisions and notes the worker needs. Nexo starts nothing: your agent does, after you approve the plan.
+
+<p align="center">
+  <img src="assets/work/lanes.png" alt="The plan of a synthetic course project: the lead keeps a small task without a branch, two features run together in the first round and a third waits for the second round" width="100%">
+</p>
 
 **Why not a branch per phase** (prompts, planning, implementation, testing)? Every agent starts from zero and pays for its own context. Anthropic reports that multi-agent setups typically use 3 to 10 times more tokens than a single agent for equivalent tasks, that agents split by role spent more on coordination than on the work, and that the agent that builds a feature should also handle its tests ([when to use multi-agent systems](https://claude.com/blog/building-multi-agent-systems-when-and-how-to-use-them)). The same article finds that a separate verifier works well, which is what the checks lane and the independent review are for.
 
@@ -126,7 +122,7 @@ An **implementation session** starts from an approved version; `nexo work handof
 `nexo work context` prints the project's context pack — purpose, current state, approved specifications, decisions, conventions, limitations, open work — so any agent from any provider can resume without the previous conversation.
 
 <p align="center">
-  <img src="assets/work/documents.png" alt="The documents of the same project: the list of requirements, decisions, notes, risks and prompts, and an implementation prompt open to read and copy" width="100%">
+  <img src="assets/work/prompts.png" alt="The Prompt Studio: an executed, approved implementation prompt for task T-2 with its text and the actions to copy it, edit it or generate a new version" width="100%">
 </p>
 
 ## Workflows
@@ -148,7 +144,7 @@ A run instantiates a template and snapshots its stages, so later template edits 
 Each stage is a **contract**: what it needs, what it produces, which evidence it requires, whether it needs approval, which actions are allowed or forbidden, where it goes on failure and how many times. Stages with conditions are skipped when the run's rigor, risk, size or flags do not match. A stage completes only when its **gate** is met (required artifacts linked, approved prompt, passing captured evidence, tasks planned/implemented/done, every requirement covered, the user's approval); otherwise `run.complete` answers what is missing and the stage stays active. `run.fail` returns to an earlier stage, at most `max_iterations` times, then waits for the user; a run never exceeds 60 stage attempts. Runs can be paused, resumed, cancelled, retried and a finished stage rerun; earlier attempts are kept. Custom templates and roles are saved in the workspace library (`template.save`, `role.save`) and validated like the built-in ones. Details: [workflows and gates](../src/nexo/data/skills/nexo-work/references/workflows.md).
 
 <p align="center">
-  <img src="assets/work/workflow.png" alt="A feature workflow in the panel: its stages from discovery to closure with the current one highlighted, and what is missing for it" width="100%">
+  <img src="assets/work/workflows.png" alt="A feature workflow run: the stage pipeline from discovery to review, the current stage's contract with its actions, and what its gate is missing" width="100%">
 </p>
 
 ## Roles and delegation
@@ -167,7 +163,7 @@ runs the command **without a shell** in the project's repository (or `--cwd` ins
 
 - Every write previews first; `--yes` applies it. `--expected REV` refuses a write when the project changed since it was read (exit code 3).
 - Writes are journaled vault transactions; an interrupted one is recovered by `nexo vault recover`.
-- Approvals, waivers, closing milestones and completing projects carry `"by": "user"`. **Nexo cannot tell a person from an agent**: this is a protocol the `nexo-work` skill follows (the agent sends it only after you said so in the conversation), recorded in the activity history. The workspace page sends it because a person operates it. It applies a move or a tick as soon as you click, and asks for confirmation (and a reason, when one is recorded) for approvals, rejections, acceptances and closings.
+- Approvals, waivers, closing milestones and completing projects carry `"by": "user"`. **Nexo cannot tell a person from an agent**: this is a protocol the `nexo-work` skill follows (the agent sends it only after you said so in the conversation), recorded in the activity history. The workspace page sends it because a person operates it.
 - The project's `approvals` list (by default: destructive operations, migrations, publishing, pushes, merges, releases, deployments, paid usage, sensitive data and out-of-scope changes) makes the matching workflow actions wait for approval.
 - Nexo never publishes, pushes or deploys; `release` stops at the approval.
 - Prompts and context packs redact secrets and leave `private` artifacts out unless asked (`--include-private`).

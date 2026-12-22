@@ -6,14 +6,17 @@ by ``work`` and ``workflows``, and every change is previewed or written through 
 It needs neither Obsidian nor Nexo City.
 
 Requests
-  GET  /api/state      workspace status (projects) and the family of each kind of document
+  GET  /api/state      workspace status (projects), templates and roles
   POST /api/project    {"op": {"project"}}: overview, every task row, milestones, artifacts, prompts, sessions, runs
   POST /api/get        {"op": {"project", "id"}}: one item in full (a run includes its current gate)
   POST /api/change     {"op": change or [changes], "project", "yes", "expected"}: ``work.change`` / ``change_batch``
-  POST /api/prompt     {"op": {"project", "id", "version"?}}: the text of a prompt
-
-The page only shows how projects are going and records the user's own decisions; plans, lanes, traces, templates and
-the history are for agents, which read them with ``nexo work``.
+  POST /api/plan       {"op": {"project", "run"?}}: ready, blocked, parallel waves, critical path
+  POST /api/lanes      {"op": {"project", "run"?}}: branches and agents the open work splits into
+  POST /api/trace      {"op": {"project", "id", "impact"?}}: traceability of a task, or impact of a change
+  POST /api/prompt     {"op": {"project", "id", "version"?, "diff"?, "check"?}}: text, diff or freshness
+  POST /api/activity   {"op": {"project", "limit"?}}: history, newest first
+  POST /api/templates  {"op": {"id"?, "version"?}}: list, or one template with its definition
+  POST /api/context    {"op": {"project"}}: the project's context pack (Markdown)
 """
 
 from . import localapp
@@ -38,7 +41,16 @@ def _project(op, body=None):
 
 def state(vault):
     result = work.status(vault)
+    if result.get("set_up"):
+        result["templates"] = work.templates(vault)["templates"]
+        result["roles"] = [{k: r[k] for k in ("id", "name", "summary", "category", "writes", "builtin")}
+                           for r in work.roles(vault)["roles"]]
+    result["task_states"] = list(work.TASK_STATES)
+    result["transitions"] = {k: list(v) for k, v in work.TASK_TRANSITIONS.items()}
     result["artifact_kinds"] = {k: v[0] for k, v in work.ARTIFACT_KINDS.items()}
+    result["priorities"] = list(work.PRIORITIES)
+    from .prompts import PROMPT_TYPES, TYPES
+    result["prompt_types"] = [{"id": t, "name": TYPES[t]["name"]} for t in PROMPT_TYPES]
     return result
 
 
@@ -74,18 +86,40 @@ def dispatch(vault, path, body=None):
         return work.change(op, pid, vault, yes, expected)
     if not isinstance(op, dict):
         raise ValidationError("Expected {\"op\": {...}}.")
+    if path == "/api/templates":
+        if op.get("id"):
+            return work.templates(vault, op["id"], op.get("version"))
+        return work.templates(vault)
     pid = _project(op)
     if path == "/api/project":
         return project(vault, pid)
     if path == "/api/get":
         return work.get(pid, op.get("id"), vault)
+    if path == "/api/plan":
+        return work.plan(pid, vault, op.get("run"))
+    if path == "/api/lanes":
+        return work.lanes(pid, vault, op.get("run"))
+    if path == "/api/trace":
+        return work.impact(pid, op.get("id"), vault) if op.get("impact") else work.trace(pid, op.get("id"), vault)
     if path == "/api/prompt":
+        if op.get("check"):
+            return work.prompt_check(pid, op.get("id"), op.get("version"), vault)
+        if op.get("diff") is not None:
+            return work.prompt_diff(pid, op.get("id"), op.get("diff"), op.get("version"), vault)
         return work.prompt_text(pid, op.get("id"), op.get("version"), vault)
+    if path == "/api/activity":
+        limit = op.get("limit") or 200
+        if type(limit) is not int or not 1 <= limit <= 2000:
+            raise ValidationError("limit must be from 1 to 2000.")
+        return work.activity(pid, vault, limit)
+    if path == "/api/context":
+        return work.context(pid, vault)
     raise ValidationError("Unknown request: {}".format(path))
 
 
 APP = localapp.App("work", "work-app", "Project workspace", dispatch, ("/api/state",),
-                   ("/api/project", "/api/get", "/api/change", "/api/prompt"))
+                   ("/api/project", "/api/get", "/api/change", "/api/plan", "/api/lanes", "/api/trace", "/api/prompt",
+                    "/api/activity", "/api/templates", "/api/context"))
 
 
 def api(request, vault=None):

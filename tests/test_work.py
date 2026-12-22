@@ -825,7 +825,7 @@ class CliAndAppTests(Base):
         work.change_batch(json.loads(FIXTURE.read_text()), None, self.vault, True)
         state = work_app.dispatch(self.vault, "/api/state")
         self.assertEqual(state["projects"][0]["id"], "notes-api")
-        self.assertEqual(state["artifact_kinds"]["decision"], "decision")
+        self.assertIn("in_review", state["transitions"]["in_progress"])
         bundle = work_app.dispatch(self.vault, "/api/project", {"op": {"project": "notes-api"}})
         self.assertEqual(len(bundle["tasks"]), 7)
         self.assertTrue(all("text" not in v for p in bundle["prompts"] for v in p["versions"]))
@@ -1139,35 +1139,7 @@ class LaneTests(CourseBase):
         page = work_app.dispatch(self.vault, "/api/project", {"op": {"project": pid}})
         self.assertTrue(page["kickoff"]["ready"])
         self.assertEqual(page["coverage"]["total"], 4)
-
-
-class PageAcceptanceTest(Base):
-    def test_user_accepts_a_task_nobody_checked_in_one_request(self):
-        """The page's "Mark as done": the criteria, the waiver with its reason and the move travel together."""
-        work.change_batch(json.loads(FIXTURE.read_text()), None, self.vault, True)
-        server = work_app.make_server(self.vault)
-        threading.Thread(target=server.serve_forever, daemon=True).start()
-        self.addCleanup(server.server_close)
-        self.addCleanup(server.shutdown)
-        pair = server.pairing
-
-        def send(*ops):
-            body = {"op": [dict(op, by="user") for op in ops], "project": "notes-api", "yes": True}
-            request = urllib.request.Request("http://127.0.0.1:{}/api/change".format(server.server_address[1]),
-                                             data=json.dumps(body).encode(),
-                                             headers={"X-Nexo-Token": pair, "Content-Type": "application/json"})
-            try:
-                return json.loads(urllib.request.urlopen(request).read())
-            except urllib.error.HTTPError as error:
-                return json.loads(error.read())
-
-        moves = [{"action": "task.move", "id": "T-7", "to": to} for to in ("in_progress", "in_review")]
-        self.assertTrue(send(*moves)["ok"])
-        done = {"action": "task.move", "id": "T-7", "to": "done"}
-        self.assertFalse(send(done)["ok"])
-        self.assertTrue(send({"action": "task.waive", "id": "T-7", "reason": "tried by hand"}, done)["ok"])
-        task = work.get("notes-api", "T-7", self.vault)
-        self.assertEqual((task["item"]["status"], task["verification"]["state"]), ("done", "waived"))
+        self.assertIn("lanes", work_app.dispatch(self.vault, "/api/lanes", {"op": {"project": pid, "run": "W-1"}}))
 
 
 class SharedPageBaseTest(unittest.TestCase):

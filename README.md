@@ -135,7 +135,7 @@ The optional `work` package gives your projects a memory that outlives any chat.
 Every project starts with the same short kickoff, and the plan says which branch and which agent does each part. **University projects** stay joined to their course: the assignment and theory remain in the course folder, the code in its own repository, and the plan is not accepted while an item of the assignment has no task.
 
 <p align="center">
-  <img src="docs/assets/work/tasks.png" alt="A project in the workspace: one column per delivery, one card per task with its state, and a panel with the progress and what waits for the user" width="100%">
+  <img src="docs/assets/work/workflows.png" alt="A feature workflow in the project workspace: stages from discovery to review, the current stage's contract and what its gate is missing" width="100%">
 </p>
 
 See [Project workspace](docs/work.md) for the model, the Prompt Studio, workflows, evidence and safety.

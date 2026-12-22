@@ -60,9 +60,20 @@ svg.i { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-widt
 .colhead .ticks { margin-left: auto; }
 .termlbl { position: absolute; font-size: 9.5px; letter-spacing: .08em; color: var(--text-3); padding-left: 6px; border-left: 2px solid var(--line-2); line-height: 1.1; }
 
+.ticks { display: inline-flex; gap: 1.5px; height: 12px; align-items: stretch; }
+.ticks i { width: 2px; background: var(--brk); }
+.ticks i.off { background: var(--tick-off); }
 
 /* a subject: a unit card (City's .ucard) with its state on it */
-.node { position: absolute; width: 212px; height: 82px; transition: opacity .15s; }
+.node { position: absolute; width: 212px; height: 82px; padding: 8px 10px 7px; display: grid; grid-template-rows: auto 1fr auto; gap: 3px; text-align: left; color: var(--text);
+  --bg: var(--panel); --c: var(--line-2); border-color: var(--line); transition: opacity .15s; }
+.node:hover { --bg: var(--panel-2); --c: var(--text-2); }
+.node .hd { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.node .hd .code { font-size: 9.5px; letter-spacing: .06em; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.node .hd .chip { margin-left: auto; }
+.node .nm { font-weight: 500; font-size: 12px; line-height: 1.2; letter-spacing: .01em; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.node .ft { display: flex; gap: 8px; font-size: 9.5px; color: var(--text-3); letter-spacing: .04em; white-space: nowrap; overflow: hidden; }
+.node .ft .bad { color: var(--bad-t); }
 .node .ft .pl { margin-left: auto; color: var(--text); border: 1px solid var(--line-2); padding: 0 4px; }
 .node .ft .pl.def { color: var(--text-3); border-style: dashed; }
 .node .ft .pl.warn { border-color: var(--amber); color: var(--amber-t); }
@@ -72,6 +83,7 @@ svg.i { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-widt
 .node.s-in-progress { border-color: var(--line-2); --c: var(--brk); }
 .node.s-locked { --bg: transparent; border-style: dashed; color: var(--text-2); --c: transparent; }
 .node.s-locked:hover { --c: transparent; }
+.node.sel { --bg: var(--tab-on); --c: var(--brk); border-color: var(--line-2); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brk) 16%, transparent); }
 .node.up { --c: var(--brk); border-color: var(--line-2); }
 .node.down { --c: var(--amber); border-color: color-mix(in srgb, var(--amber) 55%, var(--line)); }
 .dim .node:not(.sel):not(.up):not(.down) { opacity: .32; }
@@ -110,7 +122,14 @@ svg.i { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-widt
 .rows .v { display: inline-flex; align-items: center; gap: 7px; letter-spacing: .04em; text-align: right; white-space: nowrap; }
 .rows button.v { border: 1px solid var(--line-2); padding: 1px 6px; font-size: 11px; }
 .rows button.v:hover { border-color: var(--text-2); }
+.prog { padding: 14px 14px 12px; }
+.bars { display: flex; align-items: center; gap: 10px; }
+.bars .t { display: flex; gap: 2.5px; height: 22px; align-items: center; flex: 1; }
+.bars .t i { flex: 1; height: 22px; background: var(--brk); }
+.bars .t i.off { background: var(--tick-off); }
 .bars .t i.cur { height: 28px; }
+.bars b { font-weight: 500; font-size: 13px; min-width: 34px; text-align: right; }
+.prog p { margin: 10px 0 0; font-size: 9.5px; letter-spacing: .08em; color: var(--text-2); text-align: center; text-transform: uppercase; }
 .h3, .pin h3 { margin: 0 0 7px; font: 500 10px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); }
 .hide svg { width: 10px; height: 10px; fill: none; stroke: var(--text); stroke-width: 1.5; }
 

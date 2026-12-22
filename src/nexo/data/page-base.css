@@ -142,25 +142,4 @@ dialog::backdrop { background: rgba(0, 0, 0, .55); }
 .welcome { width: min(460px, 100%); padding: 16px 18px 18px; display: grid; gap: 12px; --bg: var(--float-2); }
 .welcome h1 { margin: 0; font: 500 12px var(--f-mono); letter-spacing: .12em; text-transform: uppercase; }
 .welcome p { margin: 0; font-size: 12px; line-height: 1.5; color: var(--text-2); }
-/* a card with its state on it: a subject of the degree plan, a task of a project */
-.node { padding: 8px 10px 7px; display: grid; grid-template-rows: auto 1fr auto; gap: 3px; text-align: left; color: var(--text); --bg: var(--panel); --c: var(--line-2); border-color: var(--line); }
-.node:hover { --bg: var(--panel-2); --c: var(--text-2); }
-.node .hd { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.node .hd .code { font-size: 9.5px; letter-spacing: .06em; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.node .hd .chip { margin-left: auto; }
-.node .nm { font-weight: 500; font-size: 12px; line-height: 1.2; letter-spacing: .01em; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.node .ft { display: flex; gap: 8px; font-size: 9.5px; color: var(--text-3); letter-spacing: .04em; white-space: nowrap; overflow: hidden; }
-.node .ft .bad { color: var(--bad-t); }
-.node.sel { --bg: var(--tab-on); --c: var(--brk); border-color: var(--line-2); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brk) 16%, transparent); }
-/* progress as ticks and bars */
-.ticks { display: inline-flex; gap: 1.5px; height: 12px; align-items: stretch; }
-.ticks i { width: 2px; background: var(--brk); }
-.ticks i.off { background: var(--tick-off); }
-.prog { padding: 14px 14px 12px; }
-.bars { display: flex; align-items: center; gap: 10px; }
-.bars .t { display: flex; gap: 2.5px; height: 22px; align-items: center; flex: 1; }
-.bars .t i { flex: 1; height: 22px; background: var(--brk); }
-.bars .t i.off { background: var(--tick-off); }
-.bars b { font-weight: 500; font-size: 13px; min-width: 34px; text-align: right; }
-.prog p { margin: 10px 0 0; font-size: 9.5px; letter-spacing: .08em; color: var(--text-2); text-align: center; text-transform: uppercase; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

@@ -928,7 +928,7 @@ def _done_guard(ctx, task, by_id, by):
     unmet = [c["id"] + " " + c["text"][:60] for c in criteria if not c.get("met")]
     if unmet:
         problems.append("acceptance criteria not met: " + "; ".join(unmet[:5]))
-    if not criteria and rigor != "light" and not task.get("waiver"):   # the user accepted it as it is
+    if not criteria and rigor != "light":
         problems.append("it has no acceptance criteria (the project's rigor is {}); add them".format(rigor))
     state = verification(ctx.data, task)
     if state["state"] not in ("passed", "waived"):
