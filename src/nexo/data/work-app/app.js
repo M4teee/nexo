@@ -96,6 +96,15 @@
       planScope: "Scope:", wholeProject: "Whole project", criticalPathH: "Critical path",
       noCriticalPath: "No open dependency chain.", wavesH: "Parallel execution waves",
       parallelSafe: "Parallel-safe groups", waveNotes: "Scope & path notes", noWaves: "No open tasks to schedule.",
+      kickoffH: "Kickoff", kickoffSub: "What you settle with your agent before anyone writes code.", kickoffReady: "ready",
+      koMissing: "missing", koOptional: "optional", coverageH: "Requirement coverage",
+      coverageSub: "Every item that must be delivered, and the tasks that fulfil it.", noRequirements: "No requirements yet.",
+      "cov-uncovered": "no task", "cov-planned": "planned", "cov-implemented": "implemented", "cov-accepted": "accepted",
+      course: "Course", "src-assignment": "Assignment", "src-rubric": "Rubric", "src-theory": "Theory",
+      "src-practice": "Practice", "src-reference": "Reference",
+      lanesH: "Work lanes", lanesSub: "How the open work splits into branches and agents under your orchestration profile. Nexo starts nothing.",
+      laneLead: "Lead: your chat", laneNoBranch: "no branch", laneRound: "Round", noLanes: "Nothing big enough to delegate: the lead does it.",
+      laneLeadSub: "Kickoff, plan, prompts, design, security, integration and acceptance, plus the tasks kept here:",
       // Specs
       allFamilies: "All families", bodyH: "Content", linksH: "Linked artifacts", revisionsH: "Revisions",
       proposeBtn: "Propose", approveBtn: "Approve", rejectBtn: "Reject", supersedeBtn: "Supersede",
@@ -199,6 +208,20 @@
       planScope: "Alcance:", wholeProject: "Todo el proyecto", criticalPathH: "Camino crítico",
       noCriticalPath: "Sin cadena de dependencias abiertas.", wavesH: "Olas de ejecución en paralelo",
       parallelSafe: "Grupos seguros en paralelo", waveNotes: "Notas de alcance y rutas", noWaves: "No hay tareas abiertas para planificar.",
+      kickoffH: "Arranque", kickoffSub: "Lo que definís con tu agente antes de que alguien escriba código.", kickoffReady: "listo",
+      "ko-assignment": "La consigna está identificada", "ko-course-rules": "Las reglas de la materia están registradas",
+      "ko-brief": "El resumen del proyecto está aprobado", "ko-requirements": "Cada ítem de la consigna es un requisito aprobado",
+      "ko-deliveries": "Las entregas tienen contenido", "ko-dod": "La definición de terminado está aprobada",
+      "ko-test-strategy": "Cómo se prueba está aprobado", "ko-repository": "El código tiene su repositorio Git, fuera de la bóveda",
+      "ko-questions": "No hay preguntas bloqueantes abiertas", "ko-worker-commits": "Está decidido si los workers pueden hacer commits en su rama",
+      koMissing: "falta", koOptional: "opcional", coverageH: "Cobertura de requisitos",
+      coverageSub: "Cada ítem que hay que entregar y las tareas que lo cumplen.", noRequirements: "Todavía no hay requisitos.",
+      "cov-uncovered": "sin tarea", "cov-planned": "planificado", "cov-implemented": "implementado", "cov-accepted": "aceptado",
+      course: "Materia", "src-assignment": "Consigna", "src-rubric": "Rúbrica", "src-theory": "Teoría",
+      "src-practice": "Práctica", "src-reference": "Referencia",
+      lanesH: "Ramas de trabajo", lanesSub: "Cómo se reparte el trabajo abierto en ramas y agentes según tu perfil de orquestación. Nexo no inicia nada.",
+      laneLead: "Principal: tu chat", laneNoBranch: "sin rama", laneRound: "Ronda", noLanes: "Nada alcanza el tamaño para delegarse: lo hace el agente principal.",
+      laneLeadSub: "Arranque, plan, prompts, diseño, seguridad, integración y aceptación, más las tareas que quedan acá:",
       allFamilies: "Todas las familias", bodyH: "Contenido", linksH: "Artefactos vinculados", revisionsH: "Revisiones",
       proposeBtn: "Proponer", approveBtn: "Aprobar", rejectBtn: "Rechazar", supersedeBtn: "Reemplazar",
       toDraftBtn: "Volver a borrador", supersededByL: "Reemplazado por (ID de artefacto)", privateL: "Privado (excluir de prompts por defecto)",
@@ -669,6 +692,8 @@
     const res = await call("/api/plan", { op });
     if (res.ok === false) { if (!quiet) toast(res.error, "bad"); return; }
     st.planData = res;
+    const split = await call("/api/lanes", { op });
+    st.lanes = split.ok === false ? { error: split.error } : split;
     if (!quiet) renderAll();
   }
 
@@ -1399,6 +1424,31 @@
     const progBar = h("div", { class: "bar" }, h("i"));
     progBar.firstChild.style.width = pct + "%";
 
+    // Kickoff (what must be settled before work starts) and coverage of the requirements
+    const ko = d.kickoff || { ready: true, items: [] };
+    const koTitle = (i) => (STR[LANG] && STR[LANG]["ko-" + i.id]) || i.title;
+    const koDone = ko.items.filter((i) => i.state === "done").length;
+    const kickoffCard = h("div", { class: "card brk" },
+      h("div", { class: "h2" }, t("kickoffH"),
+        h("span", { class: "chip " + (ko.ready ? "ok" : "amber") }, ko.ready ? t("kickoffReady") : `${koDone} / ${ko.items.length}`)),
+      h("p", { class: "muted" }, t("kickoffSub")),
+      h("div", { class: "msgs" }, ko.items.filter((i) => i.state !== "done").map((i) => h("div", { class: "msg" + (i.required ? " warn" : "") },
+        h("div", { class: "pcard-hd" }, h("b", null, koTitle(i)), h("span", { class: "chip" }, t(i.required ? "koMissing" : "koOptional"))),
+        i.ask ? h("div", { class: "text-2" }, i.ask) : null,
+        i.detail ? h("div", { class: "muted" }, i.detail) : null))),
+      h("div", { class: "chips kickoff-done" }, ko.items.filter((i) => i.state === "done").map((i) => h("span", { class: "chip ok" }, "✓ " + koTitle(i)))));
+    const cov = d.coverage || { requirements: [], total: 0, counts: {} };
+    const covTone = { uncovered: "bad", planned: "", implemented: "blue", accepted: "ok" };
+    const coverageCard = h("div", { class: "card brk" },
+      h("div", { class: "h2" }, t("coverageH"),
+        h("span", { class: "chip " + (cov.counts.uncovered ? "amber" : "ok") }, `${cov.total - (cov.counts.uncovered || 0)} / ${cov.total}`)),
+      h("p", { class: "muted" }, t("coverageSub")),
+      !cov.total ? h("span", { class: "muted" }, t("noRequirements")) : h("div", { class: "msgs" },
+        cov.requirements.map((r) => h("div", { class: "msg" + (r.state === "uncovered" ? " warn" : "") },
+          h("div", { class: "pcard-hd" }, h("span", null, h("b", null, r.id), " " + r.title),
+            h("span", { class: "chip " + covTone[r.state] }, t("cov-" + r.state))),
+          h("div", { class: "chips" }, r.source ? h("span", { class: "muted" }, r.source) : null, r.tasks.map(taskLinkChip))))));
+
     const metaCard = h("div", { class: "card brk" },
       h("div", { class: "h2" },
         h("span", null, `${p.name} (${p.id})`),
@@ -1413,6 +1463,8 @@
         rowKV(t("start"), p.start),
         rowKV(t("target"), p.target),
         rowKV(t("repository"), p.repository),
+        p.course ? rowKV(t("course"), p.course) : null,
+        ...(p.sources || []).map((x) => rowKV(t("src-" + x.role), x.path.split("/").pop())),
         (p.stack && p.stack.length) ? rowKV(t("stack"), p.stack.join(", ")) : null,
         p.purpose ? rowKV(t("purpose"), p.purpose) : null),
       (p.objectives && p.objectives.length) ? h("div", null, h("div", { class: "h3" }, t("objectives")), h("ul", { class: "bul" }, p.objectives.map((o) => h("li", null, o)))) : null,
@@ -1431,7 +1483,7 @@
           h("b", null, (prog.by_status && prog.by_status[sKey]) || 0),
           h("span", null, t("st-" + sKey))))));
 
-    scroll.append(apprCard, h("div", { class: "grid-2" }, metaCard, progCard));
+    scroll.append(apprCard, h("div", { class: "grid-2" }, kickoffCard, coverageCard), h("div", { class: "grid-2" }, metaCard, progCard));
 
     // 4. Task queues (Ready, Blocked, Waiting, Overdue, Awaiting verification, Claims)
     const queues = [
@@ -2241,6 +2293,28 @@
   }
 
   // ---------------------------------------------------------------- View 6: Plan (/api/plan)
+  function renderLanesCard(plan) {
+    const card = h("div", { class: "card brk" }, h("div", { class: "h2" }, t("lanesH")), h("p", { class: "text-2" }, t("lanesSub")));
+    if (!plan) return card;
+    if (plan.error) return add(card, h("div", { class: "msg warn" }, plan.error));
+    const box = (title, chip, tone, body, child) => h("div", { class: "pcard brk" + (child ? " lane-child" : "") },
+      h("div", { class: "pcard-hd" }, h("b", null, title), h("span", { class: "chip " + tone }, chip)), body);
+    const lanes = plan.lanes || [];
+    const lane = (x) => box(x.title, (x.decision.worker && x.decision.worker.name) || x.decision.automation, "blue", [
+      h("div", { class: "chips" }, h("code", { class: "k" }, x.name), x.tasks.map(taskLinkChip)),
+      x.paths.length ? h("div", { class: "muted" }, x.paths.join(", ")) : null,
+      x.warnings.length ? h("div", { class: "msg warn" }, h("ul", null, x.warnings.map((w) => h("li", null, w)))) : null], x.kind === "checks");
+    const kept = plan.lead.tasks || [];
+    add(card, h("div", { class: "msgs" },
+      box(t("laneLead"), t("laneNoBranch"), "", [h("div", { class: "muted" }, t("laneLeadSub")),
+        h("div", { class: "chips" }, kept.map((k) => taskLinkChip(k.task)))]),
+      (plan.rounds || []).map((ids, n) => h("div", null, h("div", { class: "h3" }, `${t("laneRound")} ${n + 1}`),
+        h("div", { class: "msgs" }, ids.map((id) => lane(lanes.find((x) => x.id === id)))))),
+      !lanes.length ? h("span", { class: "muted" }, t("noLanes")) : null,
+      (plan.notes || []).map((n) => h("div", { class: "muted" }, n))));
+    return card;
+  }
+
   function renderPlanView(view) {
     const runs = (st.proj && st.proj.runs) || [];
     const runSel = h("select", {
@@ -2288,6 +2362,8 @@
           b.reason ? h("div", { class: "muted" }, b.reason) : null))));
 
     scroll.append(h("div", { class: "grid-2" }, readyCard, blockedCard));
+
+    scroll.append(renderLanesCard(st.lanes));
 
     // Parallel waves
     const waves = pl.waves || [];

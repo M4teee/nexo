@@ -293,6 +293,8 @@ input:focus, select:focus, textarea:focus { border-color: var(--brk); }
 .msg { padding: 8px 10px; font-size: 11.5px; border: 1px solid var(--line); background: var(--sink); line-height: 1.45; overflow-wrap: anywhere; }
 .msg.err { border-color: var(--bad); color: var(--bad-t); }
 .msg.warn { border-color: var(--amber); color: var(--amber-t); }
+.kickoff-done { margin-top: 8px; }
+.lane-child { margin-left: 22px; }
 .msg.ok { border-color: var(--ok); color: var(--ok-t); }
 .msg b { display: block; margin-bottom: 3px; font-weight: 600; font-size: 10.5px; letter-spacing: .07em; text-transform: uppercase; }
 .msg ul, .bul { margin: 4px 0 0; padding-left: 16px; color: var(--text-2); display: grid; gap: 3px; font-size: 11.5px; }
