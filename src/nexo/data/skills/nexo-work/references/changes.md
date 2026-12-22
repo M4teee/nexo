@@ -11,7 +11,7 @@ A change is a JSON object with `"action"`. `nexo work change '<json>' --project 
 {"action": "project.update", "stage": "implementation", "approvals": ["push", "merge", "release", "deploy"]}
 ```
 
-Types: software, research, academic, infrastructure, automation, personal, other. Stages: idea, discovery, requirements, design, implementation, verification, delivery, maintenance, closed. `status: "completed"` needs no open tasks and `"by": "user"`. `accept_reported: true` lets reported (not captured) results verify tasks; leave it off.
+Types: software, research, academic, infrastructure, automation, personal, other. Stages: idea, discovery, requirements, design, implementation, verification, delivery, maintenance, closed. `status: "completed"` needs no open tasks and `"by": "user"`. `accept_reported: true` lets reported (not captured) results verify tasks; leave it off. `course` (a vault folder) and `sources` (`[{"path", "role", "note"}]`, vault paths) join the project to a course; `worker_commits` says whether workers may commit in their own branch.
 
 ## Tasks
 
@@ -50,7 +50,7 @@ States and moves: backlog → ready, in_progress, cancelled; ready → backlog, 
 {"action": "artifact.status", "id": "ADR-1", "to": "superseded", "superseded_by": "ADR-2"}
 ```
 
-Kinds — specification: problem, vision, story, requirement, nfr, use-case, constraint, assumption, acceptance, architecture, api, data-model, security, threat-model, test-strategy, plan, dod; decision: decision; knowledge: overview, conventions, environment, current-state, limitation, open-question, tech-debt, integration, research, review, note, changelog; risk (with `meta`: likelihood, impact, mitigation). Specifications and decisions start as draft and are approved by the user; changing an approved one makes it `proposed` again with the old version kept. States: draft, proposed, approved, superseded, rejected.
+Kinds — specification: brief, problem, vision, story, requirement, nfr, use-case, constraint, assumption, acceptance, architecture, api, data-model, security, threat-model, test-strategy, plan, dod; decision: decision; knowledge: overview, conventions, environment, current-state, limitation, open-question, tech-debt, integration, research, review, note, changelog; risk (with `meta`: likelihood, impact, mitigation). Specifications and decisions start as draft and are approved by the user; changing an approved one makes it `proposed` again with the old version kept. States: draft, proposed, approved, superseded, rejected.
 
 ## Evidence
 
@@ -89,7 +89,7 @@ Kinds: test, build, lint, typecheck, scope, review, security, performance, manua
 {"action": "assignment", "run": "W-1", "id": "W-1-A1", "status": "reported", "report": {"files": [], "tests": []}}
 ```
 
-Other run actions: run.reject, run.input (request input; `note`), run.resume, run.pause, run.cancel (`note`), run.retry, run.skip (optional stages, `note`). Assignment states: planned, started, reported, accepted (writing roles need a passed scope check for the task), rejected (`note`).
+`run.start` also takes `milestone` (the delivery whose requirements count) and, only from the user, `skip_kickoff` with a reason. Other run actions: run.reject, run.input (request input; `note`), run.resume, run.pause, run.cancel (`note`), run.retry, run.skip (optional stages, `note`). Assignment states: planned, started, reported, accepted (writing roles need a passed scope check for the task), rejected (`note`).
 
 ## Library
 

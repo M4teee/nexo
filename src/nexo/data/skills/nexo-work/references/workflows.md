@@ -14,9 +14,10 @@
 | docs | documentation | audit → write → review |
 | onboarding | an existing repository | analyse → baseline (optional) → questions (optional) |
 | release | releases | verify → notes → approve (Nexo never publishes) |
+| coursework | a delivery of a course project | design → plan → implementation → testing → security (flag `security`) → review → documentation → delivery |
 | writing | papers and reports | outline → research → draft → review → submit |
 
-`nexo work recommend` suggests one. Stages with `when` are skipped when the run's rigor, risk, size or flags do not match. Save your own version with `template.save` (a new id; `base` keeps where it came from).
+`nexo work recommend` suggests one. Stages with `when` are skipped when the run's rigor, risk, size or flags do not match. `feature`, `secure-feature` and `coursework` need a complete [kickoff](kickoff.md) (`kickoff = true` in the template). Save your own version with `template.save` (a new id; `base` keeps where it came from).
 
 ## Stage contracts and gates
 
@@ -26,6 +27,7 @@
 - every kind in `produces` has an artifact linked to the run (`"run": "W-n"`) or passed as `outputs`; `prompt` means an approved prompt linked to the run;
 - every kind in `evidence` has a newest decisive record linked to the run that passed — automated kinds (test, build, lint, typecheck, scope, security, performance) only when Nexo ran them;
 - `tasks`: `planned` (the run has tasks), `implemented` (all at review or later), `done` (all done);
+- `coverage`: `planned` (every requirement of the delivery has a task), `accepted` (all those tasks are done);
 - and, when `approval` is set or an action is in the project's approval list, the user approved it.
 
 Otherwise `run.complete` answers `gate_unmet` with what is missing and the stage stays active. That is not a failure.

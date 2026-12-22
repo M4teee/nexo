@@ -33,9 +33,10 @@ Use this skill to initialize a new course in the vault, add or update its syllab
    - If no official syllabus exists, assemble the unit outline from the course's existing files and mark it clearly as *"Assembled from course materials (no official syllabus)"*, citing the source file for each unit.
    - Distinguish **official** content (with source citation), **inferred** items (marked *inferred*), and **missing** items (marked *pending*).
    - Under **Bibliography**, list exact author, title, publisher, edition, and year as given in the sources — never invent missing editions, authors, or years.
-4. **Archive or reactivate a course** (only on explicit request):
+4. **Projects of the course.** When an assignment is a project (an app, a long report), keep the assignment here (`practice/`, or `sources/`) and continue with `nexo-work` (package `work`): it creates the project, its own repository outside the vault and the link to this course. Under **Projects** in `Home.md`, link the project's `Project.md`; never put code in the course folder.
+5. **Archive or reactivate a course** (only on explicit request):
    - Confirm the target path with the user first (e.g., moving `25-Courses/<Course>/` to `90-Archive/25-Courses/<Course>/` and updating `status: archived` in `Home.md`, or reversing it to reactivate).
-5. **Verify and summarize.** Run `nexo vault audit <vault> --json` (and `nexo vault index <vault>` on standard vaults if references or knowledge notes were also updated). Report what was created or updated and what remains pending.
+6. **Verify and summarize.** Run `nexo vault audit <vault> --json` (and `nexo vault index <vault>` on standard vaults if references or knowledge notes were also updated). Report what was created or updated and what remains pending.
 
 ## Outputs
 

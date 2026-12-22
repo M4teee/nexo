@@ -1,6 +1,6 @@
 ---
 name: nexo-work
-description: Project workspace and engineering workflows - set up a project (with or without a repository) conversationally, discuss and refine ideas into problem statements, requirements and decisions, plan tasks with dependencies, milestones and acceptance criteria, generate grounded implementation prompts and get them approved, start implementation sessions, run workflow templates (small task, bug fix, feature, security-sensitive feature, refactor, research, migration, docs, onboarding, release, paper) with gates and approvals, delegate stages to roles under the orchestration profile, record test evidence that Nexo runs, and report verified progress. Use for "set up a project for this repo", "let's discuss this feature before implementing", "turn this into requirements", "plan this", "what's blocked?", "generate the implementation prompt", "make the prompt more complete", "start implementing", "run the tests and record them", "is this verified?", "why does this task exist?", "what does changing this affect?", "create an agent role that reviews architecture", or "open my projects".
+description: Project workspace and engineering workflows - start any project with a standard kickoff (with or without a repository), join university projects to their course and assignment, turn ideas into requirements and decisions, plan tasks and milestones, split the work into branches and agents, write implementation prompts the user approves, run workflow templates with gates and approvals, delegate under the orchestration profile, record test evidence that Nexo runs, and report verified progress. Use for "set up a project for this repo", "I have to build an app for a course", "here is the assignment", "let's discuss this feature before implementing", "turn this into requirements", "plan this", "split this into branches", "what's blocked?", "generate the implementation prompt", "start implementing", "run the tests and record them", "is this verified?", "why does this task exist?", "create an agent role that reviews architecture", or "open my projects".
 ---
 
 # Project workspace
@@ -26,13 +26,17 @@ Not for one-off questions, vault notes (`nexo-capture`, `nexo-research`) or stud
 
 If not set up: preview `nexo work init --json` (adopted vaults: ask for `--folder`), then `--yes`. For a new project, inspect the repository (if any), then propose a small structure and show it before writing: id, name, type, stage, rigor (`light` for scripts and small fixes, `standard` by default, `rigorous` for security-sensitive or data-migrating work), repository, objectives, the first milestone and a handful of tasks. A small script gets a project and three tasks, not a process. Write it as one batch ([change format](references/changes.md)).
 
+**Kickoff, always the same.** Then settle what must be known before anyone works: `nexo work kickoff --project <id> --json` lists what is missing, what to ask and how to record it (brief, deliveries, definition of done, tests, repository). Feature work does not start until it is ready. Follow [the kickoff guide](references/kickoff.md).
+
+**Course projects.** When the project is for a course, the assignment and theory stay in `25-Courses/<Course>/`, the code in its own repository, and the project joins them (`course`, `sources`). Each item of the assignment becomes a requirement with its source, the course's rules (AI use included) are recorded, and the run uses the `coursework` template. The kickoff guide has the steps.
+
 ### 2. Ideation: discuss before specifying
 
 Start an ideation session (`session.start`, `"kind": "ideation"`). Act as product partner, architect and requirements engineer: restate the intent, ask what success looks like, name ambiguity, propose alternatives with tradeoffs, challenge unnecessary complexity and say when an idea is wrong. Research with primary sources when the decision depends on facts. Do not store the conversation; store its **outcomes** as artifacts when the user agrees: `problem`, `requirement`/`nfr`/`constraint`/`assumption`, `decision` (context, decision, consequences), `risk`, `open-question`. Specifications and decisions are approved only by the user (`artifact.status` with `"by": "user"` after they said yes). Close the session with `session.report` (summary, artifacts).
 
 ### 3. Plan
 
-Break the work into small tasks with `acceptance` criteria, `depends_on`, owned `paths`, `role`, `estimate`, `requirements` they fulfil and `checks` they need. Pick a workflow with `nexo work recommend --size --risk --type --json` and explain why; start it with `run.start`. Show `nexo work plan --project <id> --json`: ready tasks, blocked ones, parallel waves, critical path.
+Break the work into small tasks with `acceptance` criteria, `depends_on`, owned `paths`, `role`, `estimate`, `requirements` they fulfil and `checks` they need. Pick a workflow with `nexo work recommend --size --risk --type --json` and explain why; start it with `run.start`. Show `nexo work plan --project <id> --json`: ready tasks, blocked ones, parallel waves, critical path. Then show `nexo work lanes --project <id> --run <W> --json`: which branch and agent does each part. Present plan and lanes together for one approval.
 
 ### 4. Prompt Studio
 
@@ -48,7 +52,7 @@ Each stage has a contract (`nexo work get <run> --project <id> --json` shows the
 
 ### 7. Delegate under the orchestration profile
 
-For a stage or task worth delegating: `nexo work assign <run> --task <T> --project <id> --json` routes it with `nexo orchestrate route` (by the role's category, the run's risk and the task's size) and writes the worker brief. Nexo starts nothing. If it says `delegate`, create a task contract (`nexo project contract`), start the worker with the runtime arguments given (Orca: `worker-start ... --spec-file <brief>`), record it with `--yes`, then update the assignment (`started`, `reported`). Run tasks of one parallel group in separate worktrees only. Accept a writing worker's result only after `nexo work evidence scope` passes and you read the diff; design, security, integration and final verification stay with you.
+For a plan with several tasks, follow [the lanes guide](references/lanes.md): one lane per feature with its tests, never one per phase, assigned with `--lane`. For a single stage or task worth delegating: `nexo work assign <run> --task <T> --project <id> --json` routes it with `nexo orchestrate route` (by the role's category, the run's risk and the task's size) and writes the worker brief. Nexo starts nothing. If it says `delegate`, create a task contract (`nexo project contract`), start the worker with the runtime arguments given (Orca: `worker-start ... --spec-file <brief>`), record it with `--yes`, then update the assignment (`started`, `reported`). Run tasks of one parallel group in separate worktrees only. Accept a writing worker's result only after `nexo work evidence scope` passes and you read the diff; design, security, integration and final verification stay with you.
 
 ### 8. Verify and accept
 

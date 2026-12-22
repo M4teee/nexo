@@ -159,6 +159,7 @@ class CatalogSkillTests(unittest.TestCase):
             fm = parse_frontmatter(text)
             self.assertEqual(fm.get("name"), cid, f"frontmatter name mismatch in {skill_md}")
             self.assertTrue(fm.get("description"), f"empty description in {skill_md}")
+            self.assertLessEqual(len(fm["description"]), 1024, f"description over the skill format's limit in {skill_md}")
 
     def test_public_skills_have_all_required_sections(self):
         for sid in PUBLIC_SKILL_IDS:

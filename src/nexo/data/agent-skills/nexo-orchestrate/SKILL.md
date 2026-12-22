@@ -29,8 +29,8 @@ All profiles keep **architecture, security, integration and verification** with 
 
 1. Understand the task and inspect the relevant code and project state yourself: architecture notes, `AGENTS.md`, the status of the work. Do not delegate understanding you need to split the work.
 2. Keep it yourself when it is trivial or small (per the profile), tightly coupled reasoning, or needs context that would take longer to brief than to use.
-3. Otherwise split it into subtasks with disjoint files and an agreed interface. Coupled pieces get one owner; dependent pieces run in sequence.
-4. For each subtask run `nexo orchestrate route <category> --risk <low|medium|high> --size <size> --project <checkout> --json` (categories: explore, docs, implement, test, fix, review, security, architecture, integration, verification). Follow its `decision`:
+3. Otherwise split it into subtasks with disjoint files and an agreed interface. Split by feature, not by phase: whoever implements a piece also writes its tests. Coupled pieces get one owner; dependent pieces run in sequence.
+4. If the work is planned in a Nexo project workspace, `nexo work lanes` already does steps 3 and 4 (`nexo-work` skill): use it. Otherwise, for each subtask run `nexo orchestrate route <category> --risk <low|medium|high> --size <size> --project <checkout> --json` (categories: explore, docs, implement, test, fix, review, security, architecture, integration, verification). Follow its `decision`:
    - `primary`: do it yourself.
    - `delegate`: use `worker` with the runtime in `automation` (see [runtimes](references/runtimes.md)). For Orca, pass every argument in `runtime_args` unchanged, `--worktree` included.
    - `ask`: tell the user no configured worker fits and ask before spending primary-model tokens on it.
