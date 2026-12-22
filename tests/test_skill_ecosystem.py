@@ -72,6 +72,7 @@ class SkillEcosystemTests(unittest.TestCase):
             for reference in skill["path"].glob("references/*.md"):
                 self.assertIn("references/" + reference.name, skill["text"], "nothing in SKILL.md leads to this file")
 
+    @unittest.skipUnless((REPO / "docs").is_dir(), "the documentation is not shipped in the sdist")
     def test_every_skill_is_documented(self):
         docs = (REPO / "docs" / "skills.md").read_text(encoding="utf-8")
         for cid in self.skills:
