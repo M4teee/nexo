@@ -453,7 +453,7 @@ def plan(add=(), remove=(), agents=None, vault=None, catalog=None, state=None, i
     # skills an earlier Nexo installed and this catalog no longer has (merged into another skill or dropped)
     for cid in sorted(set(state["skills"]) - set(components)):
         copy = store / cid
-        if copy.is_dir() and not copy.is_symlink() and tree_hashes(copy) != state["skills"][cid]["files"]:
+        if copy.is_symlink() or copy.exists() and (not copy.is_dir() or tree_hashes(copy) != state["skills"][cid]["files"]):
             result["conflicts"].append({"component": cid, "path": str(copy), "reason": "Nexo no longer ships this skill, but you "
                                         "modified it; kept with its links (delete it yourself if you no longer want it)"})
             continue
@@ -481,7 +481,11 @@ def _plan_skill_removal(result, catalog, state, pid, cid, store):
         if folder is None:
             continue
         link = folder / cid
-        if _points_to(link, copy):
+        if folder.is_symlink():
+            if link.is_symlink() or link.exists():
+                result["manual"].append("{}'s skills folder {} is a symbolic link; Nexo does not write through it. Remove {} "
+                                        "from it yourself.".format(catalog["agents"][aid].get("name", aid), folder, cid))
+        elif _points_to(link, copy):
             result["actions"].append({"component": cid, "package": pid, "agent": aid, "action": "unlink", "path": str(link)})
         elif link.is_symlink() or link.exists():
             result["conflicts"].append({"component": cid, "agent": aid, "path": str(link), "reason": "not Nexo's link; left untouched"})
@@ -552,7 +556,7 @@ def apply(add=(), remove=(), agents=None, vault=None, catalog=None, apply_obsidi
         for cid in set(state["skills"]) - set(components):  # a retired skill whose copy is already gone
             if not (store / cid).exists() and not (store / cid).is_symlink():
                 state["skills"].pop(cid)
-        state["links"] = {cid: aids for cid, aids in state.get("links", {}).items() if aids}
+        state["links"] = {cid: aids for cid, aids in state.get("links", {}).items() if aids and cid in state["skills"]}
         state["agents"] = sorted(set(state["agents"]) | set(result["agents"]))
         state["nexo_version"] = __version__
         _write_json(state_path(), state)
@@ -626,14 +630,14 @@ def verify(catalog=None, state=None):
                 links[aid] = "ok" if _points_to(link, copy) else ("foreign" if (link.is_symlink() or link.exists()) else "missing")
             skills.append({"id": cid, "package": pid, "integrity": integrity, "links": links})
             if integrity in ("missing", "not-installed"):
-                problems.append("skill {} is {}; rerun `nexo packages add` to restore it".format(cid, integrity))
+                problems.append("skill {} is {}; run `nexo packages apply --yes` to restore it".format(cid, integrity))
             for aid, value in links.items():
                 if value == "missing" and integrity != "not-installed":
-                        problems.append("skill {} is not linked for {}; rerun `nexo packages add` to link it".format(cid, aid))
+                        problems.append("skill {} is not linked for {}; run `nexo packages apply --yes` to link it".format(cid, aid))
     for cid in sorted(set(state["skills"]) - set(catalog["components"])):
         copy = store / cid
         if copy.is_dir() and not copy.is_symlink() and tree_hashes(copy) == state["skills"][cid]["files"]:
-            problems.append("skill {} is no longer part of Nexo; rerun `nexo packages add` to remove it".format(cid))
+            problems.append("skill {} is no longer part of Nexo; run `nexo packages apply --yes` to remove it".format(cid))
     return {"ok": not problems, "skills": skills, "problems": problems}
 
 

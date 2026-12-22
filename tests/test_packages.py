@@ -263,6 +263,41 @@ class PackagesTest(unittest.TestCase):
         self.assertNotIn("course", pkgs.load_state()["skills"])
         self.assertFalse((self.home / ".claude" / "skills" / "course").is_symlink())
 
+    def test_retired_skill_never_touches_what_the_user_replaced(self):
+        self.apply("study")
+        claude, codex = self.home / ".claude" / "skills", self.codex / "skills"
+        moved = self.tmp / "my-skills"  # one agent's folder is now a link; the other has the user's own skill
+        claude.rename(moved)
+        claude.symlink_to(moved, target_is_directory=True)
+        (codex / "course").unlink()
+        skill(codex.parent, "course", body="Mine.\n")
+        self.retire_course()
+        result = self.apply("study")
+        self.assertTrue((moved / "course").is_symlink())
+        self.assertTrue(any("Remove course from it yourself" in step for step in result["manual"]))
+        self.assertIn("Mine.", (codex / "course" / "SKILL.md").read_text())
+        self.assertNotIn("course", pkgs.load_state()["links"])
+
+    def test_retired_skill_replaced_by_a_link_is_kept_with_its_links(self):
+        import shutil
+
+        self.apply("study")
+        mine = self.tmp / "mine"
+        shutil.move(self.store("course"), mine)
+        self.store("course").symlink_to(mine, target_is_directory=True)
+        self.retire_course()
+        self.apply("study")
+        self.assertTrue(self.store("course").is_symlink())
+        self.assertTrue((self.home / ".claude" / "skills" / "course").is_symlink())
+
+    def test_the_command_verify_suggests_works(self):
+        self.apply("study")
+        self.retire_course()
+        problem = next(p for p in pkgs.verify(catalog=self.catalog())["problems"] if "course" in p)
+        self.assertIn("`nexo packages apply --yes`", problem)
+        from nexo.cli import build_parser
+        build_parser().parse_args(["packages", "apply", "--yes"])
+
     def test_interrupted_or_damaged_install_is_repaired_by_rerunning(self):
         self.apply("notes")
         (self.codex / "skills" / "capture").unlink()
