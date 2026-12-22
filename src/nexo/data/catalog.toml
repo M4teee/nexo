@@ -74,11 +74,11 @@ id = "academic"
 name = "Academic workflows"
 category = "academic"
 recommended = false
-summary = "Courses, class notes from slides and PDFs, study sessions, exercises and exam preparation."
+summary = "Courses, class notes from slides, PDFs and lecture transcripts, study sessions and exam preparation."
 description = """For students of any discipline: a course structure in the vault (theory, practice, exams, sources), \
-turning class material (PDF, PPTX, DOCX) into complete notes with a coverage check, and study sessions that explain theory, \
-guide practical assignments step by step, generate exercises and mock exams, and keep a bibliography. Includes a \
-standard-library text extractor for slides and documents."""
+turning class material (PDF, PPTX, DOCX, transcripts of recorded lectures) into complete notes with a coverage check, \
+and study sessions that start from memory, guide assignments step by step, grade attempts, generate mock exams, and \
+bring back your mistakes with spaced review. Includes standard-library programs for both."""
 requires = ["knowledge"]
 components = ["nexo-course", "nexo-process-class", "nexo-study"]
 prerequisites = [{ program = "pdftotext", why = "extracts text from PDFs (poppler); PPTX and DOCX need nothing", optional = true }]
@@ -125,12 +125,12 @@ id = "development"
 name = "Software development"
 category = "development"
 recommended = false
-summary = "Task contracts, scope checks, independent reviews and wrap-ups for Git projects."
+summary = "Bounded tasks, scope checks and independent reviews for Git projects."
 description = """Skills for AI-assisted development on Git repositories with the nexo project commands: a task contract \
-with allowed paths before a worker starts, a scope check and an independent review before merging, and a wrap-up note \
-recorded in the vault."""
+with allowed paths before a worker starts, a scope check when it returns, a wrap-up note in the vault, and an \
+independent review of a change or a specification by a reviewer that does not know the conversation."""
 requires = ["core"]
-components = ["nexo-task-contract", "nexo-review", "nexo-wrapup"]
+components = ["nexo-task-contract", "nexo-review"]
 prerequisites = [{ program = "git", why = "nexo project commands read Git state", optional = false }]
 platforms = ["darwin", "linux"]
 
@@ -225,7 +225,7 @@ summary = "Sort what arrives in the Inbox (files, links, ideas) into Knowledge, 
 [component.nexo-research]
 kind = "skill"
 path = "skills/nexo-research"
-summary = "Research a topic or question, compare sources and leave a linked Knowledge note."
+summary = "Research a question or study a source (repository, course, book) and leave linked, referenced notes."
 
 [component.nexo-audit]
 kind = "skill"
@@ -245,7 +245,7 @@ summary = "Close a work session: verify, update the status note, record decision
 [component.nexo-discover]
 kind = "skill"
 path = "skills/nexo-discover"
-summary = "Research the discovery inbox: verify, compare, try to refute, recommend; record decisions; find new candidates."
+summary = "Judge tools, repositories and ideas before adopting them, one or many at a time, and record the decisions."
 
 [component.nexo-course]
 kind = "skill"
@@ -255,12 +255,12 @@ summary = "Create or update a course: home page, syllabus, units, theory, practi
 [component.nexo-process-class]
 kind = "skill"
 path = "skills/nexo-process-class"
-summary = "Turn class material (slides, PDF, DOCX) into a complete, verified study note."
+summary = "Turn class material (slides, PDF, DOCX, lecture transcripts) into a complete, verified study note."
 
 [component.nexo-study]
 kind = "skill"
 path = "skills/nexo-study"
-summary = "Study sessions: explain theory, guide assignments, check attempts, exercises, mock exams, formula sheets."
+summary = "Study sessions that start from memory: hints, graded attempts, mock exams, and spaced review of mistakes."
 
 [component.nexo-degree]
 kind = "skill"
@@ -280,17 +280,12 @@ summary = "Set up projects, turn ideas into specifications and prompts, run engi
 [component.nexo-task-contract]
 kind = "skill"
 path = "agent-skills/nexo-task-contract"
-summary = "Create a task contract (allowed paths, base commit) before an agent works on a project."
+summary = "Bound a task before it starts (paths, deliverables, checks), check its scope, record its outcome."
 
 [component.nexo-review]
 kind = "skill"
 path = "agent-skills/nexo-review"
-summary = "Independent review of a change against its task contract before merging."
-
-[component.nexo-wrapup]
-kind = "skill"
-path = "agent-skills/nexo-wrapup"
-summary = "Record a task wrap-up note in the vault after finishing work on a project."
+summary = "Review a change against what was agreed, or a specification before implementing it, without the author's context."
 
 [component.nexo-orchestrate]
 kind = "skill"

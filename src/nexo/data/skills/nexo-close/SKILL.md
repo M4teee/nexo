@@ -1,6 +1,6 @@
 ---
 name: nexo-close
-description: Close a work session on a Git project, knowledge area or course — run verification checks, update status notes in place, record decisions and durable learnings, refresh vault indexes and prepare a commit summary without committing or pushing. Use when the user says "close the session", "wrap up", "get it ready for next time", or "I'm about to push".
+description: Close a work session - run the checks, update the status note, record decisions and learnings, refresh indexes and prepare the commit without making it. Use for "wrap up", "close the session", "leave it ready for next time", or "I'm about to push".
 ---
 
 # Close a work session
@@ -25,7 +25,7 @@ Use this skill at the end of a working session to verify changes, leave accurate
    - **Knowledge area / course:** update any status note only if the area uses one; otherwise leave progress reflected in the notes themselves.
 3. **Record decisions.** When a non-trivial choice was made between alternatives in a project, propose the record to the user and, once they confirm it, write it with `nexo project decision --title "<Title>" --context "<Context>" --decision "<Decision>" --path <dir>`.
 4. **Update affected docs only.** Update project docs (`README.md`, architecture docs, `CHANGELOG.md`) only if behavior, interfaces, or user-visible features changed.
-5. **Capture durable learnings.** If something worth reusing outside the project emerged, propose adding or extending a note in `30-Knowledge/` (or use `nexo project wrapup <vault> ...` / `nexo-wrapup` for a structured wrap-up note). On adopted (`custom`) vaults, ask where to save learnings.
+5. **Capture durable learnings.** If something worth reusing outside the project emerged, propose adding or extending a note in `30-Knowledge/` (or a structured wrap-up note of a finished task with `nexo project wrapup`, see `nexo-task-contract`). On adopted (`custom`) vaults, ask where to save learnings.
 6. **Refresh indexes.** On a standard-layout vault, run `nexo vault index <vault>` after vault edits.
 7. **Prepare commit or push — never execute without approval.**
    - Show `git status -s`, a concise diff summary, and a proposed commit message.
@@ -52,7 +52,7 @@ Use this skill at the end of a working session to verify changes, leave accurate
 
 - Package: `knowledge` (requires `core`).
 - Programs: `nexo` CLI (`vault validate`, `vault audit`, `vault index`, `project check`, `project decision`, `project wrapup`, `privacy scan`); optional `git`.
-- Related skills: `nexo-resume`, `nexo-review`, `nexo-wrapup`, `nexo-audit`.
+- Related skills: `nexo-resume`, `nexo-review`, `nexo-task-contract`, `nexo-audit`.
 
 ## Agents
 

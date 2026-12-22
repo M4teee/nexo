@@ -1,6 +1,6 @@
 ---
 name: nexo-orchestrate
-description: Orchestrate a task as the primary model - decide whether to delegate, route each subtask to a configured worker under the user's orchestration profile (Economy, Balanced, Quality First or custom), brief workers with bounded contracts, then integrate and verify the result yourself. Use on your own initiative at the start of any non-trivial development or research task (the user does not need to ask), for "delegate this", "use cheaper workers", "parallelize", or when the user asks to change the orchestration profile or workers.
+description: Decide whether a task is worth delegating, route each part to a configured worker under the user's profile (Economy, Balanced, Quality First or custom), brief the workers, then integrate and verify. Use on your own initiative at the start of any non-trivial development or research task, for "delegate this", "use cheaper models", "parallelize this", or to change the orchestration profile or workers.
 ---
 
 # Orchestrate as the primary model

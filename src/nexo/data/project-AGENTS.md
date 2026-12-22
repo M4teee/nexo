@@ -12,7 +12,7 @@ This repository is independent of any Nexo vault. Keep this file focused on conv
 
 - Run the verification commands required by this project and report their actual results.
 - Before integration, check the task scope against its declared base and review the change (`.nexo/skills/nexo-review/SKILL.md`).
-- Finish significant work with a task wrap-up (`.nexo/skills/nexo-wrapup/SKILL.md`).
+- Finish significant work by recording its outcome (last part of the same task contract skill).
 - Workers must not edit shared status, changelog, or manifest files without explicit exclusive ownership.
 - For any non-trivial task, decide yourself whether delegating to workers pays off by following `.nexo/skills/nexo-orchestrate/SKILL.md`; do not ask the user whether to orchestrate. The policy is `.nexo/orchestration.toml` or the user's global one (`nexo orchestrate show`).
 
