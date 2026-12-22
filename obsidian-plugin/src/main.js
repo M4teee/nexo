@@ -23,6 +23,10 @@ module.exports = class NexoNavigatorPlugin extends Plugin {
     this.applyBodyClasses();
     this.addSettingTab(new NavigatorSettings(this.app, this));
     this.registerEvent(this.app.workspace.on("css-change", () => this.pageViews.forEach(v => v.syncTheme())));
+    // Nexo updated while a page was open: the tab shows the new page when the user comes back to it
+    const refreshPages = () => this.pageViews.forEach(v => v.refreshPage());
+    this.registerEvent(this.app.workspace.on("active-leaf-change", refreshPages));
+    this.registerDomEvent?.(window, "focus", refreshPages);
 
     // Every Nexo command reads "Nexo: …" in the command palette, whichever Nexo plugin adds it (Obsidian would prefix
     // the plugin's name, "Nexo Navigator: …"); the command id keeps the plugin's prefix, so hotkeys are unaffected.

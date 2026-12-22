@@ -10,6 +10,7 @@ must name the loopback address and port (against DNS rebinding); POST bodies mus
 cross-origin requests are refused. Nothing is fetched from the network: the pages have no external resources.
 """
 
+import hashlib
 import json
 import secrets
 import threading
@@ -52,16 +53,20 @@ class App:
         if link not in html or script not in html:
             raise NexoError("the {} page's index.html changed: keep its stylesheet link and script tag".format(self.name))
         html = html.replace(link, "<style>\n" + css.replace("</style", "<\\/style") + "</style>").replace(script, "")
-        return {"html": html, "js": self.static("app.js").decode("utf-8")}
+        js = self.static("app.js").decode("utf-8")
+        return {"html": html, "js": js, "version": hashlib.sha256((html + js).encode("utf-8")).hexdigest()[:16]}
 
     def api(self, request, root):
         """`nexo <command> api`: one request from the Obsidian plugin, {"path": ..., "op": ..., "yes": ..., ...}.
 
-        "/assets" returns the page itself, so the plugin always shows the page of the installed CLI."""
+        "/assets" returns the page itself, so the plugin always shows the page of the installed CLI; "/version" only
+        its version, so an open tab can tell that Nexo was updated and load the page again."""
         if not isinstance(request, dict) or not isinstance(request.get("path"), str):
             raise ValidationError("Expected {\"path\": \"/api/state\"} (and \"op\" for changes).")
         if request["path"] == "/assets":
             return dict(self.page(), ok=True)
+        if request["path"] == "/version":
+            return {"ok": True, "version": self.page()["version"]}
         if request["path"] not in self.get_paths + self.post_paths:
             raise ValidationError("Unknown request: {}".format(request["path"]))
         return self.dispatch(root, request["path"], request if request["path"] in self.post_paths else None)
@@ -137,7 +142,7 @@ class _Handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(length).decode("utf-8"))
         except (UnicodeDecodeError, ValueError):
             return self._json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Invalid JSON."})
-        if not isinstance(body, dict) or not isinstance(body.get("op"), dict):
+        if not isinstance(body, dict) or not isinstance(body.get("op"), (dict, list)):
             return self._json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Expected {\"op\": {...}}."})
         with self.server.write_lock:
             return self._respond(lambda: self.server.app.dispatch(self.server.vault, self.path, body))

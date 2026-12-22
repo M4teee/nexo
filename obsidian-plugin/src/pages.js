@@ -1,6 +1,6 @@
 /* Nexo's pages inside Obsidian: the degree plan (`nexo degree open`: graph, list, roadmap, history, plan editor), the
    study calendar (`nexo calendar open`: month, week and agenda views, the study plan and its history) and the project
-   workspace (`nexo work open`: projects, board, specifications, prompts, workflow runs), each shown in an Obsidian tab. There is no server: the page asks this view, and the view runs `nexo <command> api` for each
+   workspace (`nexo work open`: projects, tasks, documents), each shown in an Obsidian tab. There is no server: the page asks this view, and the view runs `nexo <command> api` for each
    request, so every read and write goes through Nexo's command line (same validation, same journaled writes). The
    page itself comes from the installed command line, so it always matches it. */
 import { t } from "./i18n.js";
@@ -17,6 +17,7 @@ export const PAGES = {
 };
 const COMMANDS = ["degree", "calendar", "work"];   // the only commands this plugin ever runs
 const QUIET_MS = 1500;   // vault events right after our own write are ours: no reload
+const CHECK_MS = 15000;  // at most one check for a newer page in this time
 
 /* The nexo launcher. Obsidian started from the desktop does not see the shell's PATH, so the installer's default
    location (~/.local/bin) and the usual package locations are tried too. */
@@ -51,7 +52,7 @@ export function runApi(nexo, vault, request, command = "degree") {
 }
 
 export class PageView extends ItemView {
-  constructor(leaf, plugin, type) { super(leaf); this.plugin = plugin; this.type = type; this.page = PAGES[type]; this.frame = null; this.host = null; this.queue = Promise.resolve(); this.lastWrite = 0; this.folder = null; }
+  constructor(leaf, plugin, type) { super(leaf); this.plugin = plugin; this.type = type; this.page = PAGES[type]; this.frame = null; this.host = null; this.queue = Promise.resolve(); this.lastWrite = 0; this.version = null; this.checked = 0; this.folder = null; }
   getViewType() { return this.type; }
   getDisplayText() { return t(this.page.title); }
   getIcon() { return this.page.icon; }
@@ -89,6 +90,8 @@ export class PageView extends ItemView {
     try { assets = await this.call({ path: "/assets" }); }
     catch (e) { return this.message(t(this.page.failed), String(e.message || e)); }
     if (!assets || assets.ok === false || !assets.html) return this.message(t(this.page.failed), (assets && assets.error) || t("degreeOld"));
+    this.version = assets.version || null;
+    this.checked = Date.now();
     const view = this;
     this.host = {
       lang: (window.moment && window.moment.locale && window.moment.locale()) || "en",
@@ -123,6 +126,18 @@ export class PageView extends ItemView {
   syncTheme() {
     const doc = this.frame && this.frame.contentDocument;
     if (doc && doc.documentElement) doc.documentElement.dataset.theme = this.theme();
+  }
+  /* The user came back to the tab: if Nexo was updated meanwhile, show its new page instead of the old one. Never while
+     something is being written in the page. */
+  async refreshPage() {
+    if (!this.version || !this.contentEl.isShown?.() || Date.now() - this.checked < CHECK_MS) return;
+    this.checked = Date.now();
+    let now;
+    try { now = await this.call({ path: "/version" }); } catch (_) { return; }
+    if (!now || !now.version || now.version === this.version || !this.frame) return;
+    const doc = this.frame.contentDocument, el = doc && doc.activeElement;
+    if (doc && (doc.querySelector("dialog[open]") || (el && ["INPUT", "TEXTAREA"].includes(el.tagName)))) return;
+    await this.mount();
   }
   /* A file of the page's folder changed outside the page (an agent recorded a result or moved a session): show it */
   onVaultChange(path) {
