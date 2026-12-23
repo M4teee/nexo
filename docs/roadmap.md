@@ -1,6 +1,6 @@
 # Roadmap and status
 
-## Current status: 0.2.0 alpha
+## Current status: 0.3.0 alpha
 
 Everything in [Features](features.md) is implemented and covered by the test suite, which CI runs on Linux and macOS with Python 3.11 to 3.15 and on Windows with 3.11, 3.13 and 3.15. Windows is [experimental](platforms.md). The package is installed from a clone: it is not on PyPI. Each version is a [GitHub release](https://github.com/M4teee/nexo/releases).
 

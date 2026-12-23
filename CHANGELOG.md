@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
-## 0.3.0 - unreleased
+## 0.3.0 - 2026-12-23
 
 Nexo runs on Windows. On macOS and Linux nothing changes in what it does or in your files.
 
