@@ -13,7 +13,6 @@ A lane is one agent with one context, in its own worktree when it writes. Lanes 
 Whether a lane leaves the lead is not decided here but by the user's orchestration policy (``route``).
 """
 
-import fnmatch
 import re
 import unicodedata
 
@@ -28,12 +27,39 @@ TODO = ("backlog", "ready", "in_progress", "blocked")
 
 
 def overlap(a, b):
-    """Whether two lists of owned path globs may touch the same file."""
-    for pa in a:
-        for pb in b:
-            if fnmatch.fnmatch(pa, pb) or fnmatch.fnmatch(pb, pa) or pa.rstrip("*/") == pb.rstrip("*/") or \
-                    pa.startswith(pb.rstrip("*")) or pb.startswith(pa.rstrip("*")):
-                return True
+    """Whether two lists of owned path rules may touch the same file. Rules mean what they mean in a task contract:
+    ``*`` and ``?`` stay inside one folder, ``**`` crosses folders, and a rule also owns what is under the path it
+    names."""
+    return any(_meet(x, y) for x in map(_parts, a) for y in map(_parts, b))
+
+
+def _parts(rule):
+    parts = [p for p in rule.split("/") if p not in ("", ".")]
+    return parts if parts and parts[-1] == "**" else parts + ["**"]
+
+
+def _meet(a, b, chars=False):
+    """Whether two patterns have a common match: lists of path segments or, inside a segment, strings."""
+    many, seen, stack = ("*" if chars else "**"), set(), [(0, 0)]
+    while stack:
+        i, j = state = stack.pop()
+        if state in seen:
+            continue
+        seen.add(state)
+        x, y = (a[i] if i < len(a) else None), (b[j] if j < len(b) else None)
+        if x is None and y is None:
+            return True
+        if x == many:
+            stack.append((i + 1, j))
+            if y is not None:
+                stack.append((i, j + 1))
+        if y == many:
+            stack.append((i, j + 1))
+            if x is not None:
+                stack.append((i + 1, j))
+        if None not in (x, y) and many not in (x, y) and (
+                (x == y or "?" in (x, y)) if chars else _meet(x, y, chars=True)):
+            stack.append((i + 1, j + 1))
     return False
 
 
@@ -97,20 +123,63 @@ def _group(tasks, by_id, roles):
 
 
 def _merge_cycles(features, by_id):
-    """Two features that wait for each other cannot be separate lanes: join them."""
-    notes = []
-    while True:
-        waits = {k: {o for o in features if o != k and any(
-            _ancestors(t["id"], by_id) & {x["id"] for x in features[o]} for t in group)}
-            for k, group in features.items()}
-        for _ in features:  # a longer cycle (A, B, C, A) shows up once waiting is transitive
-            waits = {k: v | {o for w in v for o in waits[w]} for k, v in waits.items()}
-        pair = next(((a, b) for a in waits for b in sorted(waits[a]) if a != b and a in waits[b]), None)
-        if pair is None:
-            return waits, notes
-        keep, gone = sorted(pair, key=_num)
-        features[keep] += features.pop(gone)
-        notes.append("{} and {} depend on each other, so one lane does both.".format(keep, gone))
+    """Join the features that wait for each other, which cannot be separate lanes. Returns, for each feature left, the
+    features it waits for (directly or through any task), and a note for each join."""
+    # Nodes: a feature (as a one-item tuple, because a parent task's id also names its feature) or a task in none.
+    home = {t["id"]: (key,) for key, group in features.items() for t in group}
+    graph = {}
+    for tid, task in by_id.items():
+        graph.setdefault(home.get(tid, tid), []).extend(
+            home.get(d, d) for d in task.get("depends_on") or [] if d in by_id)
+    notes, waits, reach = [], {}, {}
+    for component in _components(graph):  # each one comes after everything it waits for
+        joined = sorted((node[0] for node in component if isinstance(node, tuple)), key=_num)
+        found = set()
+        for node in component:
+            for dep in graph[node]:
+                if dep not in component:
+                    found |= reach[dep]
+        for gone in joined[1:]:
+            features[joined[0]] += features.pop(gone)
+            notes.append("{} and {} depend on each other, so one lane does both.".format(joined[0], gone))
+        if joined:
+            waits[joined[0]] = found
+        for node in component:
+            reach[node] = found | set(joined[:1])
+    return waits, notes
+
+
+def _components(graph):
+    """Groups of nodes that reach each other (Tarjan's algorithm, without recursion), dependencies first."""
+    index, low, on_stack, stack, out = {}, {}, set(), [], []
+    for root in graph:
+        if root in index:
+            continue
+        work = [(root, iter(graph[root]))]
+        index[root] = low[root] = len(index)
+        stack.append(root)
+        on_stack.add(root)
+        while work:
+            node, rest = work[-1]
+            for dep in rest:
+                if dep not in index:
+                    index[dep] = low[dep] = len(index)
+                    stack.append(dep)
+                    on_stack.add(dep)
+                    work.append((dep, iter(graph[dep])))
+                    break
+                if dep in on_stack:
+                    low[node] = min(low[node], index[dep])
+            else:
+                work.pop()
+                if work:
+                    low[work[-1][0]] = min(low[work[-1][0]], low[node])
+                if low[node] == index[node]:
+                    at = stack.index(node)
+                    out.append(set(stack[at:]))
+                    on_stack -= out[-1]
+                    del stack[at:]
+    return out
 
 
 def layout(data, roles, route, risk="medium", rigor=None, size="medium", run=None):
@@ -146,9 +215,11 @@ def layout(data, roles, route, risk="medium", rigor=None, size="medium", run=Non
         lanes.append(lane)
         return lane
 
-    order = []
-    while len(order) < len(features):
-        order += sorted((k for k in features if k not in order and waits[k] <= set(order)), key=_num)
+    order, left = [], sorted(features, key=_num)
+    while left:
+        done = set(order)
+        order += [k for k in left if waits[k] <= done]
+        left = [k for k in left if not waits[k] <= done]
     for key in order:
         group = features[key]
         bugs = all(t["kind"] == "bug" for t in group)
@@ -160,8 +231,9 @@ def layout(data, roles, route, risk="medium", rigor=None, size="medium", run=Non
         lane["waits_for"] = sorted({d for t in group for d in _ancestors(t["id"], by_id)
                                     if by_id[d]["status"] not in ("done", "cancelled")
                                     and d not in lane["tasks"]}, key=_num)
+        waited = set(lane["waits_for"])
         for other in lanes[:-1]:
-            if set(other["tasks"]) & set(lane["waits_for"]):
+            if not waited.isdisjoint(other["tasks"]):
                 lane["after"].append(other["id"])
             elif not lane["paths"] or not other["paths"] or overlap(lane["paths"], other["paths"]):
                 lane["after"].append(other["id"])
@@ -197,14 +269,15 @@ def layout(data, roles, route, risk="medium", rigor=None, size="medium", run=Non
                      "worker_commits).")
     if len(lanes) > 1:
         notes.append("Every lane starts from zero and pays for its own context: start one only when its brief is complete.")
+    rounds = _rounds(lanes, max_parallel)
     return {"lead": {"stages": "kickoff, plan, prompts, design, security, integration and acceptance", "tasks": kept,
                      "why": "They share one context and produce decisions, not code: no branch of their own."},
-            "lanes": lanes, "rounds": _rounds(lanes, max_parallel), "max_parallel": max_parallel,
+            "lanes": lanes, "rounds": rounds, "max_parallel": max_parallel,
             "review": {"when": "after integration, before acceptance", "independent": extra, "branch": None,
                        "decision": review["decision"] if extra else "primary", "worker": review.get("worker") if extra else None,
                        "runtime_args": review.get("runtime_args") if extra else None,
                        "why": "A review reads the integrated result and edits nothing."},
-            "integration": [x["id"] for r in _rounds(lanes, max_parallel) for x in lanes if x["id"] in r],
+            "integration": [ident for r in rounds for ident in r],
             "worker_commits": project.get("worker_commits"), "risk": risk, "rigor": rigor, "notes": notes}
 
 
@@ -229,14 +302,16 @@ def _start(lane, commits):
 
 def _rounds(lanes, max_parallel):
     """Which lanes start together: a lane waits for the ones in ``after``, and the policy limits how many run at once."""
-    done, rounds, left = set(), [], list(lanes)
-    while left:
-        now = [x for x in left if set(x["after"]) <= done][:max(1, max_parallel or 1)]
+    pending, rounds = {x["id"]: set(x["after"]) for x in lanes}, []
+    while pending:
+        now = [ident for ident, after in pending.items() if not after][:max(1, max_parallel or 1)]
         if not now:
             break
-        rounds.append([x["id"] for x in now])
-        done |= {x["id"] for x in now}
-        left = [x for x in left if x["id"] not in done]
+        rounds.append(now)
+        for ident in now:
+            del pending[ident]
+        for after in pending.values():
+            after.difference_update(now)
     return rounds
 
 

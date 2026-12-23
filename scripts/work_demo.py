@@ -16,6 +16,7 @@ at the planning stage, with its lanes computed and one item of the assignment st
 import argparse
 import json
 import os
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -81,6 +82,7 @@ if __name__ == "__main__":
 
 
 def git_init(repo):
+    (repo / ".gitignore").write_text("__pycache__/\n", encoding="utf-8")
     for args in (["init", "-q"], ["add", "."], ["-c", "user.name=Demo", "-c", "user.email=demo@example.org",
                                                  "commit", "-q", "-m", "Initial commit"]):
         subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True)
@@ -150,7 +152,7 @@ def build(target):
     apply(vault,
           {"action": "task.criteria", "id": "T-1", "criterion": "c1", "met": True},
           {"action": "task.move", "id": "T-1", "to": "in_review"},
-          {"action": "evidence.add", "kind": "review", "status": "passed", "summary": "format agreed", "tasks": ["T-1"]},
+          {"action": "evidence.add", "kind": "review", "status": "passed", "summary": "format agreed", "tasks": ["T-1"], "by": "user"},
           {"action": "task.move", "id": "T-1", "to": "done"})
 
     # Plan: an implementation prompt generated from the project, approved by the user.
@@ -171,6 +173,7 @@ def build(target):
 
     # Verification: Nexo runs the tests. The first run fails (no header row) and the run goes back.
     test = [sys.executable, "-m", "unittest", "-q"]
+    apply(vault, {"action": "project.update", "check_commands": {"test": [shlex.join(test)]}, "by": "user"})
     work.evidence_run(P, test, tasks=["T-2"], run="W-1", vault=vault, yes=True)
     apply(vault, {"action": "run.fail", "run": "W-1", "note": "test_header_row fails: no header row"})
     (repo / "notes" / "export.py").write_text(EXPORT_FIXED, encoding="utf-8")

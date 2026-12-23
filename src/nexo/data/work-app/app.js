@@ -1,6 +1,6 @@
 /* Nexo Projects · the project workspace.
    Served by `nexo work open` or hosted inside Obsidian (`window.NEXO_HOST`). Holds no domain rules: task transitions,
-   stage gates, prompt composition, approvals and evidence rules live on the server (`work.py`, `workflows.py`,
+   stage gates, prompt composition, approvals and evidence rules live on the server (`work_ops.py`, `workflows.py`,
    `prompts.py`). Every write previews first (`/api/change` without `yes`), displays warnings / `gate.missing` / errors,
    and applies only with `yes: true` and `expected: <revision>`. Plain JS, strict CSP, no innerHTML with API strings. */
 "use strict";
@@ -12,7 +12,7 @@
       "tab-overview": "Overview", "tab-tasks": "Tasks", "tab-specs": "Specs", "tab-execution": "Execution",
       summary: "Summary", sessions: "Sessions", tools: "Tools", add: "Add", details: "Details", loading: "Loading…",
       needsYou: "Waiting for you", nothingWaits: "Nothing is waiting for you.", inMotion: "In motion", openBtn: "Open",
-      checkedByNexo: "Checked by Nexo", acceptedByYou: "Accepted, not checked", sourcesH: "Course material",
+      checkedByNexo: "Verified", acceptedByYou: "Accepted, not checked", sourcesH: "Course material",
       kickoffLeft: "Kickoff: {n} left to settle", toVerify: "Tasks to verify: {n}", toVerifySub: "Finished, but Nexo has not run their checks.",
       workflow1: "Workflow", "ms-closed": "closed", "ms-ready_to_close": "ready to close", "ms-open": "open",
       "ps-active": "Active", "ps-paused": "Paused", "ps-completed": "Completed", "ps-archived": "Archived",
@@ -33,7 +33,7 @@
       brand: "Nexo",
       projects: "Projects", overview: "Overview", board: "Board", table: "Table", plan: "Plan",
       specs: "Specs", prompts: "Prompts", workflows: "Workflows", activity: "Activity",
-      filters: "Filters", theme: "Theme", reload: "Reload", close: "Close", search: "Search",
+      filters: "Filters", theme: "Theme", reload: "Reload", close: "Close", detail: "Details", search: "Search",
       searchPh: "Search tasks", actSearchPh: "Search activity",
       specSearchPh: "Search", allProjects: "All projects", pickProject: "Select project",
       newProject: "New project", editProject: "Edit project", newTask: "New task", editTask: "Edit task",
@@ -43,7 +43,7 @@
       notSetUp: "Project workspace not set up",
       notSetUpText: "This vault has no project workspace yet. Ask your agent: \"set up a project for this repository\" (or run nexo work init).",
       noProjects: "No projects yet",
-      noProjectsText: "Ask your agent: \"set up a project for this repository\", or create one below.",
+      noProjectsText: "Ask your agent: \"set up a project for this repository\", or create one with New project.",
       noRes: "Could not load", saved: "Change applied",
       conflict: "The project changed since it was read. Reloaded latest data; please review and try again.",
       previewBtn: "Preview change", applyBtn: "Apply change", confirmApproveBtn: "Confirm approval",
@@ -52,13 +52,13 @@
       gateMissing: "Missing to complete stage", gateSatisfied: "Satisfied",
       warningsH: "Warnings", userApprovalBanner: "User approval required",
       userApprovalNote: "Only the user may perform this action. Clicking Confirm sends this decision with \"by\": \"user\".",
-      badgeCaptured: "Captured by Nexo", badgeClaim: "Reported claim",
+      badgeCaptured: "Captured by Nexo", badgeClaim: "Reported claim", badgeNotAgreed: "Command not agreed: verifies nothing",
       // Task states & phases
       "st-backlog": "Backlog", "st-ready": "Ready", "st-in_progress": "In progress", "st-blocked": "Blocked",
       "st-in_review": "In review", "st-verification": "Verification", "st-done": "Done", "st-cancelled": "Cancelled",
       // Priorities & verification
       "pr-urgent": "Urgent", "pr-high": "High", "pr-medium": "Medium", "pr-low": "Low", "pr-none": "None",
-      "vr-none": "unverified", "vr-pending": "to verify", "vr-passed": "verified", "vr-failed": "check failed", "vr-waived": "accepted by you",
+      "vr-none": "unverified", "vr-pending": "to verify", "vr-passed": "verified", "vr-reviewed": "reviewed by an agent", "vr-failed": "check failed", "vr-waived": "accepted by you",
       // Artifact families & states
       "fam-spec": "Requirements", "fam-decision": "Decisions",
       "fam-knowledge": "Knowledge", "fam-risk": "Risks",
@@ -136,7 +136,7 @@
       "tab-overview": "Resumen", "tab-tasks": "Tareas", "tab-specs": "Especificación", "tab-execution": "Ejecución",
       summary: "General", sessions: "Sesiones", tools: "Herramientas", add: "Agregar", details: "Detalles", loading: "Cargando…",
       needsYou: "Te espera a vos", nothingWaits: "No hay nada esperándote.", inMotion: "En marcha", openBtn: "Abrir",
-      checkedByNexo: "Comprobadas por Nexo", acceptedByYou: "Aceptadas sin comprobar", sourcesH: "Material de la materia",
+      checkedByNexo: "Verificadas", acceptedByYou: "Aceptadas sin comprobar", sourcesH: "Material de la materia",
       kickoffLeft: "Arranque: faltan definir {n}", toVerify: "Tareas por verificar: {n}", toVerifySub: "Terminadas, pero Nexo no corrió sus chequeos.",
       workflow1: "Flujo", "ms-closed": "cerrada", "ms-ready_to_close": "lista para cerrar", "ms-open": "abierta",
       "ps-active": "Activo", "ps-paused": "En pausa", "ps-completed": "Completado", "ps-archived": "Archivado",
@@ -157,7 +157,7 @@
       brand: "Nexo",
       projects: "Proyectos", overview: "Resumen", board: "Tablero", table: "Tabla", plan: "Plan",
       specs: "Especificación", prompts: "Prompts", workflows: "Flujos", activity: "Actividad",
-      filters: "Filtros", theme: "Tema", reload: "Recargar", close: "Cerrar", search: "Buscar",
+      filters: "Filtros", theme: "Tema", reload: "Recargar", close: "Cerrar", detail: "Detalle", search: "Buscar",
       searchPh: "Buscar tareas", actSearchPh: "Buscar en la actividad",
       specSearchPh: "Buscar", allProjects: "Todos los proyectos", pickProject: "Elegir proyecto",
       newProject: "Nuevo proyecto", editProject: "Editar proyecto", newTask: "Nueva tarea", editTask: "Editar tarea",
@@ -167,7 +167,7 @@
       notSetUp: "Espacio de proyectos no configurado",
       notSetUpText: "Esta bóveda todavía no tiene espacio de proyectos. Pedile a tu agente: \"configurá un proyecto para este repositorio\" (o ejecutá nexo work init).",
       noProjects: "Todavía no hay proyectos",
-      noProjectsText: "Pedile a tu agente: \"configurá un proyecto para este repositorio\", o creá uno abajo.",
+      noProjectsText: "Pedile a tu agente: \"configurá un proyecto para este repositorio\", o creá uno con Nuevo proyecto.",
       noRes: "No se pudo cargar", saved: "Cambio aplicado",
       conflict: "El proyecto cambió desde que fue leído. Se recargaron los datos actuales; revisá e intentá de nuevo.",
       previewBtn: "Previsualizar", applyBtn: "Aplicar cambio", confirmApproveBtn: "Confirmar aprobación",
@@ -176,11 +176,11 @@
       gateMissing: "Falta para completar la etapa", gateSatisfied: "Cumplido",
       warningsH: "Avisos", userApprovalBanner: "Requiere aprobación del usuario",
       userApprovalNote: "Solo el usuario puede realizar esta acción. Confirmar envía la decisión con \"by\": \"user\".",
-      badgeCaptured: "Capturada por Nexo", badgeClaim: "Declaración sin captura",
+      badgeCaptured: "Capturada por Nexo", badgeClaim: "Declaración sin captura", badgeNotAgreed: "Comando no acordado: no verifica nada",
       "st-backlog": "Backlog", "st-ready": "Lista", "st-in_progress": "En curso", "st-blocked": "Bloqueada",
       "st-in_review": "En revisión", "st-verification": "Verificación", "st-done": "Hecha", "st-cancelled": "Cancelada",
       "pr-urgent": "Urgente", "pr-high": "Alta", "pr-medium": "Media", "pr-low": "Baja", "pr-none": "Sin prio",
-      "vr-none": "sin verificar", "vr-pending": "por verificar", "vr-passed": "verificada", "vr-failed": "chequeo fallido", "vr-waived": "aceptada por vos",
+      "vr-none": "sin verificar", "vr-pending": "por verificar", "vr-passed": "verificada", "vr-reviewed": "revisada por un agente", "vr-failed": "chequeo fallido", "vr-waived": "aceptada por vos",
       "fam-spec": "Requisitos", "fam-decision": "Decisiones",
       "fam-knowledge": "Conocimiento", "fam-risk": "Riesgos",
       "ast-draft": "Borrador", "ast-proposed": "Propuesto", "ast-approved": "Aprobado",
@@ -251,83 +251,9 @@
     },
   };
 
-  const HOST = window.NEXO_HOST || null;
-  const LANG = ((HOST && HOST.lang) || navigator.language || "en").toLowerCase().startsWith("es") ? "es" : "en";
-  const t = (key, vars) => {
-    let str = (STR[LANG] && STR[LANG][key]) ?? STR.en[key] ?? key;
-    for (const [k, v] of Object.entries(vars || {})) str = str.split("{" + k + "}").join(String(v));
-    return str;
-  };
-  document.documentElement.lang = LANG;
+  const { HOST, LANG, t, h, add, put, shape, mark, showDialog, say, fold, session, toggleTheme, call } = nexoPage("work", STR);
 
-  // ---------------------------------------------------------------- storage (safe inside srcdoc iframe)
-  const store = {
-    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
-    set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* sandboxed */ } },
-  };
-  const session = {
-    get(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } },
-    set(k, v) { try { sessionStorage.setItem(k, v); } catch (e) { /* sandboxed */ } },
-  };
-
-  const token = (() => {
-    const m = /token=([^&]+)/.exec(location.hash);
-    if (m) {
-      session.set("nexo-work-token", m[1]);
-      history.replaceState(null, "", location.pathname);
-      return m[1];
-    }
-    return session.get("nexo-work-token") || "";
-  })();
-
-  const initTheme = (HOST && HOST.theme) || session.get("nexo-work-theme") || store.get("nexo-work-theme")
-    || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
-  document.documentElement.dataset.theme = initTheme;
-
-  function setTheme(next) {
-    document.documentElement.dataset.theme = next;
-    session.set("nexo-work-theme", next);
-    if (!HOST) store.set("nexo-work-theme", next);
-  }
-  function toggleTheme() {
-    setTheme(document.documentElement.dataset.theme === "light" ? "dark" : "light");
-  }
-
-  // ---------------------------------------------------------------- DOM & SVG helpers (no innerHTML ever)
-  const NS = ["http:", "", "www.w3.org", "2000", "svg"].join("/");
-  function h(tag, attrs, ...kids) {
-    const el = document.createElement(tag);
-    for (const [k, v] of Object.entries(attrs || {})) {
-      if (v == null || v === false) continue;
-      if (k === "class") el.className = v;
-      else if (k === "checked") el.checked = Boolean(v);
-      else if (k === "selected") el.selected = Boolean(v);
-      else if (k === "disabled") el.disabled = Boolean(v);
-      else if (k === "value") el.value = String(v);
-      else if (k.startsWith("on") && typeof v === "function") el.addEventListener(k.slice(2), v);
-      else if (v === true) el.setAttribute(k, "");
-      else el.setAttribute(k, String(v));
-    }
-    for (const kid of cleanKids(kids)) el.append(kid instanceof Node ? kid : String(kid));
-    return el;
-  }
-  function cleanKids(kids) {
-    return kids.flat(Infinity).filter((kid) => kid != null && kid !== false);
-  }
-  function add(el, ...kids) {
-    for (const kid of cleanKids(kids)) el.append(kid instanceof Node ? kid : String(kid));
-    return el;
-  }
-  function put(el, ...kids) {
-    el.replaceChildren();
-    return add(el, ...kids);
-  }
-  function s(tag, attrs) {
-    const el = document.createElementNS(NS, tag);
-    for (const [k, v] of Object.entries(attrs || {})) if (v != null) el.setAttribute(k, String(v));
-    return el;
-  }
-
+  // ---------------------------------------------------------------- icons
   const ICONS = {
     plus: "M12 5v14M5 12h14",
     x: "M6 6l12 12M18 6L6 18",
@@ -339,11 +265,7 @@
     arrow: "M5 12h14M13 6l6 6-6 6",
     copy: "M9 9h10v11H9zM5 15H4V4h11v1",
   };
-  function icon(name) {
-    const svg = s("svg", { viewBox: "0 0 24 24", class: "i", "aria-hidden": "true" });
-    svg.append(s("path", { d: ICONS[name] || ICONS.plus }));
-    return svg;
-  }
+  const icon = (name) => shape(24, ICONS[name] || ICONS.plus);
 
   const RAIL_PATHS = {
     context: "M7 3h9v11H7zM7 6H4v11h9v-3M9.5 6.5h4M9.5 9.5h4",
@@ -359,46 +281,12 @@
     filter: "M3.5 5h13l-5 6v5l-3-1.5V11z",
     theme: "M10 2.5v1.5M10 16v1.5M2.5 10H4M16 10h1.5M4.7 4.7l1 1M14.3 14.3l1 1M4.7 15.3l1-1M14.3 5.7l1-1M10 6.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7",
   };
-  function railIcon(name) {
-    const svg = s("svg", { viewBox: "0 0 20 20", "aria-hidden": "true" });
-    svg.append(s("path", { d: RAIL_PATHS[name] || RAIL_PATHS.projects }));
-    return svg;
-  }
+  const railIcon = (name) => shape(20, RAIL_PATHS[name] || RAIL_PATHS.projects);
 
-  const MARK = [[10, 1, 4, 12, 3], [5, 6, 4, 7, 8], [15, 6, 4, 17, 8], [0, 11, 4, 2, 13], [10, 11, 4, 12, 13],
-    [20, 11, 4, 22, 13], [5, 16, 4, 7, 18], [15, 16, 4, 17, 18], [10, 21, 3, 11.5, 22.5]];
-  function mark() {
-    const svg = s("svg", { viewBox: "0 0 24 24", class: "mark", "aria-hidden": "true" });
-    for (const [x, y, w, cx, cy] of MARK) svg.append(s("rect", { x, y, width: w, height: w, transform: `rotate(45 ${cx} ${cy})` }));
-    return svg;
-  }
-
-  const fold = (x) => String(x || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const numId = (id) => { const m = /-(\d+)$/.exec(String(id || "")); return m ? Number(m[1]) : 0; };
   const splitList = (txt) => String(txt || "").split(/[\n,]+/).map((x) => x.trim()).filter(Boolean);
   const splitLines = (txt) => String(txt || "").split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
   const fmtWhen = (iso) => (iso ? String(iso).replace("T", " ").replace(/Z$/, "") : "—");
-
-  // ---------------------------------------------------------------- API client
-  async function api(path, body) {
-    if (HOST) return HOST.api(path, body || null);
-    const headers = { "X-Nexo-Token": token };
-    const opts = { headers };
-    if (body) {
-      opts.method = "POST";
-      opts.body = JSON.stringify(body);
-      opts.headers = Object.assign({ "Content-Type": "application/json" }, headers);
-    }
-    const res = await fetch(path, opts);
-    return res.json();
-  }
-  async function call(path, body) {
-    try {
-      return (await api(path, body)) || { ok: false, error: "Empty response" };
-    } catch (err) {
-      return { ok: false, error: String((err && err.message) || err) };
-    }
-  }
 
   // ---------------------------------------------------------------- application state
   // four tabs, each with its parts in the segmented control
@@ -409,7 +297,7 @@
   const GROUPS = [["status", "status"], ["priority", "priority"], ["milestone", "milestone"], ["role", "role"], ["verification", "colVerif"]];
   // a tone is a dot: ok settled, amber waits for someone, bad wrong, on active now, none nothing to say
   const STATUS_TONE = { done: "ok", in_progress: "on", blocked: "bad", in_review: "amber", verification: "amber" };
-  const VERIF_TONE = { passed: "ok", failed: "bad", pending: "amber" };
+  const VERIF_TONE = { passed: "ok", failed: "bad", pending: "amber", reviewed: "amber" };
   const ART_TONE = { approved: "ok", proposed: "amber", rejected: "bad" };
   const ARTIFACT_TRANSITIONS = {
     draft: ["proposed", "approved", "rejected"],
@@ -652,8 +540,11 @@
     renderAll();
   }
 
+  let detailSeq = 0;
   async function loadTaskDetail(tid, quiet) {
+    const mine = ++detailSeq;
     const res = await call("/api/get", { op: { project: st.pid, id: tid } });
+    if (mine !== detailSeq) return; // another task was opened meanwhile
     if (res.ok === false) { if (!quiet) toast(res.error, "bad"); return; }
     st.selTask = tid;
     st.taskDetail = res;
@@ -785,7 +676,7 @@
     // cfg: { title, subtitle?, userApproval?, buildFields?: (invalidate) => Node, buildOp: () => object, autoPreview?, onApplied? }
     let previewedOp = null;
     let busy = false;
-    const pvBox = h("div", { class: "pv-box", hidden: true });
+    const pvBox = h("div", { class: "pv-box", role: "status", hidden: true });
     const previewBtn = h("button", { class: "act", type: "button" }, t("previewBtn"));
     const applyBtn = h("button", { class: "act primary", type: "button", disabled: true },
       cfg.userApproval ? t("confirmApproveBtn") : t("applyBtn"));
@@ -812,7 +703,7 @@
         rawOp = cfg.buildOp();
       } catch (err) {
         pvBox.hidden = false;
-        pvBox.replaceChildren(h("div", { class: "msg err" }, String(err.message || err)));
+        pvBox.replaceChildren(h("div", { class: "msg err", role: "alert" }, String(err.message || err)));
         applyBtn.disabled = true;
         return;
       }
@@ -868,8 +759,8 @@
         if (isCreate && res.project) {
           st.pid = res.project;
           session.set("nexo-work-pid", st.pid);
-          st.view = "overview";
-          session.set("nexo-work-view", "overview");
+          st.view = "summary";
+          session.set("nexo-work-view", "summary");
         }
         await loadAll(true);
       } else {
@@ -900,8 +791,7 @@
     h("div", { class: "acciones" }, cancelBtn, previewBtn, applyBtn));
     syncButtons();
 
-    dialog.replaceChildren(form);
-    dialog.showModal();
+    showDialog(dialog, form);
     const firstInput = form.querySelector("input, select, textarea");
     if (firstInput) firstInput.focus();
     else previewBtn.focus();
@@ -1060,8 +950,7 @@
       h("h2", null, `${t("contextPack")} · ${st.pid}`),
       pre,
       h("div", { class: "acciones" }, h("button", { class: "act", type: "button", onclick: () => dialog.close() }, t("close")), copyBtn));
-    dialog.replaceChildren(box);
-    dialog.showModal();
+    showDialog(dialog, box);
   }
 
   async function copyText(text) {
@@ -1085,7 +974,7 @@
     els.bar = h("div", { class: "scale", role: "group" });
     els.side = h("aside", { class: "side", "aria-label": t("filters"), hidden: true });
     els.stage = h("main", { class: "stage" });
-    els.pin = h("aside", { class: "pin brk", "aria-live": "polite", hidden: true });
+    els.pin = h("aside", { class: "pin brk", "aria-label": t("detail"), hidden: true });
     app.append(els.stage, els.rail, els.top, els.bar, els.side, els.pin);
   }
 
@@ -1134,7 +1023,7 @@
       onclick: () => setView(st.last[tab] || TABS[tab][0]),
     }, t("tab-" + tab), waits[tab] ? h("span", { class: "dot amber", title: t("needsYou") }) : null)) : [];
 
-    const sq = (name, label, onclick, cls) => h("button", { class: "sq" + (cls ? " " + cls : ""), type: "button", title: label, "aria-label": label, onclick }, icon(name));
+    const sq = (name, label, onclick) => h("button", { class: "sq", type: "button", title: label, "aria-label": label, onclick }, icon(name));
     const reloadBtn = sq("reload", t("reload"), async () => { reloadBtn.classList.add("girando"); await loadAll(true); });
 
     put(els.top,
@@ -1142,9 +1031,6 @@
       h("nav", { class: "nav", "aria-label": t("projects") }, tabs),
       h("div", { class: "meta" },
         projects.length ? picker : null,
-        canFilter() ? sq("filter", t("filters"), toggleSide, "only-narrow") : null,
-        hasProj ? sq("copy", t("contextPack"), openContextPackDialog, "only-narrow") : null,
-        sq("theme", t("theme"), toggleTheme, "only-narrow"),
         reloadBtn));
     renderBar(hasProj);
   }
@@ -1396,10 +1282,10 @@
             : h("button", { class: "act" + (state === "ready_to_close" ? " primary" : ""), type: "button", onclick: () => openMilestoneCloseDialog(m) }, t("closeMilestone")))));
     };
     const main = h("div", null,
-      h("section", null, h("div", { class: "h2" }, t("needsYou")),
+      h("section", null, h("h2", { class: "h2" }, t("needsYou")),
         needs.length ? h("div", { class: "list" }, needs) : h("div", { class: "quiet" }, dot("ok"), t("nothingWaits"))),
-      inMotion.length ? h("section", null, h("div", { class: "h2" }, t("inMotion")), h("div", { class: "list" }, inMotion)) : null,
-      h("section", null, h("div", { class: "h2" }, t("milestonesH"), h("button", { class: "mini", type: "button", onclick: openMilestoneAddDialog }, icon("plus"), t("add"))),
+      inMotion.length ? h("section", null, h("h2", { class: "h2" }, t("inMotion")), h("div", { class: "list" }, inMotion)) : null,
+      h("section", null, h("h2", { class: "h2" }, t("milestonesH"), h("button", { class: "mini", type: "button", onclick: openMilestoneAddDialog }, icon("plus"), t("add"))),
         milestones.length ? h("div", { class: "list" }, milestones.map(delivery)) : h("div", { class: "quiet" }, t("noMilestones"))));
     view.append(h("div", { class: "scroll" }, h("div", { class: "sum" }, facts, main)));
   }
@@ -1571,7 +1457,7 @@
       h("div", { class: "search" }, icon("search"), sInput, h("kbd", null, "/")),
       chips(t("status"), f.statuses, taskStates(), "st-"),
       chips(t("priority"), f.priorities, priorities(), "pr-"),
-      chips(t("colVerif"), f.verifs, ["none", "pending", "passed", "failed", "waived"], "vr-"),
+      chips(t("colVerif"), f.verifs, ["none", "pending", "reviewed", "passed", "failed", "waived"], "vr-"),
       pick(t("milestone"), "milestone", (st.proj.milestones || []).map((m) => [m.id, `${m.id} · ${m.title}`]).concat((st.proj.milestones || []).length ? [["__none__", t("noneL")]] : [])),
       pick(t("role"), "role", same(uniq(tasks.map((x) => x.role)))),
       pick(t("assignee"), "assignee", same(uniq(tasks.map((x) => x.assignee)))),
@@ -1807,9 +1693,9 @@
         ver.reason ? h("p", { class: "text-2" }, `${t("waivedBy")}: ${ver.reason}`) : null,
         (ver.missing && ver.missing.length) ? h("div", { class: "muted" }, `${t("missingChecks")}: ${ver.missing.join(", ")}`) : null,
         evList.map((ev) => h("div", { class: "msg" },
-          h("div", { class: "pcard-hd" }, h("b", null, `${ev.id} · ${ev.name || ev.kind}`), h("span", { class: "chip " + (ev.status === "passed" ? (ev.source === "captured" ? "ok" : "") : ev.status === "failed" ? "bad" : "") }, ev.status)),
+          h("div", { class: "pcard-hd" }, h("b", null, `${ev.id} · ${ev.name || ev.kind}`), h("span", { class: "chip " + (ev.status === "passed" ? (ev.source === "captured" && ev.agreed !== false ? "ok" : "") : ev.status === "failed" ? "bad" : "") }, ev.status)),
           ev.summary ? h("div", { class: "text-2" }, ev.summary) : null,
-          h("div", { class: "muted" }, [ev.source === "captured" ? t("badgeCaptured") : t("badgeClaim"), ev.command, fmtWhen(ev.at)].filter(Boolean).join(" · ")))),
+          h("div", { class: "muted" }, [ev.source === "captured" ? t("badgeCaptured") : t("badgeClaim"), ev.agreed === false && ev.status === "passed" ? t("badgeNotAgreed") : null, ev.command, fmtWhen(ev.at)].filter(Boolean).join(" · ")))),
         h("div", { class: "acciones" },
           h("button", { class: "mini", type: "button", onclick: () => openEvidenceAddDialog(tk.id) }, icon("plus"), t("addEvidence")),
           ver.state !== "passed" && ver.state !== "waived" ? h("button", { class: "mini", type: "button", onclick: () => openTaskWaiveDialog(tk) }, t("waiveBtn")) : null)),
@@ -1850,6 +1736,7 @@
 
     const keep = els.pin.dataset.task === tk.id ? (els.pin.querySelector(".pin-body") || {}).scrollTop : 0;
     els.pin.replaceChildren(head, body);
+    if (els.pin.dataset.task !== tk.id) say(`${t("detail")}: ${tk.id} ${tk.title}`);
     els.pin.dataset.task = tk.id;
     if (keep) body.scrollTop = keep;
   }
@@ -2472,9 +2359,14 @@
   const STAGE_TONE = { passed: "ok", active: "on", waiting_approval: "amber", failed: "bad" };
   const RUN_TONE = { completed: "ok", running: "on", waiting_approval: "amber", waiting_input: "amber", failed: "bad" };
   function renderPipeline(stages) {
-    return h("div", { class: "pipeline" }, (stages || []).map((sg) => h("div", { class: `pstage s-${sg.state}` },
+    const el = h("div", { class: "pipeline" }, (stages || []).map((sg) => h("div", { class: `pstage s-${sg.state}` },
       h("span", null, sg.name || sg.id),
       h("span", { class: "st" }, dot(STAGE_TONE[sg.state]), t("sst-" + sg.state), sg.iterations > 1 ? ` ×${sg.iterations}` : null))));
+    requestAnimationFrame(() => {   // in a narrow pane the current stage may start out of sight
+      const now = el.querySelector(".s-active, .s-waiting_approval, .s-failed");
+      if (now) el.scrollLeft = now.offsetLeft - el.offsetLeft - 20;
+    });
+    return el;
   }
 
   function runActions(run, stageDef) {

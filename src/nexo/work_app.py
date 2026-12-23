@@ -20,7 +20,7 @@ Requests
 """
 
 from . import localapp
-from . import work
+from . import work, work_model, work_views
 from .errors import ValidationError
 
 MAX_BODY = localapp.MAX_BODY
@@ -40,25 +40,25 @@ def _project(op, body=None):
 
 
 def state(vault):
-    result = work.status(vault)
+    result = work_views.status(vault)
     if result.get("set_up"):
-        result["templates"] = work.templates(vault)["templates"]
+        result["templates"] = work_views.templates(vault)["templates"]
         result["roles"] = [{k: r[k] for k in ("id", "name", "summary", "category", "writes", "builtin")}
-                           for r in work.roles(vault)["roles"]]
-    result["task_states"] = list(work.TASK_STATES)
-    result["transitions"] = {k: list(v) for k, v in work.TASK_TRANSITIONS.items()}
-    result["artifact_kinds"] = {k: v[0] for k, v in work.ARTIFACT_KINDS.items()}
-    result["priorities"] = list(work.PRIORITIES)
+                           for r in work_views.roles(vault)["roles"]]
+    result["task_states"] = list(work_model.TASK_STATES)
+    result["transitions"] = {k: list(v) for k, v in work_model.TASK_TRANSITIONS.items()}
+    result["artifact_kinds"] = {k: v[0] for k, v in work_model.ARTIFACT_KINDS.items()}
+    result["priorities"] = list(work_model.PRIORITIES)
     from .prompts import PROMPT_TYPES, TYPES
     result["prompt_types"] = [{"id": t, "name": TYPES[t]["name"]} for t in PROMPT_TYPES]
     return result
 
 
 def project(vault, pid):
-    ws = work.Workspace(vault).load(pid)
-    overview = work.show(pid, vault)
-    rows = work.tasks(pid, vault, include_archived=True, sort="priority")["tasks"]
-    data = ws.project
+    ws = work_views.opened(pid, vault)
+    overview = work_views.show(pid, loaded=ws)
+    rows = work_views.tasks(pid, include_archived=True, sort="priority", loaded=ws)["tasks"]
+    data = ws.now
     artifacts = [{k: a.get(k) for k in ("id", "kind", "title", "status", "version", "links", "tags", "private",
                                         "updated", "run", "task", "meta")} for a in data["artifacts"]]
     prompts = [{"id": p["id"], "title": p["title"], "type": p["type"], "task": p.get("task"), "run": p.get("run"),
@@ -88,32 +88,32 @@ def dispatch(vault, path, body=None):
         raise ValidationError("Expected {\"op\": {...}}.")
     if path == "/api/templates":
         if op.get("id"):
-            return work.templates(vault, op["id"], op.get("version"))
-        return work.templates(vault)
+            return work_views.templates(vault, op["id"], op.get("version"))
+        return work_views.templates(vault)
     pid = _project(op)
     if path == "/api/project":
         return project(vault, pid)
     if path == "/api/get":
-        return work.get(pid, op.get("id"), vault)
+        return work_views.get(pid, op.get("id"), vault)
     if path == "/api/plan":
-        return work.plan(pid, vault, op.get("run"))
+        return work_views.plan(pid, vault, op.get("run"))
     if path == "/api/lanes":
-        return work.lanes(pid, vault, op.get("run"))
+        return work_views.lanes(pid, vault, op.get("run"))
     if path == "/api/trace":
-        return work.impact(pid, op.get("id"), vault) if op.get("impact") else work.trace(pid, op.get("id"), vault)
+        return work_views.impact(pid, op.get("id"), vault) if op.get("impact") else work_views.trace(pid, op.get("id"), vault)
     if path == "/api/prompt":
         if op.get("check"):
-            return work.prompt_check(pid, op.get("id"), op.get("version"), vault)
+            return work_views.prompt_check(pid, op.get("id"), op.get("version"), vault)
         if op.get("diff") is not None:
-            return work.prompt_diff(pid, op.get("id"), op.get("diff"), op.get("version"), vault)
-        return work.prompt_text(pid, op.get("id"), op.get("version"), vault)
+            return work_views.prompt_diff(pid, op.get("id"), op.get("diff"), op.get("version"), vault)
+        return work_views.prompt_text(pid, op.get("id"), op.get("version"), vault)
     if path == "/api/activity":
         limit = op.get("limit") or 200
         if type(limit) is not int or not 1 <= limit <= 2000:
             raise ValidationError("limit must be from 1 to 2000.")
-        return work.activity(pid, vault, limit)
+        return work_views.activity(pid, vault, limit)
     if path == "/api/context":
-        return work.context(pid, vault)
+        return work_views.context(pid, vault)
     raise ValidationError("Unknown request: {}".format(path))
 
 
@@ -124,7 +124,7 @@ APP = localapp.App("work", "work-app", "Project workspace", dispatch, ("/api/sta
 
 def api(request, vault=None):
     """`nexo work api`: one request from the Obsidian plugin."""
-    return APP.api(request, work.Workspace(vault).root)
+    return APP.api(request, work_model.Workspace(vault).root)
 
 
 def page():
@@ -132,7 +132,7 @@ def page():
 
 
 def make_server(vault=None, port=0):
-    ws = work.Workspace(vault)
+    ws = work_model.Workspace(vault)
     return localapp.AppServer(APP, ws.root, port)
 
 

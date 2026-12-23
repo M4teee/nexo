@@ -138,6 +138,10 @@ def checklist(data, facts=None):
              detail={"missing": "the recorded folder does not exist on this machine",
                      "in_vault": "the recorded folder is inside the vault: code and notes stay apart",
                      "not_git": "the folder is not a Git repository, so workers cannot have their own branch"}.get(repo))
+        item("check-commands", "The commands that prove it works are agreed", p.get("check_commands"),
+             "May I count a pass of this command as proof that a task works? (show the exact command)",
+             "project.update check_commands {\"test\": [\"<command>\"]} with \"by\": \"user\"; without it, passing runs "
+             "verify nothing", required=False)
     blocking = [a for a in arts if a["kind"] == "open-question" and BLOCKING_TAG in (a.get("tags") or [])]
     item("questions", "No blocking question is open", not blocking, "; ".join(a["title"] for a in blocking),
          "record the answer (a requirement, constraint or decision) and mark the question superseded",

@@ -1,7 +1,7 @@
 """Workflow templates, role profiles and the workflow run state machine of the project workspace (`nexo work`).
 
-Pure logic: nothing here reads the vault, runs a command or calls a model. ``work.py`` loads and saves the data and
-passes the project's tasks, artifacts and evidence in, so every gate is decided on recorded facts.
+Pure logic: nothing here reads the vault, runs a command or calls a model. The ``work_*`` modules load and save the data and
+pass the project's tasks, artifacts and evidence in, so every gate is decided on recorded facts.
 
 Concepts
 - A **template** is a versioned list of stage contracts (built-in in ``data/work/templates.toml``; users save their own
@@ -39,20 +39,18 @@ CAPABILITY = ("low", "standard", "strong")
 EVIDENCE_KINDS = ("test", "build", "lint", "typecheck", "scope", "review", "security", "performance", "manual", "other")
 # Evidence a person or a reviewing agent produces by judgement; every other kind must be run by Nexo to count.
 JUDGEMENT_KINDS = ("review", "manual")
+COMMAND_KINDS = tuple(k for k in EVIDENCE_KINDS if k not in JUDGEMENT_KINDS and k != "scope")
 TASK_GATES = ("planned", "implemented", "done")
 COVERAGE_GATES = ("planned", "accepted")
 # Actions that need the user's approval by default (a project can change the list).
 DEFAULT_APPROVALS = ("destructive", "migration", "publish", "push", "merge", "release", "deploy", "paid", "sensitive",
                      "out-of-scope")
-KNOWN_ACTIONS = ("read", "research", "write-code", "write-docs", "run-tests") + DEFAULT_APPROVALS
 MAX_STAGES = 30
 MAX_ITERATIONS = 10
 DEFAULT_ITERATIONS = 3
 DEFAULT_RETRIES = 2
 MAX_ATTEMPTS = 60
 
-RUN_STATES = ("running", "waiting_approval", "waiting_input", "paused", "failed", "cancelled", "completed")
-STAGE_STATES = ("pending", "active", "waiting_approval", "passed", "failed", "skipped")
 TERMINAL_RUN = ("cancelled", "completed")
 # Which run operation is allowed in which run state.
 RUN_OPS = {
@@ -285,6 +283,10 @@ def template_diff(old, new):
 
 def recommend(templates, project_type="software", size="medium", risk="medium", kind=None, flags=()):
     """Templates ordered by fit, with the reason for the first one. Pure heuristic, explained to the user."""
+    if project_type not in PROJECT_TYPES:
+        raise ValidationError("Unknown project type {!r}. Use one of: {}.".format(project_type, ", ".join(PROJECT_TYPES)))
+    if kind and kind not in templates:
+        raise ValidationError("Unknown workflow template {!r}. Use one of: {}.".format(kind, ", ".join(sorted(templates))))
     flags = set(flags or ())
     wanted = None
     reasons = []
@@ -433,6 +435,8 @@ def gate(run, sid, facts, approvals=DEFAULT_APPROVALS):
         verdict, record = latest_verdict([e for e in facts.get("evidence", []) if e.get("run") == run["id"]], kind)
         if verdict == "passed":
             satisfied.append("{} evidence: {}".format(kind, record["id"]))
+        elif verdict == "stale":
+            missing.append("{} evidence for the current code (it changed after {} passed)".format(kind, record["id"]))
         elif verdict == "failed":
             missing.append("{} evidence that passed after the latest failure ({})".format(kind, record["id"]))
         else:
@@ -470,14 +474,30 @@ def _num(record):
         return 0
 
 
+def task_evidence(data, task_id):
+    """The evidence recorded for a task."""
+    return [e for e in data["evidence"] if task_id in (e.get("tasks") or [])]
+
+
 def latest_verdict(evidence, kind):
-    """("passed" | "failed" | None, record): the newest decisive record of one kind (skipped and not-run ones do
-    not decide). A pass that only an agent reported for an automated kind does not count."""
-    decisive = [e for e in evidence if e["kind"] == kind and (e["status"] == "failed" or evidence_counts(e))]
+    """("passed" | "stale" | "failed" | None, record) of one kind, from its decisive records (skipped and not-run ones do not
+    decide). A pass that only an agent reported for an automated kind does not count; one whose code changed afterwards is
+    stale.
+
+    Each command that the project agreed (``firm``) decides with its newest record, and all of them have to pass: the
+    integration tests do not make up for the unit tests that failed. Any other record decides only while it is the newest."""
+    same = [e for e in evidence if e["kind"] == kind]
+    # a command that nobody agreed: its pass proves nothing, but it does say that its failure is over
+    passes = [_num(e) for e in same if e["status"] == "passed" and e.get("source") == "captured" and e.get("exit_code") == 0]
+    over = lambda e: e.get("agreed") is False and any(n > _num(e) for n in passes)  # noqa: E731
+    decisive = sorted((e for e in same if evidence_counts(e) or e["status"] == "failed" and not over(e)), key=_num)
     if not decisive:
         return None, None
-    last = max(decisive, key=_num)
-    return ("passed" if evidence_counts(last) else "failed"), last
+    newest = {e["command"]: e for e in decisive if e.get("firm")}
+    if not decisive[-1].get("firm"):
+        newest[None] = decisive[-1]
+    word = lambda e: "failed" if e["status"] == "failed" else "stale" if e.get("stale") else "passed"  # noqa: E731
+    return min(((word(e), e) for e in newest.values()), key=lambda found: (("failed", "stale", "passed").index(found[0]), -_num(found[1])))
 
 
 def evidence_counts(e):
@@ -486,7 +506,10 @@ def evidence_counts(e):
         return False
     if e["kind"] in JUDGEMENT_KINDS:
         return True
-    return e.get("source") == "captured" and e.get("exit_code") == 0
+    if e.get("changed_while_running"):  # nobody knows which code the check saw
+        return False
+    # ``agreed`` is missing in scope checks and in records older than the agreed commands.
+    return e.get("source") == "captured" and e.get("exit_code") == 0 and e.get("agreed") is not False and not e.get("superseded")
 
 
 def needs_met(run, sid, facts):
@@ -598,8 +621,9 @@ def transition(run, op, facts, now, sid=None, note=None, by="agent", outputs=(),
             raise ValidationError("Stage {} was retried {} times; the user decides whether to try again (\"by\": "
                                   "\"user\").".format(cur["id"], cur["retries"]))
         cur["retries"] += 1
-        if run["state"] == "waiting_input":
+        if run["state"] == "waiting_input" and by == "user":
             cur["iterations"] = 0
+        _close_attempt(cur, now, "superseded", note)
         _start_attempt(run, cur, now, "retry: " + (note or "retry"))
         run["state"] = "running"
         _log(run, now, "retried", cur["id"], note, by)
@@ -612,6 +636,10 @@ def transition(run, op, facts, now, sid=None, note=None, by="agent", outputs=(),
         raise ValidationError("Stage {} does not apply to this run.".format(sid))
     if not note:
         raise ValidationError("Say why the stage runs again (\"note\").")
+    ids = [s["id"] for s in run["stages"]]
+    if cur is not None and ids.index(sid) > ids.index(cur["id"]):
+        raise ValidationError("Stage {} comes after the current stage {}: complete {} first.".format(
+            sid, cur["id"], cur["id"]))
     reopened = _reopen_from(run, sid, now, note)
     _start_attempt(run, target, now, "rerun: " + note)
     run["state"] = "running"
