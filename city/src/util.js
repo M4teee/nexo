@@ -1,4 +1,4 @@
-/* Utilidades puras (sin three.js): azar determinista, geometría 2D/3D y curvas. */
+/* Pure helpers (no three.js): deterministic randomness, 2D/3D geometry and curves. */
 
 export function mulberry32(seed) {
   let a = seed >>> 0;
@@ -46,7 +46,7 @@ export function nearestOnPoly(x, z, poly) {
   return { p: best, i: bi, d: bd };
 }
 
-/* Catmull-Rom centrípeta simplificada sobre puntos 3D; paso aproximado en unidades */
+/* Simplified centripetal Catmull-Rom over 3D points; approximate step in units */
 export function catmull(pts, step = 4, closed = false) {
   const P = closed ? pts : pts;
   const n = P.length, out = [];
@@ -71,7 +71,7 @@ export function pathLength(pts, closed = false) {
   return L;
 }
 
-/* Muestreo por longitud de arco: devuelve punto y tangente en la fracción u (0..1) */
+/* Sampling by arc length: returns point and tangent at fraction u (0..1) */
 export function makeSampler(pts, closed = false) {
   const segs = []; let L = 0;
   for (let i = 0; i < pts.length - (closed ? 0 : 1); i++) {
@@ -90,7 +90,7 @@ export function makeSampler(pts, closed = false) {
   };
 }
 
-/* Intersección de segmentos en planta (xz). Devuelve [t, u] o null */
+/* Intersection of segments in plan (xz). Returns [t, u] or null */
 export function segIntersect(p, q, r, s) {
   const d = (q[0] - p[0]) * (s[2] - r[2]) - (q[2] - p[2]) * (s[0] - r[0]);
   if (Math.abs(d) < 1e-9) return null;
@@ -99,10 +99,10 @@ export function segIntersect(p, q, r, s) {
   return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? [t, u] : null;
 }
 
-/* Caja orientada (rotación solo en Y; los cilindros se tratan como su caja) → ¿contiene el punto? */
+/* Oriented box (rotation only in Y; cylinders are treated as their box) → does it contain the point? */
 export function inPart(part, x, y, z, pad = 0, padY = pad) {
   if (y < part.c[1] - part.s[1] / 2 - padY || y > part.c[1] + part.s[1] / 2 + padY) return false;
-  // three.js: rotation.y = θ lleva el eje local x a (cos θ, −sin θ) y el z a (sin θ, cos θ); acá se invierte
+  // three.js: rotation.y = θ takes the local x axis to (cos θ, −sin θ) and z to (sin θ, cos θ); here it is inverted
   const c = Math.cos(part.ry || 0), s = Math.sin(part.ry || 0), dx = x - part.c[0], dz = z - part.c[2];
   const lx = dx * c - dz * s, lz = dx * s + dz * c;
   const hw = part.g === "cyl" ? part.s[0] / 2 : part.s[0] / 2, hd = part.s[2] / 2;

@@ -5,6 +5,7 @@ import io
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -71,6 +72,15 @@ class BuildTests(unittest.TestCase):
 
 @unittest.skipUnless(JS, "no JavaScript runtime (jsc or node)")
 class EngineTests(unittest.TestCase):
+    def test_text_from_the_vault_is_escaped_in_markup(self):
+        """Ids, names and paths come from notes and SKILL.md files, so they may contain HTML."""
+        text = (CITY / "src" / "interaction.js").read_text(encoding="utf-8")
+        safe = re.compile(r"\$\{(?:esc\(|countDocs\(|[^{}]*\? \"[a-z]+\" : \"[a-z]*\"\}|[^{}]*&& a\.id === sel\.id\})")
+        for number, line in enumerate(text.split("\n"), 1):
+            if "<" in line:
+                for found in re.finditer(r"\$\{[^{}]*\.(?:id|name|path|title|folder|state|task|vault)\b[^{}]*\}", line):
+                    self.assertRegex(found[0], safe, "interaction.js:{}".format(number))
+
     def test_javascript_tests_pass(self):
         files = sorted((CITY / "tests").glob("*.test.mjs"))
         self.assertTrue(files, "no city/tests/*.test.mjs found")
@@ -95,13 +105,14 @@ class EngineTests(unittest.TestCase):
     def test_preview_cli_json_and_temporary_files(self):
         with tempfile.TemporaryDirectory() as tmp:
             vault = demo.create(Path(tmp) / "demo")
-            leftovers = lambda: {p for p in os.listdir(tempfile.gettempdir()) if p.startswith("nexo-city-")}
-            before = leftovers()
-            out = subprocess.run([sys.executable, str(CITY / "tools" / "preview.py"), str(vault), "--json"], capture_output=True, text=True)
+            private = Path(tmp) / "temporary"
+            private.mkdir()
+            out = subprocess.run([sys.executable, str(CITY / "tools" / "preview.py"), str(vault), "--json"], capture_output=True, text=True,
+                                 env={**os.environ, "TMPDIR": str(private), "TEMP": str(private), "TMP": str(private)})
             self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
             data = json.loads(out.stdout)
             self.assertTrue({"ok", "islands", "workshop", "buildings", "warnings"} <= set(data))
-            self.assertEqual(leftovers(), before)
+            self.assertEqual(list(private.iterdir()), [], "nothing is left behind")
 
     def test_empty_vault(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -728,7 +728,7 @@ export function t(id, vars = {}) {
   return (current[id] ?? STRINGS.en[id] ?? id).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? "");
 }
 
-export function tipoHijo(kind, count = 1) {
+export function childTypeLabel(kind, count = 1) {
   const key = String(kind || "").toLowerCase().trim();
   const pair = KIND_KEYS[key];
   if (pair) return t(count === 1 ? pair[0] : pair[1]);
@@ -736,10 +736,10 @@ export function tipoHijo(kind, count = 1) {
   return count === 1 ? String(kind) : String(kind) + "s";
 }
 
-export function recursoTexto(clave, campo, respaldo = "") {
-  const trio = RES_KEYS[clave];
-  if (!trio) return respaldo;
-  const idx = campo === "singular" ? 0 : campo === "nombre" ? 1 : 2;
+export function resourceText(resourceKey, field, defaultText = "") {
+  const trio = RES_KEYS[resourceKey];
+  if (!trio) return defaultText;
+  const idx = field === "singular" ? 0 : field === "nombre" ? 1 : 2;
   return t(trio[idx]);
 }
 

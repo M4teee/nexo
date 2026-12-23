@@ -3,7 +3,7 @@ import { t } from "./i18n.js";
 
 const e = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-export function plantilla() {
+export function template() {
   return `<div class="app" id="app">
   <nav class="rail brk" aria-label="${e(t("sections"))}">
     <button class="menu" hidden aria-label="${e(t("appMenu"))}"><svg viewBox="0 0 20 20" width="18" height="18" fill="#e9e9e9"><circle cx="4" cy="4" r="1.6"/><circle cx="10" cy="4" r="1.6"/><circle cx="16" cy="4" r="1.6"/><circle cx="4" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="16" cy="10" r="1.6"/><circle cx="4" cy="16" r="1.6"/><circle cx="10" cy="16" r="1.6"/><circle cx="16" cy="16" r="1.6"/></svg></button>
@@ -59,7 +59,7 @@ export function plantilla() {
   </div>
 
   <header class="top brk">
-    <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="#eeeeee"><rect x="10" y="1" width="4" height="4" transform="rotate(45 12 3)"/><rect x="5" y="6" width="4" height="4" transform="rotate(45 7 8)"/><rect x="15" y="6" width="4" height="4" transform="rotate(45 17 8)"/><rect x="0" y="11" width="4" height="4" transform="rotate(45 2 13)"/><rect x="10" y="11" width="4" height="4" transform="rotate(45 12 13)"/><rect x="20" y="11" width="4" height="4" transform="rotate(45 22 13)"/><rect x="5" y="16" width="4" height="4" transform="rotate(45 7 18)"/><rect x="15" y="16" width="4" height="4" transform="rotate(45 17 18)"/><rect x="10" y="21" width="3" height="3" transform="rotate(45 11.5 22.5)"/></g></svg>Nexo</div>
+    <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="#eeeeee"><rect x="10.2" y="1.2" width="3.6" height="3.6" transform="rotate(45 12 3)"/><rect x="5.7" y="5.7" width="3.6" height="3.6" transform="rotate(45 7.5 7.5)"/><rect x="14.7" y="5.7" width="3.6" height="3.6" transform="rotate(45 16.5 7.5)"/><rect x="1.2" y="10.2" width="3.6" height="3.6" transform="rotate(45 3 12)"/><rect x="10.2" y="10.2" width="3.6" height="3.6" transform="rotate(45 12 12)"/><rect x="19.2" y="10.2" width="3.6" height="3.6" transform="rotate(45 21 12)"/><rect x="5.7" y="14.7" width="3.6" height="3.6" transform="rotate(45 7.5 16.5)"/><rect x="14.7" y="14.7" width="3.6" height="3.6" transform="rotate(45 16.5 16.5)"/><rect x="10.2" y="19.2" width="3.6" height="3.6" transform="rotate(45 12 21)"/></g></svg>Nexo</div>
     <div class="nav" id="nav"><button data-sec="resumen" title="${e(t("navOverviewTitle"))}">${e(t("navOverview"))}</button><button data-sec="mapa" aria-current="page" title="${e(t("navMapTitle"))}">${e(t("navMap"))}</button><button data-sec="ajustes" title="${e(t("navSettingsTitle"))}">${e(t("navSettings"))}</button></div>
     <div class="meta"><span class="loc" id="sinc" title="${e(t("syncTitle"))}"><svg viewBox="0 0 14 14"><path d="M7 13s4.5-4.2 4.5-7.3a4.5 4.5 0 0 0-9 0C2.5 8.8 7 13 7 13z"/><circle cx="7" cy="5.8" r="1.5"/></svg><span id="sinc-t">${e(t("vaultLabel"))}</span></span><button class="actualizar" id="actualizar" title="${e(t("refreshTitle"))}" aria-label="${e(t("refreshTitle"))}"><svg viewBox="0 0 14 14"><path d="M12 7a5 5 0 1 1-1.5-3.6M12 2v3h-3"/></svg></button><span><svg viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.5"/><path d="M7 4v3.2l2 1.3"/></svg><span id="reloj">--:--</span></span></div>
   </header>
@@ -99,4 +99,4 @@ export function plantilla() {
 </div>`;
 }
 
-export const PLANTILLA = plantilla();
+export const TEMPLATE = template();

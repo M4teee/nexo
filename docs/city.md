@@ -6,7 +6,7 @@
 
 **Nexo City** (`nexo-city`) is an Obsidian plugin shipped as part of Nexo that renders your vault as an interactive 3D city inside an Obsidian tab. Every island, tower, building, viaduct, and vehicle is generated directly from your vault's real folders, notes, links, and agent skills.
 
-- **Included with Nexo:** bundled in the vault template (`.obsidian/plugins/nexo-city/`) and installed automatically by `./install.sh` (and `nexo obsidian install` for adopted vaults).
+- **Optional:** it is the `city` package. Vaults made by the installer carry its files turned off until you choose it (*"add Nexo City"*, or `./install.sh --vault PATH --packages city`); `nexo obsidian install` adds it to adopted vaults.
 - **Read-only:** never creates, edits, moves, or deletes notes.
 - **Bilingual interface:** English by default, Spanish when Obsidian's language starts with `es`.
 - **License:** MIT; bundles `three.js` r160 (MIT, see [`city/vendor/LICENSE-three.txt`](../city/vendor/LICENSE-three.txt)).
@@ -20,8 +20,8 @@
 Nexo City runs one deterministic pipeline from a vault snapshot to the 3D scene:
 
 1. **Snapshot:** inside Obsidian, the plugin reads the file list, file sizes, frontmatter properties, and Obsidian's resolved links (`metadataCache.resolvedLinks`). Outside Obsidian, `city/tools/snapshot.py` builds the same read-only snapshot from disk.
-2. **Adapter (`city/src/adaptador.js`):** applies the active profile (`city/src/perfil.js` plus any JSON overrides in plugin settings) to turn top-level folders, subfolders, notes, links, and `SKILL.md` files into a logical model.
-3. **Layout and architecture (`urbanismo.js`, `arquitectura.js`, `trafico.js`):** computes island footprints, index rings, avenues, viaducts, building silhouettes, and skill vehicle routes.
+2. **Adapter (`city/src/adapter.js`):** applies the active profile (`city/src/profile.js` plus any JSON overrides in plugin settings) to turn top-level folders, subfolders, notes, links, and `SKILL.md` files into a logical model.
+3. **Layout and architecture (`layout.js`, `architecture.js`, `traffic.js`):** computes island footprints, index rings, avenues, viaducts, building silhouettes, and skill vehicle routes.
 4. **Render (`render.js`):** draws the scene in WebGL using instanced meshes.
 
 **Live refresh without reshuffling.** The plugin listens to vault `create`, `delete`, `rename`, and `metadataCache.resolved` events (debounced 750 ms) and rebuilds only when the vault's structural signature changes — ordinary edits to a note's text move nothing unless they change links, status, or size band.
@@ -50,7 +50,7 @@ Darker buildings without a light crown are ambient fill: they give urban scale a
 
 ## Customizing the city
 
-Any vault — standard or adopted — can customize how folders, towers, skills, and tools are mapped in *Settings › Nexo City › Custom profile (JSON)*. Overrides are stored only in the plugin's `data.json` and merged onto the default profile (`combinarPerfil` in [`city/src/perfil.js`](../city/src/perfil.js)). Invalid JSON is ignored and reported in the settings tab.
+Any vault — standard or adopted — can customize how folders, towers, skills, and tools are mapped in *Settings › Nexo City › Custom profile (JSON)*. Overrides are stored only in the plugin's `data.json` and merged onto the default profile (`mergeProfile` in [`city/src/profile.js`](../city/src/profile.js)). Invalid JSON is ignored and reported in the settings tab.
 
 Supported top-level keys:
 
@@ -196,7 +196,7 @@ Then open `http://localhost:8000/city/index.html` (or pass `?data=<url>`). `city
 
 Sources live in [`city/`](../city/):
 
-- `city/src/` — pure ES modules (`adaptador.js`, `perfil.js`, `modelo.js`, `urbanismo.js`, `arquitectura.js`, `trafico.js`, `camara.js`, `render.js`, `interaccion.js`, `plantilla.js`, `i18n.js`, `ciudad.js`, `util.js`, `pagina.js`)
+- `city/src/` — pure ES modules (`adapter.js`, `profile.js`, `model.js`, `layout.js`, `architecture.js`, `traffic.js`, `camera.js`, `render.js`, `interaction.js`, `template.js`, `i18n.js`, `city.js`, `util.js`, `page.js`) and `styles.css`. Names are in English; the values and saved keys that vaults, profiles and `data.json` already use (`mercado`, `concepto`, `lotes`…) keep their Spanish form
 - `city/plugin/` — Obsidian entry point (`main.js`) and view wrapper CSS (`view.css`)
 - `city/tools/` — `demo_vault.py`, `snapshot.py`, `preview.py`
 - `city/tests/` — `adapter.test.mjs`, `i18n.test.mjs`
@@ -225,6 +225,6 @@ The images below are captures from an earlier synthetic demo vault (~200 invente
 | ![Workshop island in the foreground and note islands behind](assets/city/city-vault-workshop.jpg) | ![Workshop island up close](assets/city/city-workshop.jpg) |
 | **Workshop and vault.** The system island in front of the note islands. | **Workshop.** The island representing the vault's system folders and skills hangar. |
 | ![Top view of all islands and their viaducts](assets/city/city-map.jpg) | ![Plugin interface in an Obsidian tab](assets/city/city-interface.jpg) |
-| **Map.** Overview of islands and explicit-link viaducts between them. | **Interface.** The city inside an Obsidian tab, with labels, camera controls, and status bar. |
+| **Map.** Overview of islands and explicit-link viaducts between them. | **Interface.** An earlier version, in Spanish, inside an Obsidian tab; today it is in English and follows the design at the top of this page. |
 
 All renders were captured directly from the WebGL canvas on synthetic vaults and only resized and compressed (see [`assets/README.md`](assets/README.md)).

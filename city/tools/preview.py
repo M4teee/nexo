@@ -25,18 +25,18 @@ from snapshot import snapshot  # noqa: E402
 JSC = "/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc"
 
 RUNNER = r"""
-import { construir, memoriaVacia } from "%(city)s/src/ciudad.js";
-import { PERFIL, combinarPerfil } from "%(city)s/src/perfil.js";
+import { buildCity, emptyMemory } from "%(city)s/src/city.js";
+import { PROFILE as DEFAULTS, mergeProfile } from "%(city)s/src/profile.js";
 import { SNAPSHOT, PROFILE } from "./data.mjs";
 if (typeof globalThis.performance === "undefined") globalThis.performance = { now: () => Date.now() };
 const out = (s) => (typeof print === "function" ? print(s) : console.log(s));
 try {
-  const C = construir(SNAPSHOT, memoriaVacia(), combinarPerfil(PERFIL, PROFILE));
-  const org = C.org, isla = (I) => ({ id: I.id, name: I.nombre, kind: I.clase, folder: I.carpeta, towers: I.hijos.map(N => N.nombre),
-    documents: [...I.grupos, ...I.hijos.flatMap(N => N.grupos)].reduce((n, g) => n + g.documentos.length, 0) });
-  out("NEXO-CITY " + JSON.stringify({ ok: true, vault: org.boveda, signature: C.firma, files: org.conteo.archivos, links: org.conteo.enlaces,
-    islands: [...org.focos, ...org.soporte].map(isla), workshop: { ...isla(org.taller), available: org.taller.disponible },
-    relations: org.relaciones.length, vehicles: C.trafico.length, buildings: C.edificios.length, warnings: org.avisos, ms: C.tiempos.generacionMs }));
+  const C = buildCity(SNAPSHOT, emptyMemory(), mergeProfile(DEFAULTS, PROFILE));
+  const org = C.org, island = (I) => ({ id: I.id, name: I.name, kind: I.kind, folder: I.folder, towers: I.children.map(N => N.name),
+    documents: [...I.groups, ...I.children.flatMap(N => N.groups)].reduce((n, g) => n + g.documents.length, 0) });
+  out("NEXO-CITY " + JSON.stringify({ ok: true, vault: org.vault, signature: C.signature, files: org.count.files, links: org.count.links,
+    islands: [...org.focusIslands, ...org.supportIslands].map(island), workshop: { ...island(org.workshop), available: org.workshop.available },
+    relations: org.relations.length, vehicles: C.traffic.length, buildings: C.buildings.length, warnings: org.warnings, ms: C.timings.generationMs }));
 } catch (err) { out("NEXO-CITY " + JSON.stringify({ ok: false, error: String((err && err.stack) || err) })); }
 """
 
@@ -70,6 +70,9 @@ def generate(vault, profile=None, timeout=120):
     return {"ok": False, "error": (proc.stderr or proc.stdout or "no output").strip()[-2000:]}
 
 
+KINDS = {"foco": "focus", "soporte": "support", "taller": "workshop"}  # internal names of the city engine
+
+
 def main(argv):
     if not argv or argv[0] in ("-h", "--help"):
         print(__doc__.strip())
@@ -95,7 +98,7 @@ def main(argv):
             result["vault"], len(result["islands"]) + (1 if result["workshop"]["available"] else 0), result["buildings"],
             result["relations"], result["vehicles"], result["files"], result["links"], result["ms"]))
         for i in result["islands"] + ([result["workshop"]] if result["workshop"]["available"] else []):
-            print("  {:<22} {:<8} {:>4} documents  {}".format(i["name"][:22], i["kind"], i["documents"], ", ".join(i["towers"][:6]) + (" …" if len(i["towers"]) > 6 else "")))
+            print("  {:<22} {:<8} {:>4} documents  {}".format(i["name"][:22], KINDS.get(i["kind"], i["kind"]), i["documents"], ", ".join(i["towers"][:6]) + (" …" if len(i["towers"]) > 6 else "")))
         for w in result["warnings"]:
             print("  note: " + w)
     else:

@@ -1,10 +1,10 @@
-/* Tests for Nexo City i18n (city/src/i18n.js, plantilla.js, arquitectura.js) and the built plugin bundle.
+/* Tests for Nexo City i18n (city/src/i18n.js, template.js, architecture.js) and the built plugin bundle.
    Run from the repository root with macOS JavaScriptCore:
      /System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc -m city/tests/i18n.test.mjs
    Throws (non-zero exit) when any check fails. */
-import { LANGUAGES, keysOf, setLanguage, detectLanguage, currentLanguage, t, tipoHijo, recursoTexto } from "../src/i18n.js";
-import { plantilla } from "../src/plantilla.js";
-import { NOMBRE_ESTADO, NOMBRE_FORMA } from "../src/arquitectura.js";
+import { LANGUAGES, keysOf, setLanguage, detectLanguage, currentLanguage, t, childTypeLabel, resourceText } from "../src/i18n.js";
+import { template } from "../src/template.js";
+import { STATE_NAME, SHAPE_NAME } from "../src/architecture.js";
 
 const nodeFs = typeof readFile !== "function" && typeof process !== "undefined" ? await import("node:fs") : null;
 function readText(relPath) {
@@ -73,38 +73,38 @@ export function runTests() {
   ];
   for (const [raw, en1, enN, es1, esN] of expectedKinds) {
     setLanguage("en");
-    eq(`tipoHijo EN singular (${raw})`, tipoHijo(raw, 1), en1);
-    eq(`tipoHijo EN plural (${raw})`, tipoHijo(raw, 3), enN);
+    eq(`childTypeLabel EN singular (${raw})`, childTypeLabel(raw, 1), en1);
+    eq(`childTypeLabel EN plural (${raw})`, childTypeLabel(raw, 3), enN);
     setLanguage("es");
-    eq(`tipoHijo ES singular (${raw})`, tipoHijo(raw, 1), es1);
-    eq(`tipoHijo ES plural (${raw})`, tipoHijo(raw, 3), esN);
+    eq(`childTypeLabel ES singular (${raw})`, childTypeLabel(raw, 1), es1);
+    eq(`childTypeLabel ES plural (${raw})`, childTypeLabel(raw, 3), esN);
   }
   setLanguage("en");
-  eq("recursoTexto translates built-in resources in EN", recursoTexto("concepto", "singular"), "concept");
+  eq("resourceText translates built-in resources in EN", resourceText("concepto", "singular"), "concept");
   setLanguage("es");
-  eq("recursoTexto translates built-in resources in ES", recursoTexto("concepto", "singular"), "concepto");
+  eq("resourceText translates built-in resources in ES", resourceText("concepto", "singular"), "concepto");
 
-  // 5. Dynamic state/shape maps and plantilla() markup
+  // 5. Dynamic state/shape maps and template() markup
   setLanguage("en");
-  eq("NOMBRE_ESTADO reflects English", NOMBRE_ESTADO["en-uso"], "In use");
-  eq("NOMBRE_FORMA reflects English", NOMBRE_FORMA.aguja, "spire");
-  const htmlEn = plantilla();
-  ok("plantilla EN renders English UI and preserves key IDs",
+  eq("STATE_NAME reflects English", STATE_NAME["en-uso"], "In use");
+  eq("SHAPE_NAME reflects English", SHAPE_NAME.aguja, "spire");
+  const htmlEn = template();
+  ok("template EN renders English UI and preserves key IDs",
     htmlEn.includes('id="app"') && htmlEn.includes('id="map"') && htmlEn.includes('id="dtabs"') &&
     htmlEn.includes("How to read the map") && htmlEn.includes("OVERVIEW"));
   setLanguage("es");
-  eq("NOMBRE_ESTADO reflects Spanish", NOMBRE_ESTADO["en-uso"], "En uso");
-  eq("NOMBRE_FORMA reflects Spanish", NOMBRE_FORMA.aguja, "aguja");
-  const htmlEs = plantilla();
-  ok("plantilla ES renders Spanish UI", htmlEs.includes("Cómo leer el mapa") && htmlEs.includes("RESUMEN"));
+  eq("STATE_NAME reflects Spanish", STATE_NAME["en-uso"], "En uso");
+  eq("SHAPE_NAME reflects Spanish", SHAPE_NAME.aguja, "aguja");
+  const htmlEs = template();
+  ok("template ES renders Spanish UI", htmlEs.includes("Cómo leer el mapa") && htmlEs.includes("RESUMEN"));
   setLanguage("en");
 
   // 6. Every t("...") key referenced in city sources exists in both dictionaries
   const sourceFiles = [
-    "city/src/plantilla.js",
-    "city/src/interaccion.js",
-    "city/src/urbanismo.js",
-    "city/src/arquitectura.js",
+    "city/src/template.js",
+    "city/src/interaction.js",
+    "city/src/layout.js",
+    "city/src/architecture.js",
     "city/plugin/main.js"
   ];
   const enSet = new Set(en), esSet = new Set(es), missing = [];

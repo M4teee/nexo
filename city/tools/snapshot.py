@@ -1,4 +1,4 @@
-"""Read-only snapshot of a vault, in the format Nexo City's adapter reads (city/src/adaptador.js).
+"""Read-only snapshot of a vault, in the format Nexo City's adapter reads (city/src/adapter.js).
 
     python3 city/tools/snapshot.py VAULT [--out FILE]      # prints the JSON, or writes it to FILE
 
