@@ -27,18 +27,18 @@ body { padding: 24px; font: 13px/1.45 var(--font-interface); -webkit-font-smooth
 import { loadNavigator, chain } from "./obsidian-mock.js";
 const q = new URLSearchParams(location.search), theme = q.get("theme") || "dark", layout = q.get("layout") || "pair";
 document.body.className = "theme-" + theme;
-const C = "20-Courses/Signals and Systems";
+const C = "25-Courses/Signals and Systems";
 const nav = await loadNavigator({
   vaultName: "Demo vault", active: C + "/Theory/02 - Sampling.md",
   paths: ["Home.md", "00-System/README.md", "00-System/Indexes/Knowledge.md", "00-System/Indexes/References.md",
-    "10-Inbox/Call the dentist.md", "10-Inbox/Idea for the reading club.md", "20-Courses/README.md",
+    "10-Inbox/Call the dentist.md", "10-Inbox/Idea for the reading club.md", "25-Courses/README.md",
     C + "/Home.md", C + "/Theory/01 - Signals.md", C + "/Theory/02 - Sampling.md", C + "/Theory/03 - Fourier series.md", C + "/Theory/lecture-slides.pdf",
     C + "/Practice/Problem set 1.md", C + "/Practice/Problem set 2.md", C + "/Practice/lab-data.csv", C + "/Exams/Midterm review.md",
-    "20-Courses/Compilers/Home.md", "20-Courses/Compilers/Lexing.md", "20-Courses/Compilers/Parsing.md",
+    "25-Courses/Compilers/Home.md", "25-Courses/Compilers/Lexing.md", "25-Courses/Compilers/Parsing.md",
     "30-Knowledge/README.md", "30-Knowledge/Spaced repetition.md", "30-Knowledge/Networks/TCP congestion control.md", "30-Knowledge/Networks/DNS.md",
     "40-References/README.md", "40-References/Designing Data-Intensive Applications.md", "90-Archive/2025/Old plan.md"]
 });
-const recent = [C, "30-Knowledge/Networks", "20-Courses/Compilers"];
+const recent = [C, "30-Knowledge/Networks", "25-Courses/Compilers"];
 const stage = document.getElementById("stage");
 async function panel(width, preset, open) {
   const cell = stage.appendChild(document.createElement("div"));

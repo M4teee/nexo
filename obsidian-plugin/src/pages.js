@@ -51,8 +51,58 @@ export function runApi(nexo, vault, request, command = "degree") {
   });
 }
 
+/* What runs inside the frame before the page's own script. The frame is sandboxed: it has no access to Obsidian, to the
+   plugin or to storage, only to messages. This gives the page window.NEXO_HOST, and storage that the plugin keeps. */
+function bridge(start) {
+  const waiting = new Map(); let last = 0;
+  const say = (message) => window.parent.postMessage(Object.assign({ nexo: true }, message), "*");
+  const keep = (kind) => {
+    const values = new Map(Object.entries(start[kind]));
+    const box = {
+      getItem: (k) => (values.has(k) ? values.get(k) : null),
+      setItem: (k, v) => { values.set(k, String(v)); say({ keep: kind, key: k, value: String(v) }); },
+      removeItem: (k) => { values.delete(k); say({ keep: kind, key: k, value: null }); },
+    };
+    Object.defineProperty(window, kind, { value: box });
+  };
+  keep("localStorage"); keep("sessionStorage");
+  window.NEXO_HOST = {
+    lang: start.lang, theme: start.theme, reload: null,
+    api: (path, body) => new Promise((resolve, reject) => { waiting.set(++last, { resolve, reject }); say({ ask: last, path, body }); }),
+  };
+  window.addEventListener("message", (event) => {
+    const m = event.data;
+    if (event.source !== window.parent || !m || !m.nexo) return;
+    if (waiting.has(m.answer)) {
+      const { resolve, reject } = waiting.get(m.answer); waiting.delete(m.answer);
+      if (m.error) reject(new Error(m.error)); else resolve(m.result);
+    }
+    if (m.theme) document.documentElement.dataset.theme = m.theme;
+    if (m.reload && window.NEXO_HOST.reload) window.NEXO_HOST.reload();
+    if (m.busy) {
+      const el = document.activeElement;
+      say({ busy: !!(document.querySelector("dialog[open]") || (el && ["INPUT", "TEXTAREA"].includes(el.tagName))) });
+    }
+  });
+  document.documentElement.dataset.theme = start.theme;
+}
+/* The page with the bridge and its script, ready for a sandboxed frame */
+export function framed(assets, start) {
+  const inline = (js) => "<script>\n" + js.replace(/<\/(script)/gi, "<\\/$1").replace(/<!--/g, "<\\!--") + "\n</script>\n";
+  const scripts = inline("(" + bridge.toString() + ")(" + JSON.stringify(start) + ");") + inline(assets.js);
+  const at = assets.html.lastIndexOf("</body>");
+  return assets.html.slice(0, at) + scripts + assets.html.slice(at);
+}
+const KEY = /^nexo-[a-z-]+$/;   // the only keys a page may keep in Obsidian's storage
+const session = {};             // what the pages keep until Obsidian closes
+function keptLocally() {
+  const found = {};
+  for (let n = 0; n < window.localStorage.length; n++) { const k = window.localStorage.key(n); if (KEY.test(k)) found[k] = window.localStorage.getItem(k); }
+  return found;
+}
+
 export class PageView extends ItemView {
-  constructor(leaf, plugin, type) { super(leaf); this.plugin = plugin; this.type = type; this.page = PAGES[type]; this.frame = null; this.host = null; this.queue = Promise.resolve(); this.lastWrite = 0; this.version = null; this.checked = 0; this.folder = null; }
+  constructor(leaf, plugin, type) { super(leaf); this.plugin = plugin; this.type = type; this.page = PAGES[type]; this.frame = null; this.queue = Promise.resolve(); this.lastWrite = 0; this.version = null; this.checked = 0; this.folder = null; }
   getViewType() { return this.type; }
   getDisplayText() { return t(this.page.title); }
   getIcon() { return this.page.icon; }
@@ -92,41 +142,49 @@ export class PageView extends ItemView {
     if (!assets || assets.ok === false || !assets.html) return this.message(t(this.page.failed), (assets && assets.error) || t("degreeOld"));
     this.version = assets.version || null;
     this.checked = Date.now();
-    const view = this;
-    this.host = {
-      lang: (window.moment && window.moment.locale && window.moment.locale()) || "en",
-      theme: this.theme(),
-      api: async (path, body) => {
-        const request = Object.assign({ path }, body || {});
-        if (body) view.lastWrite = Date.now();
-        const res = await view.call(request);
-        if (body) view.lastWrite = Date.now();
-        if (path === "/api/state" && res && res.folder) view.folder = res.folder;
-        return res;
-      },
-      reload: null,   // set by the page
-    };
+    const lang = (window.moment && window.moment.locale && window.moment.locale()) || "en";
     const frame = this.contentEl.createEl("iframe", { cls: "nexo-page-frame" });
     frame.setAttribute("title", t(this.page.title));
-    frame.addEventListener("load", () => {
-      const win = frame.contentWindow, doc = frame.contentDocument;
-      if (!win || !doc || doc.getElementById("app") == null) return;
-      win.NEXO_HOST = this.host;
-      doc.documentElement.dataset.theme = this.host.theme;
-      const script = doc.createElement("script");
-      script.textContent = assets.js;
-      doc.body.appendChild(script);
-    }, { once: true });
-    frame.srcdoc = assets.html;
+    // No allow-same-origin: whatever a note could inject in the page stays without Obsidian's or Node's powers.
+    frame.setAttribute("sandbox", "allow-scripts allow-forms");
+    frame.setAttribute("allow", "clipboard-write");   // "Copy context" in the project page
+    this.listener = (event) => { if (this.frame && event.source === this.frame.contentWindow && event.data && event.data.nexo) this.hear(event.data); };
+    this.listening = frame.ownerDocument.defaultView || window;
+    this.listening.addEventListener("message", this.listener);
+    frame.srcdoc = framed(assets, { lang, theme: this.theme(), localStorage: keptLocally(), sessionStorage: Object.assign({}, session) });
     this.frame = frame;
   }
-  unmount() { if (this.frame) { this.frame.remove(); this.frame = null; } this.host = null; }
+  unmount() {
+    if (this.listener) { this.listening.removeEventListener("message", this.listener); this.listener = null; }
+    if (this.frame) { this.frame.remove(); this.frame = null; }
+  }
+  tell(message) { if (this.frame && this.frame.contentWindow) this.frame.contentWindow.postMessage(Object.assign({ nexo: true }, message), "*"); }
+  /* A message from the page: a request for nexo, something to keep, or the answer to "are you busy?" */
+  hear(m) {
+    if (m.ask) this.answer(m);
+    else if (m.keep && KEY.test(m.key)) {
+      if (m.keep === "sessionStorage") { if (m.value === null) delete session[m.key]; else session[m.key] = m.value; }
+      else if (m.value === null) window.localStorage.removeItem(m.key);
+      else window.localStorage.setItem(m.key, m.value);
+    } else if ("busy" in m && this.whenBusy) { this.whenBusy(m.busy); this.whenBusy = null; }
+  }
+  async answer(m) {
+    const request = Object.assign({}, m.body || {}, { path: m.path });
+    if (m.body) this.lastWrite = Date.now();
+    try {
+      const result = await this.call(request);
+      if (m.body) this.lastWrite = Date.now();
+      if (m.path === "/api/state" && result && result.folder) this.folder = result.folder;
+      this.tell({ answer: m.ask, result });
+    } catch (e) { this.tell({ answer: m.ask, error: String(e.message || e) }); }
+  }
+  /* Whether something is being written in the page; a page that does not answer counts as busy */
+  busy() {
+    return new Promise((resolve) => { this.whenBusy = resolve; setTimeout(() => resolve(true), 1000); this.tell({ busy: true }); });
+  }
 
   /* Obsidian switched between light and dark */
-  syncTheme() {
-    const doc = this.frame && this.frame.contentDocument;
-    if (doc && doc.documentElement) doc.documentElement.dataset.theme = this.theme();
-  }
+  syncTheme() { this.tell({ theme: this.theme() }); }
   /* The user came back to the tab: if Nexo was updated meanwhile, show its new page instead of the old one. Never while
      something is being written in the page. */
   async refreshPage() {
@@ -135,15 +193,14 @@ export class PageView extends ItemView {
     let now;
     try { now = await this.call({ path: "/version" }); } catch (_) { return; }
     if (!now || !now.version || now.version === this.version || !this.frame) return;
-    const doc = this.frame.contentDocument, el = doc && doc.activeElement;
-    if (doc && (doc.querySelector("dialog[open]") || (el && ["INPUT", "TEXTAREA"].includes(el.tagName)))) return;
+    if (await this.busy()) return;
     await this.mount();
   }
   /* A file of the page's folder changed outside the page (an agent recorded a result or moved a session): show it */
   onVaultChange(path) {
-    if (!this.host || !this.folder || !path || !(path === this.folder || path.startsWith(this.folder + "/"))) return;
+    if (!this.frame || !this.folder || !path || !(path === this.folder || path.startsWith(this.folder + "/"))) return;
     if (Date.now() - this.lastWrite < QUIET_MS) return;
     clearTimeout(this.reloadTimer);
-    this.reloadTimer = setTimeout(() => this.host && this.host.reload && this.host.reload(), 300);
+    this.reloadTimer = setTimeout(() => this.tell({ reload: true }), 300);
   }
 }

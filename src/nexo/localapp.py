@@ -12,8 +12,10 @@ cross-origin requests are refused. Nothing is fetched from the network: the page
 
 import hashlib
 import json
+import os
 import secrets
 import threading
+import traceback
 import webbrowser
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -40,10 +42,11 @@ class App:
         self.dispatch, self.get_paths, self.post_paths = dispatch, tuple(get_paths), tuple(post_paths)
 
     def static(self, name):
-        """A file of the page. Its stylesheet comes after the base every page shares, so they all look the same."""
+        """A file of the page. Its stylesheet and its script come after the base that every page shares."""
         data = resources.files("nexo").joinpath("data")
         own = data.joinpath(self.folder, name).read_bytes()
-        return data.joinpath("page-base.css").read_bytes() + b"\n" + own if name == "app.css" else own
+        base = {"app.css": "page-base.css", "app.js": "page-base.js"}.get(name)
+        return data.joinpath(base).read_bytes() + b"\n" + own if base else own
 
     def page(self):
         """The page for a host without a server: the HTML with its style inline and without its script, plus the
@@ -53,6 +56,10 @@ class App:
         if link not in html or script not in html:
             raise NexoError("the {} page's index.html changed: keep its stylesheet link and script tag".format(self.name))
         html = html.replace(link, "<style>\n" + css.replace("</style", "<\\/style") + "</style>").replace(script, "")
+        # The host injects the script inline; nothing else may be loaded and nothing may leave the page.
+        html = html.replace("<head>", '<head>\n<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; '
+                            "script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; "
+                            "form-action 'none'\">", 1)
         js = self.static("app.js").decode("utf-8")
         return {"html": html, "js": js, "version": hashlib.sha256((html + js).encode("utf-8")).hexdigest()[:16]}
 
@@ -140,7 +147,7 @@ class _Handler(BaseHTTPRequestHandler):
             return self._json(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {"ok": False, "error": "Request too large or empty."})
         try:
             body = json.loads(self.rfile.read(length).decode("utf-8"))
-        except (UnicodeDecodeError, ValueError):
+        except (ValueError, RecursionError):  # also text that is not UTF-8
             return self._json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Invalid JSON."})
         if not isinstance(body, dict) or not isinstance(body.get("op"), (dict, list)):
             return self._json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Expected {\"op\": {...}}."})
@@ -153,6 +160,8 @@ class _Handler(BaseHTTPRequestHandler):
         except NexoError as exc:
             return self._json(HTTPStatus.OK, {"ok": False, "error": str(exc), "exit_code": exc.exit_code})
         except Exception as exc:  # keep serving; report like the CLI does
+            if os.environ.get("NEXO_DEBUG"):
+                traceback.print_exc()
             return self._json(HTTPStatus.INTERNAL_SERVER_ERROR, {"ok": False, "error": "internal error ({}: {})".format(
                 type(exc).__name__, exc)})
         return self._json(HTTPStatus.OK, result)

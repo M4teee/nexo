@@ -50,7 +50,7 @@ class PluginPackageTests(unittest.TestCase):
             for name in ("main.js", "manifest.json", "styles.css"):
                 self.assertIn(plugin_dir + name, files)
         self.assertIn(SNIPPET_PATH, files)
-        self.assertEqual(json.loads(files[COMMUNITY_PLUGINS]), [PLUGIN_ID, CITY_ID])
+        self.assertEqual(json.loads(files[COMMUNITY_PLUGINS]), [PLUGIN_ID])  # City is optional
         self.assertEqual(json.loads(files[APPEARANCE]), {"enabledCssSnippets": [SNIPPET_ID]})
         ownership = {
             path: entry["ownership"]
@@ -117,6 +117,13 @@ class PluginPackageTests(unittest.TestCase):
         JS_RUNNER and (REPO / "obsidian-plugin" / "tests").is_dir(),
         "no JavaScript engine (JavaScriptCore on macOS, or Node.js) or plugin sources not available",
     )
+    def test_pages_run_in_a_frame_without_obsidians_powers(self):
+        """With allow-same-origin, a script injected in a page would reach window.parent and, through it, Node."""
+        source = (REPO / "obsidian-plugin" / "src" / "pages.js").read_text(encoding="utf-8")
+        values = re.findall(r'setAttribute\("sandbox", "([^"]*)"\)', source)
+        self.assertEqual(["allow-scripts allow-forms"], values)
+        self.assertNotIn("contentDocument", source)
+
     def test_javascript_logic_tests_pass(self):
         result = subprocess.run(
             [*JS_RUNNER, str(REPO / "obsidian-plugin" / "tests" / "focus.test.js")],
@@ -126,6 +133,19 @@ class PluginPackageTests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stdout[-2000:] + result.stderr[-2000:])
         self.assertIn(" tests pass", result.stdout)
+
+
+class BrowserPagesTests(unittest.TestCase):
+    """The pages of obsidian-plugin/tests run by hand in a browser: at least they must be able to load the plugin."""
+
+    def test_the_simulated_obsidian_has_what_the_plugin_calls(self):
+        source = "".join(p.read_text(encoding="utf-8") for p in sorted((REPO / "obsidian-plugin" / "src").glob("*.js")))
+        used = set(re.findall(r"this\.((?:add|register)[A-Z]\w*)\(", source))
+        self.assertIn("addRibbonIcon", used)
+        for name in ("obsidian-mock.js", "navigator.html"):
+            page = (REPO / "obsidian-plugin" / "tests" / name).read_text(encoding="utf-8")
+            self.assertEqual({method for method in used if method + "(" not in page}, set(), name)
+
 
 
 class InstallTests(unittest.TestCase):
@@ -297,11 +317,13 @@ class InstallTests(unittest.TestCase):
     def test_standard_vault_has_all_assets_from_init_and_defers_to_update(self):
         standard = self.tmp / "standard"
         initialize_vault(standard)
-        self.assertEqual(json.loads((standard / COMMUNITY_PLUGINS).read_text()), [PLUGIN_ID, CITY_ID])
+        self.assertEqual(json.loads((standard / COMMUNITY_PLUGINS).read_text()), [PLUGIN_ID])  # City is optional
         self.assertEqual(json.loads((standard / APPEARANCE).read_text()), {"enabledCssSnippets": [SNIPPET_ID]})
-        self.assertEqual(install_plugin(standard)["status"], "up_to_date")
+        self.assertEqual(install_plugin(standard, plugin_ids=[PLUGIN_ID])["status"], "up_to_date")
+        with self.assertRaisesRegex(ValidationError, "turned off. Turn them on in Obsidian"):
+            install_plugin(standard)
         (standard / PLUGIN_DIR / "styles.css").write_text("/* edited */", encoding="utf-8")
-        with self.assertRaises(ValidationError):
+        with self.assertRaisesRegex(ValidationError, "nexo vault update"):
             install_plugin(standard)
 
     def test_cli(self):

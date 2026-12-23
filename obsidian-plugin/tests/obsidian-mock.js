@@ -36,7 +36,7 @@ export async function loadNavigator({ paths, vaultName = "Demo vault", active = 
   for (const p of paths) p.endsWith("/") ? folder(p.slice(0, -1)) : file(p);
 
   class FileSystemAdapter {}
-  const factories = [];
+  const factories = {};
   const state = { active: active && index.get(active) };
   const app = {
     vault: { getName: () => vaultName, configDir: ".obsidian", getRoot: () => root, getAbstractFileByPath: (p) => index.get(p) || null, on: () => ({}), adapter: Object.assign(new FileSystemAdapter(), { getBasePath: () => "/tmp/vault" }) },
@@ -46,7 +46,7 @@ export async function loadNavigator({ paths, vaultName = "Demo vault", active = 
   };
   class Menu { addItem() { return this; } addSeparator() { return this; } showAtMouseEvent() {} showAtPosition() {} }
   const obsidian = {
-    Plugin: class { constructor() { this.app = app; } async loadData() { return this.preset; } async saveData() {} registerView(t, f) { factories.push(f); } addCommand() {} addSettingTab() {} registerEvent() {} },
+    Plugin: class { constructor() { this.app = app; } async loadData() { return this.preset; } async saveData() {} registerView(t, f) { factories[t] = f; } addCommand() {} addRibbonIcon() { return document.createElement("div"); } addSettingTab() {} registerEvent() {} },
     ItemView: class { constructor(leaf) { this.leaf = leaf; this.app = app; this.contentEl = leaf.contentEl; } async open() { await this.onOpen(); } getState() { return {}; } async setState() {} },
     FileSystemAdapter, Notice: class {}, PluginSettingTab: class {}, Setting: class {}, TFolder, TFile, Menu,
     FuzzySuggestModal: class { constructor(a) { this.app = a; } setPlaceholder() {} setInstructions() {} open() {} },
@@ -60,7 +60,7 @@ export async function loadNavigator({ paths, vaultName = "Demo vault", active = 
   const Plugin = module.exports;
 
   /* one plugin instance per state (focus, recent focuses…); each can open several views */
-  async function plugin(preset) { const p = new Plugin(); p.preset = { installed: true, ...preset }; await p.onload(); return { plugin: p, factory: factories.at(-1) }; }
+  async function plugin(preset) { const p = new Plugin(); p.preset = { installed: true, ...preset }; await p.onload(); return { plugin: p, factory: factories["nexo-navigator"] }; }
   async function view(factory, host, open = []) {
     const leaf = { contentEl: host.querySelector(".view-content"), updateHeader() {} };
     const v = factory(leaf); await v.open(leaf.contentEl); await v.setState({ open }, {}); return v;

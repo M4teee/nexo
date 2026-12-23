@@ -218,6 +218,11 @@ def install_plugin(vault, enable=True, plugin_ids=None, snippet=True):
                     changes[APPEARANCE] = (
                         json.dumps(updated_appearance, indent=2, ensure_ascii=False) + "\n"
                     ).encode("utf-8")
+        if not is_custom(info["config"]) and changes and set(changes) <= {COMMUNITY_PLUGINS, APPEARANCE}:
+            raise ValidationError(
+                "The files are in this vault already, turned off. Turn them on in Obsidian › Settings: "
+                "{} in Community plugins, the `nexo` snippet in Appearance.".format(", ".join(plugins))
+            )
         if not is_custom(info["config"]) and changes:
             raise ValidationError(
                 "This vault uses the standard layout: the Obsidian plugins and snippet are part of its template. "

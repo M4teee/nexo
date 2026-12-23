@@ -20,7 +20,7 @@ function toNode(f) {
 const childrenOf = (n) => (n.f?.children || []).map(toNode);
 
 /* The Nexo mark (nine rotated squares), as drawn in Nexo City's top bar. Drawn with currentColor. */
-const MARK = [[10, 1, 4, 12, 3], [5, 6, 4, 7, 8], [15, 6, 4, 17, 8], [0, 11, 4, 2, 13], [10, 11, 4, 12, 13], [20, 11, 4, 22, 13], [5, 16, 4, 7, 18], [15, 16, 4, 17, 18], [10, 21, 3, 11.5, 22.5]];
+const MARK = [[10.2, 1.2, 3.6, 12, 3], [5.7, 5.7, 3.6, 7.5, 7.5], [14.7, 5.7, 3.6, 16.5, 7.5], [1.2, 10.2, 3.6, 3, 12], [10.2, 10.2, 3.6, 12, 12], [19.2, 10.2, 3.6, 21, 12], [5.7, 14.7, 3.6, 7.5, 16.5], [14.7, 14.7, 3.6, 16.5, 16.5], [10.2, 19.2, 3.6, 12, 21]];
 function drawMark(parent) {
   const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
   svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("aria-hidden", "true"); svg.setAttribute("class", "nexo-nav-mark");

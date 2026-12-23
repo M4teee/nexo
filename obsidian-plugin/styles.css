@@ -1,5 +1,5 @@
 /* Nexo Navigator · styles.
-   Visual source of truth: Nexo City (visual-identity, ciudad/v2.0-obsidian/src/estilos.css). The tokens below are its
+   Visual source of truth: Nexo City (city/src/styles.css). The tokens below are its
    palette, and the components are its components adapted to a sidebar:
      header ............ the city's top bar (.top): brand mark + wordmark, underlined scope tabs (.nav), boxed tool group (.zoom .pair)
      focus card ........ the unit card (.card.brk): registration corners, status chip with dot (.chip .dot), depth ticks (.ticks),
@@ -56,7 +56,7 @@ body.theme-light.nexo-explorer .workspace-leaf-content[data-type="file-explorer"
   --nx-text-3: #737373;
   --nx-mark: #161616;
   --nx-on-mark: #fafafa;
-  --nx-ok: #1f9d3a;
+  --nx-ok: #188030;
   --nx-bad: #d92d1c;
   --nx-mark-dim: #3a3a3a;
   --nx-mark-press: #555555;

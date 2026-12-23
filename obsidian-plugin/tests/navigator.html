@@ -67,7 +67,7 @@ const app = {
     adapter: Object.assign(new FileSystemAdapter(), { getBasePath: () => "/tmp/vault" })
   },
   fileManager: { generateMarkdownLink: (f) => `[[${f.basename}]]`, renameFile: (...a) => writes.push(["renameFile", ...a]) },
-  plugins: { enabledPlugins: new Set(["nexo"]) },
+  plugins: { enabledPlugins: new Set(["nexo-city"]) },
   workspace: {
     getLeavesOfType: (t) => leaves.filter(l => l.type === t),
     getLeftLeaf: () => newLeaf("left"),
@@ -84,7 +84,7 @@ class Menu { constructor() { this.items = []; menus.push(this); } addItem(fn) { 
 class FuzzySuggestModal { constructor(a) { this.app = a; } setPlaceholder() {} setInstructions() {} open() { window.__picker = this; } }
 const obsidian = {
   Plugin: class { constructor() { this.app = app; this.manifest = { id: "nexo-navigator" }; } async loadData() { return saved && JSON.parse(JSON.stringify(saved)); } async saveData(d) { saved = JSON.parse(JSON.stringify(d)); }
-    registerView(t, f) { views[t] = f; } addCommand(c) { (this.commands ||= []).push(c); } addSettingTab() {} registerEvent() {} },
+    registerView(t, f) { views[t] = f; } addCommand(c) { (this.commands ||= []).push(c); } addRibbonIcon() { return document.createElement("div"); } addSettingTab() {} registerEvent() {} },
   ItemView: class { constructor(l) { this.leaf = l; this.app = app; this.contentEl = document.querySelector("#vc"); } async open() { await this.onOpen(); } getState() { return {}; } async setState() {} },
   FileSystemAdapter, Notice: class { constructor(m) { notices.push(m); } }, PluginSettingTab: class {}, Setting: class {},
   TFolder, TFile, Menu, FuzzySuggestModal, Platform: { isDesktopApp: true }, moment: { locale: () => locale },
@@ -186,8 +186,8 @@ try {
   rowEl(S + "/theory/01 - Introduction.md").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, clientX: 10, clientY: 10 }));
   check("A note's menu offers new tab, focus its folder and, with Nexo City enabled, show in the city", ["Open in new tab", "Focus its folder", "Show in Nexo City"].every(t => menus.at(-1).item(t)));
   menus.at(-1).item("Show in Nexo City").click();
-  check("“Show in Nexo City” uses the city plugin's obsidian:// link", urls.at(-1) === "obsidian://nexo?vault=Test%20vault&archivo=" + encodeURIComponent(S + "/theory/01 - Introduction.md"));
-  app.plugins.enabledPlugins.delete("nexo");
+  check("“Show in Nexo City” uses the city plugin's obsidian:// link", urls.at(-1) === "obsidian://nexo-city?vault=Test%20vault&file=" + encodeURIComponent(S + "/theory/01 - Introduction.md"));
+  app.plugins.enabledPlugins.delete("nexo-city");
   rowEl(S + "/theory/01 - Introduction.md").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, clientX: 10, clientY: 10 }));
   check("Without the city plugin, the city entry is not offered", !menus.at(-1).item("Show in Nexo City"));
 
