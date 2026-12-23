@@ -1,6 +1,6 @@
 # Features
 
-What Nexo 0.2 does, and the limits of each part. Everything here is implemented and covered by the test suite. You ask your AI agent in plain language and it runs the commands; each guide explains the details, and the [CLI reference](reference/cli.md) lists every command.
+What Nexo does, and the limits of each part. Everything here is implemented and covered by the test suite. You ask your AI agent in plain language and it runs the commands; each guide explains the details, and the [CLI reference](reference/cli.md) lists every command.
 
 | Status | Meaning |
 |---|---|

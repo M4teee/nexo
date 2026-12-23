@@ -2,7 +2,7 @@
 
 Half an hour with Nexo: first the semester of an invented student, so you can see a plan react to a missed evening without risking anything of yours, then your own degree. For each step you will find **what you say** to your agent and **what it runs**; you can also type the commands yourself.
 
-The outputs are real, from Nexo 0.2.0 on 22 December 2026. The demo moves its dates to the day you create it, so yours will differ. Long outputs are cut where you see `…`.
+The outputs are real. The demo moves its dates to the day you create it, so yours will differ. Long outputs are cut where you see `…`.
 
 ## Before you start
 

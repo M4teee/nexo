@@ -1,6 +1,6 @@
 # Vault and agent tasks, step by step
 
-This tutorial covers the part of Nexo under the student features ([Getting started](../getting-started.md) shows those): the vault and its updates, a checked agent task in a repository, a personal extension, and a recovery drill. Every command and output below was run against Nexo 0.2.0 in a scratch directory. Transaction ids, dates, commit ids and absolute paths will differ on your machine.
+This tutorial covers the part of Nexo under the student features ([Getting started](../getting-started.md) shows those): the vault and its updates, a checked agent task in a repository, a personal extension, and a recovery drill. Every command and output below was run in a scratch directory. `X.Y.Z` stands for the version of Nexo that you have; transaction ids, dates, commit ids and absolute paths will differ on your machine.
 
 In daily use you do not need to type these commands: you ask your AI agent ("add a note about…", "check my vault", "set up this repository for agents") and the agent runs them for you, previews changes and asks before writing. This tutorial shows the commands themselves, so you know what the agent does and can run any of it by hand.
 
@@ -16,9 +16,9 @@ Follow [Installation](../installation.md), then check:
 
 ```console
 $ nexo --version
-nexo 0.2.0
+nexo X.Y.Z
 $ nexo doctor --json
-{"git": "git version 2.54.0 (Apple Git-157)", "network_required": false, "nexo_version": "0.2.0", "ok": true, "platform": "darwin", "platform_supported": true, "python": "3.13.18", "python_supported": true}
+{"git": "git version 2.54.0 (Apple Git-157)", "network_required": false, "nexo_version": "X.Y.Z", "ok": true, "platform": "darwin", "platform_supported": true, "python": "3.13.18", "python_supported": true}
 ```
 
 Without `--json`, results are printed as indented JSON (or Markdown, for context packs). With `--json`, every command prints exactly one JSON object on one line, which is what scripts and agents should use.
@@ -166,10 +166,10 @@ $ nexo vault update Notes
 {
   "actions": [],
   "conflicts": [],
-  "current_version": "0.2.0",
+  "current_version": "X.Y.Z",
   "dry_run": true,
   "ok": true,
-  "target_version": "0.2.0",
+  "target_version": "X.Y.Z",
   "transaction": null,
   "version_changed": false
 }
@@ -191,7 +191,7 @@ $ nexo vault update Notes --apply
   "current_version": "0.0.9",
   "dry_run": false,
   "ok": false,
-  "target_version": "0.2.0",
+  "target_version": "X.Y.Z",
   "transaction": "a7c3224ce8aa44fb95e24cb106957875",
   "version_changed": true
 }

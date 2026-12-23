@@ -1,6 +1,6 @@
 # Roadmap and status
 
-## Current status: 0.3.0 alpha
+## Current status: alpha
 
 Everything in [Features](features.md) is implemented and covered by the test suite, which CI runs on Linux and macOS with Python 3.11 to 3.15 and on Windows with 3.11, 3.13 and 3.15. Windows is [experimental](platforms.md). The package is installed from a clone: it is not on PyPI. Each version is a [GitHub release](https://github.com/M4teee/nexo/releases).
 
@@ -9,7 +9,7 @@ Nexo is for students who keep their degree in Obsidian and work with an AI agent
 ## What stays compatible before 1.0
 
 - **Your data.** Any 0.x version reads the vaults, plans, calendars and projects written by an earlier one. When a format has to change, the version that changes it converts the data (`nexo vault migrate` for the vault's state), and the changelog says so.
-- **Commands and JSON output.** They can change in a minor version (0.2 to 0.3), never in a patch version. Changes that break a script are listed under *Changed* or *Removed* in the [changelog](../CHANGELOG.md).
+- **Commands and JSON output.** They can change in a minor version (the second number), never in a patch version (the third). Changes that break a script are listed under *Changed* or *Removed* in the [changelog](../CHANGELOG.md).
 - **Support.** Fixes go to the latest version only. One person maintains Nexo in their free time: expect an answer in days, not hours, and no guarantee. If the project stops, your data stays readable without it: Markdown notes and JSON files in your vault.
 
 ## What must be true for 1.0

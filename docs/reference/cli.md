@@ -336,7 +336,7 @@ The [project workspace](../work.md). `init` creates the workspace folder (`20-Pr
 
 ## Output examples
 
-Real output from Nexo 0.2.0; ids, dates and paths differ on every machine. The [vault tutorial](../guides/vault-tutorial.md) shows these commands in context.
+Real output, with `X.Y.Z` for the version of Nexo that you have; ids, dates and paths differ on every machine. The [vault tutorial](../guides/vault-tutorial.md) shows these commands in context.
 
 `nexo init Notes`
 
@@ -365,7 +365,7 @@ Real output from Nexo 0.2.0; ids, dates and paths differ on every machine. The [
 `nexo vault update Notes --apply` on an older vault with one edited file (exit code 1)
 
 ```json
-{"actions": [{"action": "regenerate", "path": "00-System/Indexes/Knowledge.md"}, {"action": "regenerate", "path": "00-System/Indexes/References.md"}, {"action": "replace", "path": "Home.md"}], "conflicts": [{"artifact": "00-System/README.md.nexo-new", "path": "00-System/README.md", "reason": "local_edits"}], "current_version": "0.0.9", "dry_run": false, "ok": false, "target_version": "0.2.0", "transaction": "a7c3224ce8aa44fb95e24cb106957875", "version_changed": true}
+{"actions": [{"action": "regenerate", "path": "00-System/Indexes/Knowledge.md"}, {"action": "regenerate", "path": "00-System/Indexes/References.md"}, {"action": "replace", "path": "Home.md"}], "conflicts": [{"artifact": "00-System/README.md.nexo-new", "path": "00-System/README.md", "reason": "local_edits"}], "current_version": "0.0.9", "dry_run": false, "ok": false, "target_version": "X.Y.Z", "transaction": "a7c3224ce8aa44fb95e24cb106957875", "version_changed": true}
 ```
 
 `nexo vault resolve Notes 00-System/README.md`

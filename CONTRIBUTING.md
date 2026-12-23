@@ -88,6 +88,7 @@ A package that keeps data in a folder of the vault, like `calendar`, also needs:
 - The documentation index is [docs/README.md](docs/README.md). Write in clear English, use relative links and image paths, and use neutral example paths such as `/data/Notes`; never a real home directory.
 - Describe only what the code does. Label optional, limited and companion features as such, and keep proposals in [docs/roadmap.md](docs/roadmap.md).
 - Command examples must come from a real run on synthetic data. Shorten machine-specific paths to `/…/`.
+- Do not write Nexo's current version in the documentation or its images: it goes stale with each release. Write `X.Y.Z` in example outputs; the changelog and the GitHub releases carry the number.
 - Images live in `docs/assets/`; their sources, the brand tokens and the regeneration steps are in [docs/assets/README.md](docs/assets/README.md). Diagrams are generated from `docs/assets/src/diagrams.py`: update it when a workflow changes. Screenshots must be real captures, checked at full size for private data before committing.
 
 ## Releasing
@@ -104,13 +105,13 @@ A package that keeps data in a folder of the vault, like `calendar`, also needs:
    PYTHONPATH=src python -m nexo privacy scan dist
    ```
 
-4. Tag the release (`git tag -a v0.2.0 -m "Nexo 0.2.0"`), push the tag, and create a GitHub release with the three files in `dist/`. Never move or reuse a tag that was pushed.
+4. Tag the release (`git tag -a vX.Y.Z -m "Nexo X.Y.Z"`), push the tag, and create a GitHub release with the three files in `dist/`. Never move or reuse a tag that was pushed.
 5. PyPI (only once the repository and the tag are public). The README uses relative image paths, which work on GitHub but not on PyPI. Build the PyPI artifacts from a temporary export of the tag with absolute links (replace `OWNER` with the GitHub account that hosts the public repository), then upload them with `twine upload`:
 
    ```sh
    rm -rf /tmp/nexo-pypi && mkdir /tmp/nexo-pypi
-   git archive --prefix=nexo/ v0.2.0 | tar -x -C /tmp/nexo-pypi
+   git archive --prefix=nexo/ vX.Y.Z | tar -x -C /tmp/nexo-pypi
    cd /tmp/nexo-pypi/nexo
-   python3 scripts/absolute_readme_links.py OWNER nexo v0.2.0
+   python3 scripts/absolute_readme_links.py OWNER nexo vX.Y.Z
    /tmp/nexo-release/bin/python -m build && /tmp/nexo-release/bin/python -m twine check dist/*
    ```

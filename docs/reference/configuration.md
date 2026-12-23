@@ -27,7 +27,7 @@ Environment variables (on Windows, `~` is `%USERPROFILE%` / `$HOME` in PowerShel
 
 ```toml
 schema_version = 1
-product_version = "0.2.0"
+product_version = "X.Y.Z"         # written by Nexo
 layout = "custom"                 # optional; "standard" when absent
 extension = "tools/nexo_ext.py"   # optional; only with layout = "custom"
 discovery = "60-Discovery"        # optional; written by `nexo discover init`
