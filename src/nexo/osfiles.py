@@ -43,6 +43,18 @@ def prepare_output():
             pass
 
 
+def is_terminal(stream):
+    """Whether there is a person to ask. On Windows ``isatty`` is also true for ``NUL``, the empty input that agents give."""
+    if not stream.isatty():
+        return False
+    if not WINDOWS:
+        return True
+    import ctypes
+    import msvcrt
+
+    return bool(_kernel32().GetConsoleMode(msvcrt.get_osfhandle(stream.fileno()), ctypes.byref(ctypes.c_ulong())))
+
+
 # ---------------------------------------------------------------- links
 
 def is_link(path):
@@ -230,7 +242,8 @@ def _kernel32():
                                 wintypes.HANDLE)
     dll.CreateFileW.restype = wintypes.HANDLE
     dll.FlushFileBuffers.argtypes = dll.CloseHandle.argtypes = (wintypes.HANDLE,)
-    dll.FlushFileBuffers.restype = dll.CloseHandle.restype = wintypes.BOOL
+    dll.GetConsoleMode.argtypes = (wintypes.HANDLE, wintypes.LPDWORD)
+    dll.FlushFileBuffers.restype = dll.CloseHandle.restype = dll.GetConsoleMode.restype = wintypes.BOOL
     return dll
 
 

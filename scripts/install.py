@@ -461,7 +461,7 @@ def validate_vault_path(raw_path):
 def resolve_install_vault(args):
     if args.vault:
         return validate_vault_path(args.vault)
-    interactive = sys.stdin.isatty() and not args.yes and not args.json
+    interactive = osfiles.is_terminal(sys.stdin) and not args.yes and not args.json
     if not interactive:
         raise InstallError(
             "--vault PATH is required in non-interactive mode (never guessed). "
@@ -492,7 +492,7 @@ def confirm(args, vault):
     """One question before the first change; without a terminal, --yes is the answer."""
     if args.yes:
         return
-    if args.json or not sys.stdin.isatty():
+    if args.json or not osfiles.is_terminal(sys.stdin):
         raise InstallError("Nothing was changed: there is no terminal to ask in. Show the user the plan (the same command with "
                            "--check) and, once they approve it, repeat it with --yes.")
     packages = args.packages or "the ones already chosen, or the starter set"
@@ -514,7 +514,7 @@ def choose_vault_for_maintenance(args):
         if args.list_backups:
             return validate_vault_path(configured)
         vaults = [{"path": configured, "open": False}]
-    interactive = sys.stdin.isatty() and not args.yes
+    interactive = osfiles.is_terminal(sys.stdin) and not args.yes
     if not vaults:
         raise InstallError(
             "No Obsidian vault found on this machine. Pass it explicitly: {} --vault PATH".format(INSTALLER)

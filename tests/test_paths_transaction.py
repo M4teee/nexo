@@ -76,7 +76,7 @@ class TransactionTests(unittest.TestCase):
             code = "from nexo.transaction import vault_lock; import sys;\nwith vault_lock(sys.argv[1], create=True):\n print('locked', flush=True); sys.stdin.read(1)\n"
             holder = subprocess.Popen([sys.executable, "-c", code, str(root)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=os.environ.copy())
             try:
-                self.assertEqual(holder.stdout.readline(), b"locked\n")
+                self.assertEqual(holder.stdout.readline().strip(), b"locked")
                 started = time.monotonic()
                 with self.assertRaises(ConflictError):
                     with vault_lock(root, timeout=0.2):

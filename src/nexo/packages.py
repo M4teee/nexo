@@ -312,8 +312,12 @@ def _replace_skill(source, target):
 
 
 def _points_to(link, target):
+    """Also when the target is gone: Windows cannot follow such a link, so where it leads is read and not visited."""
     try:
-        return is_link(link) and Path(os.path.realpath(link)) == Path(os.path.realpath(target))
+        if not is_link(link):
+            return False
+        leads = os.path.join(os.path.dirname(link), osfiles.shown(os.readlink(link)))
+        return Path(os.path.realpath(leads)) == Path(os.path.realpath(target))
     except OSError:
         return False
 

@@ -277,7 +277,7 @@ class InstallScriptTests(unittest.TestCase):
 
         cfg = self.xdg_config / "nexo" / "config.toml"
         self.assertTrue(cfg.is_file())
-        self.assertIn(str(target), cfg.read_text(encoding="utf-8"))
+        self.assertEqual(tomllib.loads(cfg.read_text(encoding="utf-8"))["vault"], str(target))
 
         state_file = self.nexo_home / "install-state.json"
         last_report = self.nexo_home / "last-install-report.json"
@@ -1387,7 +1387,7 @@ class InstallScriptTests(unittest.TestCase):
     def test_a_half_made_environment_is_made_again(self):
         installer = load_installer()
         venv = self.nexo_home / "venv"
-        python = str(venv / "bin" / "python")
+        python = installer._venv_program(str(venv), "python")
         self.assertFalse(installer._venv_works(python))
         subprocess.run([sys.executable, "-m", "venv", "--without-pip", str(venv)], check=True)  # what Ctrl-C leaves
         self.assertTrue(os.path.exists(python))

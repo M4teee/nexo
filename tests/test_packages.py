@@ -11,7 +11,7 @@ from unittest import mock
 from nexo import packages as pkgs
 from nexo.cli import main
 from nexo.errors import ConflictError, ValidationError
-from nexo.osfiles import is_link
+from nexo.osfiles import is_link, shown
 
 CATALOG = """
 schema = 1
@@ -190,7 +190,7 @@ class PackagesTest(unittest.TestCase):
         os.symlink(elsewhere, self.codex / "skills" / "capture")
         result = self.apply("notes")
         self.assertEqual((own / "SKILL.md").read_text(), "mine\n")
-        self.assertEqual(os.readlink(self.codex / "skills" / "capture"), str(elsewhere))
+        self.assertEqual(shown(os.readlink(self.codex / "skills" / "capture")), str(elsewhere))
         self.assertEqual(len([c for c in result["conflicts"] if c["component"] == "capture"]), 2)
         self.apply("", "notes")
         self.assertTrue((own / "SKILL.md").is_file())

@@ -10,7 +10,7 @@ import zlib
 from pathlib import Path
 from unittest import mock
 
-from nexo import projects
+from nexo import osfiles, projects
 from nexo.contracts import _link_escapes, check_scope, load_contract, match_rule, validate_contract, write_contract_template
 from nexo.errors import ConflictError, ValidationError
 from nexo.osfiles import WINDOWS
@@ -103,7 +103,7 @@ class ScopeEscapeTests(RepoCase):
         self.assertFalse(ran.exists())
 
     def test_a_configuration_file_kept_inside_the_checkout(self):
-        (self.root / "src" / "git.inc").write_text("[user]\n\tname = x\n", encoding="utf-8")
+        (self.root / "src" / "git.inc").write_text("[user]\n\tname = x\n", encoding="utf-8", newline="\n")
         git(self.root, "config", "include.path", "../src/git.inc")
         git(self.root, "add", ".")
         git(self.root, "commit", "-qm", "include")
@@ -134,6 +134,7 @@ class ScopeEscapeTests(RepoCase):
         link = self.root / "sub" / ".git"  # another Git folder, with a configuration of its own
         shutil.copytree(folder, self.tmp / "elsewhere")
         git(self.root, "config", "--file", str(self.tmp / "elsewhere" / "config"), "core.worktree", str(self.root / "sub"))
+        link.unlink()  # Windows does not write over a hidden file
         link.write_text("gitdir: {}\n".format(self.tmp / "elsewhere"), encoding="utf-8")
         self.assertEqual(check(), {(".git:common_config", "git_metadata_changed_from_contract")})
 
@@ -179,7 +180,7 @@ class ScopeEscapeTests(RepoCase):
         for key, value in (("core.repositoryFormatVersion", "1"), ("extensions.partialClone", "o"), ("remote.o.url", str(self.root)),
                            ("remote.o.promisor", "true"), ("remote.o.uploadpack", str(self.tmp / "fetch.sh"))):
             git(self.root, "config", key, value)
-        (self.root / ".git" / "objects" / self.base[:2] / self.base[2:]).unlink()
+        osfiles.remove(self.root / ".git" / "objects" / self.base[:2] / self.base[2:])
         for variable in ({}, {"GIT_NO_LAZY_FETCH": "0"}):  # the second, as a Git that does not know it
             with self.subTest(variable=variable), mock.patch.dict(projects._GIT_ENV, variable):
                 with self.assertRaisesRegex(ValidationError, "does not resolve"):
@@ -246,7 +247,7 @@ class ScopeEscapeTests(RepoCase):
         reasons = self.check()
         folder = self.root / ".git"
         ran = self.tmp / "ran"
-        (folder / "zz").write_text("[filter \"z\"]\n\tclean = touch '{}'; cat\n".format(ran), encoding="utf-8")
+        (folder / "zz").write_text("[filter \"z\"]\n\tclean = touch '{}'; cat\n".format(ran.as_posix()), encoding="utf-8")
         for name, key in (("shallow", "shallow"), ("info/attributes", "info_attributes"), ("config.worktree", "worktree_config")):
             with self.subTest(name=name):
                 (folder / "commits").write_text(self.base + "\n", encoding="utf-8")
@@ -395,7 +396,7 @@ class ScopeEscapeTests(RepoCase):
 
     def test_a_submodule_with_an_empty_git_folder(self):
         reasons = self.with_submodule()
-        shutil.rmtree(self.root / ".git" / "modules")
+        osfiles.remove_tree(self.root / ".git" / "modules")
         (self.root / "sub" / ".git").unlink()
         (self.root / "sub" / ".git").mkdir()
         self.assertIn(("sub", "submodule_commit_not_here"), reasons())
@@ -647,6 +648,7 @@ class ScopeEscapeTests(RepoCase):
         (clean / ".git" / "config").write_bytes((self.root / ".git" / "config").read_bytes())
         for target, reason in ((clean / ".git", (".git:repository", "git_metadata_changed_from_contract")),
                                (self.root / ".git", (".git", "git_folder_of_another_checkout"))):
+            (work / ".git").unlink()
             (work / ".git").write_text("gitdir: {}\n".format(target), encoding="utf-8")
             self.assertIn(reason, self.reasons(check_scope(work, path)))
 

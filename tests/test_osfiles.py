@@ -103,7 +103,7 @@ class SimulatedTests(FolderCase):
         osfiles.link_folder(self.dir / "skill", self.dir / "link") if os.name == "nt" else os.symlink(self.dir / "skill", self.dir / "link")
         osfiles.remove(self.dir / "link")
         self.assertFalse(os.path.lexists(self.dir / "link"))
-        self.assertEqual((self.dir / "skill").stat().st_mode & 0o200, 0o200 if os.name == "nt" else 0)
+        self.assertEqual((self.dir / "skill").stat().st_mode & 0o200, 0)
         (self.dir / "skill").chmod(0o755)
 
     def test_a_probe_that_fails_half_way_leaves_nothing(self):
@@ -163,6 +163,12 @@ class EverywhereTests(FolderCase):
         self.file("other/full")
         with self.assertRaises(FileExistsError):
             osfiles.rename_new(self.dir / "folder", self.dir / "other")
+
+    def test_an_empty_input_is_not_a_terminal(self):
+        code = "import sys\nfrom nexo import osfiles\nprint(osfiles.is_terminal(sys.stdin))"
+        done = subprocess.run([sys.executable, "-c", code], stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                              env=dict(os.environ, PYTHONPATH=SRC))
+        self.assertEqual(done.stdout.strip(), "False", done.stderr)
 
     def test_a_linked_folder_leads_to_its_target_and_goes_away_alone(self):
         self.file("skill/SKILL.md")
