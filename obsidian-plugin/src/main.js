@@ -165,6 +165,6 @@ class NavigatorSettings extends PluginSettingTab {
     new Setting(containerEl).setName(t("setRestyle")).setDesc(t("setRestyleDesc"))
       .addToggle(x => x.setValue(s.restyleExplorer).onChange(v => p.set("restyleExplorer", v)));
     new Setting(containerEl).setName(t("setNexoPath")).setDesc(t("setNexoPathDesc"))
-      .addText(x => x.setPlaceholder("~/.local/bin/nexo").setValue(s.nexoPath).onChange(v => { p.set("nexoPath", v.trim().replace(/^~(?=\/|$)/, require("os").homedir())); }));
+      .addText(x => x.setPlaceholder("~/.local/bin/nexo").setValue(s.nexoPath).onChange(v => { p.set("nexoPath", v.trim().replace(/^~(?=[\\/]|$)/, require("os").homedir())); }));
   }
 }

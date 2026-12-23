@@ -43,7 +43,7 @@ Usually you just ask your agent to update the vault (or to update Nexo, which ru
 
 4. To undo an update or a resolution, [roll it back](#undo-a-change).
 
-If a file changes while Nexo plans or applies an update, the update stops with exit code 3 and nothing is overwritten; run it again.
+If a file changes while Nexo plans or applies an update, the update stops with exit code 3 and nothing is overwritten; run it again. On Windows, if another program holds a file open, Nexo retries for a few seconds, then stops and rolls back; close the program and repeat (or run `nexo vault recover Notes` if the rollback itself was blocked).
 
 If a Nexo process is interrupted, the next Nexo command rolls the interrupted transaction back; `nexo vault recover Notes` does only that. Recovery exits with code 4 and changes nothing more when it cannot prove that a file is its own:
 

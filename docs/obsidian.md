@@ -30,9 +30,9 @@ nexo obsidian install ~/Documents/MyVault      # with Obsidian closed; --no-enab
 
 ### Manual installation (ZIP)
 
-Without a terminal, or on Windows, where the installer does not run:
+Without using the installer:
 
-1. Get `Nexo-Obsidian-Extension.zip`, or build it from a checkout: `python3 scripts/build_obsidian_plugin.py --zip Nexo-Obsidian-Extension.zip`. It contains one folder, `nexo-navigator/`, with `main.js`, `manifest.json` and `styles.css`.
+1. Get `Nexo-Obsidian-Extension.zip`, or build it from a checkout: `python3 scripts/build_obsidian_plugin.py --zip Nexo-Obsidian-Extension.zip` (`py` on Windows). It contains one folder, `nexo-navigator/`, with `main.js`, `manifest.json` and `styles.css`.
 2. In Obsidian, open *Settings › Community plugins* and turn off restricted mode if it is on. Click the folder icon next to *Installed plugins* to open the plugins folder (`<vault>/.obsidian/plugins/`).
 3. Extract the ZIP there, so that you get `.obsidian/plugins/nexo-navigator/main.js`. If a `nexo-navigator` folder already exists, copy it somewhere first: extracting replaces its files.
 4. Back in *Community plugins*, click the reload icon and enable **Nexo Navigator**.
@@ -95,11 +95,11 @@ The tabs hold no rules of their own: for every read and change they run the inst
 | Open at startup | On | Make the navigator the visible tab of its sidebar when Obsidian starts, without taking the keyboard from the note |
 | Reveal the active note | Off | When a note inside the scope opens, expand its folders and mark it |
 | Restyle the native file explorer | On | The CSS restyle described above |
-| Nexo command | empty | Path of the `nexo` command for the degree plan, the study calendar and the projects tab. Empty: found by itself (`~/.local/bin`, then the `PATH`) |
+| Nexo command | empty | Path of the `nexo` command for the degree plan, the study calendar and the projects tab. Empty: found by itself (`~/.local/bin`, then the `PATH`; `%USERPROFILE%\.local\bin\nexo.exe` on Windows) |
 
 ## Update, back up, uninstall
 
-Ask your agent to update Nexo, or pull the repository and run `./install.sh` again; then reload Obsidian. The installer backs up the plugins, their settings and Obsidian's settings files outside the vault before changing them. [Upgrade and recovery](install/upgrade-and-recovery.md#plugin-backups-restore-and-uninstall) explains how to restore a backup or uninstall. Uninstalling leaves your notes untouched.
+Ask your agent to update Nexo, or pull the repository and run `./install.sh` (`.\install.cmd` on Windows) again; then reload Obsidian. The installer backs up the plugins, their settings and Obsidian's settings files outside the vault before changing them. [Upgrade and recovery](install/upgrade-and-recovery.md#plugin-backups-restore-and-uninstall) explains how to restore a backup or uninstall. Uninstalling leaves your notes untouched.
 
 ## Compatibility and limitations
 

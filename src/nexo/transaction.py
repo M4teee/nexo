@@ -2,15 +2,11 @@
 
 import json
 import hashlib
-import errno
 import glob
 import secrets
 import os
 import re
 import shlex
-import shutil
-import stat
-import sys
 import tempfile
 import time
 import warnings
@@ -19,33 +15,30 @@ import uuid
 from contextlib import contextmanager
 from pathlib import Path
 
+from . import osfiles
 from .errors import ConflictError, RecoveryError, ValidationError
+from .osfiles import as_stored, file_mode, is_link, long_path, private_mode, shown
 from .paths import checked_target, safe_relative
 
 
 LOCK_TIMEOUT_SECONDS = 10.0
-F_BARRIERFSYNC = 85  # <sys/fcntl.h> of macOS; Python does not name it
 
 
 @contextmanager
 def vault_lock(root, *, create=False, timeout=LOCK_TIMEOUT_SECONDS):
-    """Hold the exclusive per-root Nexo lock (POSIX advisory ``flock``).
+    """Hold the exclusive per-root Nexo lock.
 
     The lock is released by the OS when the process exits, so a crashed
     process never leaves a stale lock. Waiting is bounded by ``timeout``.
     """
-    try:
-        import fcntl
-    except ImportError as exc:  # pragma: no cover - non-POSIX platforms
-        raise ValidationError("Nexo requires a POSIX platform (Linux or macOS).") from exc
     root = Path(root).expanduser().absolute()
-    if root.is_symlink():
+    if is_link(root):
         raise ValidationError("Refusing to use a symlink as the managed root.")
     state = root / ".nexo"
-    if state.is_symlink():
+    if is_link(state):
         raise ValidationError("Refusing to use a symlink for Nexo state.")
     if create:
-        state.mkdir(parents=True, exist_ok=True, mode=0o700)
+        state.mkdir(parents=True, exist_ok=True, mode=private_mode())
     elif not root.is_dir() or not state.is_dir():
         raise ValidationError("Not an initialized Nexo directory: {}".format(root))
     _fsync_directory(root)
@@ -54,14 +47,14 @@ def vault_lock(root, *, create=False, timeout=LOCK_TIMEOUT_SECONDS):
     except OSError:
         pass
     lock_path = state / "lock"
-    if lock_path.is_symlink():
+    if is_link(lock_path):
         raise ValidationError("Refusing to use a symlink for the Nexo lock.")
     stream = lock_path.open("a+b")
     try:
         deadline = time.monotonic() + timeout
         while True:
             try:
-                fcntl.flock(stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                osfiles.lock(stream)
                 break
             except BlockingIOError:
                 if time.monotonic() >= deadline:
@@ -74,13 +67,13 @@ def vault_lock(root, *, create=False, timeout=LOCK_TIMEOUT_SECONDS):
         try:
             yield
         finally:
-            fcntl.flock(stream.fileno(), fcntl.LOCK_UN)
+            osfiles.unlock(stream)
     finally:
         stream.close()
 
 
 def _write_durable(path, data):
-    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    path.parent.mkdir(parents=True, exist_ok=True, mode=private_mode())
     with path.open("wb") as stream:
         try:
             os.chmod(path, 0o600)
@@ -89,44 +82,16 @@ def _write_durable(path, data):
         stream.write(data)
         stream.flush()
         os.fsync(stream.fileno())
-        _flush_drive(stream.fileno())
+        osfiles.flush_drive(stream.fileno())
     _fsync_directory(path.parent)
 
 
-def _flush_drive(descriptor):
-    """On macOS ``fsync`` leaves data in the drive's own cache, which a power cut can lose in any order. The barrier
-    makes everything written before the journal reach the drive before what is written after it."""
-    if sys.platform == "darwin":
-        import fcntl
-
-        try:
-            fcntl.fcntl(descriptor, F_BARRIERFSYNC)
-        except OSError:
-            pass  # a network or external drive without support: fsync is what there is
-
-
 def _fsync_directory(path):
-    try:
-        descriptor = os.open(str(path), os.O_RDONLY)
-        try:
-            os.fsync(descriptor)
-        finally:
-            os.close(descriptor)
-    except OSError as exc:
-        if exc.errno not in {errno.EINVAL, errno.ENOTSUP, errno.ENOSYS}:
-            raise
+    osfiles.sync_directory(path)
 
 
 def _fsync_file(path):
-    try:
-        descriptor = os.open(str(path), os.O_RDONLY)
-        try:
-            os.fsync(descriptor)
-        finally:
-            os.close(descriptor)
-    except OSError as exc:
-        if exc.errno not in {errno.EINVAL, errno.ENOTSUP, errno.ENOSYS}:
-            raise
+    osfiles.sync_file(path)
 
 
 def _set_staged_mode(path, desired):
@@ -136,7 +101,7 @@ def _set_staged_mode(path, desired):
     except OSError:
         pass
     try:
-        if stat.S_IMODE(Path(path).stat().st_mode) != desired:
+        if file_mode(Path(path).stat()) != as_stored(desired):
             descriptor = os.open(str(path), os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
             try:
                 os.fchmod(descriptor, desired)
@@ -162,111 +127,48 @@ def _journal_write(path, journal):
     raw = json.dumps(journal, indent=2, sort_keys=True).encode("utf-8") + b"\n"
     temporary = path.with_suffix(".tmp")
     _write_durable(temporary, raw)
-    os.replace(temporary, path)
+    osfiles.replace(temporary, path)
     _fsync_directory(path.parent)
+
+
+def quoted(text):
+    """A path as an argument, for the commands that messages suggest: double quotes work in every shell."""
+    return shlex.quote(text) if not osfiles.WINDOWS else '"{}"'.format(text) if re.search(r"[^\w:\\/.-]", text) else text
 
 
 def file_state(root, relative):
     target = checked_target(root, relative)
     if not target.exists():
         return {"exists": False, "sha256": None, "mode": None}
-    if target.is_symlink() or not target.is_file():
+    if is_link(target) or not target.is_file():
         raise ValidationError("Transaction target is not a regular file: {}".format(relative))
-    return {"exists": True, "sha256": hashlib.sha256(target.read_bytes()).hexdigest(), "mode": stat.S_IMODE(target.stat().st_mode)}
+    return {"exists": True, "sha256": hashlib.sha256(target.read_bytes()).hexdigest(), "mode": file_mode(target.stat())}
 
 
 def _matches_state(current, expected):
-    return all(current.get(key) == expected.get(key) for key in ("exists", "sha256", "mode"))
+    return (all(current.get(key) == expected.get(key) for key in ("exists", "sha256"))
+            and as_stored(current.get("mode")) == as_stored(expected.get("mode")))
 
 
-def _open_directory_chain(root, relative_parts, *, create=False):
-    """Open a directory below root without following any managed symlink."""
-    if not os.open in getattr(os, "supports_dir_fd", set()) or not hasattr(os, "O_NOFOLLOW"):
-        raise RecoveryError("Safe descriptor-relative recovery is unavailable on this platform.")
-    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | os.O_NOFOLLOW
-    root = Path(root).expanduser().absolute()
-    if root.is_symlink():
-        raise RecoveryError("Refusing a symlink as the recovery root.")
-    descriptor = os.open(str(root), flags)
+def _same_file(folder, name, item):
+    """The content of a file and whether it has the mode that the transaction gave it, or None if it cannot be read."""
     try:
-        traversed = []
-        for component in relative_parts:
-            try:
-                child = os.open(component, flags, dir_fd=descriptor)
-            except FileNotFoundError:
-                if not create:
-                    raise
-                try:
-                    os.mkdir(component, 0o700, dir_fd=descriptor)
-                except FileExistsError:
-                    pass
-                _fsync_directory(os.path.join(str(root), *traversed))  # the new entry is in the parent
-                child = os.open(component, flags, dir_fd=descriptor)
-            os.close(descriptor)
-            descriptor = child
-            traversed.append(component)
-        return descriptor
-    except Exception:
-        os.close(descriptor)
-        raise
-
-
-def _identity_at(directory_fd, name):
-    try:
-        info = os.stat(name, dir_fd=directory_fd, follow_symlinks=False)
-    except FileNotFoundError:
-        return None
-    return (info.st_dev, info.st_ino, info.st_mode)
-
-
-def _read_regular_at(directory_fd, name):
-    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
-    descriptor = os.open(name, flags, dir_fd=directory_fd)
-    try:
-        info = os.fstat(descriptor)
-        if not stat.S_ISREG(info.st_mode):
-            raise RecoveryError("Recovery encountered a non-regular file.")
-        chunks = []
-        while True:
-            chunk = os.read(descriptor, 1024 * 1024)
-            if not chunk:
-                break
-            chunks.append(chunk)
-        return b"".join(chunks), info
-    finally:
-        os.close(descriptor)
-
-
-def _matches_recorded_output(directory_fd, name, item):
-    identity = _identity_at(directory_fd, name)
-    if identity is None or (identity[0], identity[1]) != (item.get("after_dev"), item.get("after_ino")):
-        return False
-    try:
-        data, info = _read_regular_at(directory_fd, name)
+        data, info = folder.read(name)
     except (OSError, RecoveryError):
-        return False
-    return (
-        (info.st_dev, info.st_ino) == (item.get("after_dev"), item.get("after_ino"))
-        and
-        hashlib.sha256(data).hexdigest() == item.get("after_sha256")
-        and stat.S_IMODE(info.st_mode) == item.get("after_mode")
-    )
+        return None
+    return (hashlib.sha256(data).hexdigest() == item.get("after_sha256") and file_mode(info) == as_stored(item.get("after_mode")),
+            (info.st_dev, info.st_ino) == (item.get("after_dev"), item.get("after_ino")))
 
 
-def _unlink_owned_at(directory_fd, name, expected_identity):
-    current = _identity_at(directory_fd, name)
-    if current is None:
-        return
-    if current[:2] != tuple(expected_identity):
-        raise RecoveryError("Refusing to remove a recovery artifact whose ownership changed.")
-    os.unlink(name, dir_fd=directory_fd)
+def _matches_recorded_output(folder, name, item):
+    return folder.identity(name) == (item.get("after_dev"), item.get("after_ino")) and _same_file(folder, name, item) == (True, True)
 
 
 def _restore_slot(txn_dir, item, journal, journal_path):
     restore_root = Path(txn_dir) / "restore"
-    if restore_root.is_symlink():
+    if is_link(restore_root):
         raise RecoveryError("Restore artifact directory is a symlink.")
-    restore_root.mkdir(mode=0o700, exist_ok=True)
+    restore_root.mkdir(mode=private_mode(), exist_ok=True)
     slot = item.get("restore_slot")
     if slot is None:
         slot = secrets.token_hex(16)
@@ -275,38 +177,32 @@ def _restore_slot(txn_dir, item, journal, journal_path):
     if not isinstance(slot, str) or not slot.isalnum() or len(slot) != 32:
         raise RecoveryError("Invalid restore artifact identifier in journal.")
     try:
-        os.mkdir(restore_root / slot, mode=0o700)
+        os.mkdir(restore_root / slot, mode=private_mode())
     except FileExistsError:
         pass
-    return _open_directory_chain(txn_dir, ("restore", slot))
+    return "restore", slot
 
 
 class _FileRestore:
     """Puts the before-image of one journaled file back, never replacing a name that someone else changed.
 
-    ``parent_fd`` is the file's folder and ``slot_fd`` its private folder in the transaction's restore area, where the
+    ``parent`` is the file's folder and ``slot`` its private folder in the transaction's restore area, where the
     transaction output ("displaced") and the copy about to be published ("before") live meanwhile. Each step can be
     repeated after a crash: what was already done is recognized by its inode, recorded in the journal."""
 
     def __init__(self, root, txn_dir, item, journal, journal_path):
         self.root, self.txn_dir, self.item, self.journal, self.journal_path = root, txn_dir, item, journal, journal_path
-        self.relative = safe_relative(item["path"]).as_posix()
+        self.relative = safe_relative(item["path"], check_windows_reserved=osfiles.WINDOWS).as_posix()
         *self.folders, self.name = self.relative.split("/")
-        self.parent_fd = self.slot_fd = None
+        self.parent = self.slot = None
 
     def run(self):
-        self.parent_fd = _open_directory_chain(self.root, self.folders, create=True)
-        try:
-            self.slot_fd = _restore_slot(self.txn_dir, self.item, self.journal, self.journal_path)
+        with osfiles.open_folder(self.root, self.folders, create=True) as self.parent:
             try:
-                self.put_back()
+                with osfiles.open_folder(self.txn_dir, _restore_slot(self.txn_dir, self.item, self.journal, self.journal_path)) as self.slot:
+                    self.put_back()
             finally:
-                try:
-                    self.drop_empty_slot()
-                finally:
-                    os.close(self.slot_fd)
-        finally:
-            os.close(self.parent_fd)
+                self.drop_empty_slot()
 
     def put_back(self):
         item = self.item
@@ -314,7 +210,7 @@ class _FileRestore:
             if item.get("conflict_accepted"):
                 return
             raise RecoveryError("A concurrent replacement was preserved. " + self.where_kept())
-        target = _identity_at(self.parent_fd, self.name)
+        target = self.parent.identity(self.name)
         if target is not None:
             if item["existed"] and self.target_is_before():
                 self.finish_repeated()
@@ -322,7 +218,7 @@ class _FileRestore:
             # A file this transaction has not replaced yet (journaled as not applied) is left alone unless it is
             # provably our output (a crash between the rename and the journal update).
             if item.get("applied") is False and not (
-                    item.get("after_exists") and _matches_recorded_output(self.parent_fd, self.name, item)):
+                    item.get("after_exists") and _matches_recorded_output(self.parent, self.name, item)):
                 self.note("left_unchanged", "{} was changed by another program while Nexo was interrupted; its current "
                                             "content is left as it is.")
                 return
@@ -343,40 +239,40 @@ class _FileRestore:
         elif found == "output":
             self.note("preserved_displaced", "Displaced transaction output retained for inspection: {}")
         if item["existed"]:
-            _unlink_owned_at(self.slot_fd, "before", (item["restore_dev"], item["restore_ino"]))
+            self.slot.unlink_owned("before", (item["restore_dev"], item["restore_ino"]))
         _fsync_directory(self.slot_path())
 
     def where_kept(self):
         return ("The version from before the interrupted change is back in place; the one another program wrote is in {}. "
                 "Copy what you need from it, then run `nexo vault recover {} --accept-conflicts`.".format(
-                    Path(self.slot_path()) / "displaced", shlex.quote(str(self.root))))
+                    shown(Path(self.slot_path()) / "displaced"), quoted(shown(self.root))))
 
     def target_is_before(self):
         try:
-            data, info = _read_regular_at(self.parent_fd, self.name)
+            data, info = self.parent.read(self.name)
         except (OSError, RecoveryError):
             return False
         return (hashlib.sha256(data).hexdigest() == self.item.get("before_sha256")
-                and stat.S_IMODE(info.st_mode) == self.item.get("mode"))
+                and file_mode(info) == as_stored(self.item.get("mode")))
 
     def finish_repeated(self):
         """The before-image is already in place: only the leftovers of the earlier attempt remain."""
-        if _identity_at(self.slot_fd, "displaced") is not None:
+        if self.slot.identity("displaced") is not None:
             self.note("preserved_displaced", "Displaced recovery object retained for inspection: {}")
-        if _identity_at(self.slot_fd, "before") is not None and self.item.get("restore_dev") is not None:
-            _unlink_owned_at(self.slot_fd, "before", (self.item["restore_dev"], self.item["restore_ino"]))
+        if self.slot.identity("before") is not None and self.item.get("restore_dev") is not None:
+            self.slot.unlink_owned("before", (self.item["restore_dev"], self.item["restore_ino"]))
 
     def displace(self, target):
         """Move the current file into the slot; returns the identity of what the slot holds, or None."""
-        displaced = _identity_at(self.slot_fd, "displaced")
+        displaced = self.slot.identity("displaced")
         if target is None or displaced is not None:
             return displaced
         # Only an output whose inode was recorded before the commit became applying may be displaced. Legacy journals
         # lack that proof and never replace an existing destination.
         if not self.item.get("after_exists") or None in (self.item.get("after_dev"), self.item.get("after_ino")):
             raise RecoveryError("Legacy journal cannot prove ownership of the current destination; recovery stopped safely.")
-        os.rename(self.name, "displaced", src_dir_fd=self.parent_fd, dst_dir_fd=self.slot_fd)
-        displaced = _identity_at(self.slot_fd, "displaced")
+        self.parent.move(self.name, self.slot, "displaced")
+        displaced = self.slot.identity("displaced")
         _fsync_directory(self.folder_path())
         _fsync_directory(self.slot_path())
         return displaced
@@ -385,80 +281,51 @@ class _FileRestore:
         """What was moved: this transaction's "output", an "identical" file written by someone else, or a "conflict"."""
         if not self.item.get("after_exists"):
             return "conflict"
-        if _matches_recorded_output(self.slot_fd, "displaced", self.item):
+        if _matches_recorded_output(self.slot, "displaced", self.item):
             return "output"
-        try:
-            data, info = _read_regular_at(self.slot_fd, "displaced")
-        except (OSError, RecoveryError):
-            return "conflict"
-        same = (hashlib.sha256(data).hexdigest() == self.item.get("after_sha256")
-                and stat.S_IMODE(info.st_mode) == self.item.get("after_mode"))
-        return "identical" if same else "conflict"
+        found = _same_file(self.slot, "displaced", self.item)
+        return "identical" if found and found[0] else "conflict"
 
     def publish_before(self, data):
         item = self.item
-        prepared = _identity_at(self.slot_fd, "before")
+        prepared = self.slot.identity("before")
         if prepared is not None and (item.get("restore_dev") is None
-                                     or prepared[:2] != (item["restore_dev"], item.get("restore_ino"))):
+                                     or prepared != (item["restore_dev"], item.get("restore_ino"))):
             # An attempt that stopped before recording this copy (a crash, a full disk). It may be incomplete: a new one
             # is made from the backup, and this one is kept aside.
-            os.rename("before", "unfinished-" + secrets.token_hex(4), src_dir_fd=self.slot_fd, dst_dir_fd=self.slot_fd)
+            self.slot.move("before", self.slot, "unfinished-" + secrets.token_hex(4))
             prepared = None
         if prepared is None:
-            item["restore_dev"], item["restore_ino"] = self.write_before(data)
+            item["restore_dev"], item["restore_ino"] = self.slot.write_new("before", data, item.get("mode"))
             _fsync_directory(self.slot_path())
             self.save_journal()
-        # link() publishes atomically only if the destination is still absent. EEXIST is a conflict, never a replace.
+        # Atomic, and only if the destination is still absent. EEXIST is a conflict, never a replace.
         try:
-            os.link("before", self.name, src_dir_fd=self.slot_fd, dst_dir_fd=self.parent_fd, follow_symlinks=False)
+            self.slot.publish("before", self.parent, self.name)
         except FileExistsError as exc:
             raise RecoveryError("Destination appeared during restore; concurrent file preserved.") from exc
         _fsync_directory(self.folder_path())
 
     def read_backup(self):
-        folder_fd = _open_directory_chain(self.txn_dir, ("backup", *self.folders))
-        try:
-            data, _ = _read_regular_at(folder_fd, self.name)
-        except (OSError, RecoveryError) as exc:
-            raise RecoveryError("Missing or unsafe before-image for {}".format(self.relative)) from exc
-        finally:
-            os.close(folder_fd)
+        with osfiles.open_folder(self.txn_dir, ("backup", *self.folders)) as folder:
+            try:
+                data, _ = folder.read(self.name)
+            except (OSError, RecoveryError) as exc:
+                raise RecoveryError("Missing or unsafe before-image for {}".format(self.relative)) from exc
         if hashlib.sha256(data).hexdigest() != self.item.get("before_sha256"):
             raise RecoveryError("Corrupt before-image for {}".format(self.relative))
         return data
 
-    def write_before(self, data):
-        """Write the copy to publish and return its device and inode; a failed write leaves nothing behind."""
-        fd = os.open("before", os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=self.slot_fd)
-        owned = os.fstat(fd)
-        try:
-            view = memoryview(data)
-            while view:
-                view = view[os.write(fd, view):]
-            if self.item.get("mode") is not None:
-                os.fchmod(fd, self.item["mode"])
-            os.fsync(fd)
-            return owned.st_dev, owned.st_ino
-        except Exception:
-            try:
-                _unlink_owned_at(self.slot_fd, "before", (owned.st_dev, owned.st_ino))
-            except (OSError, RecoveryError):
-                pass
-            raise
-        finally:
-            os.close(fd)
-
     def drop_empty_slot(self):
-        if self.item.get("restore_conflict") or os.listdir(self.slot_fd):
+        name = self.item.get("restore_slot")
+        if name is None or self.item.get("restore_conflict"):
             return
-        area_fd = _open_directory_chain(self.txn_dir, ("restore",))
         try:
-            os.rmdir(self.item["restore_slot"], dir_fd=area_fd)
+            with osfiles.open_folder(self.txn_dir, ("restore",)) as area:
+                area.remove_folder(name)
             _fsync_directory(str(self.txn_dir / "restore"))
-        except OSError:
-            pass
-        finally:
-            os.close(area_fd)
+        except (OSError, RecoveryError):
+            pass  # it is not empty: it keeps something
 
     def note(self, flag, message):
         self.item[flag] = True
@@ -480,12 +347,11 @@ def _restore(root, txn_dir, journal, journal_path=None):
 
     The transaction output is moved into a private per-file quarantine. Its
     device/inode and content are checked after the atomic rename. A before-image
-    is published with an exclusive hard link, so an intervening creator wins
-    without being overwritten. Filesystems without the required descriptor and
-    hard-link operations fail closed.
+    is published only if nobody has its name (an exclusive hard link; on Windows
+    a rename, see ``osfiles``), so an intervening creator wins without being
+    overwritten. Disks without the required operations fail closed.
     """
-    root = Path(root).expanduser().absolute()
-    txn_dir = Path(txn_dir)
+    root, txn_dir = long_path(Path(root).expanduser().absolute()), long_path(txn_dir)
     journal_path = Path(journal_path or txn_dir / "journal.json")
     failures = []
     for item in reversed(journal["files"]):
@@ -501,7 +367,7 @@ def _restore(root, txn_dir, journal, journal_path=None):
         except (OSError, ValidationError, KeyError, TypeError, RecoveryError) as exc:
             failures.append("{}: {}".format(item.get("path", "<invalid>"), exc))
     if failures:
-        raise RecoveryError("Rollback incomplete: {}. The original files are in {}".format("; ".join(failures), txn_dir / "backup"))
+        raise RecoveryError("Rollback incomplete: {}. The original files are in {}".format("; ".join(failures), shown(txn_dir / "backup")))
 
 
 _JOURNAL_TEMPORARY = "journal.tmp"  # _journal_write: journal.json before it is complete
@@ -516,7 +382,7 @@ def _discard_abandoned(root, txn_dir):
         return False
     backup = txn_dir / "backup"
     for path in txn_dir.rglob("*"):
-        if path.is_symlink() or path.relative_to(txn_dir).parts[0] not in ("backup", "stage", _JOURNAL_TEMPORARY):
+        if is_link(path) or path.relative_to(txn_dir).parts[0] not in ("backup", "stage", _JOURNAL_TEMPORARY, *osfiles.PROBES):
             return False
         if path.is_file() and backup in path.parents:
             try:
@@ -525,7 +391,7 @@ def _discard_abandoned(root, txn_dir):
                     return False
             except (OSError, ValidationError):
                 return False
-    shutil.rmtree(str(txn_dir), ignore_errors=True)
+    osfiles.remove_tree(txn_dir, ignore_errors=True)
     return True
 
 
@@ -534,22 +400,22 @@ def recover_unfinished(root, accept_conflicts=False):
 
     accept_conflicts closes those that stopped at a file of another program: the user has seen the version that was
     set aside, which stays in the transaction's folder."""
-    root = Path(root)
+    root = long_path(root)
     txns = root / ".nexo" / "transactions"
     recovered = []
-    if txns.is_symlink():
+    if is_link(txns):
         raise RecoveryError("Transaction directory is a symlink; recovery stopped.")
     if not txns.exists():
         return recovered
     candidates = []
     problems = []
     for txn_dir in txns.iterdir():
-        if txn_dir.is_symlink():
+        if is_link(txn_dir):
             raise RecoveryError("Transaction entry is a symlink; recovery stopped.")
         if not txn_dir.is_dir():
             continue
         journal_path = txn_dir / "journal.json"
-        if journal_path.is_symlink():
+        if is_link(journal_path):
             raise RecoveryError("Transaction journal is a symlink; recovery stopped.")
         if not journal_path.is_file():
             _discard_abandoned(root, txn_dir)
@@ -585,27 +451,8 @@ def recover_unfinished(root, accept_conflicts=False):
     return recovered
 
 
-_NO_HARD_LINKS = {errno.EPERM, errno.ENOTSUP, errno.EOPNOTSUPP, errno.EXDEV, errno.ENOSYS}
-
-
-def _require_hard_links(folder):
-    """Putting a file back after an interrupted change needs them, and that is too late to find out they are missing."""
-    probe = folder / "probe"
-    probe.touch()
-    try:
-        os.link(probe, folder / "probe-link")
-        (folder / "probe-link").unlink()
-    except OSError as exc:
-        if exc.errno not in _NO_HARD_LINKS:
-            raise
-        raise ValidationError("This disk has no hard links (exFAT and FAT32 drives, some network folders), and Nexo needs them to undo "
-                              "an interrupted change. Keep the vault on the computer's own disk. Nothing was changed.") from exc
-    finally:
-        probe.unlink()
-
-
 def _private_folder(path):
-    path.mkdir(parents=True, exist_ok=True, mode=0o700)
+    path.mkdir(parents=True, exist_ok=True, mode=private_mode())
     _fsync_directory(path.parent)
     try:
         os.chmod(path, 0o700)
@@ -616,7 +463,7 @@ def _private_folder(path):
 def apply_transaction(root, changes, operation="update", validator=None, expected=None, *, modes=None, prune=True, summary="", derived=()):
     """Apply {relative path: bytes|None}; caller must hold vault_lock. ``summary`` says to a person what changes, and
     ``derived`` are the files made from the others to be read: editing one does not stop the change from being undone."""
-    root = Path(os.path.abspath(Path(root).expanduser()))
+    root = long_path(os.path.abspath(Path(root).expanduser()))
     normalized = {}
     mode_map = {}
     for raw_path, data in changes.items():
@@ -633,14 +480,14 @@ def apply_transaction(root, changes, operation="update", validator=None, expecte
         mode_map[rel] = mode
     txn_id = uuid.uuid4().hex
     txns_dir = root / ".nexo" / "transactions"
-    if txns_dir.is_symlink():
+    if is_link(txns_dir):
         raise ValidationError("Refusing to use a symlink for transaction storage.")
     txn_dir = txns_dir / txn_id
     backup_dir, stage_dir = txn_dir / "backup", txn_dir / "stage"
     _private_folder(txns_dir)
     _private_folder(txn_dir)
     try:
-        _require_hard_links(txn_dir)
+        osfiles.require_undo_support(txn_dir)
         files = []
         ordered = sorted(normalized)
         for special in (".nexo/config.toml", ".nexo/manifest.json"):
@@ -679,7 +526,7 @@ def apply_transaction(root, changes, operation="update", validator=None, expecte
                 _set_staged_mode(staged, desired)
                 _fsync_file(staged)
                 staged_info = staged.stat()
-                files[-1]["after_mode"] = stat.S_IMODE(staged_info.st_mode)
+                files[-1]["after_mode"] = file_mode(staged_info)
                 files[-1]["after_dev"], files[-1]["after_ino"] = staged_info.st_dev, staged_info.st_ino
         now_ns = time.time_ns()
         journal = {"id": txn_id, "operation": operation, "state": "prepared", "created_at": datetime.now(timezone.utc).isoformat(), "created_ns": now_ns, "files": files}
@@ -690,7 +537,7 @@ def apply_transaction(root, changes, operation="update", validator=None, expecte
     except BaseException:
         # Nothing was applied and no journal exists: discard private staging.
         if not (txn_dir / "journal.json").exists():
-            shutil.rmtree(str(txn_dir), ignore_errors=True)
+            osfiles.remove_tree(txn_dir, ignore_errors=True)
         raise
     try:
         for item in files:
@@ -715,11 +562,11 @@ def apply_transaction(root, changes, operation="update", validator=None, expecte
             data = normalized[item["path"]]
             if data is None:
                 if target.exists():
-                    target.unlink()
+                    osfiles.remove(target)
                     _fsync_directory(target.parent)
             else:
                 target.parent.mkdir(parents=True, exist_ok=True)
-                os.replace(stage_dir / item["path"], target)
+                osfiles.replace(stage_dir / item["path"], target)
                 _fsync_directory(target.parent)
             item["applied"] = True
             _journal_write(journal_path, journal)
@@ -742,12 +589,12 @@ def rollback_committed(root, transaction_id, validator=None, allowed_operations=
     """Revert a completed transaction only while every after-image is unchanged."""
     if not re.fullmatch(r"[0-9a-f]{32}", transaction_id):
         raise ValidationError("Invalid transaction identifier.")
-    root = Path(root)
     with vault_lock(root):
+        root = long_path(root)
         recover_unfinished(root)
         txn_dir = root / ".nexo" / "transactions" / transaction_id
         journal_path = txn_dir / "journal.json"
-        if txn_dir.is_symlink() or journal_path.is_symlink() or not journal_path.is_file():
+        if is_link(txn_dir) or is_link(journal_path) or not journal_path.is_file():
             raise ValidationError("Transaction journal was not found or is unsafe.")
         try:
             journal = json.loads(journal_path.read_text(encoding="utf-8"))
@@ -782,7 +629,7 @@ def rollback_committed(root, transaction_id, validator=None, allowed_operations=
                     raise ValidationError("Transaction {} is no longer revertible: its before-images were pruned (the {} newest updates and the {} newest other changes keep them).".format(
                         transaction_id, KEEP_REVERTIBLE_UPDATES, KEEP_TERMINAL_JOURNALS))
                 backup = txn_dir / "backup" / relative
-                if backup.is_symlink() or not backup.is_file():
+                if is_link(backup) or not backup.is_file():
                     raise RecoveryError("Rollback before-image is missing or unsafe: {}".format(relative))
                 before_image = backup.read_bytes()
                 if hashlib.sha256(before_image).hexdigest() != item.get("before_sha256"):
@@ -823,9 +670,10 @@ def _changed_since(root, item):
 def list_committed(root, operations):
     """Finished changes that still have their copies, newest first, and whether undoing each one is possible now."""
     found = []
-    for journal_path in (Path(root) / ".nexo" / "transactions").glob("*/journal.json"):
+    root = long_path(root)
+    for journal_path in (root / ".nexo" / "transactions").glob("*/journal.json"):
         try:
-            if journal_path.is_symlink() or journal_path.parent.is_symlink():
+            if is_link(journal_path) or is_link(journal_path.parent):
                 continue
             journal = json.loads(journal_path.read_text(encoding="utf-8"))
             if journal["state"] != "committed" or journal["operation"] not in operations:
@@ -846,10 +694,10 @@ def list_committed(root, operations):
 
 def previous_version(root, relative):
     """The copy that Nexo keeps of a file as it was before its last change, relative to the vault, or None."""
-    found = []
-    for copy in (Path(root) / ".nexo" / "transactions").glob("*/backup/" + glob.escape(relative)):
+    found, root = [], long_path(root)
+    for copy in (root / ".nexo" / "transactions").glob("*/backup/" + glob.escape(relative)):
         try:
-            if copy.is_file() and not copy.is_symlink():
+            if copy.is_file() and not is_link(copy):
                 found.append((json.loads((copy.parents[len(Path(relative).parts)] / "journal.json").read_text(encoding="utf-8"))["created_ns"], copy))
         except (OSError, ValueError, KeyError, TypeError):
             continue
@@ -895,14 +743,14 @@ def _remove_old_transactions(root, current_id):
     valid = []
     protected = 0
     for directory in txns.iterdir():
-        if directory.is_symlink():
+        if is_link(directory):
             warnings.warn("Preserving symlinked transaction entry: {}".format(directory), RuntimeWarning)
             protected += 1
             continue
         if not directory.is_dir():
             continue
         path = directory / "journal.json"
-        if path.is_symlink():
+        if is_link(path):
             warnings.warn("Preserving symlinked transaction journal: {}".format(path), RuntimeWarning)
             protected += 1
             continue
@@ -932,21 +780,21 @@ def _remove_old_transactions(root, current_id):
     keep_updates = set(entry[2] for entry in updates[-KEEP_REVERTIBLE_UPDATES:])
     for entry in updates[:-KEEP_REVERTIBLE_UPDATES]:
         backup = entry[2] / "backup"
-        if backup.is_symlink():
+        if is_link(backup):
             warnings.warn("Preserving symlinked transaction backup: {}".format(backup), RuntimeWarning)
         elif backup.exists():
-            shutil.rmtree(str(backup))
+            osfiles.remove_tree(backup)
     terminals = [entry for entry in valid if entry[2] not in keep_updates and entry[2].name != current_id]
     # changes that can be undone first; the rest (undone already, or what undid them) only takes the places left
     undoable = [entry for entry in terminals if entry[3]["state"] == "committed" and entry[3].get("operation") != "rollback"]
     finished = [entry for entry in terminals if entry not in undoable]
     room = max(0, KEEP_TERMINAL_JOURNALS - len(undoable))
     for _, _, directory, _ in undoable[:-KEEP_TERMINAL_JOURNALS] + finished[:max(0, len(finished) - room)]:
-        if not directory.is_symlink(): shutil.rmtree(str(directory))
+        if not is_link(directory): osfiles.remove_tree(directory)
 
 
 def atomic_write_new(root, relative, data, *, mode=0o644):
-    target = checked_target(root, relative)
+    target = checked_target(long_path(root), relative)
     if not isinstance(data, bytes) or type(mode) is not int or not 0 <= mode <= 0o7777:
         raise ValidationError("Invalid atomic-create data or mode")
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -957,12 +805,15 @@ def atomic_write_new(root, relative, data, *, mode=0o644):
             stream.write(data); stream.flush(); os.fsync(stream.fileno())
         try:
             os.chmod(temp, mode)
-            os.link(temp, target)
+            if osfiles.WINDOWS:
+                osfiles.rename_new(temp, target)
+            else:
+                os.link(temp, target)
             created = True
         except FileExistsError as exc:
             raise ConflictError("Target already exists: {}".format(relative)) from exc
         except OSError as exc:
-            if exc.errno not in _NO_HARD_LINKS:
+            if osfiles.WINDOWS or not osfiles.no_hard_links(exc):
                 raise
             flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
             try:
@@ -982,10 +833,10 @@ def atomic_write_new(root, relative, data, *, mode=0o644):
                 except FileNotFoundError:
                     pass
                 raise
-        _fsync_directory_chain(target.parent, Path(root).absolute())
-        return target
+        _fsync_directory_chain(target.parent, long_path(root))
+        return Path(root).expanduser().absolute().joinpath(*safe_relative(relative).parts)
     finally:
-        if os.path.exists(temp): os.unlink(temp)
+        if os.path.exists(temp): osfiles.remove(temp)
 
 
 def atomic_write_new_batch(root, changes, *, mode=0o644):
@@ -994,7 +845,7 @@ def atomic_write_new_batch(root, changes, *, mode=0o644):
         rel = safe_relative(raw).as_posix()
         if rel in normalized or not isinstance(data, bytes): raise ValidationError("Invalid batch path or data")
         normalized[rel] = data
-    targets = [checked_target(root, rel) for rel in normalized]
+    targets = [checked_target(long_path(root), rel) for rel in normalized]
     if any(target.exists() for target in targets): raise ConflictError("Batch target already exists")
     created = []
     try:
@@ -1002,7 +853,7 @@ def atomic_write_new_batch(root, changes, *, mode=0o644):
             atomic_write_new(root, rel, normalized[rel], mode=mode); created.append(rel)
     except Exception:
         for rel in reversed(created):
-            try: checked_target(root, rel).unlink()
+            try: osfiles.remove(checked_target(long_path(root), rel))
             except OSError: pass
         raise
     return created

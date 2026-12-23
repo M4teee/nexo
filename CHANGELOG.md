@@ -2,14 +2,25 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
-## 0.2.1 - unreleased
+## 0.3.0 - unreleased
 
-Nothing changes in what Nexo does or in your files.
+Nexo runs on Windows. On macOS and Linux nothing changes in what it does or in your files.
+
+### Added
+
+- **Windows 11, experimental.** The command line, the vault with its undo and crash recovery, the installer (`install.cmd`, with the options of `install.sh`), the skills, both Obsidian plugins and the pages, without WSL or administrator rights. It is tested in CI and not yet on a computer with Obsidian: keep a backup, and see [what is tested and what is different](docs/platforms.md).
+- A list of changes (`batch FILE`) can come from a file in UTF-16 or with a byte order mark, as PowerShell and some editors write it.
 
 ### Changed
 
+- The locks, links and moves of files are in one module, `osfiles.py`, with the version of each system.
 - The study calendar, its scheduler, the project workspace and the command line are split into smaller modules, with the same functions.
 - The documentation says each thing in one place: [Architecture](docs/architecture.md), [Orchestration](docs/orchestration.md), [Nexo Navigator](docs/obsidian.md), [Discovery](docs/discovery.md) and [Features](docs/features.md) are shorter, and what they repeated is a link.
+
+### Fixed
+
+- A power cut while Nexo was checking the disk, before a change, no longer leaves an empty folder in `.nexo/transactions`.
+- `nexo orchestrate enable` keeps the line ends of an instruction file that uses the ones of Windows.
 
 ## 0.2.0 - 2026-12-23
 

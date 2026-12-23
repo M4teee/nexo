@@ -27,6 +27,7 @@ import re
 import tempfile
 from pathlib import Path
 
+from . import osfiles
 from .checkouts import GIT_METADATA_NAMES, changed_paths, committed_paths, fold, open_checkouts, paths, without_explained
 from .errors import ValidationError
 from .paths import safe_relative
@@ -131,6 +132,15 @@ def _matches_any(path, rules, allows=False):
     return any(match_rule(path, rule, allows) for rule in rules)
 
 
+def _absolute(target):
+    return target.startswith("/") or osfiles.WINDOWS and (target.startswith("\\") or target[1:2] == ":")
+
+
+def _steps(target):
+    """The components of a link's target, the last one first."""
+    return (target.replace("\\", "/") if osfiles.WINDOWS else target).split("/")[::-1]
+
+
 def _link_escapes(path, links, max_hops=40):
     """True when the symlink ``path`` resolves outside the repository, or inside a ``.git``.
 
@@ -141,9 +151,9 @@ def _link_escapes(path, links, max_hops=40):
     parts = path.split("/")[:-1]
     target = links[path]
     hops = 0
-    if target.startswith("/"):
+    if _absolute(target):
         return True
-    pending = list(reversed(target.split("/")))
+    pending = _steps(target)
     while pending:
         part = pending.pop()
         if part in ("", "."):
@@ -160,10 +170,10 @@ def _link_escapes(path, links, max_hops=40):
         if current in links:
             hops += 1
             target = links[current]
-            if hops > max_hops or target.startswith("/"):
+            if hops > max_hops or _absolute(target):
                 return True
             parts.pop()
-            pending.extend(reversed(target.split("/")))
+            pending.extend(_steps(target))
     return False
 
 
@@ -456,7 +466,8 @@ def _check_scope(info, contract, scratch):
         if fold(path.rsplit("/", 1)[-1]) == "head" and folder != root and (folder / "objects").is_dir() and (folder / "refs").is_dir():
             violations.append({"path": path, "reason": "embedded_repository"})  # a bare one: Git obeys its configuration there
         target = root / path
-        if (target.is_symlink() and _leaves_checkout(root, target)) or any(path in links and _link_escapes(path, links) for links in link_maps):
+        # Git takes a Windows junction for a folder, so there what a path leads to is asked for every one of them.
+        if ((osfiles.WINDOWS or target.is_symlink()) and _leaves_checkout(root, target)) or any(path in links and _link_escapes(path, links) for links in link_maps):
             violations.append({"path": path, "reason": "symlink_outside_repository"})
 
     report.update(ok=not violations, changed_paths=changed, undone_paths=undone, ignored_paths=ignored, violations=violations)

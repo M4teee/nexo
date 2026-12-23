@@ -232,17 +232,42 @@ def _tail(text, limit=4000):
     return prompts.redact(text)[0][-limit:]
 
 
+_PROGRAMS = (".com", ".exe", ".bat", ".cmd")  # what Windows can start without a shell, in its own order
+
+
+def _windows_command(argv, cwd=None):
+    """The command with the program it names: without a shell, Windows only finds ``.exe`` files, and tools such as npm are
+    ``.cmd`` scripts. A bare name is looked for in PATH only: Windows, and ``shutil.which`` there, would first take a program
+    of that name from the current folder. Scripts always run in cmd.exe, which would obey some characters of the arguments:
+    they are refused. (Parentheses are usual in the path of a program, ``Program Files (x86)``, and harmless there.)"""
+    names = [argv[0]] if argv[0].lower().endswith(_PROGRAMS) else [argv[0] + suffix for suffix in _PROGRAMS]
+    folders = [cwd or os.curdir] if os.path.dirname(argv[0]) else [f.strip('"') for f in os.environ.get("PATH", "").split(os.pathsep)]
+    places = (os.path.join(folder, name) for folder in folders if folder for name in names)
+    program = next((os.path.abspath(place) for place in places if os.path.exists(place) and not os.path.isdir(place)), None)
+    if program is None:
+        raise FileNotFoundError("{} was not found".format(argv[0]))
+    obeyed = '"%!&|<>^\r\n'
+    if program.lower().endswith((".cmd", ".bat")) and (
+            any(char in program for char in obeyed) or any(char in arg for arg in argv[1:] for char in obeyed + "()")):
+        raise OSError("{} is a script of cmd.exe, which would interpret the special characters of the command; put the "
+                      "command in a script of the project".format(program))
+    return [program, *argv[1:]]
+
+
 def _run_check(argv, timeout, **options):
     """subprocess.run in a process group of its own, so that a timeout also stops what the command started."""
     group = {"start_new_session": True} if os.name == "posix" else {}
-    with subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
-                          text=True, errors="replace", **group, **options) as proc:
+    with subprocess.Popen(argv if group else _windows_command(argv, options.get("cwd")), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                          encoding="utf-8", errors="replace", **group, **options) as proc:
         try:
             out, _ = proc.communicate(timeout=timeout)
         except BaseException as exc:
             if group:
                 with contextlib.suppress(ProcessLookupError, PermissionError):
                     os.killpg(proc.pid, signal.SIGKILL)
+            else:
+                with contextlib.suppress(OSError, subprocess.SubprocessError):
+                    subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True, timeout=30)
             proc.kill()
             if isinstance(exc, subprocess.TimeoutExpired):
                 with contextlib.suppress(subprocess.TimeoutExpired):  # a process that left the group may hold the output

@@ -3,6 +3,8 @@
 from pathlib import Path, PurePosixPath
 
 from .errors import MissingPathError, ValidationError
+from . import osfiles
+from .osfiles import is_link
 
 
 def safe_relative(value, *, check_windows_reserved=False):
@@ -17,7 +19,7 @@ def safe_relative(value, *, check_windows_reserved=False):
     if check_windows_reserved:
         reserved = {"CON", "PRN", "AUX", "NUL"} | {"COM{}".format(i) for i in range(1, 10)} | {"LPT{}".format(i) for i in range(1, 10)}
         for part in candidate.parts:
-            if ":" in part or part.endswith((".", " ")):
+            if part.endswith((".", " ")) or any(char in '<>:"|?*' or ord(char) < 32 for char in part):
                 raise ValidationError("Windows-incompatible path component: {!r}".format(part))
             stem = part.rstrip(" .").split(".", 1)[0].rstrip(" ")
             if stem.upper() in reserved:
@@ -27,9 +29,10 @@ def safe_relative(value, *, check_windows_reserved=False):
 
 def checked_target(root, relative, allow_missing=True, *, check_windows_reserved=False):
     root = Path(root).expanduser().absolute()
-    if root.is_symlink():
+    if is_link(root):
         raise ValidationError("Refusing a symlink as target root")
-    rel = safe_relative(relative, check_windows_reserved=check_windows_reserved)
+    # On Windows `x:y` would write a hidden stream of the file x, and `nul` would write nowhere.
+    rel = safe_relative(relative, check_windows_reserved=check_windows_reserved or osfiles.WINDOWS)
     target = root.joinpath(*rel.parts)
     try:
         target.resolve(strict=False).relative_to(root.resolve(strict=False))
@@ -38,7 +41,7 @@ def checked_target(root, relative, allow_missing=True, *, check_windows_reserved
     current = root
     for part in rel.parts:
         current = current / part
-        if current.is_symlink():
+        if is_link(current):
             raise ValidationError("Refusing to follow symlink in managed path: {}".format(rel))
     current = root
     try:

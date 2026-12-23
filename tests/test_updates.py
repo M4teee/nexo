@@ -113,7 +113,7 @@ class PlanAndApplyTests(UpdateCase):
 
     def test_mixed_file_merges_only_the_managed_block(self):
         current = self.read("AGENTS.md").decode("utf-8") + "\nMy own rule.\n"
-        (self.root / "AGENTS.md").write_text("Intro.\n" + current, encoding="utf-8")
+        (self.root / "AGENTS.md").write_text("Intro.\n" + current, encoding="utf-8", newline="\n")
         new = "<!-- nexo:begin managed -->\nNew managed text.\n<!-- nexo:end managed -->\n".encode("utf-8")
         with self.upstream({"AGENTS.md": new}):
             apply_update(self.root)

@@ -44,17 +44,20 @@ def main(argv=None):
     parser.add_argument("-j", "--jobs", type=int, default=min(8, os.cpu_count() or 2))
     args = parser.parse_args(argv)
     os.chdir(ROOT)
+    sys.stdout.reconfigure(errors="backslashreplace")
     sys.path[:0] = [os.path.join(ROOT, "tests"), os.path.join(ROOT, "src")]
     modules = args.modules or sorted(f[:-3] for f in os.listdir("tests") if re.fullmatch(r"test_\w+\.py", f))
     tests = collect(modules)
     jobs = max(1, min(args.jobs, len(tests)))
     started, running = time.monotonic(), []
-    with tempfile.TemporaryDirectory(prefix="nexo-tests-") as base:
+    # The tests write and read UTF-8. (The ones about the encodings of Windows take this variable away.)
+    utf8 = {"PYTHONUTF8": "1"} if os.name == "nt" else {}
+    with tempfile.TemporaryDirectory(prefix="nexo-tests-", ignore_cleanup_errors=True) as base:
         for n in range(jobs):
             folder = os.path.join(base, str(n))
             os.mkdir(folder)
             output = open(os.path.join(base, "{}.log".format(n)), "w+", encoding="utf-8", errors="replace")
-            env = dict(os.environ, PYTHONPATH=os.pathsep.join(("tests", "src")), TMPDIR=folder)
+            env = dict(os.environ, PYTHONPATH=os.pathsep.join(("tests", "src")), TMPDIR=folder, TEMP=folder, TMP=folder, **utf8)
             running.append((output, subprocess.Popen([sys.executable, "-m", "unittest", *tests[n::jobs]],
                                                      stdout=output, stderr=output, env=env)))
         ran = skipped = 0

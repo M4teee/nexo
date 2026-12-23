@@ -12,13 +12,20 @@ concurrency:  # a new push to a branch replaces its previous run; every push to 
   group: ci-${{ github.ref }}-${{ github.ref == 'refs/heads/main' && github.sha || 'latest' }}
   cancel-in-progress: true
 
+defaults:  # the same commands on every system; on Windows it is Git Bash
+  run:
+    shell: bash
+
 jobs:
   test:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest, macos-latest, windows-latest]
         python: ["3.11", "3.12", "3.13", "3.14", "3.15"]
+        exclude:  # Windows is slower: the oldest, the one that its users install and the newest
+          - {os: windows-latest, python: "3.12"}
+          - {os: windows-latest, python: "3.14"}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -33,13 +40,13 @@ jobs:
       - name: Privacy scan
         run: PYTHONPATH=src python -m nexo privacy scan .
       - name: Whitespace check
-        run: git diff --check "$(git hash-object -t tree /dev/null)" HEAD
+        run: git diff --check "$(git hash-object -t tree --stdin < /dev/null)" HEAD
 
   install:  # a real installation: virtual environment, pip and launcher in a temporary home
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     env:
@@ -52,7 +59,25 @@ jobs:
         with:
           python-version: "3.13"
       - name: Install for real
-        run: PYTHONPATH=tests:src python -m unittest test_install_script.InstallScriptTests.test_real_venv_and_pip_install_into_temp_nexo_home
+        run: python scripts/run_tests.py test_install_script.InstallScriptTests.test_real_venv_and_pip_install_into_temp_nexo_home
+      - name: Install as a user of Windows does, from PowerShell
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          .\install.cmd --check --vault "$HOME\Documents\Mi bóveda"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          .\install.cmd --vault "$HOME\Documents\Mi bóveda" --yes
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & "$HOME\.local\bin\nexo.exe" doctor --json
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & "$HOME\.local\bin\nexo.exe" vault validate "$HOME\Documents\Mi bóveda"
+          exit $LASTEXITCODE
+      - name: Run it again from CMD, as an update
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          call install.cmd --vault "%USERPROFILE%\Documents\Nexo CMD" --reinstall --yes || exit /b 1
+          "%USERPROFILE%\.local\bin\nexo.exe" vault audit "%USERPROFILE%\Documents\Nexo CMD" --json
 
   passed:  # the one check that `main` requires, so that the matrix can change without touching the rule
     name: CI passed

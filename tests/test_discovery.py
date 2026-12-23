@@ -592,7 +592,7 @@ class CliTests(DiscoveryCase):
         self.assertTrue(found["known"])
 
     def test_configured_vault_is_the_default(self):
-        Path(os.environ["NEXO_CONFIG"]).write_text('vault = "{}"\n'.format(self.root), encoding="utf-8")
+        Path(os.environ["NEXO_CONFIG"]).write_text('vault = {}\n'.format(json.dumps(str(self.root))), encoding="utf-8")
         env = dict(os.environ, PYTHONPATH=SRC, PYTHONDONTWRITEBYTECODE="1")
         result = subprocess.run([sys.executable, "-m", "nexo", "discover", "add", "https://example.com/x"], env=env,
                                 capture_output=True, text=True)

@@ -3,7 +3,6 @@
 import copy
 import json
 import os
-import signal
 import subprocess
 import sys
 import tempfile
@@ -30,11 +29,11 @@ class RecordTests(unittest.TestCase):
     def test_generated_note_belongs_to_the_user_once_anything_in_it_changes(self):
         path, head = self.dir / "note.md", r"---\ntype: x\n---\n"
         for written, pattern in ((records.generated_note("# A\n"), ""), (records.generated_note("# A\n", "---\ntype: x\n---\n"), head)):
-            path.write_text(written, encoding="utf-8")
+            path.write_text(written, encoding="utf-8", newline="\n")
             self.assertTrue(records.note_untouched(path, pattern))
             for edited in ("My own line\n" + written, "---\ntags: [mine]\n---\n" + written, written + "mine\n",
                            written.replace("# A", "# B"), written.replace("-->\n", "-->\nmine\n")):
-                path.write_text(edited, encoding="utf-8")
+                path.write_text(edited, encoding="utf-8", newline="\n")
                 self.assertFalse(records.note_untouched(path, pattern), edited)
 
     def test_differences_say_what_a_change_does(self):
@@ -161,15 +160,15 @@ class PreparedCrashTests(unittest.TestCase):
             vault = Path(tmp) / "vault"
             initialize_vault(vault)
             env = dict(os.environ, PYTHONPATH=str(REPO / "src"))
-            code = ("import os, signal, sys\nfrom pathlib import Path\nfrom nexo import transaction as t\n"
+            code = ("import os, sys\nfrom pathlib import Path\nfrom nexo import transaction as t\n"
                     "write = t._journal_write\n"
                     "def kill(path, journal):\n    write(path, journal)\n"
-                    "    if journal['state'] == 'prepared': os.kill(os.getpid(), signal.SIGKILL)\n"
+                    "    if journal['state'] == 'prepared': os._exit(9)\n"
                     "t._journal_write = kill\nroot = Path(sys.argv[1])\n"
                     "with t.vault_lock(root): t.apply_transaction(root, {'Home.md': b'half'})\n")
             before = (vault / "Home.md").read_bytes()
             proc = subprocess.run([sys.executable, "-c", code, str(vault)], env=env, capture_output=True)
-            self.assertEqual(proc.returncode, -signal.SIGKILL, proc.stderr)
+            self.assertEqual(proc.returncode, 9, proc.stderr)
             self.assertEqual((vault / "Home.md").read_bytes(), before)
             self.assertFalse(audit_vault(vault)["ok"])
             done = subprocess.run([sys.executable, "-m", "nexo", "vault", "recover", str(vault)], env=env,

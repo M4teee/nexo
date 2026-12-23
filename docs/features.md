@@ -32,7 +32,7 @@ What Nexo 0.2 does, and the limits of each part. Everything here is implemented 
 | [Updates](how-to/updates.md) | Core | New versions of the template never overwrite what you edited: they leave their version beside yours as `<name>.nexo-new` | |
 | [Undo and recovery](guides/backup-and-recovery.md) | Core | An interrupted change is rolled back by the next command; `nexo vault rollback` undoes finished ones | Keeps the 10 newest updates and the 10 newest changes of other kinds. It is not a backup |
 | Demo | Core | `nexo demo FOLDER`: the vault of an invented student | |
-| [Installer](installation.md) | Core | The whole installation in stages that can be repeated, with a plan first, backups and uninstall | macOS and Linux; on Linux it is tested in CI, not on a desktop with Obsidian |
+| [Installer](installation.md) | Core | The whole installation in stages that can be repeated, with a plan first, backups and uninstall | macOS, Linux (tested in CI, not on a desktop with Obsidian), and Windows (experimental — see [platforms](platforms.md)) |
 
 Nexo owns only the files that it installed; everything else is yours ([ownership](architecture.md#vault-ownership)).
 
@@ -53,6 +53,6 @@ Nexo owns only the files that it installed; everything else is yours ([ownership
 |---|---|
 | Full-text search | Obsidian's search, `rg`, or an extension |
 | Backups and scheduled tasks | Your own tools, which can call `nexo` ([backups](guides/backup-and-recovery.md)) |
-| Windows and mobile | Not supported ([platforms](platforms.md)) |
+| Mobile (plugins) | Obsidian mobile runs notes only; plugins are desktop-only ([platforms](platforms.md)) |
 
 The [roadmap](roadmap.md) says what is next and why some things stay out.

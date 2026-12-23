@@ -104,7 +104,7 @@ class UserConfigAndExtensionTests(unittest.TestCase):
         (self.root / "ext.py").write_text(EXTENSION, encoding="utf-8")
         adopt_vault(self.root, "ext.py")
         self.config = self.tmp / "config.toml"
-        self.config.write_text('vault = "{}"\n[extension]\nprojects = "~/code"\n'.format(self.root), encoding="utf-8")
+        self.config.write_text('vault = {}\n[extension]\nprojects = "~/code"\n'.format(json.dumps(str(self.root))), encoding="utf-8")
 
     def tearDown(self):
         self._tmp.cleanup()
@@ -146,14 +146,14 @@ class UserConfigAndExtensionTests(unittest.TestCase):
         plain = self.tmp / "plain"
         plain.mkdir()
         adopt_vault(plain)
-        self.config.write_text('vault = "{}"\n'.format(plain), encoding="utf-8")
+        self.config.write_text('vault = {}\n'.format(json.dumps(str(plain))), encoding="utf-8")
         with self.assertRaisesRegex(ValidationError, "no extension"):
             load_extension(load_user_config(self.config))
 
     def test_a_linked_vault_runs_no_extension(self):
         link = self.tmp / "link"
         link.symlink_to(self.root, target_is_directory=True)
-        self.config.write_text('vault = "{}"\n'.format(link), encoding="utf-8")
+        self.config.write_text('vault = {}\n'.format(json.dumps(str(link))), encoding="utf-8")
         with self.assertRaisesRegex(ValidationError, "not a symlink"):
             load_extension(load_user_config(self.config))
 

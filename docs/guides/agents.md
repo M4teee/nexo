@@ -6,7 +6,7 @@ Nexo is provider-independent. It never calls an AI service; instead it gives any
 
 | You say | What the agent does |
 |---|---|
-| "Install Nexo" / "add the academic package" / "update Nexo" | Follows the [setup protocol](../install/protocol.md) (skill `nexo-setup`): plan, your approval, `./install.sh` |
+| "Install Nexo" / "add the academic package" / "update Nexo" | Follows the [setup protocol](../install/protocol.md) (skill `nexo-setup`): plan, your approval, `./install.sh` (`.\install.cmd` on Windows) |
 | "Add a note about X" / "check my vault" | `nexo vault note`, `nexo vault index`, `nexo vault audit` |
 | "Save this link for later" / "research my discovery inbox" | `nexo discover add`; the `nexo-discover` skill ([Discovery](../discovery.md)) |
 | "I have to build an app for this course" / "split this into branches" | the `nexo-work` skill: `nexo work kickoff`, `coverage`, `lanes`, `assign --lane` ([Course projects](../work.md#course-projects)) |

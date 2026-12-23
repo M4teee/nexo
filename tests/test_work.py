@@ -1178,7 +1178,6 @@ class SafetyAndStorageTests(Base):
         self.assertNotIn("Zq7", json.dumps(done))
         self.assertIn("redacted", done["command"])
 
-    @unittest.skipUnless(os.name == "posix", "process groups")
     def test_a_check_that_times_out_fails_and_leaves_nothing_running(self):
         self.project()
         self.do({"action": "project.update", "repository": str(self.repo())})

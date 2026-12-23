@@ -14,6 +14,7 @@ from pathlib import Path
 
 from .config import is_custom, load_toml
 from .errors import ValidationError
+from .osfiles import is_link
 from .paths import checked_target
 
 
@@ -54,7 +55,7 @@ def load_extension(user_config=None):
 
     user_config = user_config or load_user_config()
     root = user_config["vault"]
-    if root.is_symlink() or not root.is_dir():
+    if is_link(root) or not root.is_dir():
         raise ValidationError("Configured vault must be an existing directory, not a symlink: {}".format(root))
     config = validate_vault(root)["config"]
     if not is_custom(config) or "extension" not in config:

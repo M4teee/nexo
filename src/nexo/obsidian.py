@@ -12,11 +12,11 @@ file are left alone.
 
 import hashlib
 import json
-import stat
 from pathlib import Path
 
 from .config import is_custom
 from .errors import ValidationError
+from .osfiles import file_mode, is_link
 from .paths import checked_target
 from .transaction import apply_transaction, recover_unfinished, vault_lock
 from .vault import template_files, validate_vault
@@ -105,12 +105,12 @@ def _state(root, relative):
     target = checked_target(root, relative)
     if not target.exists():
         return {"exists": False, "sha256": None, "mode": None}
-    if target.is_symlink() or not target.is_file():
+    if is_link(target) or not target.is_file():
         raise ValidationError("Not a regular file: {}".format(relative))
     return {
         "exists": True,
         "sha256": hashlib.sha256(target.read_bytes()).hexdigest(),
-        "mode": stat.S_IMODE(target.stat().st_mode),
+        "mode": file_mode(target.stat()),
     }
 
 
@@ -119,7 +119,7 @@ def _enabled_list(root):
     target = checked_target(root, COMMUNITY_PLUGINS)
     if not target.exists():
         return None
-    if target.is_symlink() or not target.is_file():
+    if is_link(target) or not target.is_file():
         raise ValidationError("Not a regular file: {}".format(COMMUNITY_PLUGINS))
     try:
         value = json.loads(target.read_text(encoding="utf-8"))
@@ -139,7 +139,7 @@ def _appearance_data(root):
     target = checked_target(root, APPEARANCE)
     if not target.exists():
         return None
-    if target.is_symlink() or not target.is_file():
+    if is_link(target) or not target.is_file():
         raise ValidationError("Not a regular file: {}".format(APPEARANCE))
     try:
         value = json.loads(target.read_text(encoding="utf-8"))
@@ -185,7 +185,7 @@ def install_plugin(vault, enable=True, plugin_ids=None, snippet=True):
         changes = {}
         for relative, data in sorted(files.items()):
             target = checked_target(root, relative)
-            if target.is_symlink() or (target.exists() and not target.is_file()):
+            if is_link(target) or (target.exists() and not target.is_file()):
                 raise ValidationError("Not a regular file: {}".format(relative))
             if not target.exists() or target.read_bytes() != data:
                 changes[relative] = data

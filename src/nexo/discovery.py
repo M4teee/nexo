@@ -28,6 +28,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit
 from .config import is_custom
 from .errors import ConflictError, ValidationError
 from .extensions import resolve_vault
+from .osfiles import is_link
 from .paths import checked_target, safe_relative
 from .transaction import file_state, apply_transaction, atomic_write_new, recover_unfinished, vault_lock
 from .vault import CONFIG_PATH, config_bytes, validate_vault
@@ -358,7 +359,7 @@ def _section(text, start, heading):
 # ---------------------------------------------------------------- vault
 
 def _read_bytes(path, relative):
-    if path.is_symlink() or not path.is_file():
+    if is_link(path) or not path.is_file():
         raise ValidationError("Not a regular file: {}".format(relative))
     data = path.read_bytes()
     if len(data) > MAX_FILE_BYTES:
@@ -427,7 +428,7 @@ def _records(root, folder):
         if path.name.startswith(".") or path.suffix != ".md" or path.name == "README.md":
             continue
         relative = "{}/{}".format(relative_dir, path.name)
-        if path.is_symlink() or not path.is_file():
+        if is_link(path) or not path.is_file():
             problems.append({"path": relative, "problem": "not a regular file"})
             continue
         data, _ = front_matter(_read(path, relative))

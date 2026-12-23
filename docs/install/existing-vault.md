@@ -6,7 +6,7 @@ The comfortable way is to tell your agent where your vault is and ask it to adop
 
 ## Adopting a non-Nexo Obsidian vault
 
-By default, `./install.sh` refuses any non-empty directory that does not contain `.nexo/config.toml`. Adoption requires your explicit approval via `--adopt`.
+By default, `./install.sh` (`.\install.cmd` on Windows) refuses any non-empty directory that does not contain `.nexo/config.toml`. Adoption requires your explicit approval via `--adopt`.
 
 1. **Close Obsidian** so the installer can safely register the plugins and CSS snippet.
 2. **Inspect the plan first** (writes nothing):
@@ -15,10 +15,20 @@ By default, `./install.sh` refuses any non-empty directory that does not contain
    ./install.sh --check --vault ~/Documents/MyVault --adopt
    ```
 
+   ```powershell
+   # Windows (PowerShell)
+   .\install.cmd --check --vault "$HOME\Documents\MyVault" --adopt
+   ```
+
 3. **Run the adoption:**
 
    ```sh
    ./install.sh --vault ~/Documents/MyVault --adopt
+   ```
+
+   ```powershell
+   # Windows (PowerShell)
+   .\install.cmd --vault "$HOME\Documents\MyVault" --adopt
    ```
 
 ### What is written — and what is never touched
@@ -47,8 +57,8 @@ Backups never sit inside your vault, so they do not enter your sync or Git histo
 
 ### How to undo an adoption
 
-- **Restore previous plugin files:** `./install.sh --vault ~/Documents/MyVault --restore` (see `--list-backups` to pick a specific backup).
-- **Remove Nexo's Obsidian plugins and snippet:** quit Obsidian and run `./install.sh --vault ~/Documents/MyVault --uninstall`.
+- **Restore previous plugin files:** `./install.sh --vault ~/Documents/MyVault --restore` (`.\install.cmd --vault "$HOME\Documents\MyVault" --restore` on Windows; see `--list-backups` to pick a specific backup).
+- **Remove Nexo's Obsidian plugins and snippet:** quit Obsidian and run `./install.sh --vault ~/Documents/MyVault --uninstall` (`.\install.cmd --vault "$HOME\Documents\MyVault" --uninstall` on Windows).
 - **Stop managing the vault with Nexo:** delete `<vault>/.nexo/`. Your notes and folders remain plain Markdown.
 
 ## Upgrading an existing Nexo standard vault
@@ -58,6 +68,12 @@ For a vault created with `nexo init` (`.nexo/config.toml` with `layout = "standa
 ```sh
 git pull
 ./install.sh --vault ~/Documents/Nexo
+```
+
+```powershell
+# Windows (PowerShell)
+git pull
+.\install.cmd --vault "$HOME\Documents\Nexo"
 ```
 
 In stage 4, the installer runs `nexo vault validate` followed by `nexo vault update --apply` (which also updates the bundled Navigator plugin, City plugin, and `nexo.css` snippet). Pass `--no-update` if you only want to see the update plan without applying template changes yet.

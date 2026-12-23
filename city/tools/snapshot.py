@@ -41,7 +41,8 @@ def frontmatter(text):
 def list_files(vault):
     paths = []
     for folder, dirs, files in os.walk(vault):           # os.walk does not follow symlinked folders
-        dirs[:] = sorted(d for d in dirs if not d.startswith("."))
+        dirs[:] = sorted(d for d in dirs if not d.startswith(".")  # nor junctions of Windows, which Python 3.11 does follow
+                         and getattr(os.lstat(os.path.join(folder, d)), "st_reparse_tag", 0) != 0xA0000003)
         for name in sorted(files):
             full = os.path.join(folder, name)
             if name.startswith(".") or os.path.islink(full):

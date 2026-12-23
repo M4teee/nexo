@@ -72,7 +72,7 @@ Nexo is meant to be used through your AI agent: you say what you want, and the a
 | Document | For |
 |---|---|
 | [Troubleshooting and FAQ](troubleshooting.md) | Installer issues, error messages, and common questions |
-| [Development and testing](development.md) | `./install.sh --dev`, Python & JS test suites, plugin builds, demo vault, CI |
+| [Development and testing](development.md) | `./install.sh --dev` (`.\install.cmd --dev` on Windows), Python & JS test suites, plugin builds, demo vault, CI |
 | [Roadmap and status](roadmap.md) | What is done, what is next, what stays out |
 | [Contributing](../CONTRIBUTING.md) | Contribution guidelines, checks, releases, documentation assets |
 | [Changelog](../CHANGELOG.md) | Changes by version |

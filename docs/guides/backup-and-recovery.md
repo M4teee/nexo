@@ -19,7 +19,7 @@ $ nexo vault recover Notes
 }
 ```
 
-Recovery never overwrites a file another program changed in the meantime. When it cannot prove a file is its own, it stops with exit code 4 and explains what to do; see [Managed updates](../how-to/updates.md) for the two messages you may see.
+Recovery never overwrites a file another program changed in the meantime. On Windows, if another program holds a file open, Nexo retries for a few seconds and then stops and rolls back; close the program and repeat (or run `nexo vault recover` if the rollback itself was blocked). When it cannot prove a file is its own, it stops with exit code 4 and explains what to do; see [Managed updates](../how-to/updates.md) for the two messages you may see.
 
 ### Rollback
 
@@ -125,7 +125,7 @@ The archive uses exclusive creation (`x:gz`), so an existing snapshot is never o
    {"findings": [], "ok": true}
    ```
 
-4. Compare it with the current vault (`diff -r`, or `git diff` if both are repositories), then replace the damaged vault or copy back only the notes you need.
+4. Compare it with the current vault (`diff -r`, `git diff`, or `Compare-Object` in PowerShell), then replace the damaged vault or copy back only the notes you need.
 5. If you restored to a new path and use an extension, update `vault` in your user configuration.
 
 ## Moving to another machine

@@ -9,6 +9,7 @@ import json
 from .config import FOLDER_KEYS, is_custom, load_vault_config
 from .errors import ConflictError, MissingPathError, ValidationError
 from .manifest import MANIFEST_PATH, PRODUCT_OWNERSHIP, base_path, digest, encode_manifest, load_manifest, make_entry
+from .osfiles import is_link
 from .paths import checked_target
 from .transaction import apply_transaction, recover_unfinished, vault_lock
 
@@ -115,7 +116,7 @@ def adopt_vault(destination, extension=None):
     keeps its own folders; template operations stay disabled for it.
     """
     root = Path(destination).expanduser().absolute()
-    if root.is_symlink() or not root.is_dir():
+    if is_link(root) or not root.is_dir():
         raise ValidationError("Vault to adopt must be an existing directory, not a symlink: {}".format(root))
     config = {"schema_version": 1, "product_version": __version__, "layout": "custom"}
     if extension is not None:
@@ -142,7 +143,7 @@ def _visible_entries(root):
 
 def initialize_vault(destination):
     root = Path(destination).expanduser().absolute()
-    if root.is_symlink():
+    if is_link(root):
         raise ValidationError("Vault destination must not be a symlink.")
     if root.exists() and not root.is_dir():
         raise ValidationError("Vault destination is not a directory: {}".format(root))

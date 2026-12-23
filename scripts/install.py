@@ -2,7 +2,8 @@
 
 Implements the standard documented in ``docs/install/standard.md`` and the
 conversational setup protocol in ``docs/install/protocol.md``. Usually run
-through ``./install.sh`` (macOS and Linux). Standard library only, Python 3.11+.
+through ``./install.sh`` (macOS, Linux and Git Bash) or ``install.cmd``
+(Windows), which take the same options. Standard library only, Python 3.11+.
 
     ./install.sh --catalog              list available packages and detected agents (writes nothing)
     ./install.sh --status               show installed packages, skills, links and problems (writes nothing)
@@ -50,12 +51,19 @@ import tomllib
 import urllib.parse
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+sys.path.insert(0, os.path.join(ROOT, "src"))
+try:
+    from nexo import osfiles
+except ImportError:
+    sys.exit("error: this does not look like a complete Nexo checkout (src/nexo/osfiles.py is missing). Clone the repository again.")
+WINDOWS = osfiles.WINDOWS
 TEMPLATE_OBSIDIAN = os.path.join(ROOT, "src", "nexo", "data", "vault-template", ".obsidian")
 PLUGIN_FILES = ("main.js", "manifest.json", "styles.css")
 COMMUNITY = "community-plugins.json"
 APPEARANCE = "appearance.json"
 SNIPPET_ID = "nexo"
 SNIPPET_REL = os.path.join("snippets", "{}.css".format(SNIPPET_ID))
+INSTALLER = ".\\install.cmd" if WINDOWS else "./install.sh"  # as typed in the checkout, in PowerShell and in CMD
 LAUNCHER_MARKER = "# nexo launcher (managed by Nexo's installer)"
 JSC = "/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc"
 TOTAL_STAGES = 12
@@ -125,9 +133,7 @@ def backup_root():
     home = os.path.abspath(os.path.expanduser("~"))
     if sys.platform == "darwin":
         base = os.path.join(home, "Library", "Application Support", "Nexo")
-    elif sys.platform.startswith("win"):
-        base = os.path.join(os.environ.get("LOCALAPPDATA", os.path.join(home, "AppData", "Local")), "Nexo")
-    else:
+    else:  # not AppData on Windows: the Python of the Microsoft Store sees a private copy of it
         base = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.join(home, ".local", "share"), "nexo")
     return os.path.join(base, "obsidian-plugin-backups")
 
@@ -148,7 +154,7 @@ def write_atomic(path, data, mode=None):
             os.fsync(handle.fileno())
         if mode is not None:
             os.chmod(tmp, mode)
-        os.replace(tmp, path)
+        osfiles.replace(tmp, path)
     except BaseException:
         if os.path.exists(tmp):
             os.unlink(tmp)
@@ -176,7 +182,7 @@ def packaged_plugins():
     found = {}
     for entry in sorted(os.listdir(plugins_dir)):
         folder = os.path.join(plugins_dir, entry)
-        if not os.path.isdir(folder) or os.path.islink(folder):
+        if not os.path.isdir(folder) or osfiles.is_link(folder):
             continue
         files = {}
         for name in PLUGIN_FILES:
@@ -219,7 +225,7 @@ def detect_git():
     if not exe:
         return {"found": False, "path": None, "version": None}
     try:
-        proc = subprocess.run([exe, "--version"], capture_output=True, text=True, timeout=10)
+        proc = subprocess.run([exe, "--version"], capture_output=True, encoding="utf-8", errors="replace", timeout=10)
         version = proc.stdout.strip() if proc.returncode == 0 else None
     except (OSError, subprocess.SubprocessError):
         version = None
@@ -251,7 +257,7 @@ def detect_obsidian_app():
                 proc = subprocess.run(
                     [flatpak, "info", "md.obsidian.Obsidian"],
                     capture_output=True,
-                    text=True,
+                    encoding="utf-8", errors="replace",
                     timeout=10,
                 )
                 if proc.returncode == 0:
@@ -261,6 +267,12 @@ def detect_obsidian_app():
         for snap_path in ("/snap/bin/obsidian", "/snap/obsidian/current"):
             if os.path.exists(snap_path):
                 return {"found": True, "path": snap_path, "method": "snap"}
+    if WINDOWS:
+        for variable, folder in (("LOCALAPPDATA", os.path.join("Programs", "Obsidian")), ("LOCALAPPDATA", "Obsidian"),
+                                 ("ProgramFiles", "Obsidian")):
+            path = os.path.join(os.environ.get(variable, ""), folder, "Obsidian.exe")
+            if os.environ.get(variable) and os.path.isfile(path):
+                return {"found": True, "path": path, "method": "program"}
     return {"found": False, "path": None, "method": None}
 
 
@@ -279,13 +291,13 @@ def obsidian_running():
         return forced == "1"
     try:
         if sys.platform.startswith("win"):
-            out = subprocess.run(
+            proc = subprocess.run(
                 ["tasklist", "/FI", "IMAGENAME eq Obsidian.exe", "/NH"],
                 capture_output=True,
-                text=True,
+                encoding="utf-8", errors="replace",
                 timeout=10,
-            ).stdout
-            return "obsidian.exe" in out.lower()
+            )
+            return "obsidian.exe" in proc.stdout.lower() if proc.returncode == 0 else None
         name = "Obsidian" if sys.platform == "darwin" else "obsidian"
         return subprocess.run(["pgrep", "-x", name], capture_output=True, timeout=10).returncode == 0
     except (OSError, subprocess.SubprocessError):
@@ -293,15 +305,22 @@ def obsidian_running():
 
 
 def bin_dir_on_path(bin_dir):
-    target = os.path.realpath(bin_dir) if os.path.exists(bin_dir) else os.path.abspath(bin_dir)
+    def key(path):
+        return os.path.normcase(os.path.realpath(path) if os.path.exists(path) else os.path.abspath(path))
     for entry in os.environ.get("PATH", "").split(os.pathsep):
         if not entry:
             continue
-        expanded = os.path.abspath(os.path.expanduser(entry))
-        resolved = os.path.realpath(expanded) if os.path.exists(expanded) else expanded
-        if resolved == target or expanded == os.path.abspath(bin_dir):
+        if key(os.path.abspath(os.path.expanduser(entry.strip('"')))) == key(bin_dir):
             return True
     return False
+
+
+def path_step(bin_dir):
+    """How to add the folder of the `nexo` command to PATH, which this installer never changes itself."""
+    if WINDOWS:
+        return ("Add {} to your PATH: run this in PowerShell, and then open a new terminal: [Environment]::SetEnvironmentVariable('Path', "
+                "[Environment]::GetEnvironmentVariable('Path', 'User') + ';{}', 'User')").format(bin_dir, bin_dir.replace("'", "''"))
+    return 'Add {} to your PATH (for example: export PATH="{}:$PATH" in your shell profile).'.format(bin_dir, bin_dir)
 
 
 # ---------- Obsidian registry & JSON helpers ----------
@@ -348,7 +367,7 @@ def read_community_plugins(config_dir):
     path = os.path.join(config_dir, COMMUNITY)
     if not os.path.lexists(path):
         return path, None
-    if os.path.islink(path) or not os.path.isfile(path):
+    if osfiles.is_link(path) or not os.path.isfile(path):
         raise InstallError("{} is not a regular file; fix it, or use --no-enable.".format(path))
     try:
         with open(path, encoding="utf-8") as handle:
@@ -370,7 +389,7 @@ def read_appearance(config_dir):
     path = os.path.join(config_dir, APPEARANCE)
     if not os.path.lexists(path):
         return path, None
-    if os.path.islink(path) or not os.path.isfile(path):
+    if osfiles.is_link(path) or not os.path.isfile(path):
         raise InstallError("{} is not a regular file; fix it, or use --no-enable.".format(path))
     try:
         with open(path, encoding="utf-8") as handle:
@@ -417,21 +436,20 @@ def _read_appearance_lenient(config_dir):
 def validate_vault_path(raw_path):
     """Validate that raw_path is a safe vault destination; return its absolute path."""
     expanded = os.path.expanduser(raw_path)
-    stripped = expanded.rstrip(os.sep) or os.sep
-    abs_path = os.path.abspath(stripped)
-    if os.path.islink(abs_path):
+    abs_path = os.path.abspath(expanded)
+    if osfiles.is_link(abs_path):
         raise InstallError("Refusing a symbolic link as vault root: {}".format(abs_path))
     if os.path.exists(abs_path) and not os.path.isdir(abs_path):
         raise InstallError("Vault path exists and is not a directory: {}".format(abs_path))
     real_path = os.path.realpath(abs_path)
-    if real_path == os.path.realpath(os.sep):
-        raise InstallError("Refusing the filesystem root (/) as vault path.")
+    if os.path.dirname(real_path) == real_path:
+        raise InstallError("Refusing the filesystem root ({}) as vault path.".format(real_path))
     home_real = os.path.realpath(os.path.expanduser("~"))
-    if real_path == home_real:
+    if os.path.normcase(real_path) == os.path.normcase(home_real):
         raise InstallError("Refusing the home directory itself as vault path: {}".format(abs_path))
     repo_real = os.path.realpath(ROOT)
     try:
-        if os.path.commonpath([real_path, repo_real]) == repo_real:
+        if os.path.normcase(os.path.commonpath([real_path, repo_real])) == os.path.normcase(repo_real):
             raise InstallError(
                 "Refusing a vault path inside the Nexo repository checkout: {}".format(abs_path)
             )
@@ -447,7 +465,7 @@ def resolve_install_vault(args):
     if not interactive:
         raise InstallError(
             "--vault PATH is required in non-interactive mode (never guessed). "
-            "Example: ./install.sh --vault ~/Documents/Nexo --yes"
+            "Example: {} --vault {} --yes".format(INSTALLER, r'"%USERPROFILE%\Documents\Nexo"' if WINDOWS else "~/Documents/Nexo")
         )
     suggested = os.path.join(os.path.expanduser("~"), "Documents", "Nexo")
     vaults = known_vaults()
@@ -481,7 +499,7 @@ def confirm(args, vault):
     what = {"new": "create the vault {}", "non_nexo": "adopt {} (your notes and folders stay as they are)",
             "existing_nexo": "update the vault {}"}[classify_vault(vault)].format(vault)
     say("Nexo will {}, install the `nexo` command, and link its skills to your AI agents.".format(what))
-    say("Packages: {}. See every step without changing anything: ./install.sh --check --vault \"{}\"".format(packages, vault))
+    say("Packages: {}. See every step without changing anything: {} --check --vault \"{}\"".format(packages, INSTALLER, vault))
     if input("Continue? [Y/n] ").strip().lower() not in ("", "y", "yes", "s", "si", "sí"):
         raise InstallError("Cancelled. Nothing was changed.")
 
@@ -499,7 +517,7 @@ def choose_vault_for_maintenance(args):
     interactive = sys.stdin.isatty() and not args.yes
     if not vaults:
         raise InstallError(
-            "No Obsidian vault found on this machine. Pass it explicitly: ./install.sh --vault /path/to/vault"
+            "No Obsidian vault found on this machine. Pass it explicitly: {} --vault PATH".format(INSTALLER)
         )
     if len(vaults) == 1:
         path = vaults[0]["path"]
@@ -583,19 +601,19 @@ def _check_obsidian_symlinks(config_dir, plugin_ids):
         os.path.join(config_dir, COMMUNITY),
         os.path.join(config_dir, APPEARANCE),
     ):
-        if os.path.islink(p):
-            raise InstallError("{} is a symbolic link; refusing to follow it.".format(p))
+        if osfiles.is_link(p):
+            raise InstallError("{} is a symbolic link or junction; refusing to follow it.".format(p))
     for pid in plugin_ids:
         plugin_dir = os.path.join(config_dir, "plugins", pid)
-        if os.path.islink(plugin_dir):
-            raise InstallError("{} is a symbolic link; refusing to follow it.".format(plugin_dir))
+        if osfiles.is_link(plugin_dir):
+            raise InstallError("{} is a symbolic link or junction; refusing to follow it.".format(plugin_dir))
         if os.path.lexists(plugin_dir) and not os.path.isdir(plugin_dir):
             raise InstallError("{} exists but is not a folder; move it away and run again.".format(plugin_dir))
         if os.path.isdir(plugin_dir):
             for base, dirs, names in os.walk(plugin_dir):
                 for name in dirs + names:
                     candidate = os.path.join(base, name)
-                    if os.path.islink(candidate):
+                    if osfiles.is_link(candidate):
                         raise InstallError(
                             "{} contains a symbolic link ({}); refusing to back it up or replace it.".format(
                                 plugin_dir, candidate
@@ -675,7 +693,7 @@ def run_cli(cmd_prefix, env, *args, timeout=120):
     proc = subprocess.run(
         [*cmd_prefix, *map(str, args)],
         capture_output=True,
-        text=True,
+        encoding="utf-8", errors="replace",
         env=env,
         timeout=timeout,
     )
@@ -737,12 +755,10 @@ def _stage_detect(runner):
         "python": py_ver,
         "python_executable": sys.executable,
     }
-    if sys.platform.startswith("win") or os.name == "nt":
-        msg = "Windows is not supported yet (vault transactions require POSIX file operations)."
-        runner.record(1, "detect", "failed", msg, details)
-        return False, details
-    if sys.platform != "darwin" and not sys.platform.startswith("linux"):
-        msg = "Unsupported operating system: {} (supported: macOS and Linux).".format(sys.platform)
+    if WINDOWS:
+        details["windows_build"] = sys.getwindowsversion().build
+    elif sys.platform != "darwin" and not sys.platform.startswith("linux"):
+        msg = "Unsupported operating system: {} (Nexo works on macOS, Linux and Windows).".format(sys.platform)
         runner.record(1, "detect", "failed", msg, details)
         return False, details
     runner.record(1, "detect", "ok", "{}/{}, Python {}".format(sys.platform, arch, py_ver), details)
@@ -754,6 +770,8 @@ def _stage_prerequisites(runner):
         hint = (
             "brew install python@3.13"
             if sys.platform == "darwin"
+            else "winget install Python.Python.3.13"
+            if WINDOWS
             else "install Python 3.11+ with your package manager"
         )
         msg = "Python 3.11+ is required (found {}); {} or download from https://www.python.org/downloads/".format(
@@ -801,25 +819,60 @@ def _stage_prerequisites(runner):
     }
 
 
+def _venv_program(venv, name):
+    return os.path.join(venv, "Scripts", name + ".exe") if WINDOWS else os.path.join(venv, "bin", name)
+
+
 def _launcher_content(venv_nexo):
-    return "#!/bin/sh\n{}\nexec {} \"$@\"\n".format(LAUNCHER_MARKER, shlex.quote(venv_nexo))
+    """A script that calls the CLI. On Windows, a copy of the program that pip made for it, which knows where its Python is:
+    a .cmd would lose the quotes of the JSON arguments, and Obsidian could not start it."""
+    if WINDOWS:
+        with open(venv_nexo, "rb") as handle:
+            return handle.read()
+    return "#!/bin/sh\n{}\nexec {} \"$@\"\n".format(LAUNCHER_MARKER, shlex.quote(venv_nexo)).encode("utf-8")
+
+
+def _launcher_record():
+    """Where Windows keeps the SHA-256 of the launcher that this installer wrote: a program cannot hold the marker."""
+    return os.path.join(nexo_home(), "launcher.sha256")
+
+
+def _record_launcher(content):
+    """Also when the launcher is already right: an interruption can leave it written and not its record."""
+    if WINDOWS and _recorded(_launcher_record()) != digest(content):
+        write_atomic(_launcher_record(), (digest(content) + "\n").encode("ascii"))
+
+
+def _write_launcher(launcher_path, content):
+    try:
+        write_atomic(launcher_path, content, mode=None if WINDOWS else 0o755)
+        _record_launcher(content)
+    except PermissionError as exc:
+        raise InstallError("could not write {} ({}). Close the programs that are using `nexo` and run the same command "
+                           "again.".format(launcher_path, exc.strerror)) from exc
 
 
 def _inspect_launcher(launcher_path):
     """Return ('missing'|'managed'|'unmanaged'|'symlink'|'other', detail)."""
     if not os.path.lexists(launcher_path):
         return "missing", None
-    if os.path.islink(launcher_path):
+    if osfiles.is_link(launcher_path):
         return "symlink", os.readlink(launcher_path)
     if not os.path.isfile(launcher_path):
         return "other", "not a regular file"
     try:
-        with open(launcher_path, encoding="utf-8") as handle:
-            text = handle.read()
+        with open(launcher_path, "rb") as handle:
+            content = handle.read()
     except OSError as exc:
         return "unmanaged", str(exc)
-    if LAUNCHER_MARKER in text.splitlines():
-        return "managed", text
+    if WINDOWS:
+        own = [_recorded(_launcher_record())]
+        venv_nexo = _venv_program(os.path.join(nexo_home(), "venv"), "nexo")
+        if os.path.isfile(venv_nexo):  # an interruption can leave the launcher written and not its record
+            own.append(digest(_launcher_content(venv_nexo)))
+        return ("managed", content) if digest(content) in own else ("unmanaged", "this installer did not write it")
+    if LAUNCHER_MARKER.encode("utf-8") in content.splitlines():
+        return "managed", content
     return "unmanaged", "missing Nexo installer marker"
 
 
@@ -839,7 +892,7 @@ def source_digest():
                 continue
             path = os.path.join(current, name)
             with open(path, "rb") as handle:
-                digest_.update(os.path.relpath(path, ROOT).encode() + b"\0" + handle.read() + b"\0")
+                digest_.update(os.path.relpath(path, ROOT).replace(os.sep, "/").encode() + b"\0" + handle.read() + b"\0")
     return digest_.hexdigest()
 
 
@@ -847,9 +900,10 @@ def _source_marker():
     return os.path.join(nexo_home(), "cli-source.sha256")
 
 
-def _installed_source_digest():
+def _recorded(path):
+    """The digest kept in a small file of the installer, or None."""
     try:
-        with open(_source_marker(), encoding="utf-8") as handle:
+        with open(path, encoding="utf-8") as handle:
             return handle.read().strip() or None
     except OSError:
         return None
@@ -859,7 +913,7 @@ def _installed_venv_version(venv_nexo):
     if not os.path.isfile(venv_nexo):
         return None
     try:
-        proc = subprocess.run([venv_nexo, "--version"], capture_output=True, text=True, timeout=15)
+        proc = subprocess.run([venv_nexo, "--version"], capture_output=True, encoding="utf-8", errors="replace", timeout=15)
         if proc.returncode == 0:
             return proc.stdout.strip()
     except (OSError, subprocess.SubprocessError):
@@ -877,11 +931,11 @@ def _venv_works(python):
 
 def _create_venv(folder):
     """Create the virtual environment again from nothing. Raises InstallError, also before emptying a folder that is not one."""
-    has_files = os.path.islink(folder) or any(names for _, _, names in os.walk(folder))
-    if has_files and (os.path.islink(folder) or not os.path.isfile(os.path.join(folder, "pyvenv.cfg"))):
+    has_files = osfiles.is_link(folder) or any(names for _, _, names in os.walk(folder))
+    if has_files and (osfiles.is_link(folder) or not os.path.isfile(os.path.join(folder, "pyvenv.cfg"))):
         raise InstallError("{} is not a virtual environment made by this installer. Move it away and run the same command again; "
                            "nothing in it was changed.".format(folder))
-    proc = subprocess.run([sys.executable, "-m", "venv", "--clear", folder], capture_output=True, text=True, timeout=120)
+    proc = subprocess.run([sys.executable, "-m", "venv", "--clear", folder], capture_output=True, encoding="utf-8", errors="replace", timeout=120)
     if proc.returncode != 0:
         raise InstallError("failed to create venv: {}".format((proc.stderr or proc.stdout or "venv creation failed").strip()[-500:]))
 
@@ -911,14 +965,14 @@ def _stage_cli(runner, args, version):
 
     home = nexo_home()
     venv_dir = os.path.join(home, "venv")
-    venv_python = os.path.join(venv_dir, "bin", "python")
-    venv_nexo = os.path.join(venv_dir, "bin", "nexo")
+    venv_python = _venv_program(venv_dir, "python")
+    venv_nexo = _venv_program(venv_dir, "nexo")
     bin_dir = nexo_bin_dir()
-    launcher_path = os.path.join(bin_dir, "nexo")
+    launcher_path = os.path.join(bin_dir, "nexo.exe" if WINDOWS else "nexo")
     expected_version_str = "nexo {}".format(version)
     installed_ver = _installed_venv_version(venv_nexo)
     current_source = source_digest()
-    source_changed = installed_ver == expected_version_str and _installed_source_digest() != current_source
+    source_changed = installed_ver == expected_version_str and _recorded(_source_marker()) != current_source
     needs_pip = args.reinstall or installed_ver != expected_version_str or source_changed
     launcher_state, launcher_info = _inspect_launcher(launcher_path)
     if launcher_state == "symlink" and os.path.realpath(launcher_path) == os.path.realpath(venv_nexo):
@@ -958,11 +1012,7 @@ def _stage_cli(runner, args, version):
             )
         if not on_path:
             status = "manual"
-            runner.add_manual(
-                'Add {} to your PATH (for example: export PATH="{}:$PATH" in your shell profile).'.format(
-                    bin_dir, bin_dir
-                )
-            )
+            runner.add_manual(path_step(bin_dir))
         details["plan"] = plan
         runner.record(3, "cli", status, "; ".join(plan), details)
         if installed_ver == expected_version_str and not source_changed:
@@ -983,7 +1033,7 @@ def _stage_cli(runner, args, version):
             )
             with tempfile.TemporaryDirectory(prefix="nexo-build-") as folder:
                 proc = subprocess.run([venv_python, "-m", "pip", "install", "--upgrade", _sources_for_pip(folder)],
-                                      capture_output=True, text=True, timeout=300)
+                                      capture_output=True, encoding="utf-8", errors="replace", timeout=300)
             if proc.returncode != 0:
                 err = (proc.stderr or proc.stdout or "pip install failed").strip()[-500:]
                 runner.record(3, "cli", "failed", "pip install failed: {}".format(err), details)
@@ -1023,18 +1073,20 @@ def _stage_cli(runner, args, version):
         notes.append("installed {}".format(expected_version_str))
 
     desired_launcher = _launcher_content(venv_nexo)
-    if launcher_state == "missing":
-        write_atomic(launcher_path, desired_launcher.encode("utf-8"), mode=0o755)
-        runner.installed.append("launcher {}".format(launcher_path))
-        notes.append("wrote launcher {}".format(launcher_path))
+    if launcher_state == "missing" or launcher_state == "managed" and launcher_info != desired_launcher:
+        try:
+            _write_launcher(launcher_path, desired_launcher)
+        except InstallError as exc:
+            runner.record(3, "cli", "failed", str(exc), details)
+            return False, None, None
+        if launcher_state == "missing":
+            runner.installed.append("launcher {}".format(launcher_path))
+        notes.append("{} launcher {}".format("wrote" if launcher_state == "missing" else "updated", launcher_path))
     elif launcher_state == "linked":
         notes.append("launcher {} links to the managed CLI".format(launcher_path))
     elif launcher_state == "managed":
-        if launcher_info != desired_launcher:
-            write_atomic(launcher_path, desired_launcher.encode("utf-8"), mode=0o755)
-            notes.append("updated launcher {}".format(launcher_path))
-        else:
-            notes.append("launcher up to date")
+        _record_launcher(desired_launcher)
+        notes.append("launcher up to date")
     else:
         status = "manual"
         reason = "symlink to {}".format(launcher_info) if launcher_state == "symlink" else str(launcher_info)
@@ -1046,11 +1098,7 @@ def _stage_cli(runner, args, version):
 
     if not on_path:
         status = "manual"
-        runner.add_manual(
-            'Add {} to your PATH (for example: export PATH="{}:$PATH" in your shell profile).'.format(
-                bin_dir, bin_dir
-            )
-        )
+        runner.add_manual(path_step(bin_dir))
 
     runner.record(3, "cli", status, "; ".join(notes), details)
     cmd, env = venv_cli_runner(venv_nexo)
@@ -1295,6 +1343,8 @@ def _setup_feature_folder(feature, args, vault, layout, cli_cmd, cli_env, select
     if package not in selected or not vault:
         return None, None, None
     folder = getattr(args, attribute, None)
+    if folder and WINDOWS:
+        folder = folder.replace("\\", "/")
     if folder is not None:
         parts = folder.strip().strip("/").split("/")
         if not folder.strip() or folder.startswith(("/", "~", "\\")) or any(p in ("", ".", "..") for p in parts):
@@ -1306,8 +1356,8 @@ def _setup_feature_folder(feature, args, vault, layout, cli_cmd, cli_env, select
     if layout == "custom" and not folder and not current:
         # An adopted vault has no default folder: the user chooses where the feature lives.
         return "{}: needs a folder (adopted vault)".format(label), (
-            "Choose where the {} lives in your vault: ask your agent to set it up, or rerun ./install.sh "
-            "with {} <vault-relative folder>.".format(label, flag)), None
+            "Choose where the {} lives in your vault: ask your agent to set it up, or rerun {} "
+            "with {} <vault-relative folder>.".format(label, INSTALLER, flag)), None
     if args.check:
         if current:
             return "{}: {}".format(label, current), None, None
@@ -1405,11 +1455,11 @@ def _stage_templates(runner, args, vault, layout, cli_cmd, cli_env):
     stage_manual = []
     if not runner.agents:
         step = ("No supported AI agent was found, so no skill was linked, and Nexo is used through an agent. Install Claude Code or "
-                "Codex and run ./install.sh again.")
+                "Codex and run {} again.".format(INSTALLER))
         stage_manual.append(step)
         runner.add_manual(step)
     for step in pkg_summary["manual"]:
-        if args.check and "rerun ./install.sh with Obsidian closed" in step:
+        if args.check and "rerun the installer with Obsidian closed" in step:
             continue
         stage_manual.append(step)
         runner.add_manual(step)
@@ -1462,7 +1512,7 @@ def _verify_plugin_bytes(config_dir, plugins):
     for pid, files in plugins.items():
         for name, expected_data in files.items():
             path = os.path.join(config_dir, "plugins", pid, name)
-            if os.path.islink(path) or not os.path.isfile(path):
+            if osfiles.is_link(path) or not os.path.isfile(path):
                 mismatches.append("{}/{} (missing)".format(pid, name))
                 continue
             with open(path, "rb") as handle:
@@ -1477,7 +1527,7 @@ def _plugin_digests(config_dir, plugin_ids):
     for pid in plugin_ids:
         for name in PLUGIN_FILES:
             path = os.path.join(config_dir, "plugins", pid, name)
-            if os.path.isfile(path) and not os.path.islink(path):
+            if os.path.isfile(path) and not osfiles.is_link(path):
                 with open(path, "rb") as handle:
                     out[(pid, name)] = digest(handle.read())
             else:
@@ -1575,7 +1625,7 @@ def _stage_obsidian(runner, args, vault, layout, prereqs, cli_cmd, cli_env, sele
             plan.append("Obsidian is running: would leave community-plugins.json untouched")
             runner.add_manual(
                 "Obsidian is running; enable {} in Obsidian › Settings › Community plugins, "
-                "or quit Obsidian and rerun ./install.sh.".format(plugin_label)
+                "or quit Obsidian and rerun {}.".format(plugin_label, INSTALLER)
             )
         details["plan"] = plan
         runner.record(6, "obsidian", "manual" if manual_here else "ok", "; ".join(plan), details)
@@ -1719,8 +1769,8 @@ def _stage_obsidian(runner, args, vault, layout, prereqs, cli_cmd, cli_env, sele
         runner.add_manual(
             "Obsidian is running{}, so community-plugins.json and appearance.json were left untouched. "
             "Enable {} in Obsidian › Settings › Community plugins (and '{}' in Settings › Appearance › CSS snippets), "
-            "or quit Obsidian and rerun ./install.sh.".format(
-                "" if running else " (or could not be checked)", plugin_label, SNIPPET_ID
+            "or quit Obsidian and rerun {}.".format(
+                "" if running else " (or could not be checked)", plugin_label, SNIPPET_ID, INSTALLER
             )
         )
 
@@ -1783,7 +1833,7 @@ def _stage_theme(runner, args, vault, layout, prereqs, selected_packages):
         )
         return True
 
-    if os.path.islink(snippet_path) or not os.path.isfile(snippet_path):
+    if osfiles.is_link(snippet_path) or not os.path.isfile(snippet_path):
         runner.record(7, "theme", "failed", "CSS snippet missing: {}".format(snippet_path), details)
         return False
     with open(snippet_path, "rb") as handle:
@@ -1845,7 +1895,7 @@ def _stage_city(runner, args, vault, prereqs, selected_packages):
         proc = subprocess.run(
             [sys.executable, preview_script, vault, "--json"],
             capture_output=True,
-            text=True,
+            encoding="utf-8", errors="replace",
             timeout=120,
         )
     except subprocess.TimeoutExpired:
@@ -1905,7 +1955,7 @@ def _stage_config(runner, args, vault):
         if not os.path.lexists(cfg_path):
             runner.record(9, "config", "ok", "no user configuration at {} yet".format(cfg_path), details)
             return True
-        if os.path.isfile(cfg_path) and not os.path.islink(cfg_path):
+        if os.path.isfile(cfg_path) and not osfiles.is_link(cfg_path):
             try:
                 with open(cfg_path, "rb") as handle:
                     data = tomllib.load(handle)
@@ -1935,7 +1985,7 @@ def _stage_config(runner, args, vault):
         runner.record(9, "config", "ok", "created {}".format(cfg_path), details)
         return True
 
-    if os.path.islink(cfg_path) or not os.path.isfile(cfg_path):
+    if osfiles.is_link(cfg_path) or not os.path.isfile(cfg_path):
         runner.add_manual("User configuration path {} is not a regular file; left untouched.".format(cfg_path))
         runner.record(9, "config", "manual", "existing path is not a regular file; left untouched", details)
         return True
@@ -1956,7 +2006,7 @@ def _stage_config(runner, args, vault):
     if isinstance(configured_vault, str) and configured_vault.strip():
         resolved_cfg = os.path.realpath(os.path.abspath(os.path.expanduser(configured_vault)))
         resolved_target = os.path.realpath(vault)
-        if resolved_cfg == resolved_target:
+        if os.path.normcase(resolved_cfg) == os.path.normcase(resolved_target):
             runner.record(9, "config", "ok", "existing {} already points to this vault".format(cfg_path), details)
             return True
         runner.add_manual(
@@ -2049,7 +2099,7 @@ def _stage_validate(runner, args, vault, prereqs, cli_cmd, cli_env, selected_pac
     if obsidian_selected:
         mismatches = _verify_plugin_bytes(config_dir, plugins)
         snippet_path = os.path.join(config_dir, SNIPPET_REL)
-        if os.path.islink(snippet_path) or not os.path.isfile(snippet_path):
+        if osfiles.is_link(snippet_path) or not os.path.isfile(snippet_path):
             mismatches.append("snippets/nexo.css (missing)")
         else:
             with open(snippet_path, "rb") as handle:
@@ -2089,9 +2139,9 @@ def _undo_steps(runner, vault):
     if update:
         steps.append('nexo vault rollback "{}" {}   (the template files that this run updated)'.format(vault, update))
     if runner.backups:
-        steps.append('./install.sh --vault "{}" --restore   (the plugin files that were there before)'.format(vault))
+        steps.append('{} --vault "{}" --restore   (the plugin files that were there before)'.format(INSTALLER, vault))
     if (runner.packages or {}).get("selected") and "obsidian" in runner.packages["selected"]:
-        steps.append('./install.sh --vault "{}" --uninstall   (the Obsidian plugins and the snippet; quit Obsidian first)'.format(vault))
+        steps.append('{} --vault "{}" --uninstall   (the Obsidian plugins and the snippet; quit Obsidian first)'.format(INSTALLER, vault))
     steps.append("docs/install/upgrade-and-recovery.md   (how to remove the skills and the `nexo` command; your notes stay)")
     return steps
 
@@ -2207,6 +2257,9 @@ def _open_in_obsidian(vault):
     try:
         if sys.platform == "darwin":
             subprocess.run(["open", uri], check=False, timeout=15)
+            return True
+        if WINDOWS:
+            os.startfile(uri)
             return True
         if sys.platform.startswith("linux"):
             xdg = shutil.which("xdg-open")
@@ -2568,14 +2621,14 @@ def restore(args):
     for pid in backed_plugins:
         source = os.path.join(backup_dir, pid)
         dest = os.path.join(plugins_root, pid)
-        staging = tempfile.mkdtemp(prefix=".nexo-restore-", dir=plugins_root)
+        staging = str(osfiles.temporary_folder(".nexo-restore-", plugins_root))
         try:
             shutil.copytree(source, os.path.join(staging, pid))
             if os.path.isdir(dest):
-                shutil.rmtree(dest)
-            os.replace(os.path.join(staging, pid), dest)
+                osfiles.remove_tree(dest)
+            osfiles.rename_new(os.path.join(staging, pid), dest)
         finally:
-            shutil.rmtree(staging, ignore_errors=True)
+            osfiles.remove_tree(staging, ignore_errors=True)
 
     if backed_snippet:
         with open(os.path.join(backup_dir, SNIPPET_REL), "rb") as handle:
@@ -2650,9 +2703,9 @@ def uninstall(args):
             (json.dumps(updated_appearance, indent=2, ensure_ascii=False) + "\n").encode("utf-8"),
         )
     for pid in installed_plugins:
-        shutil.rmtree(os.path.join(config, "plugins", pid))
+        osfiles.remove_tree(os.path.join(config, "plugins", pid))
     if has_snippet:
-        os.unlink(snippet_path)
+        osfiles.remove(snippet_path)
 
     removed = installed_plugins + (["snippets/nexo.css"] if has_snippet else [])
     say("Removed {} from {} (plugin settings included) and disabled them.".format(", ".join(removed) or "settings entries", vault))
@@ -2687,12 +2740,12 @@ def dev(args):
     if sys.version_info < (3, 11):
         raise InstallError(
             "Contributor setup needs Python 3.11 or newer (this is {}.{}). Install it "
-            "(macOS: `brew install python@3.13` or python.org) and run ./install.sh --dev again.".format(
-                *sys.version_info[:2]
+            "(macOS: `brew install python@3.13`; Windows: `winget install Python.Python.3.13`; or python.org) and run {} --dev again.".format(
+                *sys.version_info[:2], INSTALLER
             )
         )
     venv = os.path.join(ROOT, ".venv")
-    python = os.path.join(venv, "Scripts" if sys.platform.startswith("win") else "bin", "python")
+    python = _venv_program(venv, "python")
     steps = []
     if not _venv_works(python):
         steps.append(("create .venv", [sys.executable, "-m", "venv", "--clear", venv]))
@@ -2704,19 +2757,20 @@ def dev(args):
     ]
     if os.path.isdir(os.path.join(ROOT, ".git")) or os.path.isfile(os.path.join(ROOT, ".git")):
         steps.append(("privacy scan", [python, "-m", "nexo", "privacy", "scan", ROOT]))
-        empty = subprocess.run(["git", "hash-object", "-t", "tree", os.devnull], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+        empty = subprocess.run(["git", "hash-object", "-t", "tree", "--stdin"], cwd=ROOT, input="", capture_output=True, encoding="utf-8", errors="replace").stdout.strip()
         steps.append(("whitespace check", ["git", "diff", "--check", empty or "HEAD"]))
     for label, cmd in steps:
         say("» " + label)
         env = dict(os.environ, PYTHONPATH=os.path.join(ROOT, "src"))
         if subprocess.run(cmd, cwd=ROOT, env=env).returncode != 0:
             raise InstallError(
-                "Step failed: {}. Fix the error above and run ./install.sh --dev again (it is safe to rerun).".format(
-                    label
+                "Step failed: {}. Fix the error above and run {} --dev again (it is safe to rerun).".format(
+                    label, INSTALLER
                 )
             )
     say()
-    say("Ready. Activate the environment with `. .venv/bin/activate`; `nexo --help` then works.")
+    say("Ready. Activate the environment with `{}`; `nexo --help` then works.".format(
+        ".venv\\Scripts\\activate" if WINDOWS else ". .venv/bin/activate"))
     return 0
 
 
@@ -2724,7 +2778,7 @@ def dev(args):
 
 def build_parser():
     parser = argparse.ArgumentParser(
-        prog="install.sh",
+        prog=os.path.basename(INSTALLER.replace("\\", "/")),
         description="Canonical installer for Nexo (CLI, vault, Obsidian plugins, CSS snippet and City check).",
     )
     parser.add_argument(
@@ -2850,6 +2904,7 @@ def build_parser():
 
 
 def main(argv=None):
+    osfiles.prepare_output()
     args = build_parser().parse_args(argv)
     try:
         if args.config_dir in ("", ".", "..") or "/" in args.config_dir or "\\" in args.config_dir:
@@ -2874,7 +2929,7 @@ def main(argv=None):
             say("error: {}".format(exc))
         return 1
     except KeyboardInterrupt:
-        say("\nInterrupted. Re-run ./install.sh to resume safely.", quiet=args.json)
+        say("\nInterrupted. Re-run {} to resume safely.".format(INSTALLER), quiet=args.json)
         return 130
 
 

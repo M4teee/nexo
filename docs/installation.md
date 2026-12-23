@@ -1,6 +1,6 @@
 # Installation
 
-The single source of truth for installing Nexo — CLI, vault, Nexo Navigator, Nexo City, and the Nexo CSS snippet — is the [installation standard](install/standard.md). Every installation runs through `./install.sh`, whether you run it yourself or ask an AI agent to run it for you.
+The single source of truth for installing Nexo — CLI, vault, Nexo Navigator, Nexo City, and the Nexo CSS snippet — is the [installation standard](install/standard.md). Every installation runs through `./install.sh` on macOS and Linux (or `.\install.cmd` on Windows), whether you run it yourself or ask an AI agent to run it for you.
 
 ## Ask your agent (recommended)
 
@@ -19,14 +19,25 @@ cd nexo
 ./install.sh --vault ~/Documents/Nexo              # install or upgrade; safe to rerun
 ```
 
-Requirements: **Python 3.11+**, **macOS or Linux** (Windows is not supported; see [Platforms](platforms.md)), and **Obsidian 1.4+ desktop** (recommended; downloaded from <https://obsidian.md>). Git 2.31+ is optional and used by `nexo project` commands.
+On Windows (PowerShell 5.1, PowerShell 7, or CMD; `./install.sh` also works in Git Bash using Windows Python):
+
+```powershell
+git clone https://github.com/M4teee/nexo.git
+cd nexo
+.\install.cmd --check --vault "$HOME\Documents\Nexo"  # in CMD, use %USERPROFILE%\Documents\Nexo
+.\install.cmd --vault "$HOME\Documents\Nexo"
+```
+
+`.\install.cmd` takes the exact same options as `./install.sh` and needs no change of execution policy and no administrator rights.
+
+Requirements: **Python 3.11+** (on Windows, install from <https://www.python.org/downloads/windows/> or `winget install Python.Python.3.13`; the installer never installs Python), **macOS, Linux, or Windows 11** (x64 or ARM64, experimental — see [Platforms](platforms.md)), and **Obsidian 1.4+ desktop** (recommended; downloaded from <https://obsidian.md>). Git 2.31+ is optional and used by `nexo project` commands. On Windows, keep your vault on a local NTFS or ReFS disk (OneDrive-synced folders work; FAT32/exFAT drives, network shares, and cloud drives mounted as a FAT32 drive letter such as Google Drive are not supported). If Obsidian runs in Windows, install Nexo natively in Windows, not in WSL.
 
 ## Guides by situation
 
 | Guide | Use when |
 |---|---|
 | [Installation standard](install/standard.md) | Canonical reference: all 12 stages, options, components, safety rules, completion criteria |
-| [Fresh install](install/fresh-install.md) | Setting up Nexo for the first time on macOS or Linux and opening your vault in Obsidian |
+| [Fresh install](install/fresh-install.md) | Setting up Nexo for the first time and opening your vault in Obsidian |
 | [Existing vault](install/existing-vault.md) | Adopting an existing Obsidian vault (`--adopt`) or upgrading an existing Nexo vault |
 | [Upgrade and recovery](install/upgrade-and-recovery.md) | Upgrading, resuming after a failure, rolling back updates, restoring backups, uninstalling |
 | [Installing with an AI agent](install/agents.md) | Letting Claude Code, Codex, Gemini, OpenCode, or Cursor run the standard via `AGENTS.md` |
@@ -44,10 +55,26 @@ python -m pip install .
 nexo --version && nexo doctor
 ```
 
+```powershell
+# Windows (PowerShell; if it does not let you run scripts, use CMD and .venv\Scripts\activate.bat)
+git clone https://github.com/M4teee/nexo.git
+cd nexo
+py -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install .
+nexo --version
+nexo doctor
+```
+
 You can also run the CLI straight from a checkout without installing:
 
 ```sh
 PYTHONPATH=src python3 -m nexo --version
+```
+
+```powershell
+# Windows (PowerShell; in CMD run: set PYTHONPATH=src && py -m nexo --version)
+$env:PYTHONPATH = "src"; py -m nexo --version
 ```
 
 Or generate a standalone vault template ZIP (which includes `.nexo/`, both plugins, and `nexo.css`) without installing anything:
@@ -56,9 +83,14 @@ Or generate a standalone vault template ZIP (which includes `.nexo/`, both plugi
 PYTHONPATH=src python3 -m nexo template archive nexo-vault-template.zip
 ```
 
+```powershell
+# Windows (PowerShell)
+$env:PYTHONPATH = "src"; py -m nexo template archive nexo-vault-template.zip
+```
+
 ## Contributor setup
 
-For developing Nexo itself, run `./install.sh --dev` to create `.venv`, install `nexo` in editable mode, verify plugin builds, and run the test suite. See [Development](development.md) and [CONTRIBUTING.md](../CONTRIBUTING.md).
+For developing Nexo itself, run `./install.sh --dev` (`.\install.cmd --dev` on Windows) to create `.venv`, install `nexo` in editable mode, verify plugin builds, and run the test suite. See [Development](development.md) and [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## Next
 

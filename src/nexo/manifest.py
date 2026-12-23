@@ -13,6 +13,7 @@ import re
 from pathlib import Path
 
 from .errors import ValidationError
+from .osfiles import is_link
 from .paths import safe_relative
 
 MANIFEST_PATH = ".nexo/manifest.json"
@@ -31,7 +32,7 @@ def load_manifest(root):
     root = Path(root)
     state = root / ".nexo"
     path = root / MANIFEST_PATH
-    if state.is_symlink() or path.is_symlink():
+    if is_link(state) or is_link(path):
         raise ValidationError("Nexo manifest paths must not be symlinks.")
     try:
         data = json.loads(path.read_text(encoding="utf-8"))

@@ -7,6 +7,7 @@ from pathlib import Path
 from .config import load_toml
 from .errors import ConflictError, ValidationError
 from .manifest import HASH_RE, MANIFEST_PATH, PRODUCT_OWNERSHIP, base_path, digest, encode_manifest
+from .osfiles import is_link
 from .paths import checked_target
 from .transaction import file_state, apply_transaction, recover_unfinished, vault_lock
 from .vault import CONFIG_PATH, validate_vault
@@ -50,7 +51,7 @@ def migrate_manifest_data(data, root):
         if record["ownership"] in PRODUCT_OWNERSHIP:
             expected = record.get("base_sha256")
             base = checked_target(root, base_path(relative))
-            if not isinstance(expected, str) or base.is_symlink() or not base.is_file() or digest(base.read_bytes()) != expected:
+            if not isinstance(expected, str) or is_link(base) or not base.is_file() or digest(base.read_bytes()) != expected:
                 raise ValidationError("Cannot safely migrate missing or mismatched base version for {}.".format(relative))
         migrated_files[relative] = record
     migrated["schema_version"] = CURRENT_SCHEMA

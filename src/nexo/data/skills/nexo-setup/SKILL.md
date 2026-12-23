@@ -29,7 +29,7 @@ What the user wants, in their words. Everything else comes from Nexo's own repor
 
 **Which skill does what.** Answer from the `components` of `nexo packages catalog --json`: each skill has a summary and belongs to a package. Name only what the report lists.
 
-**Updating Nexo**: in the `source` repository, run `git pull` and then `./install.sh --vault <vault> --yes` after the user approves. A skill that Nexo no longer ships is removed in the update, unless the user edited it. **Repairs**: `nexo vault recover <vault>`, or rerun the installer. **"Undo that"**: `nexo vault rollback <vault> --json` lists the changes that can be undone (updates, calendar, degree, projects, discovery); show which one, then repeat it with its id.
+**Updating Nexo**: in the `source` repository, run `git pull` and then `./install.sh --vault <vault> --yes` (`.\install.cmd` on Windows) after the user approves. A skill that Nexo no longer ships is removed in the update, unless the user edited it. **Repairs**: `nexo vault recover <vault>`, or rerun the installer. **"Undo that"**: `nexo vault rollback <vault> --json` lists the changes that can be undone (updates, calendar, degree, projects, discovery); show which one, then repeat it with its id.
 
 ## Outputs
 

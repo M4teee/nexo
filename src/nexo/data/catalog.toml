@@ -36,7 +36,7 @@ configuration, the vault's AGENTS.md, and the nexo-setup skill that lets your ag
 requires = []
 components = ["cli", "vault", "config", "nexo-setup"]
 prerequisites = [{ program = "python3", why = "Python 3.11 or newer runs Nexo", optional = false }]
-platforms = ["darwin", "linux"]
+platforms = ["darwin", "linux", "win32"]
 
 [[package]]
 id = "knowledge"
@@ -50,7 +50,7 @@ resuming any area or project with its context, and closing a session with an upd
 requires = ["core"]
 components = ["nexo-capture", "nexo-research", "nexo-audit", "nexo-resume", "nexo-close"]
 prerequisites = []
-platforms = ["darwin", "linux"]
+platforms = ["darwin", "linux", "win32"]
 
 [[package]]
 id = "discovery"
@@ -68,7 +68,7 @@ without your approval."""
 requires = ["core"]
 components = ["nexo-discover"]
 prerequisites = []
-platforms = ["darwin", "linux"]
+platforms = ["darwin", "linux", "win32"]
 
 [[package]]
 id = "academic"
@@ -83,7 +83,7 @@ bring back your mistakes with spaced review. Includes standard-library programs 
 requires = ["knowledge"]
 components = ["nexo-course", "nexo-process-class", "nexo-study"]
 prerequisites = [{ program = "pdftotext", why = "extracts text from PDFs (poppler); PPTX and DOCX need nothing", optional = true }]
-platforms = ["darwin", "linux"]
+platforms = ["darwin", "linux", "win32"]
 
 [[package]]
 id = "degree"
@@ -100,7 +100,7 @@ Obsidian (Nexo: Degree plan, with the Obsidian package) or in your browser with 
 requires = ["core"]
 components = ["nexo-degree"]
 prerequisites = [{ program = "pdftotext", why = "reads official plans published as PDF (poppler); not needed when your agent reads PDFs itself", optional = true }]
-platforms = ["darwin", "linux"]
+platforms = ["darwin", "linux", "win32"]
 
 [[package]]
 id = "calendar"
@@ -119,7 +119,7 @@ installed."""
 requires = ["core"]
 components = ["nexo-calendar"]
 prerequisites = []
-platforms = ["darwin", "linux"]
+platforms = ["darwin", "linux", "win32"]
 
 [[package]]
 id = "development"
@@ -133,7 +133,7 @@ independent review of a change or a specification by a reviewer that does not kn
 requires = ["core"]
 components = ["nexo-task-contract", "nexo-review"]
 prerequisites = [{ program = "git", why = "nexo project commands read Git state", optional = false }]
-platforms = ["darwin", "linux"]
+platforms = ["darwin", "linux", "win32"]
 
 [[package]]
 id = "work"
@@ -152,7 +152,7 @@ Projects, with the Obsidian package) or in your browser with `nexo work open`.""
 requires = ["core"]
 components = ["nexo-work"]
 prerequisites = [{ program = "git", why = "repository context, scope checks and worktrees (optional for projects without a repository)", optional = true }]
-platforms = ["darwin", "linux"]
+platforms = ["darwin", "linux", "win32"]
 
 [[package]]
 id = "orchestration"
@@ -169,7 +169,7 @@ workers you start by hand. Nexo itself never launches models or tracks tokens.""
 requires = ["development"]
 components = ["nexo-orchestrate"]
 prerequisites = [{ program = "orca", why = "starts workers with a chosen agent and model (optional; without it workers are subagents or started by hand)", optional = true }]
-platforms = ["darwin", "linux"]
+platforms = ["darwin", "linux", "win32"]
 
 [[package]]
 id = "obsidian"
@@ -183,7 +183,7 @@ Obsidian is closed). Your other plugins, themes and settings are never touched."
 requires = ["core"]
 components = ["nexo-navigator", "nexo-snippet"]
 prerequisites = [{ program = "obsidian", why = "the editor that runs the plugins (download from https://obsidian.md)", optional = true }]
-platforms = ["darwin", "linux"]
+platforms = ["darwin", "linux", "win32"]
 
 [[package]]
 id = "city"
@@ -197,7 +197,7 @@ vault changes, remembers places, customizable from its settings. Desktop only (W
 requires = ["obsidian"]
 components = ["nexo-city"]
 prerequisites = []
-platforms = ["darwin", "linux"]
+platforms = ["darwin", "linux", "win32"]
 
 # ---------------------------------------------------------------- components
 

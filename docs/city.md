@@ -6,7 +6,7 @@
 
 **Nexo City** (`nexo-city`) is an Obsidian plugin shipped as part of Nexo that renders your vault as an interactive 3D city inside an Obsidian tab. Every island, tower, building, viaduct, and vehicle is generated directly from your vault's real folders, notes, links, and agent skills.
 
-- **Optional:** it is the `city` package. Vaults made by the installer carry its files turned off until you choose it (*"add Nexo City"*, or `./install.sh --vault PATH --packages city`); `nexo obsidian install` adds it to adopted vaults.
+- **Optional:** it is the `city` package. Vaults made by the installer carry its files turned off until you choose it (*"add Nexo City"*, or `./install.sh --vault PATH --packages city`, `.\install.cmd` on Windows); `nexo obsidian install` adds it to adopted vaults.
 - **Read-only:** never creates, edits, moves, or deletes notes.
 - **Bilingual interface:** English by default, Spanish when Obsidian's language starts with `es`.
 - **License:** MIT; bundles `three.js` r160 (MIT, see [`city/vendor/LICENSE-three.txt`](../city/vendor/LICENSE-three.txt)).
@@ -164,11 +164,11 @@ python3 city/tools/preview.py ~/Documents/Nexo
 python3 city/tools/preview.py ~/Documents/Nexo --profile custom-profile.json --json
 ```
 
-`preview.py` is strictly read-only: temporary files are written to a system temporary directory and deleted when it exits. `./install.sh` runs this check automatically during stage 8.
+`preview.py` is strictly read-only: temporary files are written to a system temporary directory and deleted when it exits. The installer runs this check automatically during stage 8 (on Windows, it needs `node`; without it, stage 8 is `skipped`, not an error). On Windows, use `py` instead of `python3` and `"$HOME\Documents\Nexo"` instead of `~/Documents/Nexo`.
 
 ### Standalone browser view (`city/index.html`)
 
-For development or inspecting a synthetic demo vault in a browser:
+For development or inspecting a synthetic demo vault in a browser (on Windows, use `py` and a folder such as `"$HOME\nexo-demo"` instead of `/tmp/nexo-demo`):
 
 ```sh
 python3 city/tools/demo_vault.py /tmp/nexo-demo --size medium
@@ -209,6 +209,8 @@ python3 scripts/build_city_plugin.py          # writes src/nexo/data/vault-templ
 python3 scripts/build_city_plugin.py --check  # exit 1 if out of date
 PYTHONPATH=src python3 -m unittest tests/test_city.py
 ```
+
+(On Windows PowerShell: use `py` and `$env:PYTHONPATH = "src"; py -m unittest tests/test_city.py`.)
 
 See [Development](development.md) for the full test and check workflow.
 

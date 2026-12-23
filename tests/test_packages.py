@@ -11,6 +11,7 @@ from unittest import mock
 from nexo import packages as pkgs
 from nexo.cli import main
 from nexo.errors import ConflictError, ValidationError
+from nexo.osfiles import is_link
 
 CATALOG = """
 schema = 1
@@ -93,7 +94,7 @@ class PackagesTest(unittest.TestCase):
         (self.home / ".claude").mkdir(parents=True)
         self.codex = self.tmp / "codex"
         self.codex.mkdir()
-        env = {"HOME": str(self.home), "NEXO_HOME": str(self.tmp / "nexo"), "CODEX_HOME": str(self.codex),
+        env = {"HOME": str(self.home), "USERPROFILE": str(self.home), "NEXO_HOME": str(self.tmp / "nexo"), "CODEX_HOME": str(self.codex),
                "XDG_CONFIG_HOME": str(self.tmp / "config"), "PATH": "/usr/bin:/bin"}
         patcher = mock.patch.dict(os.environ, env)
         patcher.start()
@@ -132,14 +133,12 @@ class PackagesTest(unittest.TestCase):
                 pkgs.load_catalog(text, root=self.data)
 
     def test_a_run_that_fails_halfway_can_be_repeated(self):
-        real = os.symlink
-        with mock.patch.object(pkgs.os, "symlink", side_effect=PermissionError("read-only")):
+        with mock.patch.object(pkgs.osfiles, "link_folder", side_effect=PermissionError("read-only")):
             with self.assertRaises(PermissionError):
                 self.apply("study")
-        self.assertIs(os.symlink, real)
         result = self.apply("study")
         self.assertEqual([], result["conflicts"])
-        self.assertTrue((self.home / ".claude" / "skills" / "course").is_symlink())
+        self.assertTrue(is_link(self.home / ".claude" / "skills" / "course"))
 
     def test_a_copy_that_could_not_be_recorded_is_adopted_if_it_is_identical(self):
         self.apply("study")
@@ -171,7 +170,7 @@ class PackagesTest(unittest.TestCase):
         for cid in ("setup", "capture"):
             self.assertTrue((self.store(cid) / "SKILL.md").is_file())
             for folder in (self.home / ".claude" / "skills", self.codex / "skills"):
-                self.assertTrue((folder / cid).is_symlink())
+                self.assertTrue(is_link(folder / cid))
                 self.assertEqual((folder / cid).resolve(), self.store(cid).resolve())
         self.assertFalse(self.store("course").exists())
         state = json.loads((self.tmp / "nexo" / "packages.json").read_text())
@@ -195,7 +194,7 @@ class PackagesTest(unittest.TestCase):
         self.assertEqual(len([c for c in result["conflicts"] if c["component"] == "capture"]), 2)
         self.apply("", "notes")
         self.assertTrue((own / "SKILL.md").is_file())
-        self.assertTrue((self.codex / "skills" / "capture").is_symlink())
+        self.assertTrue(is_link(self.codex / "skills" / "capture"))
 
     def test_foreign_folder_in_store_is_left_alone(self):
         foreign = self.store("capture")
@@ -213,7 +212,7 @@ class PackagesTest(unittest.TestCase):
         result = self.apply("notes")
         self.assertEqual(list(real.iterdir()), [])
         self.assertTrue(any("symbolic link" in step for step in result["manual"]))
-        self.assertTrue((self.codex / "skills" / "capture").is_symlink())
+        self.assertTrue(is_link(self.codex / "skills" / "capture"))
 
     def test_update_respects_user_modifications(self):
         self.apply("study")
@@ -276,13 +275,13 @@ class PackagesTest(unittest.TestCase):
     def test_retired_skill_is_removed_on_update(self):
         self.apply("study")
         link = self.home / ".claude" / "skills" / "course"
-        self.assertTrue(link.is_symlink())
+        self.assertTrue(is_link(link))
         self.retire_course()
         self.assertTrue(any("course is no longer part of Nexo" in p for p in pkgs.verify(catalog=self.catalog())["problems"]))
         self.apply("study")
-        self.assertFalse(link.is_symlink())
+        self.assertFalse(is_link(link))
         self.assertFalse(self.store("course").exists())
-        self.assertTrue((self.home / ".claude" / "skills" / "lessons").is_symlink())
+        self.assertTrue(is_link(self.home / ".claude" / "skills" / "lessons"))
         self.assertNotIn("course", pkgs.load_state()["skills"])
         self.assertTrue(pkgs.verify(catalog=self.catalog())["ok"])
         self.assertFalse(self.apply("study")["changed"])
@@ -294,7 +293,7 @@ class PackagesTest(unittest.TestCase):
         result = self.apply("study")
         self.assertTrue(any(c["component"] == "course" and "no longer ships" in c["reason"] for c in result["conflicts"]))
         self.assertEqual((self.store("course") / "SKILL.md").read_text(encoding="utf-8"), "my version")
-        self.assertTrue((self.home / ".claude" / "skills" / "course").is_symlink())
+        self.assertTrue(is_link(self.home / ".claude" / "skills" / "course"))
         self.assertTrue(pkgs.verify(catalog=self.catalog())["ok"])
 
     def test_retired_skill_already_deleted_by_the_user_is_forgotten(self):
@@ -305,7 +304,7 @@ class PackagesTest(unittest.TestCase):
         self.retire_course()
         self.apply("study")
         self.assertNotIn("course", pkgs.load_state()["skills"])
-        self.assertFalse((self.home / ".claude" / "skills" / "course").is_symlink())
+        self.assertFalse(is_link(self.home / ".claude" / "skills" / "course"))
 
     def test_retired_skill_never_touches_what_the_user_replaced(self):
         self.apply("study")
@@ -317,7 +316,7 @@ class PackagesTest(unittest.TestCase):
         skill(codex.parent, "course", body="Mine.\n")
         self.retire_course()
         result = self.apply("study")
-        self.assertTrue((moved / "course").is_symlink())
+        self.assertTrue(is_link(moved / "course"))
         self.assertTrue(any("Remove course from it yourself" in step for step in result["manual"]))
         self.assertIn("Mine.", (codex / "course" / "SKILL.md").read_text())
         self.assertNotIn("course", pkgs.load_state()["links"])
@@ -331,8 +330,8 @@ class PackagesTest(unittest.TestCase):
         self.store("course").symlink_to(mine, target_is_directory=True)
         self.retire_course()
         self.apply("study")
-        self.assertTrue(self.store("course").is_symlink())
-        self.assertTrue((self.home / ".claude" / "skills" / "course").is_symlink())
+        self.assertTrue(is_link(self.store("course")))
+        self.assertTrue(is_link(self.home / ".claude" / "skills" / "course"))
 
     def test_the_command_verify_suggests_works(self):
         self.apply("study")
@@ -355,7 +354,7 @@ class PackagesTest(unittest.TestCase):
     def test_explicit_agents(self):
         self.apply("notes", agents="codex")
         self.assertFalse((self.home / ".claude" / "skills").exists())
-        self.assertTrue((self.codex / "skills" / "capture").is_symlink())
+        self.assertTrue(is_link(self.codex / "skills" / "capture"))
         with self.assertRaises(ValidationError):
             pkgs.plan("notes", agents="gemini", catalog=self.catalog())
 

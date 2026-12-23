@@ -13,6 +13,7 @@ from unittest import mock
 from nexo import projects
 from nexo.contracts import _link_escapes, check_scope, load_contract, match_rule, validate_contract, write_contract_template
 from nexo.errors import ConflictError, ValidationError
+from nexo.osfiles import WINDOWS
 from nexo.persistence import record_decision
 from nexo.projects import discover_project, initialize_project, load_project_profile, project_check, project_context
 
@@ -356,6 +357,7 @@ class ScopeEscapeTests(RepoCase):
         (self.root / ".mine").write_text(".mine\nevil.py\n", encoding="utf-8")
         self.assertEqual(reasons(), {(".mine", "git_config_inside_worktree")})
 
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "needs named pipes in folders")
     def test_a_pipe_does_not_block_the_check_for_ever(self):
         reasons = self.check()
         os.mkfifo(self.root / "src" / ".gitignore")
@@ -605,7 +607,7 @@ class ScopeEscapeTests(RepoCase):
             path.write_text(text, encoding="utf-8")
             self.assertEqual(reasons(), {(".git:common_config", "git_metadata_changed_from_contract")}, path.name)
 
-    @unittest.skipIf(os.geteuid() == 0, "root reads everything")
+    @unittest.skipIf(WINDOWS or os.geteuid() == 0, "root, and any user of Windows, reads everything here")
     def test_a_folder_that_cannot_be_read(self):
         reasons = self.check()
         closed = self.root / "closed"
@@ -905,6 +907,8 @@ class ScopeTests(RepoCase):
                 self.assertIn(("README.md", "outside_allowed_paths"), self.reasons(check_scope(self.root, contract)))
                 git(self.root, "update-index", flag.replace("--", "--no-"), "README.md")
                 git(self.root, "checkout", "--", "README.md")
+        if WINDOWS:  # a file has no execution permission to change
+            return
         git(self.root, "update-index", "--skip-worktree", "README.md")
         os.chmod(self.root / "README.md", 0o755)
         self.assertIn(("README.md", "outside_allowed_paths"), self.reasons(check_scope(self.root, contract)))

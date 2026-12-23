@@ -24,6 +24,8 @@ from pathlib import Path
 
 from .config import load_toml
 from .errors import ConflictError, ValidationError
+from . import osfiles
+from .osfiles import is_link
 
 SCHEMA = 1
 FILE_NAME = "orchestration.toml"
@@ -140,7 +142,7 @@ def load_user_file(path, base):
     path = Path(path)
     if not path.exists():
         return None
-    if path.is_symlink() or not path.is_file():
+    if is_link(path) or not path.is_file():
         raise ValidationError("Orchestration configuration must be a regular file: {}".format(path))
     return _check_data(load_toml(path), str(path), base)
 
@@ -284,7 +286,7 @@ def show(start=None):
 
 def _run_json(argv, timeout):
     try:
-        done = subprocess.run(argv, capture_output=True, text=True, timeout=timeout)
+        done = subprocess.run(argv, capture_output=True, encoding="utf-8", errors="replace", timeout=timeout)
     except (OSError, subprocess.TimeoutExpired) as exc:
         return None, str(exc)
     try:
@@ -516,25 +518,31 @@ def _target(project):
     return project_config_path(project, for_writing=True), "project"
 
 
+def _text_of(path):
+    """The text of a file with \\n line ends (``_write_text`` restores the ones it has); None if there is no file."""
+    return path.read_text(encoding="utf-8") if path.exists() else None
+
+
 def _write_text(path, text, expected=None):
     """Write text atomically; refuse if the file changed since it was read (expected) or appeared (expected None)."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    if path.parent.is_symlink():
+    if is_link(path.parent):
         raise ConflictError("Refusing to write through a symbolic link: {}".format(path.parent))
-    current = path.read_text(encoding="utf-8") if path.exists() else None
+    current = _text_of(path)
+    if current is not None and (raw := path.read_bytes()).count(b"\n") == raw.count(b"\r\n") > 0:
+        text = text.replace("\n", "\r\n")
     if current != expected:
         raise ConflictError("{} changed while planning; run the command again.".format(path))
     tmp = path.with_name(".{}.tmp-{}".format(path.name, os.getpid()))
-    with open(tmp, "x", encoding="utf-8") as handle:
+    with open(tmp, "x", encoding="utf-8", newline="") as handle:
         handle.write(text)
         handle.flush()
         os.fsync(handle.fileno())
     try:
         if expected is None:
-            os.link(tmp, path)
-            os.unlink(tmp)
+            osfiles.rename_new(tmp, path)
         else:
-            os.replace(tmp, path)
+            osfiles.replace(tmp, path)
     except FileExistsError as exc:
         os.unlink(tmp)
         raise ConflictError("{} appeared while planning; run the command again.".format(path)) from exc
@@ -564,7 +572,7 @@ def set_profile(profile, project=None, yes=False):
     base = builtin()
     path, scope = _target(project)
     data = load_user_file(path, base) or {}
-    current = path.read_text(encoding="utf-8") if path.exists() else None
+    current = _text_of(path)
     known = effective(project, base)["profiles"]
     if profile not in known:
         raise ValidationError("Unknown profile {!r}; known: {}".format(profile, ", ".join(known)))
@@ -609,7 +617,7 @@ def set_primary(primary=None, family=None, project=None, yes=False, orca_worktre
     base = builtin()
     path, scope = _target(project)
     data = load_user_file(path, base) or {}
-    current = path.read_text(encoding="utf-8") if path.exists() else None
+    current = _text_of(path)
     new = current if current is not None else _TEMPLATE.format(scope=scope, profile=effective(project, base)["profile"])
     for key, value in values.items():
         pattern = re.compile(r'^{}[ \t]*=[ \t]*"[^"\n]*"([ \t]*#[^\n]*)?[ \t]*$'.format(key), re.M)
@@ -657,7 +665,7 @@ def add_worker(name, runtime, tier, agent=None, model=None, effort=None, categor
         worker["categories"] = parse_ids(categories)
     _check_worker(base, name, worker, "worker {}".format(name))
     path, scope = _target(project)
-    current = path.read_text(encoding="utf-8") if path.exists() else None
+    current = _text_of(path)
     data = load_user_file(path, base) if current is not None else {}
     if name in data.get("workers", {}):
         raise ConflictError("Worker {} already exists in {}; edit it there.".format(name, path))
@@ -773,7 +781,7 @@ def enable(agents=None, project=None, disable=False, yes=False):
             continue
         if real.exists() and not real.is_file():
             raise ConflictError("{} is not a regular file".format(path))
-        current = real.read_text(encoding="utf-8") if real.exists() else None
+        current = _text_of(real)
         new = _with_block(current or "", disable)
         if current is None and disable:
             new = None

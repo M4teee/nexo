@@ -2,13 +2,14 @@
 
 import io
 import os
-import shutil
 import stat
 import tempfile
 import zipfile
 from pathlib import Path
 
 from .errors import ConflictError, ValidationError
+from . import osfiles
+from .osfiles import is_link
 from .paths import checked_target, safe_relative
 from .transaction import atomic_write_new
 from .vault import initial_files, validate_vault
@@ -41,7 +42,7 @@ def build_template_archive(destination, force=False):
             raise ConflictError("Archive already exists; pass --force to replace it: {}".format(output))
         atomic_write_new(output.parent, output.name, data)
     else:
-        if output.is_symlink() or (output.exists() and not output.is_file()):
+        if is_link(output) or (output.exists() and not output.is_file()):
             raise ValidationError("Refusing to replace a non-regular file: {}".format(output))
         descriptor, temporary = tempfile.mkstemp(prefix=".nexo-tmp-", suffix=".zip", dir=str(output.parent))
         try:
@@ -50,7 +51,7 @@ def build_template_archive(destination, force=False):
                 stream.flush()
                 os.fsync(stream.fileno())
             os.chmod(temporary, 0o644)
-            os.replace(temporary, output)
+            osfiles.replace(temporary, output)
         finally:
             if os.path.exists(temporary):
                 os.unlink(temporary)
@@ -64,7 +65,7 @@ def extract_template_archive(archive_path, destination):
         raise ConflictError("Extraction destination must not already exist: {}".format(destination))
     if not destination.parent.is_dir():
         raise ValidationError("Parent directory does not exist: {}".format(destination.parent))
-    stage = Path(tempfile.mkdtemp(prefix=".nexo-extract-", dir=str(destination.parent)))
+    stage = osfiles.temporary_folder(".nexo-extract-", destination.parent)
     try:
         try:
             archive = zipfile.ZipFile(archive_path)
@@ -107,8 +108,8 @@ def extract_template_archive(archive_path, destination):
                     raise ValidationError("Archive member cannot be read: {!r}".format(name)) from exc
                 os.chmod(target, 0o644)
         validate_vault(stage)
-        os.rename(stage, destination)
+        osfiles.rename_new(stage, destination)
     except BaseException:
-        shutil.rmtree(stage, ignore_errors=True)
+        osfiles.remove_tree(stage, ignore_errors=True)
         raise
     return {"path": str(destination), "files": sum(1 for path in destination.rglob("*") if path.is_file())}

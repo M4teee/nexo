@@ -6,6 +6,7 @@ import importlib.util
 import io
 import json
 import os
+import platform
 import re
 import shlex
 import shutil
@@ -19,6 +20,8 @@ from unittest import mock
 import zipfile
 from pathlib import Path
 
+from nexo.osfiles import WINDOWS, is_link
+
 REPO = Path(__file__).resolve().parents[1]
 SCRIPT = REPO / "scripts" / "install.py"
 TEMPLATE_OBSIDIAN = REPO / "src" / "nexo" / "data" / "vault-template" / ".obsidian"
@@ -27,6 +30,7 @@ CITY_PLUGIN = Path(".obsidian") / "plugins" / "nexo-city"
 SNIPPET = Path(".obsidian") / "snippets" / "nexo.css"
 COMMUNITY = Path(".obsidian") / "community-plugins.json"
 APPEARANCE = Path(".obsidian") / "appearance.json"
+LAUNCHER = "nexo.exe" if WINDOWS else "nexo"
 
 
 def load_module(name, path):
@@ -42,6 +46,24 @@ def load_builder():
 
 def load_installer():
     return load_module("nexo_install_script", SCRIPT)
+
+
+def write_program(path):
+    """A program that runs the CLI of this checkout, like the one that pip leaves in a virtual environment."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if os.name != "nt":
+        path.write_text("#!/bin/sh\nPYTHONPATH={} exec {} -m nexo \"$@\"\n".format(
+            shlex.quote(str(REPO / "src")), shlex.quote(sys.executable)), encoding="utf-8", newline="\n")
+        path.chmod(0o755)
+        return
+    from pip._vendor import distlib  # pip builds its programs with this: a loader, the Python to use, and a zip
+    loader = "t64-arm.exe" if platform.machine() == "ARM64" else "t64.exe"
+    code = "import sys\nsys.path.insert(0, {!r})\nfrom nexo.cli import main\nsys.exit(main())\n".format(str(REPO / "src"))
+    packed = io.BytesIO()
+    with zipfile.ZipFile(packed, "w") as archive:
+        archive.writestr("__main__.py", code)
+    path.write_bytes((Path(distlib.__file__).parent / loader).read_bytes()
+                     + '#!"{}"\r\n'.format(sys.executable).encode("utf-8") + packed.getvalue())
 
 
 def template_assets():
@@ -117,6 +139,7 @@ class InstallScriptTests(unittest.TestCase):
         self.agent_dir.mkdir()
         (self.agent_dir / "claude").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
         (self.agent_dir / "claude").chmod(0o755)
+        (self.agent_dir / "claude.cmd").write_text("@exit /b 0\n", encoding="utf-8")  # the one that Windows finds
         self.assets = template_assets()
         self.built = load_builder().build()
 
@@ -127,6 +150,7 @@ class InstallScriptTests(unittest.TestCase):
         env = dict(os.environ)
         env.update(
             HOME=str(self.home),
+            USERPROFILE=str(self.home),
             NEXO_HOME=str(self.nexo_home),
             NEXO_BIN_DIR=str(self.bin_dir),
             CODEX_HOME=str(self.codex_home),
@@ -216,16 +240,8 @@ class InstallScriptTests(unittest.TestCase):
 
     def make_fake_venv(self):
         """Create a lightweight fake venv launcher matching the repo version to test Stage 3 quickly."""
-        venv_bin = self.nexo_home / "venv" / "bin"
-        venv_bin.mkdir(parents=True, exist_ok=True)
-        venv_nexo = venv_bin / "nexo"
-        venv_nexo.write_text(
-            "#!/bin/sh\nPYTHONPATH={} exec {} -m nexo \"$@\"\n".format(
-                shlex.quote(str(REPO / "src")), shlex.quote(sys.executable)
-            ),
-            encoding="utf-8",
-        )
-        venv_nexo.chmod(0o755)
+        venv_nexo = Path(load_installer()._venv_program(str(self.nexo_home / "venv"), "nexo"))
+        write_program(venv_nexo)
         # Record the checkout's source digest, as a real install does, so Stage 3 does not reinstall.
         (self.nexo_home / "cli-source.sha256").write_text(load_installer().source_digest() + "\n", encoding="utf-8")
         return venv_nexo
@@ -472,7 +488,7 @@ class InstallScriptTests(unittest.TestCase):
             self.assertEqual((r.returncode, (vault / ".nexo").exists()), (code, code == 0), r.stdout + r.stderr)
 
     def test_without_an_agent_the_report_says_what_is_missing(self):
-        env = {"PATH": "/usr/bin:/bin", "CODEX_HOME": str(self.tmp / "none")}
+        env = {"PATH": str(self.tmp / "nothing") if WINDOWS else "/usr/bin:/bin", "CODEX_HOME": str(self.tmp / "none")}
         result, report = self.run_installer_json("--vault", self.tmp / "NoAgent", "--no-cli", "--yes", extra_env=env)
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertTrue(any("No supported AI agent" in step for step in report["manual_actions"]), report["manual_actions"])
@@ -614,7 +630,7 @@ class InstallScriptTests(unittest.TestCase):
     def test_unmanaged_launcher_is_not_overwritten_and_marks_cli_manual(self):
         self.make_fake_venv()
         self.bin_dir.mkdir(parents=True)
-        launcher = self.bin_dir / "nexo"
+        launcher = self.bin_dir / LAUNCHER
         custom_body = "#!/bin/sh\necho custom-launcher\n"
         launcher.write_text(custom_body, encoding="utf-8")
         launcher.chmod(0o755)
@@ -633,17 +649,18 @@ class InstallScriptTests(unittest.TestCase):
         launcher.symlink_to(other_script)
         r2, rep2 = self.run_installer_json("--vault", target, "--yes")
         self.assertEqual(r2.returncode, 0, r2.stdout + r2.stderr)
-        self.assertTrue(launcher.is_symlink())
+        self.assertTrue(is_link(launcher))
         self.assertEqual(self.stage_by_name(rep2, "cli")["status"], "manual")
 
+    @unittest.skipIf(WINDOWS, "a link to a program of an environment does not find its Python there")
     def test_symlink_to_the_managed_cli_is_accepted_as_launcher(self):
         venv_nexo = self.make_fake_venv()
         self.bin_dir.mkdir(parents=True)
-        launcher = self.bin_dir / "nexo"
+        launcher = self.bin_dir / LAUNCHER
         launcher.symlink_to(venv_nexo)
         r, report = self.run_installer_json("--vault", self.tmp / "LinkedVault", "--yes")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertTrue(launcher.is_symlink())
+        self.assertTrue(is_link(launcher))
         self.assertFalse(any("not managed" in m for m in report["manual_actions"]), report["manual_actions"])
         self.assertIn("links to the managed CLI", self.stage_by_name(report, "cli")["summary"])
 
@@ -666,15 +683,17 @@ class InstallScriptTests(unittest.TestCase):
         self.assertNotEqual(before, mod.source_digest())
 
     def test_managed_launcher_is_created_with_marker_and_warns_when_not_on_path(self):
-        self.make_fake_venv()
+        venv_nexo = self.make_fake_venv()
         target = self.tmp / "ManagedLauncherVault"
         r, report = self.run_installer_json("--vault", target, "--yes")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        launcher = self.bin_dir / "nexo"
+        launcher = self.bin_dir / LAUNCHER
         self.assertTrue(launcher.is_file())
-        content = launcher.read_text(encoding="utf-8")
-        self.assertIn("# nexo launcher (managed by Nexo's installer)", content)
-        self.assertTrue(bool(launcher.stat().st_mode & stat.S_IXUSR))
+        if WINDOWS:
+            self.assertEqual(launcher.read_bytes(), venv_nexo.read_bytes(), "the program of the environment")
+        else:
+            self.assertIn("# nexo launcher (managed by Nexo's installer)", launcher.read_text(encoding="utf-8"))
+            self.assertTrue(bool(launcher.stat().st_mode & stat.S_IXUSR))
         # bin_dir is not on PATH, so a manual action warns about PATH without touching shell rc files
         self.assertEqual(self.stage_by_name(report, "cli")["status"], "manual")
         self.assertTrue(any(str(self.bin_dir) in m and "PATH" in m for m in report["manual_actions"]))
@@ -686,24 +705,56 @@ class InstallScriptTests(unittest.TestCase):
         )
 
         # When bin_dir IS on PATH, Stage 3 status is ok
-        extra_path = "{}:{}".format(self.bin_dir, os.environ.get("PATH", ""))
+        extra_path = os.pathsep.join((str(self.bin_dir), os.environ.get("PATH", "")))
         r2, rep2 = self.run_installer_json("--vault", target, "--yes", extra_env={"PATH": extra_path})
         self.assertEqual(r2.returncode, 0, r2.stdout + r2.stderr)
         self.assertEqual(self.stage_by_name(rep2, "cli")["status"], "ok")
 
-    # ---------- Windows platform refusal ----------
+    # ---------- other systems ----------
 
-    def test_windows_platform_is_refused_at_stage_1(self):
+    def test_an_unknown_system_is_refused_at_stage_1(self):
         mod = load_installer()
         buf = io.StringIO()
-        with mock.patch.object(sys, "platform", "win32"), contextlib.redirect_stdout(buf):
-            code = mod.main(["--vault", str(self.tmp / "WinVault"), "--no-cli", "--yes", "--json"])
+        with mock.patch.object(sys, "platform", "sunos5"), mock.patch.object(mod, "WINDOWS", False), contextlib.redirect_stdout(buf):
+            code = mod.main(["--vault", str(self.tmp / "Vault"), "--no-cli", "--yes", "--json"])
         self.assertEqual(code, 1)
-        report = json.loads(buf.getvalue().strip())
-        self.assertFalse(report["ok"])
-        detect = self.stage_by_name(report, "detect")
+        detect = self.stage_by_name(json.loads(buf.getvalue().strip()), "detect")
         self.assertEqual(detect["status"], "failed")
-        self.assertIn("not supported yet", detect["summary"].lower())
+        self.assertIn("unsupported operating system", detect["summary"].lower())
+        self.assertFalse((self.tmp / "Vault").exists())
+
+    def test_the_launcher_of_windows_is_recognised_without_a_marker(self):
+        mod = load_installer()
+        launcher = self.tmp / "bin" / "nexo.exe"
+        program = self.nexo_home / "venv" / "Scripts" / "nexo.exe"
+        program.parent.mkdir(parents=True)
+        program.write_bytes(b"MZ first")
+        with mock.patch.dict(os.environ, NEXO_HOME=str(self.nexo_home)), mock.patch.object(mod, "WINDOWS", True):
+            self.assertEqual(mod._venv_program(str(self.nexo_home / "venv"), "nexo"), str(program))
+            self.assertEqual(mod._inspect_launcher(str(launcher))[0], "missing")
+            mod._write_launcher(str(launcher), mod._launcher_content(str(program)))
+            self.assertEqual(launcher.read_bytes(), b"MZ first")
+            program.write_bytes(b"MZ second")  # an upgrade: pip writes another program
+            self.assertEqual(mod._inspect_launcher(str(launcher)), ("managed", b"MZ first"))
+            (self.nexo_home / "launcher.sha256").unlink()  # stopped between the launcher and its record
+            launcher.write_bytes(b"MZ second")
+            self.assertEqual(mod._inspect_launcher(str(launcher))[0], "managed")
+            mod._record_launcher(b"MZ second")  # the next run completes it, and a later upgrade still knows the launcher
+            program.write_bytes(b"MZ third")
+            self.assertEqual(mod._inspect_launcher(str(launcher))[0], "managed")
+            launcher.write_bytes(b"MZ of another program")
+            self.assertEqual(mod._inspect_launcher(str(launcher))[0], "unmanaged")
+            with mock.patch.object(mod.osfiles, "replace", side_effect=PermissionError(13, "in use")), \
+                    self.assertRaisesRegex(mod.InstallError, "Close the programs that are using `nexo`"):
+                mod._write_launcher(str(launcher), b"x")
+            self.assertEqual(launcher.read_bytes(), b"MZ of another program")
+
+    def test_the_path_step_of_windows_is_one_command_for_powershell(self):
+        mod = load_installer()
+        with mock.patch.object(mod, "WINDOWS", True):
+            step = mod.path_step(r"C:\People\O'Neil\.local\bin")
+        self.assertIn(r"+ ';C:\People\O''Neil\.local\bin', 'User')", step)
+        self.assertNotIn("export", step)
 
     # ---------- restore, list-backups, uninstall, known vaults ----------
 
@@ -879,6 +930,32 @@ class InstallScriptTests(unittest.TestCase):
         self.assertIn("Installation complete.", r.stdout)
         self.assert_assets_installed(target)
 
+    @unittest.skipUnless(os.name == "nt", "install.cmd is for Windows")
+    def test_install_cmd_runs_the_canonical_installer_from_both_terminals(self):
+        command = [str(REPO / "install.cmd"), "--vault", None, "--no-cli", "--yes"]
+        for name, shell in (("cmd & más", ["cmd", "/d", "/c"]), ("powershell", ["powershell", "-NoProfile", "-File"])):
+            with self.subTest(shell=name):
+                target = self.tmp / name
+                args = [part or str(target) for part in command]
+                if name == "powershell":
+                    script = self.tmp / "run.ps1"
+                    script.write_text("& '{}'\nexit $LASTEXITCODE\n".format("' '".join(args)), encoding="utf-8-sig")
+                    args = ["-ExecutionPolicy", "Bypass", "-File", str(script)]
+                    shell = shell[:-1]
+                r = subprocess.run([*shell, *args], capture_output=True, encoding="utf-8", errors="replace", env=self.make_env(),
+                                   stdin=subprocess.DEVNULL, timeout=120)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertIn("Installation complete.", r.stdout)
+                self.assert_assets_installed(target)
+        r = subprocess.run(["cmd", "/d", "/c", str(REPO / "install.cmd"), "--packages", "calender", "--vault", str(self.tmp / "No"), "--yes"],
+                           capture_output=True, encoding="utf-8", errors="replace", env=self.make_env(), stdin=subprocess.DEVNULL, timeout=120)
+        self.assertEqual(r.returncode, 1, "the exit code of the installer is the one of the command")
+
+    def test_install_cmd_keeps_the_line_ends_that_windows_needs(self):
+        data = (REPO / "install.cmd").read_bytes()
+        self.assertEqual(data.count(b"\n"), data.count(b"\r\n"))
+        self.assertTrue(data.isascii())
+
     # ---------- packages & conversational setup protocol ----------
 
     def test_without_a_terminal_it_needs_the_users_approval(self):
@@ -901,7 +978,7 @@ class InstallScriptTests(unittest.TestCase):
     def test_without_an_agent_it_says_what_is_missing(self):
         tools = self.tmp / "tools"
         tools.mkdir()
-        for name in ("git", "sh"):
+        for name in () if WINDOWS else ("git", "sh"):
             (tools / name).symlink_to(shutil.which(name))
         r, report = self.run_installer_json("--vault", self.tmp / "Alone", "--no-cli", extra_env={"PATH": str(tools)})
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
@@ -961,7 +1038,7 @@ class InstallScriptTests(unittest.TestCase):
             self.assertTrue((store_skill / "SKILL.md").is_file(), skill_id)
             for agent_dir in (self.home / ".claude" / "skills", self.codex_home / "skills"):
                 link = agent_dir / skill_id
-                self.assertTrue(link.is_symlink(), str(link))
+                self.assertTrue(is_link(link), str(link))
                 self.assertEqual(link.resolve(), store_skill.resolve())
         self.assertFalse((self.nexo_home / "skills" / "nexo-review").exists())
 
@@ -1213,8 +1290,8 @@ class InstallScriptTests(unittest.TestCase):
         dev_skills = ("nexo-task-contract", "nexo-review")
         for skill_id in dev_skills:
             self.assertTrue((self.nexo_home / "skills" / skill_id / "SKILL.md").is_file())
-            self.assertTrue((self.home / ".claude" / "skills" / skill_id).is_symlink())
-            self.assertTrue((self.codex_home / "skills" / skill_id).is_symlink())
+            self.assertTrue(is_link(self.home / ".claude" / "skills" / skill_id))
+            self.assertTrue(is_link(self.codex_home / "skills" / skill_id))
 
         # Remove development: skills and links removed, vault untouched byte-for-byte
         vault_before = {p: (p.stat().st_mtime_ns, p.read_bytes()) for p in target.rglob("*") if p.is_file()}
@@ -1244,11 +1321,11 @@ class InstallScriptTests(unittest.TestCase):
         r_text = self.run_installer("--vault", target, "--no-cli", "--yes")
         self.assertEqual(r_text.returncode, 0, r_text.stdout + r_text.stderr)
         self.assertEqual((user_skill / "SKILL.md").read_bytes(), user_bytes)
-        self.assertFalse(user_skill.is_symlink())
+        self.assertFalse(is_link(user_skill))
         self.assertIn("kept:", r_text.stdout)
         self.assertIn("nexo-capture", r_text.stdout)
         # Codex still got its symlink normally
-        self.assertTrue((self.codex_home / "skills" / "nexo-capture").is_symlink())
+        self.assertTrue(is_link(self.codex_home / "skills" / "nexo-capture"))
 
         r_json, rep = self.run_installer_json("--vault", target, "--no-cli", "--yes")
         self.assertEqual(r_json.returncode, 0, r_json.stdout + r_json.stderr)
@@ -1350,7 +1427,7 @@ class InstallScriptTests(unittest.TestCase):
     @unittest.skipUnless(os.environ.get("NEXO_SLOW_TESTS") == "1", "set NEXO_SLOW_TESTS=1 to run real venv + pip install")
     def test_real_venv_and_pip_install_into_temp_nexo_home(self):
         target = self.tmp / "SlowVenvVault"
-        extra_path = "{}:{}".format(self.bin_dir, os.environ.get("PATH", ""))
+        extra_path = os.pathsep.join((str(self.bin_dir), os.environ.get("PATH", "")))
         subprocess.run([sys.executable, "-m", "venv", "--without-pip", str(self.nexo_home / "venv")], check=True)  # an interrupted attempt
         r, report = self.run_installer_json(
             "--vault", target, "--yes", extra_env={"PATH": extra_path}, timeout=300
@@ -1360,9 +1437,10 @@ class InstallScriptTests(unittest.TestCase):
         self.assertEqual(self.stage_by_name(report, "cli")["status"], "ok")
         self.assertTrue(self.stage_by_name(report, "cli")["details"].get("pip_installed"))
 
-        launcher = self.bin_dir / "nexo"
+        launcher = self.bin_dir / LAUNCHER
         self.assertTrue(launcher.is_file())
-        self.assertIn("# nexo launcher (managed by Nexo's installer)", launcher.read_text(encoding="utf-8"))
+        if not WINDOWS:
+            self.assertIn("# nexo launcher (managed by Nexo's installer)", launcher.read_text(encoding="utf-8"))
         ver = subprocess.run([str(launcher), "--version"], capture_output=True, text=True, check=True)
         self.assertEqual(ver.stdout.strip(), "nexo {}".format(report["version"]))
 

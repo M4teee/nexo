@@ -5,11 +5,11 @@ Nexo reads four kinds of TOML file. All are validated strictly; an invalid file 
 | File | Location | Written by | Read by |
 |---|---|---|---|
 | [Vault configuration](#vault-configuration) | `<vault>/.nexo/config.toml` | `nexo init`, `nexo vault adopt`, updates | every vault command |
-| [User configuration](#user-configuration) | see lookup order below | `./install.sh` or you | `nexo run`, and as the default `--vault` of `nexo packages`, `nexo discover`, `nexo degree`, `nexo calendar` and `nexo work` |
+| [User configuration](#user-configuration) | see lookup order below | `./install.sh` (`.\install.cmd` on Windows) or you | `nexo run`, and as the default `--vault` of `nexo packages`, `nexo discover`, `nexo degree`, `nexo calendar` and `nexo work` |
 | [Project profile](#project-profile) | `<checkout>/.nexo-project.toml` | `nexo project init` | project commands |
 | Orchestration policy | `~/.config/nexo/orchestration.toml` and `<checkout>/.nexo/orchestration.toml` | `nexo orchestrate set` or you | `nexo orchestrate`, `nexo discover plan`; see [AI orchestration](../orchestration.md) |
 
-Environment variables:
+Environment variables (on Windows, `~` is `%USERPROFILE%` / `$HOME` in PowerShell, not `AppData`, so Microsoft Store Python does not redirect writes to a private copy):
 
 | Variable | Used by | Effect |
 |---|---|---|
@@ -56,7 +56,7 @@ Do not edit `manifest.json` or `.nexo/base/` by hand: they record which files Ne
 | `config.toml` | yes | the configuration above |
 | `manifest.json` | yes | owned files, their ownership (`managed`, `mixed`, `generated`) and base hashes |
 | `base/` | yes | the template version of each owned file, used for three-way updates |
-| `lock` | no | the lock file used with `flock` |
+| `lock` | no | the vault lock file |
 | `transactions/` | no | journals, before-images and staged files of recent transactions |
 
 ## User configuration
@@ -67,7 +67,7 @@ Lookup order (the first that is set wins; the file must exist):
 
 1. `$NEXO_CONFIG`
 2. `$XDG_CONFIG_HOME/nexo/config.toml`
-3. `$HOME/.config/nexo/config.toml`
+3. `$HOME/.config/nexo/config.toml` (`%USERPROFILE%\.config\nexo\config.toml` on Windows)
 
 ```toml
 vault = "/data/Notes"          # absolute, or starting with ~

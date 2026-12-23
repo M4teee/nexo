@@ -94,16 +94,16 @@ class Checkout:
                     "GIT_OBJECT_DIRECTORY": str(self.clean / "objects"), "GIT_COMMON_DIR": str(self.clean)}
         for name in ("objects/info", "refs", "info"):
             (self.clean / name).mkdir(parents=True)
-        (self.clean / "HEAD").write_text("ref: refs/heads/none\n", encoding="ascii")
-        (self.clean / "objects" / "info" / "alternates").write_bytes(os.fsencode(common_dir / "objects") + b"\n")
+        (self.clean / "HEAD").write_bytes(b"ref: refs/heads/none\n")
+        (self.clean / "objects" / "info" / "alternates").write_bytes(os.fsencode((common_dir / "objects").as_posix()) + b"\n")
         for source, name in ((git_dir, "index"), (common_dir, "info/attributes"), (common_dir, "info/exclude"), (common_dir, "shallow"),
                              *((git_dir, shared.name) for shared in git_dir.glob("sharedindex.*"))):
             if (source / name).is_file():
                 shutil.copyfile(source / name, self.clean / name)
-        (self.clean / "config").write_text(self._config(), encoding="utf-8", errors="surrogateescape")
+        (self.clean / "config").write_bytes(self._config().encode("utf-8", "surrogateescape"))
 
     def _config(self):
-        lines = ["[core]", "\trepositoryformatversion = 1", "\tbare = false", "\thooksPath = " + os.devnull]
+        lines = ["[core]", "\trepositoryformatversion = 1", "\tbare = false", "\thooksPath = /dev/null"]
         for pattern, kind in ((_DISK_SETTINGS, ()), (_FILE_SETTINGS, ("--type=path",))):
             result = git(self.folder, "config", "--includes", *kind, "-z", "--get-regexp", pattern, check=False).stdout
             for entry in filter(None, result.split("\0")):

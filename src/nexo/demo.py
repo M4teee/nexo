@@ -6,7 +6,6 @@ demo always shows a semester in progress.
 
 import json
 import re
-import shlex
 import shutil
 import sys
 from datetime import date, timedelta
@@ -16,6 +15,8 @@ from pathlib import Path
 from . import academic_calendar as cal
 from . import degree
 from .errors import ConflictError
+from .osfiles import WINDOWS
+from .transaction import quoted
 from .vault import initialize_vault
 
 DATA = resources.files("nexo") / "data" / "demo"
@@ -129,11 +130,15 @@ def build(folder, today=None):
     build_calendar(folder, today, match_degree=True)
     # From a clone, before installing, there is no `nexo` command: show one that works.
     source = Path(__file__).resolve().parents[1]
-    nexo = "nexo" if shutil.which("nexo") else "PYTHONPATH={} {} -m nexo".format(shlex.quote(str(source)), shlex.quote(sys.executable))
+    nexo, where = "nexo", quoted(str(folder))
+    if not shutil.which("nexo") and WINDOWS:  # for PowerShell, the terminal that Windows opens
+        nexo = '$env:PYTHONPATH = "{}"; & "{}" -m nexo'.format(source, sys.executable)
+    elif not shutil.which("nexo"):
+        nexo = "PYTHONPATH={} {} -m nexo".format(quoted(str(source)), quoted(sys.executable))
     return {"ok": True, "vault": str(folder), "status": "created",
             "note": "Everything in it is invented. Delete the folder when you are done.",
-            "try": ["{} degree open --vault {}".format(nexo, shlex.quote(str(folder))),
-                    "{} calendar open --vault {}".format(nexo, shlex.quote(str(folder))),
+            "try": ["{} degree open --vault {}".format(nexo, where),
+                    "{} calendar open --vault {}".format(nexo, where),
                     "open the folder as a vault in Obsidian"]}
 
 

@@ -5,6 +5,7 @@ import json
 import re
 
 from .errors import ValidationError
+from .osfiles import is_link
 
 _MARKER = re.compile(r"^<!-- nexo:generated sha256=([0-9a-f]{64}) -->$", re.M)
 
@@ -20,7 +21,7 @@ def parse_json(text):
 
 def read_json(path, relative, limit):
     """(value, bytes) of a regular UTF-8 JSON file of at most ``limit`` bytes."""
-    if path.is_symlink() or not path.is_file():
+    if is_link(path) or not path.is_file():
         raise ValidationError("Not a regular file: {}".format(relative))
     data = path.read_bytes()
     if len(data) > limit:

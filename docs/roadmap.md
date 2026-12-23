@@ -2,7 +2,7 @@
 
 ## Current status: 0.2.0 alpha
 
-Everything in [Features](features.md) is implemented and covered by the test suite, which CI runs on Linux and macOS with Python 3.11 to 3.15. The package is installed from a clone: it is not on PyPI. Each version is a [GitHub release](https://github.com/M4teee/nexo/releases).
+Everything in [Features](features.md) is implemented and covered by the test suite, which CI runs on Linux and macOS with Python 3.11 to 3.15 and on Windows with 3.11, 3.13 and 3.15. Windows is [experimental](platforms.md). The package is installed from a clone: it is not on PyPI. Each version is a [GitHub release](https://github.com/M4teee/nexo/releases).
 
 Nexo is for students who keep their degree in Obsidian and work with an AI agent. A proposal that does not help that person goes in an optional package, in a vault extension, or nowhere.
 
@@ -15,16 +15,17 @@ Nexo is for students who keep their degree in Obsidian and work with an AI agent
 ## What must be true for 1.0
 
 1. A complete term of use by students other than the author, with their problems fixed.
-2. The full installation, the pages and both plugins checked by hand in Obsidian on macOS and on a Linux desktop.
+2. The full installation, the pages and both plugins checked by hand in Obsidian on macOS, on a Linux desktop and [on Windows](platforms.md#what-has-to-be-checked-by-hand-on-windows).
 3. Published on PyPI and as a GitHub release, with an upgrade tested from the previous published version.
 4. No change to data formats or commands for one minor version.
 
 ## Next
 
 1. A trial term with the first students, and the fixes it asks for.
-2. Publish `nexo-kit` on PyPI ([release steps](../CONTRIBUTING.md#releasing)).
+2. The checks by hand on a Windows computer, to call it supported.
+3. Publish `nexo-kit` on PyPI ([release steps](../CONTRIBUTING.md#releasing)).
 
-No date is promised for either.
+No date is promised for any of them.
 
 ## Deliberately outside the core
 
@@ -36,10 +37,6 @@ These were considered and kept out of the package to keep it small and dependenc
 | Backups and scheduling | depend on the user's tools and operating system |
 | Launching and supervising AI workers | belongs to runtimes such as Orca or an agent's own subagents; Nexo ships the method and the policy ([orchestration](orchestration.md)) |
 | Themes and other Obsidian plugins | belong in Obsidian. The exceptions are the two plugins the template ships, [Nexo Navigator](obsidian.md) and [Nexo City](city.md), and the `nexo.css` snippet |
-
-## Not supported
-
-- **Windows.** Crash recovery depends on POSIX operations (descriptor-relative access, `O_NOFOLLOW`, atomic rename, hard links, `flock`). Support could be reconsidered with native CI and a recovery design for Windows; there is no plan for it now.
 
 ## Proposing changes
 

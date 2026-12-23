@@ -11,8 +11,13 @@ from pathlib import Path
 from unittest.mock import patch
 
 from nexo.errors import ConflictError, RecoveryError, ValidationError
+from nexo import osfiles
+from nexo.osfiles import WINDOWS, as_stored
 from nexo.paths import checked_target, safe_relative
 from nexo.transaction import apply_transaction, recover_unfinished, rollback_committed, vault_lock
+
+# The call that gives a restored file its name: a hard link, or on Windows a rename.
+PUBLISH = "nexo.transaction.os.rename" if WINDOWS else "nexo.transaction.os.link"
 
 
 class PathTests(unittest.TestCase):
@@ -93,12 +98,17 @@ class TransactionTests(unittest.TestCase):
             self.assertEqual(list((root / ".nexo" / "transactions").iterdir()), [])
             self.assertEqual((root / "a.txt").read_bytes(), b"current")
 
-    @unittest.skipUnless(hasattr(os, "fork"), "needs fork")
     def test_a_crash_at_any_write_leaves_all_or_nothing_and_no_copies(self):
         """The process dies without cleaning up at each durable step in turn; the next command must find one state."""
-        import nexo.transaction as tx
         before = {"a.md": b"old a", "d/b.md": b"old b", "gone.md": b"old gone"}
         after = {"a.md": b"new a", "d/b.md": b"new b", "new/c.md": b"new c"}
+        code = ("import os, sys\nfrom nexo.transaction import apply_transaction, vault_lock\nleft = [int(sys.argv[2])]\n"
+                "def dying(real):\n    def call(*args, **kwargs):\n        if not left[0]: os._exit(9)\n        left[0] -= 1\n"
+                "        return real(*args, **kwargs)\n    return call\n"
+                "with vault_lock(sys.argv[1], create=True):\n"
+                "    os.fsync, os.replace, os.rename = dying(os.fsync), dying(os.replace), dying(os.rename)\n"
+                "    apply_transaction(sys.argv[1], {!r})\n".format({**after, "gone.md": None}))
+        env = dict(os.environ, PYTHONPATH=os.pathsep.join(sys.path))
         seen, step = set(), 0
         while True:
             with tempfile.TemporaryDirectory() as tmp:
@@ -106,24 +116,9 @@ class TransactionTests(unittest.TestCase):
                 for rel, data in before.items():
                     (root / rel).parent.mkdir(exist_ok=True)
                     (root / rel).write_bytes(data)
-                child = os.fork()
-                if not child:
-                    left = [step]
-
-                    def dying(real):
-                        def call(*args, **kwargs):
-                            if not left[0]:
-                                os._exit(9)
-                            left[0] -= 1
-                            return real(*args, **kwargs)
-                        return call
-                    try:
-                        with vault_lock(root, create=True):
-                            tx.os.fsync, tx.os.replace = dying(os.fsync), dying(os.replace)
-                            apply_transaction(root, {**after, "gone.md": None})
-                    finally:
-                        os._exit(0)
-                died = os.waitstatus_to_exitcode(os.waitpid(child, 0)[1]) == 9
+                run = subprocess.run([sys.executable, "-c", code, str(root), str(step)], env=env, capture_output=True)
+                self.assertIn(run.returncode, (0, 9), run.stderr)
+                died = run.returncode == 9
                 with vault_lock(root, create=True):
                     recover_unfinished(root)
                 found = {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*")
@@ -135,7 +130,7 @@ class TransactionTests(unittest.TestCase):
             if not died:
                 break
             step += 1
-        self.assertGreater(step, 30)
+        self.assertGreater(step, 20 if WINDOWS else 30)
         self.assertEqual({True, False}, seen)
 
     def test_copies_without_a_journal_stay_when_the_file_changed(self):
@@ -159,7 +154,7 @@ class TransactionTests(unittest.TestCase):
                     (root / rel).write_bytes(b"before")
                 real_replace = tx.os.replace
                 def fail_metadata(src, dst):
-                    if str(dst).endswith(failing) and "stage" in str(src): raise OSError("injected metadata failure")
+                    if Path(dst).as_posix().endswith(failing) and "stage" in str(src): raise OSError("injected metadata failure")
                     return real_replace(src, dst)
                 with vault_lock(root), patch("nexo.transaction.os.replace", side_effect=fail_metadata), self.assertRaises(OSError):
                     apply_transaction(root, {".nexo/manifest.json": b"new-m", ".nexo/config.toml": b"new-c"})
@@ -198,9 +193,10 @@ class TransactionTests(unittest.TestCase):
             with tempfile.TemporaryDirectory() as tmp, patch("fcntl.fcntl", side_effect=error) as flush:
                 apply_transaction(Path(tmp), {"note.md": b"x"}, "test")
                 self.assertEqual((Path(tmp) / "note.md").read_bytes(), b"x")
-                self.assertEqual({call.args[1] for call in flush.call_args_list}, {tx.F_BARRIERFSYNC})
+                self.assertEqual({call.args[1] for call in flush.call_args_list}, {tx.osfiles.F_BARRIERFSYNC})
                 self.assertGreater(flush.call_count, 1)
 
+    @unittest.skipIf(WINDOWS, "there it is a best effort (test_osfiles)")
     def test_directory_fsync_tolerates_only_documented_unsupported_errors(self):
         import errno
         import nexo.transaction as tx
@@ -252,6 +248,7 @@ class TransactionTests(unittest.TestCase):
                 rollback_committed(root, newest[0]["id"], allowed_operations=("calendar",))
             self.assertEqual(undone[:10], ["change {}".format(n) for n in range(11, 1, -1)])
 
+    @unittest.skipIf(WINDOWS, "Nexo makes no hard links there (test_osfiles)")
     def test_a_disk_without_hard_links_is_refused_before_writing(self):
         import errno
         with tempfile.TemporaryDirectory() as tmp:
@@ -392,11 +389,11 @@ class TransactionTests(unittest.TestCase):
         from nexo.errors import ConflictError
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp); root.mkdir(exist_ok=True)
-            target = root / "present"; target.write_bytes(b"keep"); target.chmod(0o640)
+            target = root / "present"; target.write_bytes(b"keep"); target.chmod(0o640); mode = target.stat().st_mode & 0o777
             original_link = tx.os.link
             with patch("nexo.transaction.os.link", side_effect=OSError(errno.EPERM, "fallback")), self.assertRaises(ConflictError):
                 tx.atomic_write_new(root, "present", b"replace")
-            self.assertEqual(target.read_bytes(), b"keep"); self.assertEqual(target.stat().st_mode & 0o777, 0o640)
+            self.assertEqual(target.read_bytes(), b"keep"); self.assertEqual(target.stat().st_mode & 0o777, mode)
             original_open = tx.os.open
             def create_then_fail(path, flags, mode=0o777):
                 if str(path).endswith("owned"):
@@ -407,6 +404,7 @@ class TransactionTests(unittest.TestCase):
             self.assertFalse((root / "owned").exists())
             self.assertEqual(list(root.glob(".nexo-new-*")), [])
 
+    @unittest.skipIf(WINDOWS, "a rename needs no fallback there")
     def test_atomic_fallback_does_not_unlink_replacement_after_write_failure(self):
         import errno
         import nexo.transaction as tx
@@ -452,8 +450,9 @@ class TransactionTests(unittest.TestCase):
             journal = json.loads(next((root / ".nexo/transactions").glob("*/journal.json")).read_text())
             self.assertIn("created_at", journal); self.assertIs(type(journal["created_ns"]), int)
             self.assertEqual([x["path"] for x in journal["files"]][-2:], [".nexo/config.toml", ".nexo/manifest.json"])
-            self.assertEqual((root / "z").stat().st_mode & 0o777, 0o644)
-            self.assertEqual((root / ".nexo/config.toml").stat().st_mode & 0o777, 0o600)
+            if not WINDOWS:
+                self.assertEqual((root / "z").stat().st_mode & 0o777, 0o644)
+                self.assertEqual((root / ".nexo/config.toml").stat().st_mode & 0o777, 0o600)
             atomic_write_new(root, "external/a", b"one")
             self.assertEqual(atomic_write_new_batch(root, {"external/b": b"two", "external/c": b"three"}), ["external/b", "external/c"])
             self.assertFalse((root / ".nexo/transactions" / "external").exists())
@@ -479,7 +478,7 @@ class TransactionTests(unittest.TestCase):
             rollback_committed(root, txn)
             for name, mode in (("a", 0o644), ("b", 0o640)):
                 self.assertEqual((root / name).read_bytes(), name.encode())
-                self.assertEqual((root / name).stat().st_mode & 0o777, mode)
+                self.assertEqual((root / name).stat().st_mode & 0o777, as_stored(mode))
 
     def test_chmod_failure_records_observed_mode_and_rollback_restores_before_mode(self):
         from nexo.transaction import rollback_committed
@@ -493,10 +492,10 @@ class TransactionTests(unittest.TestCase):
                     with vault_lock(root):
                         txn_id = apply_transaction(root, {"note.md": b"after"})
                     journal = json.loads((root / ".nexo/transactions" / txn_id / "journal.json").read_text())
-                    self.assertEqual(journal["files"][0]["after_mode"], target.stat().st_mode & 0o7777)
+                    self.assertEqual(journal["files"][0]["after_mode"], as_stored(target.stat().st_mode & 0o7777))
                     rollback_committed(root, txn_id)
                 self.assertEqual(target.read_bytes(), b"before")
-                self.assertEqual(target.stat().st_mode & 0o777, 0o640)
+                self.assertEqual(as_stored(target.stat().st_mode & 0o777), as_stored(0o640))
 
     def test_mode_map_rejects_invalid_before_mutation(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -575,7 +574,7 @@ class TransactionTests(unittest.TestCase):
                         reached = attempt(root, number, error) >= number
                         recover_unfinished(root)
                     self.assertEqual({name: (root / name).read_bytes() for name in before}, before)
-            self.assertGreater(number, 40)
+            self.assertGreater(number, 35 if WINDOWS else 40)  # there a restored file is moved, not linked and unlinked
 
     def test_staged_mode_is_fsynced_after_chmod_before_commit(self):
         import nexo.transaction as transaction
@@ -591,12 +590,12 @@ class TransactionTests(unittest.TestCase):
 
             def record_chmod(path, mode):
                 result = original_chmod(path, mode)
-                if "/stage/" in str(path):
+                if "/stage/" in Path(path).as_posix():
                     events.append("stage-chmod")
                 return result
 
             def record_file_sync(path):
-                if "/stage/" in str(path):
+                if "/stage/" in Path(path).as_posix():
                     events.append("stage-fsync")
                 return original_fsync_file(path)
 
@@ -635,7 +634,7 @@ class TransactionTests(unittest.TestCase):
                 apply_transaction(root, {"notes/nested/a.md": b"after"})
 
             applying_index = next(i for i, event in enumerate(events) if event[0] == "applying")
-            synced_before_commit = {str(path) for kind, path in events[:applying_index] if kind == "fsync"}
+            synced_before_commit = {osfiles.shown(path) for kind, path in events[:applying_index] if kind == "fsync"}
             transaction_dirs = list((root / ".nexo" / "transactions").iterdir())
             self.assertEqual(len(transaction_dirs), 1)
             txn_dir = transaction_dirs[0]
@@ -799,7 +798,7 @@ class TransactionTests(unittest.TestCase):
                 temporary = root / "concurrent.tmp"; temporary.write_bytes(b"concurrent replacement")
                 real_rename = tx.os.rename; replaced = [False]
                 def replace_at_restore(src, dst, **kwargs):
-                    if src == "note.md" and dst == "displaced" and not replaced[0]:
+                    if (Path(src).name, Path(dst).name) == ("note.md", "displaced") and not replaced[0]:
                         os.replace(temporary, target); replaced[0] = True
                     return real_rename(src, dst, **kwargs)
                 with patch("nexo.transaction.os.rename", side_effect=replace_at_restore), self.assertRaises(RecoveryError):
@@ -823,17 +822,17 @@ class TransactionTests(unittest.TestCase):
                 txn_dir = root / ".nexo/transactions" / txn_id; journal_path = txn_dir / "journal.json"
                 journal = json.loads(journal_path.read_text()); journal["state"] = "applying"
                 journal_path.write_text(json.dumps(journal))
-                real_link = tx.os.link; raised = [False]
-                def link_then_fail(*args, **kwargs):
-                    result = real_link(*args, **kwargs)
-                    if not raised[0]:
+                real_publish = tx.os.rename if WINDOWS else tx.os.link; raised = [False]
+                def publish_then_fail(source, name, **kwargs):
+                    result = real_publish(source, name, **kwargs)
+                    if Path(name).name == "note.md" and not raised[0]:
                         raised[0] = True
-                        raise OSError("lost acknowledgement after atomic link")
+                        raise OSError("lost acknowledgement after the publication")
                     return result
-                with patch("nexo.transaction.os.link", side_effect=link_then_fail), self.assertRaises(RecoveryError):
+                with patch(PUBLISH, side_effect=publish_then_fail), self.assertRaises(RecoveryError):
                     recover_unfinished(root)
                 self.assertEqual(target.read_bytes(), b"before")
-                self.assertEqual(len(list((txn_dir / "restore").glob("*/before"))), 1)
+                self.assertEqual(len(list((txn_dir / "restore").glob("*/before"))), 0 if WINDOWS else 1)
                 with self.assertWarnsRegex(RuntimeWarning, "retained for inspection: note.md"):
                     self.assertEqual(recover_unfinished(root), [txn_id])
                 journal = json.loads(journal_path.read_text())
@@ -905,16 +904,16 @@ class TransactionTests(unittest.TestCase):
                 txn_dir = root / ".nexo/transactions" / txn_id; journal_path = txn_dir / "journal.json"
                 journal = json.loads(journal_path.read_text()); journal["state"] = "applying"
                 journal_path.write_text(json.dumps(journal))
-                real_link = tx.os.link; real_fsync = tx._fsync_directory
+                real_publish = tx.os.rename if WINDOWS else tx.os.link; real_fsync = tx._fsync_directory
                 linked = [False]; failed = [False]
-                def publish_then_track(*args, **kwargs):
-                    result = real_link(*args, **kwargs); linked[0] = True; return result
+                def publish_then_track(source, name, **kwargs):
+                    result = real_publish(source, name, **kwargs); linked[0] = linked[0] or Path(name).name == "note.md"; return result
                 def fail_target_sync(path):
-                    if linked[0] and Path(path) == root and not failed[0]:
+                    if linked[0] and osfiles.shown(path) == str(root) and not failed[0]:
                         failed[0] = True
                         raise OSError("injected sync failure after restore publication")
                     return real_fsync(path)
-                with patch("nexo.transaction.os.link", side_effect=publish_then_track), patch("nexo.transaction._fsync_directory", side_effect=fail_target_sync), self.assertRaises(RecoveryError):
+                with patch(PUBLISH, side_effect=publish_then_track), patch("nexo.transaction._fsync_directory", side_effect=fail_target_sync), self.assertRaises(RecoveryError):
                     recover_unfinished(root)
                 self.assertTrue(target.read_bytes() == b"before")
                 displaced = next((txn_dir / "restore").glob("*/displaced"))
@@ -924,6 +923,7 @@ class TransactionTests(unittest.TestCase):
                 self.assertEqual(target.read_bytes(), b"before")
                 self.assertEqual(json.loads(journal_path.read_text())["state"], "rolled_back")
 
+    @unittest.skipIf(WINDOWS, "a file that is open cannot be replaced there")
     def test_restore_write_failure_cleans_only_its_owned_temporary(self):
         import nexo.transaction as tx
         with tempfile.TemporaryDirectory() as tmp:
@@ -976,7 +976,7 @@ class TransactionTests(unittest.TestCase):
             first = subprocess.Popen([sys.executable, "-c", first_code, str(root)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=os.environ.copy())
             second = None
             try:
-                self.assertEqual(first.stdout.readline(), b"locked\n")
+                self.assertEqual(first.stdout.readline().strip(), b"locked")
                 second = subprocess.Popen([sys.executable, "-c", second_code, str(root)], stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=os.environ.copy())
                 time.sleep(0.15)
                 self.assertIsNone(second.poll())
@@ -984,7 +984,7 @@ class TransactionTests(unittest.TestCase):
                 first.stdin.close()
                 first.wait(timeout=5)
                 stdout, _ = second.communicate(timeout=5)
-                self.assertEqual(stdout, b"second\n")
+                self.assertEqual(stdout.strip(), b"second")
             finally:
                 if first.poll() is None:
                     first.kill()

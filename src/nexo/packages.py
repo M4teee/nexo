@@ -1,9 +1,9 @@
 """Nexo packages: the catalog, dependency resolution, and agent skills installed for the user.
 
 The catalog (data/catalog.toml) lists packages; each package is a set of components. This module installs the skill
-components: a copy of each skill in $NEXO_HOME/skills/<id>/ (owned by Nexo, recorded with file hashes) and a symbolic
+components: a copy of each skill in $NEXO_HOME/skills/<id>/ (owned by Nexo, recorded with file hashes) and a
 link to it in the skills folder of every selected agent. Obsidian components are copied into adopted vaults (standard
-vaults have them in their template); builtin components are installed by ./install.sh.
+vaults have them in their template); builtin components are installed by the installer.
 
 Safety rules: an existing skill folder or link that Nexo did not create is never replaced; a skill the user edited is
 neither updated nor deleted; a skill that Nexo stops shipping is removed on the next update; Nexo never writes through a symbolically linked skills folder; only links that point to
@@ -24,6 +24,8 @@ from pathlib import Path
 
 from . import __version__
 from .errors import ConflictError, ValidationError
+from . import osfiles
+from .osfiles import is_link
 
 SCHEMA = 1
 KINDS = ("builtin", "skill", "obsidian-plugin", "obsidian-snippet")
@@ -240,21 +242,22 @@ def _write_json(path, data):
         handle.write(json.dumps(data, indent=2, ensure_ascii=False, sort_keys=True) + "\n")
         handle.flush()
         os.fsync(handle.fileno())
-    os.replace(tmp, path)
+    osfiles.replace(tmp, path)
 
 
 @contextlib.contextmanager
 def _lock():
-    import fcntl
-
     home = nexo_home()
     home.mkdir(parents=True, exist_ok=True)
-    with open(home / ".packages.lock", "w") as handle:
+    with open(home / ".packages.lock", "ab") as handle:
         try:
-            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            osfiles.lock(handle)
         except BlockingIOError as exc:
             raise ConflictError("Another Nexo package operation is running; try again when it finishes.") from exc
-        yield
+        try:
+            yield
+        finally:
+            osfiles.unlock(handle)
 
 
 # ---------------------------------------------------------------- skill files
@@ -267,7 +270,7 @@ def tree_hashes(root):
         rel = path.relative_to(root)
         if any(part in _IGNORED for part in rel.parts) or path.is_dir():
             continue
-        if path.is_symlink() or not path.is_file():
+        if is_link(path) or not path.is_file():
             result[rel.as_posix()] = "not-a-regular-file"
             continue
         result[rel.as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
@@ -277,7 +280,7 @@ def tree_hashes(root):
 def _copy_skill(source, target):
     """Copy a skill folder to target atomically (target must not exist)."""
     target.parent.mkdir(parents=True, exist_ok=True)
-    tmp = Path(tempfile.mkdtemp(prefix=".tmp-{}-".format(target.name), dir=target.parent))
+    tmp = osfiles.temporary_folder(".tmp-{}-".format(target.name), target.parent)
     try:
         for path in sorted(Path(source).rglob("*")):
             rel = path.relative_to(source)
@@ -291,26 +294,26 @@ def _copy_skill(source, target):
             shutil.copyfile(path, dest)
             os.chmod(dest, 0o755 if os.access(path, os.X_OK) or path.suffix == ".py" else 0o644)
         os.chmod(tmp, 0o755)
-        os.rename(tmp, target)
+        osfiles.rename_new(tmp, target)
     except BaseException:
-        shutil.rmtree(tmp, ignore_errors=True)
+        osfiles.remove_tree(tmp, ignore_errors=True)
         raise
 
 
 def _replace_skill(source, target):
     old = target.with_name(".old-{}-{}".format(target.name, os.getpid()))
-    os.rename(target, old)
+    osfiles.rename_new(target, old)
     try:
         _copy_skill(source, target)
     except BaseException:
-        os.rename(old, target)
+        osfiles.rename_new(old, target)
         raise
-    shutil.rmtree(old)
+    osfiles.remove_tree(old)
 
 
 def _points_to(link, target):
     try:
-        return link.is_symlink() and Path(os.path.realpath(link)) == Path(os.path.realpath(target))
+        return is_link(link) and Path(os.path.realpath(link)) == Path(os.path.realpath(target))
     except OSError:
         return False
 
@@ -393,14 +396,14 @@ def plan(add=(), remove=(), agents=None, vault=None, catalog=None, state=None, i
             comp = components[cid]
             if comp["kind"] == "builtin":
                 if pid not in installed:
-                    action({"component": cid, "package": pid, "action": "installer", "detail": "installed by ./install.sh"})
+                    action({"component": cid, "package": pid, "action": "installer", "detail": "installed by the installer"})
                 continue
             if comp["kind"] in ("obsidian-plugin", "obsidian-snippet"):
                 _plan_obsidian(result, pid, cid, comp, vault_info, installed, include_obsidian_manual=include_obsidian_manual)
                 continue
             source, copy = Path(comp["source"]), store / cid
             recorded = state["skills"].get(cid)
-            if copy.is_symlink() or (copy.exists() and not copy.is_dir()):
+            if is_link(copy) or (copy.exists() and not copy.is_dir()):
                 result["conflicts"].append({"component": cid, "path": str(copy), "reason": "not a folder Nexo created; left untouched"})
                 continue
             if not copy.exists():
@@ -422,9 +425,9 @@ def plan(add=(), remove=(), agents=None, vault=None, catalog=None, state=None, i
                     action({"component": cid, "package": pid, "action": "ok", "path": str(copy)})
             linkable.append((cid, pid))
     for aid, folder in agent_dirs.items():
-        if folder.is_symlink():
+        if is_link(folder):
             result["manual"].append(
-                "{}'s skills folder {} is a symbolic link; Nexo does not write through it. Link the skills yourself "
+                "{}'s skills folder {} is a symbolic link or junction to another folder; Nexo does not write through it. Link the skills yourself "
                 "if you want them there (each skill is in {}).".format(catalog["agents"][aid].get("name", aid), folder, store))
             continue
         if folder.exists() and not folder.is_dir():
@@ -434,7 +437,7 @@ def plan(add=(), remove=(), agents=None, vault=None, catalog=None, state=None, i
             link = folder / cid
             if _points_to(link, store / cid):
                 action({"component": cid, "package": pid, "agent": aid, "action": "linked", "path": str(link)})
-            elif link.is_symlink() or link.exists():
+            elif is_link(link) or link.exists():
                 result["conflicts"].append({"component": cid, "agent": aid, "path": str(link),
                                             "reason": "the agent already has a skill with this name; kept, Nexo's version not linked"})
             else:
@@ -456,7 +459,7 @@ def plan(add=(), remove=(), agents=None, vault=None, catalog=None, state=None, i
     # skills an earlier Nexo installed and this catalog no longer has (merged into another skill or dropped)
     for cid in sorted(set(state["skills"]) - set(components)):
         copy = store / cid
-        if copy.is_symlink() or copy.exists() and (not copy.is_dir() or tree_hashes(copy) != state["skills"][cid]["files"]):
+        if is_link(copy) or copy.exists() and (not copy.is_dir() or tree_hashes(copy) != state["skills"][cid]["files"]):
             result["conflicts"].append({"component": cid, "path": str(copy), "reason": "Nexo no longer ships this skill, but you "
                                         "modified it; kept with its links (delete it yourself if you no longer want it)"})
             continue
@@ -473,7 +476,7 @@ def _plan_obsidian(result, pid, cid, comp, vault_info, installed, include_obsidi
     else:
         action({"component": cid, "package": pid, "action": "vault", "detail": "copied into the adopted vault"})
         if include_obsidian_manual and pid not in installed and comp["kind"] == "obsidian-plugin":
-            result["manual"].append("Enable {} in Obsidian › Settings › Community plugins (or rerun ./install.sh with "
+            result["manual"].append("Enable {} in Obsidian › Settings › Community plugins (or rerun the installer with "
                                     "Obsidian closed).".format(_obsidian_id(cid, comp)))
 
 
@@ -484,18 +487,18 @@ def _plan_skill_removal(result, catalog, state, pid, cid, store):
         if folder is None:
             continue
         link = folder / cid
-        if folder.is_symlink():
-            if link.is_symlink() or link.exists():
-                result["manual"].append("{}'s skills folder {} is a symbolic link; Nexo does not write through it. Remove {} "
+        if is_link(folder):
+            if is_link(link) or link.exists():
+                result["manual"].append("{}'s skills folder {} is a symbolic link or junction to another folder; Nexo does not write through it. Remove {} "
                                         "from it yourself.".format(catalog["agents"][aid].get("name", aid), folder, cid))
         elif _points_to(link, copy):
             result["actions"].append({"component": cid, "package": pid, "agent": aid, "action": "unlink", "path": str(link)})
-        elif link.is_symlink() or link.exists():
+        elif is_link(link) or link.exists():
             result["conflicts"].append({"component": cid, "agent": aid, "path": str(link), "reason": "not Nexo's link; left untouched"})
     recorded = state["skills"].get(cid)
     if recorded is None or not copy.exists():
         return
-    if not copy.is_symlink() and copy.is_dir() and tree_hashes(copy) == recorded["files"]:
+    if not is_link(copy) and copy.is_dir() and tree_hashes(copy) == recorded["files"]:
         result["actions"].append({"component": cid, "package": pid, "action": "delete", "path": str(copy)})
     else:
         result["conflicts"].append({"component": cid, "path": str(copy), "reason": "modified after installation; kept (delete it yourself if you no longer want it)"})
@@ -533,12 +536,12 @@ def apply(add=(), remove=(), agents=None, vault=None, catalog=None, apply_obsidi
                 _record_skill(state, cid, path)
             elif kind == "link":
                 path.parent.mkdir(parents=True, exist_ok=True)
-                os.symlink(store / cid, path, target_is_directory=True)
+                osfiles.link_folder(store / cid, path)
             elif kind == "unlink":
                 if _points_to(path, store / cid):
-                    path.unlink()
+                    osfiles.remove(path)
             elif kind == "delete":
-                shutil.rmtree(path)
+                osfiles.remove_tree(path)
                 state["skills"].pop(cid, None)
             elif kind == "vault":
                 if not apply_obsidian:
@@ -567,7 +570,7 @@ def apply(add=(), remove=(), agents=None, vault=None, catalog=None, apply_obsidi
         for pid in set(state["packages"]) - set(catalog["packages"]):  # Nexo no longer ships it: nothing left to update or remove
             state["packages"].pop(pid)
         for cid in set(state["skills"]) - set(components):  # a retired skill whose copy is already gone
-            if not (store / cid).exists() and not (store / cid).is_symlink():
+            if not (store / cid).exists() and not is_link(store / cid):
                 state["skills"].pop(cid)
         state["links"] = {cid: aids for cid, aids in state.get("links", {}).items() if aids and cid in state["skills"]}
         state["agents"] = sorted(set(state["agents"]) | set(result["agents"]))
@@ -628,7 +631,7 @@ def verify(catalog=None, state=None):
             copy, recorded = store / cid, state["skills"].get(cid)
             if recorded is None:
                 integrity = "not-installed"
-            elif not copy.is_dir() or copy.is_symlink():
+            elif not copy.is_dir() or is_link(copy):
                 integrity = "missing"
             elif tree_hashes(copy) != recorded["files"]:
                 integrity = "modified"
@@ -639,11 +642,11 @@ def verify(catalog=None, state=None):
                 if aid not in catalog["agents"]:
                     continue
                 folder = agent_skills_dir(catalog["agents"][aid])
-                if folder is None or folder.is_symlink():
+                if folder is None or is_link(folder):
                     links[aid] = "manual"
                     continue
                 link = folder / cid
-                links[aid] = "ok" if _points_to(link, copy) else ("foreign" if (link.is_symlink() or link.exists()) else "missing")
+                links[aid] = "ok" if _points_to(link, copy) else ("foreign" if (is_link(link) or link.exists()) else "missing")
             skills.append({"id": cid, "package": pid, "integrity": integrity, "links": links})
             if integrity in ("missing", "not-installed"):
                 problems.append("skill {} is {}; run `nexo packages apply --yes` to restore it".format(cid, integrity))
@@ -652,7 +655,7 @@ def verify(catalog=None, state=None):
                         problems.append("skill {} is not linked for {}; run `nexo packages apply --yes` to link it".format(cid, aid))
     for cid in sorted(set(state["skills"]) - set(catalog["components"])):
         copy = store / cid
-        if copy.is_dir() and not copy.is_symlink() and tree_hashes(copy) == state["skills"][cid]["files"]:
+        if copy.is_dir() and not is_link(copy) and tree_hashes(copy) == state["skills"][cid]["files"]:
             problems.append("skill {} is no longer part of Nexo; run `nexo packages apply --yes` to remove it".format(cid))
     return {"ok": not problems, "skills": skills, "problems": problems}
 

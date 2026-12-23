@@ -13,7 +13,7 @@ Nexo touches these kinds of location:
 - **User configuration** (optional): `$HOME/.config/nexo/config.toml` names the one vault whose extension `nexo run` may execute, plus machine-specific settings for it.
 - **Projects**: Git repositories. Nexo reads their Git state and, on request, creates new files (a profile, a decision record, agent skills). It never writes locks or journals into them, and they work without Nexo.
 - **Obsidian plugins**: the vault template ships [Nexo Navigator](obsidian.md) (`.obsidian/plugins/nexo-navigator/`, built from `obsidian-plugin/`) and [Nexo City](city.md) (`.obsidian/plugins/nexo-city/`, built from `city/`), plus the `nexo.css` snippet. The CLI never runs them; Obsidian does.
-- **Installer**: `./install.sh` (`scripts/install.py`) implements the [installation standard](install/standard.md): CLI in `$NEXO_HOME/venv`, vault creation, upgrade or adoption through the CLI, plugins and snippet, City check, user configuration, validation and a report.
+- **Installer**: `./install.sh`, or `install.cmd` on Windows (both run `scripts/install.py`), implements the [installation standard](install/standard.md): CLI in `$NEXO_HOME/venv`, vault creation, upgrade or adoption through the CLI, plugins and snippet, City check, user configuration, validation and a report.
 - **Local pages** (optional): `nexo degree open`, `nexo calendar open` and `nexo work open` serve the [degree graph](degree.md), the [study calendar](calendar.md) and the [project workspace](work.md) on `127.0.0.1` while they run; Nexo Navigator shows the same pages in Obsidian tabs and answers them with `nexo degree api`, `nexo calendar api` and `nexo work api`. They change the vault only through the `degree`, `academic_calendar` and `work` modules.
 
 ## Modules
@@ -30,6 +30,7 @@ Nexo touches these kinds of location:
 | `config.py`, `records.py` | TOML loading and schema validation; reading and writing the JSON files of the feature folders, cycle detection, generated notes with a hash marker |
 | `extensions.py` | User configuration, the vault a command acts on, and the trusted vault extension runner (`nexo run`) |
 | `demo.py` | The invented student's vault of `nexo demo`, with dates relative to today |
+| `osfiles.py` | What each system does differently: locks, moves, links, permissions, output, and folders that cannot be swapped during a recovery |
 | `transaction.py` | Vault lock, journaled transactions, recovery, rollback, exclusive file creation |
 | `manifest.py` | Manifest format and hashing |
 | `vault.py` | Template loading, initialization, validation |
@@ -157,7 +158,7 @@ The plugin builds a snapshot (`{ archivos: [{ ruta, tam, mtime, props, enlaces }
 
 ## Installer and packages
 
-`install.sh` finds Python 3.11+ and runs `scripts/install.py`, which implements the [installation standard](install/standard.md). It changes vaults through the `nexo` CLI, except for the plugin and snippet copies and their backups. Each stage checks the current state before acting, so running it again after a failure resumes. The last report is kept in `$NEXO_HOME`.
+`install.sh` (or `install.cmd`) finds Python 3.11+ and runs `scripts/install.py`, which implements the [installation standard](install/standard.md). It changes vaults through the `nexo` CLI, except for the plugin and snippet copies and their backups. Each stage checks the current state before acting, so running it again after a failure resumes. The last report is kept in `$NEXO_HOME`.
 
 `data/catalog.toml` lists the packages, their dependencies and their components, and `packages.py` is the only code that installs skills. A skill is copied to `$NEXO_HOME/skills/`, recorded with the hash of each file and linked into the skills folder of each agent. Ownership decides every write: Nexo replaces or deletes only its own unmodified copies and its own links; anything else is reported and left alone.
 
@@ -189,13 +190,24 @@ Every command that changes several vault files runs as one transaction:
 
 Any exception, including Ctrl-C, rolls the transaction back immediately. After a crash, the next Nexo command (or `nexo vault recover`) rolls it back. A crash before the first file is touched leaves a `prepared` journal: `applying` reaches the disk before any target changes, so recovery only closes it.
 
-Rollback never overwrites a file that another program changed in the meantime. Each Nexo output is moved into a private restore slot and the before-image is published with an exclusive hard link. A file the transaction had not written yet is left in place; a file it wrote that was then replaced is kept in the transaction directory and reported. Displaced files are never deleted, because another process might still hold them open. Updates and resolutions also record the state of every file before planning and refuse to write any file that changed since.
+Rollback never overwrites a file that another program changed in the meantime. Each Nexo output is moved into a private restore slot and the before-image is published under its name only if nobody has taken it. A file the transaction had not written yet is left in place; a file it wrote that was then replaced is kept in the transaction directory and reported. Displaced files are never deleted, because another process might still hold them open. Updates and resolutions also record the state of every file before planning and refuse to write any file that changed since.
 
-Recovery needs descriptor-relative operations, `O_NOFOLLOW`, atomic rename, and hard links. Where they are missing it stops instead of falling back to an unsafe replace; hard links are tried before each transaction, so a disk without them is refused before the first write. This is why Windows is not supported.
+Recovery needs four guarantees. The transaction is the same on every system; `osfiles.py` gives each guarantee with what the system has:
+
+| Guarantee | macOS and Linux | Windows |
+|---|---|---|
+| No folder of the path is swapped for a link meanwhile | descriptor-relative calls with `O_NOFOLLOW` | an open handle on every folder of the path, without sharing deletion, and links and junctions refused |
+| A file gets its name only if nobody has it | hard link | rename, which fails there if the name exists |
+| A file is recognised after it moves | device and inode | volume and file id |
+| One command at a time, and the lock ends with its process | `flock` | `msvcrt.locking` |
+
+Where one is missing Nexo stops instead of falling back to an unsafe replace. What depends on the disk is tried before each transaction (hard links; on Windows, that the file id survives a move), so a disk without it is refused before the first write. Hard links are not used on Windows because OneDrive, where many computers keep `Documents`, refuses them.
+
+On Windows a file that another program has open cannot be moved: Nexo tries for about three seconds and then rolls back. If the rollback finds the same file in use, the journal stays and `nexo vault recover` finishes it later. The flush of folders is best effort there: the journal of NTFS keeps the order of the names, and some disks refuse the request.
 
 `nexo vault rollback` undoes a committed change whose files are still as it left them (the notes that Nexo writes from the data, marked `derived` in the journal, are left alone if the user edited them), for the operations in `updates.UNDOABLE`; creating or adopting a vault, migrating its state and installing plugins are left out, because undoing them is not returning to a state Nexo can work with. The ten newest updates and resolutions keep their before-images, and so do the ten newest finished journals of the other operations; older ones are pruned. `prepared`, `applying`, unreadable, and unknown journals are never pruned.
 
-New single files (notes, wrap-ups) are published with an exclusive hard link under the vault lock and need no journal.
+New single files (notes, wrap-ups) are published in the same exclusive way under the vault lock and need no journal.
 
 ## Projects and scope checks
 

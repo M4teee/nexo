@@ -8,6 +8,7 @@ from .config import is_custom
 from .errors import ConflictError, ValidationError
 from .indexes import INDEX_KINDS, render_index
 from .manifest import PRODUCT_OWNERSHIP, digest
+from .osfiles import is_link
 from .paths import checked_target
 from .vault import REQUIRED_FOLDERS, validate_vault
 
@@ -20,12 +21,12 @@ def _finding(severity, path, message):
 
 def _pending_transactions(root):
     txns = root / ".nexo" / "transactions"
-    if txns.is_symlink() or not txns.is_dir():
+    if is_link(txns) or not txns.is_dir():
         return []
     pending = []
     for directory in sorted(txns.iterdir()):
         journal = directory / "journal.json"
-        if directory.is_symlink() or journal.is_symlink() or not journal.is_file():
+        if is_link(directory) or is_link(journal) or not journal.is_file():
             continue
         try:
             state = json.loads(journal.read_text(encoding="utf-8")).get("state")

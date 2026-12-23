@@ -8,6 +8,7 @@ from . import ics, study_load, study_time
 from .calendar_model import (
     AGENDA, Workspace, active_version, all_sessions, as_date, inputs_revision, latest_records, session_lookup)
 from .errors import ConflictError, ValidationError
+from .osfiles import is_link
 from .paths import checked_target
 from .records import dump_json, generated_note, note_untouched
 from .transaction import atomic_write_new
@@ -336,8 +337,8 @@ def export(vault=None, output=None, first=None, last=None, days=None, today=None
     if output is None:
         return dict(result, ics=text)
     target = Path(output).expanduser().absolute()
-    if target.is_symlink() or target.exists():
-        if target.is_symlink() or not target.is_file() or "PRODID:" + ics.PRODUCT not in target.read_text(encoding="utf-8", errors="replace"):
+    if is_link(target) or target.exists():
+        if is_link(target) or not target.is_file() or "PRODID:" + ics.PRODUCT not in target.read_text(encoding="utf-8", errors="replace"):
             raise ConflictError("{} already exists and is not a calendar exported by Nexo; choose another name.".format(target))
         target.unlink()
     atomic_write_new(target.parent, target.name, text.encode("utf-8"))
@@ -405,7 +406,7 @@ def sources(vault=None):
     if root is not None and root.is_dir():
         skip = {(ws.config.get(k) or "").split("/")[-1] for k in ("degree", "calendar")}
         for child in sorted(root.iterdir()):
-            if child.is_dir() and not child.is_symlink() and not child.name.startswith(".") and child.name not in skip:
+            if child.is_dir() and not is_link(child) and not child.name.startswith(".") and child.name not in skip:
                 result["courses"].append("{}/{}".format(courses_root, child.name))
     return result
 

@@ -18,6 +18,7 @@ import zlib
 from pathlib import Path, PurePosixPath
 
 from .errors import ValidationError
+from .osfiles import is_link
 
 # Linear on any input: a repetition before the telling part of a pattern would make a long line take minutes.
 SECRET_PATTERNS = (
@@ -322,7 +323,7 @@ def _walk_files(root):
             if relative != ".git":
                 found.append(relative)
         for name in dirs:
-            if (Path(current) / name).is_symlink():
+            if is_link(Path(current) / name):
                 found.append((Path(current) / name).relative_to(root).as_posix())
     return sorted(found)
 
@@ -342,7 +343,7 @@ def scan_tree(target, denylist=None):
         raise ValidationError("Scan target does not exist: {}".format(target))
     denied = _load_denylist(denylist) if denylist else set()
     staged = []
-    if target.is_dir() and not target.is_symlink():
+    if target.is_dir() and not is_link(target):
         root = target
         relatives = _git_files(root)
         if relatives is None:
@@ -357,7 +358,7 @@ def scan_tree(target, denylist=None):
         if any(relative == item or relative.startswith(item + "/") for item in denied):
             findings.append({"path": relative, "kind": "local_denylist"})
             continue
-        if path.is_symlink():
+        if is_link(path):
             findings.append({"path": relative, "kind": "symlink"})
             continue
         if path.is_dir():

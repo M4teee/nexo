@@ -1,12 +1,12 @@
 # Nexo packages
 
-Nexo organizes its capabilities into modular packages declared in [`src/nexo/data/catalog.toml`](../src/nexo/data/catalog.toml). `./install.sh` and `nexo packages` read the same catalog so humans and AI agents choose, preview, add, or remove features through one deterministic workflow (see the [conversational setup protocol](install/protocol.md)).
+Nexo organizes its capabilities into modular packages declared in [`src/nexo/data/catalog.toml`](../src/nexo/data/catalog.toml). `./install.sh` (`.\install.cmd` on Windows) and `nexo packages` read the same catalog so humans and AI agents choose, preview, add, or remove features through one deterministic workflow (see the [conversational setup protocol](install/protocol.md)).
 
 To add or remove a package, ask your agent ("add the academic package", "what do I have installed?"); it previews the change and runs the installer after you approve.
 
 ## Starter (recommended) configuration
 
-Running `./install.sh --vault ~/Documents/Nexo` on a new setup (or passing `--packages recommended`) installs the starter set, for a student:
+Running `./install.sh --vault ~/Documents/Nexo` (`.\install.cmd --vault "$HOME\Documents\Nexo"` on Windows) on a new setup (or passing `--packages recommended`) installs the starter set, for a student:
 
 - **`core`** (required, cannot be removed)
 - **`knowledge`** (capture, research and session skills)
@@ -15,7 +15,7 @@ Running `./install.sh --vault ~/Documents/Nexo` on a new setup (or passing `--pa
 - **`calendar`** (the study calendar)
 - **`obsidian`** (Nexo Navigator, with the pages in tabs, and the Nexo CSS snippet)
 
-The others (`discovery`, `development`, `work`, `orchestration` and `city`) can be added during setup or at any time later. If you do not study, pass only what you want, for example `--packages knowledge,obsidian`:
+The others (`discovery`, `development`, `work`, `orchestration` and `city`) can be added during setup or at any time later. If you do not study, pass only what you want, for example `--packages knowledge,obsidian` (on Windows, replace `./install.sh` with `.\install.cmd` and `~/Documents/Nexo` with `"$HOME\Documents\Nexo"`):
 
 ```sh
 # During installation from a clone
@@ -32,7 +32,7 @@ Dependencies listed under `requires` are resolved automatically (for example, se
 
 ## Package catalog
 
-All packages currently support macOS (`darwin`) and Linux (`linux`). See [Platforms](platforms.md).
+All packages support macOS (`darwin`), Linux (`linux`), and Windows (experimental). See [Platforms](platforms.md).
 
 ### Core (`category = "core"`)
 
@@ -112,18 +112,18 @@ The [project workspace](work.md): projects with or without a repository, tasks w
 [Nexo City](city.md), the read-only 3D city generated from your vault's folders, notes, links, and agent skills. Desktop only (WebGL). Standard vaults include the plugin turned off; the package turns it on.
 - **Requires:** `obsidian` (and transitively `core`)
 - **Components:** `nexo-city` (obsidian-plugin)
-- **Prerequisites:** none beyond `obsidian` (optional `jsc` on macOS or `node` for the CLI preview check outside Obsidian)
+- **Prerequisites:** none beyond `obsidian` (optional `jsc` on macOS, or `node` on Linux and Windows, for the CLI preview check outside Obsidian)
 
 ## Tools and dependencies
 
 Nexo and AI agents following `AGENTS.md` **never install system software silently**. When a prerequisite is missing, the installer reports it and tells you the exact command or download link so you decide whether to install it.
 
-| Tool | Needed by | Required / Optional | How to install (macOS) | How to install (Linux) |
-|---|---|---|---|---|
-| `python3` (3.11+) | `core` | **Required** | `brew install python@3.13` (or from <https://www.python.org>) | Debian/Ubuntu: `sudo apt install python3 python3-venv`<br>Fedora: `sudo dnf install python3` |
-| `git` (2.31+) | `development` (and `orchestration`) | **Required** for `development` / `orchestration`; optional otherwise | `xcode-select --install` or `brew install git` | Debian/Ubuntu: `sudo apt install git`<br>Fedora: `sudo dnf install git` |
-| `orca` | `orchestration` | **Optional** (launches workers with chosen agent/model; works without it via subagents or manual sessions) | Installed separately by the user if desired (Nexo does not install Orca) | Installed separately by the user if desired (Nexo does not install Orca) |
-| `pdftotext` (poppler) | `academic` (`nexo-process-class`, `extract.py`), `degree` (PDF plans) | **Optional** (needed for PDFs; PPTX/DOCX need nothing) | `brew install poppler` | Debian/Ubuntu: `sudo apt install poppler-utils`<br>Fedora: `sudo dnf install poppler-utils` |
-| Obsidian (1.4+ desktop) | `obsidian`, `city` | **Optional** (recommended editor; required to run plugins) | Download directly from <https://obsidian.md> | Download directly from <https://obsidian.md> |
+| Tool | Needed by | Required / Optional | How to install (macOS) | How to install (Linux) | How to install (Windows) |
+|---|---|---|---|---|---|
+| `python3` (3.11+) | `core` | **Required** | `brew install python@3.13` (or from <https://www.python.org>) | Debian/Ubuntu: `sudo apt install python3 python3-venv`<br>Fedora: `sudo dnf install python3` | <https://www.python.org/downloads/windows/> or `winget install Python.Python.3.13` |
+| `git` (2.31+) | `development` (and `orchestration`) | **Required** for `development` / `orchestration`; optional otherwise | `xcode-select --install` or `brew install git` | Debian/Ubuntu: `sudo apt install git`<br>Fedora: `sudo dnf install git` | From <https://git-scm.com> |
+| `orca` | `orchestration` | **Optional** (launches workers with chosen agent/model; works without it via subagents or manual sessions) | Installed separately by the user if desired (Nexo does not install Orca) | Installed separately by the user if desired (Nexo does not install Orca) | Installed separately by the user if desired (Nexo does not install Orca) |
+| `pdftotext` (poppler) | `academic` (`nexo-process-class`, `extract.py`), `degree` (PDF plans) | **Optional** (needed for PDFs; PPTX/DOCX need nothing) | `brew install poppler` | Debian/Ubuntu: `sudo apt install poppler-utils`<br>Fedora: `sudo dnf install poppler-utils` | Optional (needed only for PDFs; PPTX/DOCX need nothing) |
+| Obsidian (1.4+ desktop) | `obsidian`, `city` | **Optional** (recommended editor; required to run plugins) | Download directly from <https://obsidian.md> | Download directly from <https://obsidian.md> | Download directly from <https://obsidian.md> |
 
 See [Skills](skills.md) for every skill included in these packages and [Conversational setup protocol](install/protocol.md) for how agents present and apply package selections.

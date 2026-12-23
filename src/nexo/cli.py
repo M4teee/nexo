@@ -17,6 +17,12 @@ from pathlib import Path
 from . import __version__
 from .cli_parsers import CHECK_FAILED, Parser, USAGE_ERROR, build_parser, emit
 from .errors import NexoError, ValidationError
+from .osfiles import WINDOWS, prepare_output
+
+
+# Windows PowerShell 5.1 drops the double quotes inside an argument.
+_LOST_QUOTES = ". If this is PowerShell, write the change in a file, as a JSON list, and use `batch FILE`" if WINDOWS else ""
+_ESCAPE_QUOTES = ". If this is Windows PowerShell, write each inner double quote as \\\"" if WINDOWS else ""
 
 
 class _Report(str):
@@ -41,15 +47,25 @@ def _with_skill_note(result, package):
     return result
 
 
+def _long_paths():
+    """Whether Windows lets programs open paths of more than 260 characters."""
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\FileSystem") as key:
+            return bool(winreg.QueryValueEx(key, "LongPathsEnabled")[0])
+    except OSError:
+        return False
+
+
 def _doctor(vault):
     from .audit import audit_vault
 
     git_path = shutil.which("git")
     git_version = None
     if git_path:
-        result = subprocess.run([git_path, "--version"], capture_output=True, text=True)
+        result = subprocess.run([git_path, "--version"], capture_output=True, encoding="utf-8", errors="replace")
         git_version = result.stdout.strip() or None
-    platform_supported = os.name == "posix" and os.open in os.supports_dir_fd and hasattr(os, "O_NOFOLLOW")
+    platform_supported = WINDOWS or os.name == "posix" and os.open in os.supports_dir_fd and hasattr(os, "O_NOFOLLOW")
     result = {
         "nexo_version": __version__,
         "python": sys.version.split()[0],
@@ -59,6 +75,8 @@ def _doctor(vault):
         "git": git_version,
         "network_required": False,
     }
+    if WINDOWS:
+        result["long_paths"] = _long_paths()
     ok = result["python_supported"] and platform_supported
     if vault is not None:
         result["vault"] = audit_vault(vault)
@@ -299,7 +317,7 @@ def _degree(args):
         try:
             edit = json.loads(args.op)
         except ValueError as exc:
-            raise ValidationError("The change must be JSON: {}".format(exc)) from exc
+            raise ValidationError("The change must be JSON: {}{}".format(exc, _ESCAPE_QUOTES)) from exc
         return degree_editor.edit_plan(edit, args.vault, args.yes, args.expected)
     if action == "batch":
         result = degree.change_batch(_json_list(args.file), args.vault, args.yes, args.expected)
@@ -339,6 +357,14 @@ def _degree(args):
     return result if args.json else _Report(degree.render_change(result), result["ok"])
 
 
+def _decoded(data):
+    """The text of a file made by any editor or shell: PowerShell writes UTF-16 with ``>`` and a mark before its UTF-8."""
+    try:
+        return data.decode("utf-16" if data[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise ValidationError("The file must be UTF-8 text: {}".format(exc)) from exc
+
+
 def _read_request(max_body):
     data = sys.stdin.read(max_body + 1)
     if len(data) > max_body:
@@ -351,12 +377,12 @@ def _read_request(max_body):
 
 def _json_list(source):
     if source == "-":
-        text = sys.stdin.read()
+        text = sys.stdin.read().removeprefix("\ufeff")
     else:
         path = Path(source).expanduser()
         if not path.is_file():
             raise ValidationError("No file {}.".format(path))
-        text = path.read_text(encoding="utf-8")
+        text = _decoded(path.read_bytes())
     try:
         return json.loads(text)
     except (ValueError, RecursionError) as exc:
@@ -384,7 +410,7 @@ def _calendar(args):
         try:
             op = json.loads(args.op)
         except ValueError as exc:
-            raise ValidationError("The change must be JSON: {}".format(exc)) from exc
+            raise ValidationError("The change must be JSON: {}{}".format(exc, _LOST_QUOTES)) from exc
         return cal.change(op, args.vault, args.yes, args.expected)
     if action == "batch":
         return cal.change_batch(_json_list(args.file), args.vault, args.yes, args.expected)
@@ -466,7 +492,7 @@ def _work(args):
         try:
             op = json.loads(args.op)
         except ValueError as exc:
-            raise ValidationError("The change must be JSON: {}".format(exc)) from exc
+            raise ValidationError("The change must be JSON: {}{}".format(exc, _LOST_QUOTES)) from exc
         if isinstance(op, list):
             return work.change_batch(op, args.project, args.vault, args.yes, args.expected)
         return work.change(op, args.project, args.vault, args.yes, args.expected)
@@ -536,40 +562,45 @@ def _run_extension(arguments):
     try:
         return run_extension(arguments)
     except NexoError as exc:
-        print("nexo: {}".format(exc), file=sys.stderr)
+        print("nexo: {}".format(_plain(exc)), file=sys.stderr)
         return exc.exit_code
 
 
 def _show_warning(message, category, filename, lineno, file=None, line=None):
-    print("nexo: warning: {}".format(message), file=sys.stderr)
+    print("nexo: warning: {}".format(_plain(message)), file=sys.stderr)
+
+
+def _plain(message):
+    """Without the prefix that long paths have inside Nexo on Windows (``osfiles.long_path``)."""
+    text = str(message)
+    for prefix, usual in (("\\\\?\\UNC\\", "\\\\"), ("\\\\?\\", "")) if WINDOWS else ():
+        text = text.replace(prefix.replace("\\", "\\\\"), usual.replace("\\", "\\\\")).replace(prefix, usual)
+    return text
 
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else list(argv)
+    prepare_output()
     if argv[:1] == ["run"]:  # everything after `run`, --help included, belongs to the extension
         return _run_extension(argv[1:])
     Parser.json_requested = "--json" in argv
     warnings.showwarning = _show_warning
-    try:
-        sys.stdout.reconfigure(errors="backslashreplace")
-    except (AttributeError, ValueError):  # pragma: no cover - replaced streams
-        pass
     args = build_parser().parse_args(argv)
     as_json = getattr(args, "json", False)
     try:
         result = _COMMANDS[args.command](args)
     except NexoError as exc:
-        error = {"ok": False, "error": str(exc), "exit_code": exc.exit_code}
+        error = {"ok": False, "error": _plain(exc), "exit_code": exc.exit_code}
         if as_json:
             emit(error, True)
         else:
-            print("nexo: {}".format(exc), file=sys.stderr)
+            print("nexo: {}".format(_plain(exc)), file=sys.stderr)
         return exc.exit_code
     except OSError as exc:
         if as_json:
-            emit({"ok": False, "error": str(exc), "exit_code": USAGE_ERROR}, True)
+            emit({"ok": False, "error": _plain(exc), "exit_code": USAGE_ERROR}, True)
         else:
-            print("nexo: {}".format(exc), file=sys.stderr)
+            print("nexo: {}".format(_plain(exc)), file=sys.stderr)
         return USAGE_ERROR
     except KeyboardInterrupt:
         return 130

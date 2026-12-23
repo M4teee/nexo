@@ -6,6 +6,7 @@ from pathlib import Path
 
 from .errors import ValidationError
 from .manifest import MANIFEST_PATH, base_path, digest, encode_manifest, load_manifest
+from .osfiles import is_link
 from .paths import checked_target
 from .transaction import file_state, apply_transaction, recover_unfinished, vault_lock
 from .vault import INDEX_FOLDERS, require_standard_layout, template_files, validate_vault
@@ -46,7 +47,7 @@ def _notes(root, folder):
     for current, dirs, files in os.walk(folder_path, followlinks=False):
         current_path = Path(current)
         for name in list(dirs):
-            if (current_path / name).is_symlink():
+            if is_link(current_path / name):
                 raise ValidationError("Refusing to index symlinked folder: {}".format((current_path / name).relative_to(root).as_posix()))
         dirs[:] = sorted(name for name in dirs if not name.startswith("."))
         for name in files:
@@ -54,7 +55,7 @@ def _notes(root, folder):
             if not name.endswith(".md") or name.startswith(".") or name == "README.md":
                 continue
             relative = path.relative_to(root).as_posix()
-            if path.is_symlink():
+            if is_link(path):
                 raise ValidationError("Refusing to index symlinked note: {}".format(relative))
             if path.is_file():
                 found.append(relative)

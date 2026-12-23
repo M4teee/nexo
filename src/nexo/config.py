@@ -4,6 +4,7 @@ import tomllib
 from pathlib import Path
 
 from .errors import ValidationError
+from .osfiles import is_link
 from .paths import safe_relative
 
 # "standard" vaults follow the packaged template; "custom" vaults keep the
@@ -76,7 +77,7 @@ def validate_project_config(data):
 
 def load_project_config(path):
     target = Path(path)
-    if target.is_symlink() or not target.is_file():
+    if is_link(target) or not target.is_file():
         raise ValidationError("Project configuration must be an existing regular non-symlink file: {}".format(target))
     return validate_project_config(load_toml(target))
 

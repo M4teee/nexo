@@ -250,14 +250,15 @@ def extract_pdf(path, pages):
     if not pdftotext:
         raise ExtractError(
             "pdftotext not found on PATH. Install poppler to extract PDFs "
-            "(macOS: `brew install poppler`; Debian/Ubuntu: `sudo apt install poppler-utils`).",
+            "(macOS: `brew install poppler`; Debian/Ubuntu: `sudo apt install poppler-utils`; "
+            "Windows: `winget install oschwartz10612.Poppler`).",
             exit_code=EXIT_MISSING_PROGRAM,
         )
-    cmd = [pdftotext, "-layout"]
+    cmd = [pdftotext, "-layout", "-enc", "UTF-8", "-eol", "unix"]
     if pages:
         cmd.extend(["-f", str(pages[0]), "-l", str(pages[1])])
     cmd.extend([str(Path(path).absolute()), "-"])  # absolute: a name may start with "-"
-    proc = subprocess.run(cmd, capture_output=True, text=True)
+    proc = subprocess.run(cmd, capture_output=True, encoding="utf-8", errors="replace")
     if proc.returncode != 0:
         detail = (proc.stderr or proc.stdout or "pdftotext failed").strip()
         raise ExtractError(f"pdftotext failed on {path}: {detail}")
@@ -370,6 +371,9 @@ def main(argv=None):
     parser.add_argument("--pages", help="1-indexed page/slide range A-B or single page N (PPTX, PDF; five-minute blocks in SRT, VTT)")
     parser.add_argument("--out", help="output directory; writes <DIR>/<stem>.md instead of stdout")
     args = parser.parse_args(argv)
+    if sys.platform == "win32" and hasattr(sys.stdout, "reconfigure"):  # its default there is not UTF-8
+        sys.stdout.reconfigure(encoding="utf-8")
+        sys.stderr.reconfigure(encoding="utf-8")
     try:
         pages = parse_pages(args.pages)
         markdown = extract_file(args.file, pages=pages)
@@ -378,7 +382,7 @@ def main(argv=None):
             out_dir.mkdir(parents=True, exist_ok=True)
             out_file = out_dir / (Path(args.file).stem + ".md")
             try:
-                with out_file.open("x", encoding="utf-8") as handle:
+                with out_file.open("x", encoding="utf-8", newline="\n") as handle:
                     handle.write(markdown)
             except FileExistsError:
                 if out_file.read_text(encoding="utf-8") != markdown:

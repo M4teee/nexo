@@ -18,6 +18,7 @@ from nexo import academic_calendar as cal
 from nexo import calendar_views, degree, demo
 from nexo.audit import audit_vault
 from nexo.cli import main
+from nexo.osfiles import WINDOWS
 
 
 TUTORIAL = Path(__file__).resolve().parents[1] / "docs" / "getting-started.md"
@@ -53,6 +54,8 @@ class TutorialTests(unittest.TestCase):
                     with self.subTest(command=command):
                         self.assertEqual((done.returncode, done.stderr), (0, ""))
                         printed, rest = done.stdout.replace(str(here.parent), "/…"), 0
+                        if WINDOWS:  # the tutorial shows the paths of macOS and Linux
+                            printed = printed.replace("\\", "/")
                         for part in re.split(r"^[ ]*…\n", shown, flags=re.M):  # an ellipsis alone in its line leaves lines out
                             self.assertIn(part, printed[rest:])
                             rest = printed.index(part, rest) + len(part)
@@ -102,7 +105,8 @@ class DemoTests(unittest.TestCase):
     def test_from_a_clone_it_shows_commands_that_work_there(self):
         with mock.patch("shutil.which", return_value=None):
             shown = demo.build(self.root / "a folder")["try"][0]
-        done = subprocess.run(["sh", "-c", shown.replace("degree open", "degree status")], capture_output=True, text=True,
+        shell = ["powershell", "-NoProfile", "-Command"] if WINDOWS else ["sh", "-c"]
+        done = subprocess.run([*shell, shown.replace("degree open", "degree status")], capture_output=True, text=True,
                               cwd=self.root, env={k: v for k, v in os.environ.items() if k != "PYTHONPATH"})
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn("Can enroll", done.stdout)

@@ -91,9 +91,17 @@ def _check_commands(check, value):
     return out
 
 
+def _words(line):
+    if os.name != "nt":
+        return shlex.split(line)
+    lexer = shlex.shlex(line, posix=True, punctuation_chars=False)
+    lexer.whitespace_split, lexer.escape, lexer.commenters = True, "", ""  # there a backslash belongs to a path
+    return list(lexer)
+
+
 def _command_line(line):
     """The command with one spelling. "cd <folder> && <command>" is a command of a folder of the repository."""
-    words = shlex.split(line)
+    words = _words(line)
     if len(words) > 3 and words[0] == "cd" and words[2] == "&&":
         folder = os.path.normpath(words[1])
         return shlex.join(words[3:]) if folder == "." else "cd {} && {}".format(shlex.quote(folder), shlex.join(words[3:]))

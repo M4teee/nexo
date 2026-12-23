@@ -30,6 +30,7 @@ from .degree_record import (
     normalize_progress, resolve_subject)
 from .errors import ConflictError, ValidationError
 from .extensions import resolve_vault
+from .osfiles import is_link
 from .paths import checked_target, safe_relative
 from .records import differences, dump_json, generated_note, note_untouched, read_json, summary_of
 from .transaction import apply_transaction, file_state, naming_the_previous_version, recover_unfinished, vault_lock
@@ -79,7 +80,7 @@ class Workspace:
         if not directory.is_dir():
             return []
         return sorted(p.stem for p in directory.iterdir() if p.suffix == ".json" and PLAN_ID.match(p.stem)
-                      and not p.is_symlink())
+                      and not is_link(p))
 
     def plan(self, plan_id):
         if type(plan_id) is not str or not PLAN_ID.match(plan_id):

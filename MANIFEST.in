@@ -1,7 +1,7 @@
 include CHANGELOG.md CONTRIBUTING.md SECURITY.md THIRD-PARTY.md
 graft obsidian-plugin
 include scripts/*.py
-include install.sh
+include install.sh install.cmd
 graft city
 prune city/tests/__pycache__
 prune city/tools/__pycache__

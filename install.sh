@@ -5,6 +5,7 @@
 #   ./install.sh --vault ~/Documents/Nexo           install or upgrade everything; safe to rerun
 #   ./install.sh --vault PATH --adopt               manage an existing non-Nexo folder without editing notes
 #   ./install.sh --dev                              contributor setup: .venv, editable install, builds and tests
+#   (Windows: install.cmd takes the same options; this script also works in Git Bash)
 #   ./install.sh --help                             every option (--no-cli, --no-update, --no-enable, --json, ...)
 #
 # Requires Python 3.11 or newer; standard library only (no Node.js or npm packages needed).
@@ -44,6 +45,9 @@ if [ -z "$python" ]; then
       ;;
     Linux)
       echo "  Linux: install Python 3.11+ with your package manager, e.g. 'sudo apt install python3' or 'sudo dnf install python3'" >&2
+      ;;
+    MINGW*|MSYS*|CYGWIN*)
+      echo "  Windows: run 'winget install Python.Python.3.13' or download it from https://www.python.org/downloads/" >&2
       ;;
     *)
       echo "  Install Python 3.11 or newer from https://www.python.org/downloads/" >&2

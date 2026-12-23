@@ -201,6 +201,9 @@ def main(argv=None):
         if name in ("add", "answer"):
             sub.add_argument("--mistake")
     args = parser.parse_args(argv)
+    if sys.platform == "win32" and hasattr(sys.stdout, "reconfigure"):  # its default there is not UTF-8
+        sys.stdout.reconfigure(encoding="utf-8")
+        sys.stderr.reconfigure(encoding="utf-8")
     try:
         today = datetime.date.fromisoformat(args.today) if args.today else datetime.date.today()
         if args.command != "add" and not args.note.is_file():

@@ -19,6 +19,13 @@ Then work in a folder you can delete afterwards:
 mkdir ~/nexo-tutorial && cd ~/nexo-tutorial
 ```
 
+```powershell
+# Windows (PowerShell; or run directly from the clone with $env:PYTHONPATH = "src"; py -m nexo ..., or in CMD: set PYTHONPATH=src)
+git clone https://github.com/M4teee/nexo.git; cd nexo
+$NexoSrc = "$PWD\src"; function nexo { $env:PYTHONPATH = $NexoSrc; py -m nexo @args }
+mkdir "$HOME\nexo-tutorial"; cd "$HOME\nexo-tutorial"
+```
+
 ## 1. A semester in progress
 
 ```console
@@ -111,6 +118,8 @@ The whole plan:
 …
 Status: planned. Show the user this plan; accept it with --yes (same options).
 ```
+
+> On **Windows PowerShell 5.1**, double quotes inside inline JSON arguments are dropped, so `nexo calendar change '{...}'` fails there. Write the changes as a JSON list in a file (say `changes.json`) and run `nexo calendar batch changes.json --vault demo --yes` (PowerShell 7.3+ and Git Bash take the inline form).
 
 Of 70 sessions, 63 stay where they were: Nexo repairs the plan instead of making another one. The midterm is nearer, so its preparation takes the days before it, and Economics waits, its second chapter still after the first. If something does not fit before its date, the preview says what, how many minutes are missing and what you could do; it never drops it in silence. Accept it, and ask why a session is where it is:
 
@@ -218,6 +227,11 @@ Every write is all or nothing. If the computer turns off in the middle of one, t
 
 ```sh
 cd .. && rm -rf nexo-tutorial     # only the folder you created for this
+```
+
+```powershell
+# Windows (PowerShell)
+cd ..; Remove-Item -Recurse -Force nexo-tutorial
 ```
 
 ## Next

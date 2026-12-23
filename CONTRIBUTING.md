@@ -4,14 +4,20 @@ Nexo should stay small and work without an AI agent. The runtime uses only the P
 
 ## Development setup
 
-Requirements: Python 3.11 or newer, Git, macOS or Linux. No Node.js or npm packages are needed.
+Requirements: Python 3.11 or newer, Git, and macOS, Linux, or Windows 11 (experimental; see [Platforms](docs/platforms.md)). No Node.js or npm packages are needed. The repository includes a `.gitattributes` file that keeps LF line endings.
 
 ```sh
 ./install.sh --dev        # creates .venv, installs Nexo in editable mode, builds both plugins and runs every check below
 . .venv/bin/activate
 ```
 
-The same by hand: `python -m venv .venv && . .venv/bin/activate && python -m pip install -e .`. Rerunning `./install.sh --dev` is safe.
+```powershell
+# Windows (PowerShell; if it does not let you run scripts, use CMD and .venv\Scripts\activate.bat)
+.\install.cmd --dev
+.venv\Scripts\Activate.ps1
+```
+
+The same by hand on macOS/Linux: `python -m venv .venv && . .venv/bin/activate && python -m pip install -e .`. On Windows (PowerShell): `py -m venv .venv; .venv\Scripts\Activate.ps1; python -m pip install -e .`. Rerunning `./install.sh --dev` (`.\install.cmd --dev` on Windows) is safe.
 
 ## Checks
 
@@ -20,6 +26,15 @@ python3 scripts/run_tests.py                              # the whole suite, in 
 PYTHONPATH=src python -m nexo privacy scan .
 git diff --check "$(git hash-object -t tree /dev/null)"   # every tracked file, as CI does
 ```
+
+```powershell
+# Windows (PowerShell)
+py scripts\run_tests.py
+$env:PYTHONPATH = "src"; py -m nexo privacy scan .
+git diff --check 4b825dc642cb6eb9a060e54bf8d69288fbee4904   # the empty tree: every tracked file, as CI does
+```
+
+On Windows, use `py` instead of `python3`, `$env:PYTHONPATH = "src"` instead of `PYTHONPATH=src`, `.\install.cmd` instead of `./install.sh`, and a folder such as `"$HOME\nexo-demo"` instead of `/tmp/...`.
 
 ### Obsidian plugins and CSS snippet
 
@@ -44,7 +59,7 @@ For changes to skills, follow [Contributing a skill](docs/skills.md#contributing
 
 For changes to the views or styles, also check the browser pages by serving the repository root with `python3 -m http.server`: `obsidian-plugin/tests/navigator.html` (behavior), `obsidian-plugin/tests/layout.html` (widths, light/dark, overflow, contrast, CSS leakage), `obsidian-plugin/tests/preview.html`, `obsidian-plugin/tests/snippet.html` (`nexo.css`), and `city/index.html` (standalone City preview against a snapshot of a synthetic demo vault). Regenerate the screenshots in `docs/assets/navigator/` when the Navigator interface changes ([assets README](docs/assets/README.md#navigator-screenshots)). For the degree graph (`src/nexo/data/degree-app/`), check it on the synthetic demo (`PYTHONPATH=src python3 scripts/degree_demo.py /tmp/degree-demo --open`) in dark and light themes and at a narrow width, and regenerate `docs/assets/degree/graph.png` when its interface changes ([assets README](docs/assets/README.md#degree-screenshot)). The project workspace (`src/nexo/data/work-app/`) works the same way with `scripts/work_demo.py` and `docs/assets/work/` ([assets README](docs/assets/README.md#project-workspace-screenshots)).
 
-CI runs the same checks on Linux and macOS with Python 3.11 to 3.15, installs Nexo for real on both, then builds the package and runs the tests of the source distribution against the installed wheel. The source distribution is for building and testing: it leaves out `docs/` and `AGENTS.md`, so install Nexo from a clone.
+CI runs the same checks on Linux, macOS, and Windows (`windows-latest`) with Python 3.11 to 3.15 (Windows: 3.11, 3.13 and 3.15), runs the real installation job on all three, then builds the package and runs the tests of the source distribution against the installed wheel. The source distribution is for building and testing: it leaves out `docs/` and `AGENTS.md`, so install Nexo from a clone.
 
 ## Guidelines
 

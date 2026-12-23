@@ -14,31 +14,31 @@ With `--json`, errors are also a JSON object: `{"error": "…", "exit_code": 2, 
 
 ## Installation
 
-These cover the most common issues reported by `./install.sh` (see the [installation standard](install/standard.md) and [Upgrade and recovery](install/upgrade-and-recovery.md)):
+These cover the most common issues reported by `./install.sh` (`.\install.cmd` on Windows; see the [installation standard](install/standard.md) and [Upgrade and recovery](install/upgrade-and-recovery.md)):
 
 ### Python 3.11+ not found
 
-`install.sh` searches `PATH`, `/opt/homebrew/bin`, and `/usr/local/bin` for Python 3.11 or newer. It never installs Python itself. Install Python using the command printed by the installer (for example `brew install python@3.13` on macOS or your distribution's package manager on Linux), then rerun `./install.sh`.
+`install.sh` searches `PATH`, `/opt/homebrew/bin`, and `/usr/local/bin` for Python 3.11 or newer; `install.cmd` searches the Windows Python launcher (`py`) and `PATH`. The installer never installs Python itself. Install Python using the command printed by the installer (for example `brew install python@3.13` on macOS, your distribution's package manager on Linux, or `winget install Python.Python.3.13` / <https://www.python.org/downloads/windows/> on Windows), then rerun `./install.sh` (`.\install.cmd` on Windows).
 
 ### Launcher (`nexo`) not on `PATH`
 
-Stage 3 writes the launcher to `~/.local/bin/nexo` (`$NEXO_BIN_DIR/nexo`), and the installer never edits your shell startup files. Add the directory to your `PATH` (for example `export PATH="$HOME/.local/bin:$PATH"` in `~/.zshrc` or `~/.bashrc`), reload your shell, and verify with `nexo --version`.
+Stage 3 writes the launcher to `~/.local/bin/nexo` (`$NEXO_BIN_DIR/nexo`, or `%USERPROFILE%\.local\bin\nexo.exe` on Windows), and the installer never edits your shell startup files or Windows `PATH` itself. On macOS/Linux, add the directory to your `PATH` (for example `export PATH="$HOME/.local/bin:$PATH"` in `~/.zshrc` or `~/.bashrc`) and reload your shell. On Windows, run the exact PowerShell command printed by the report to add `%USERPROFILE%\.local\bin` to your user `PATH`, then open a new terminal and reopen your agent and Obsidian. Verify with `nexo --version`.
 
 ### Existing launcher not managed by Nexo
 
-If `~/.local/bin/nexo` already exists without the installer's managed marker, stage 3 refuses to overwrite it and reports a `manual` action. Inspect the existing file; if you no longer need it, remove or rename it, or set `NEXO_BIN_DIR` to another directory on `PATH`, then rerun `./install.sh`.
+If `~/.local/bin/nexo` (`%USERPROFILE%\.local\bin\nexo.exe` on Windows) already exists without the installer's managed marker, stage 3 refuses to overwrite it and reports a `manual` action. Inspect the existing file; if you no longer need it, remove or rename it, or set `NEXO_BIN_DIR` to another directory on `PATH`, then rerun the installer.
 
 ### Folder refused (`--adopt` required, or disallowed path)
 
-Stage 4 refuses any non-empty directory that does not contain `.nexo/config.toml` unless you explicitly pass `--adopt` (see [Existing vault](install/existing-vault.md)). Certain paths are **always** refused: a regular file, `/`, your home directory itself, a symlinked vault root, and any path inside the Nexo checkout. Choose a different path or confirm adoption with `--adopt`.
+Stage 4 refuses any non-empty directory that does not contain `.nexo/config.toml` unless you explicitly pass `--adopt` (see [Existing vault](install/existing-vault.md)). Certain paths are **always** refused: a regular file, `/`, your home directory itself, a symlinked vault root, and any path inside the Nexo checkout. On Windows, vaults must also be on a local NTFS or ReFS disk (folders synced by OneDrive work; FAT32/exFAT drives, network shares, and cloud drives mounted as a FAT32 drive letter such as Google Drive are not supported). Choose a different path or confirm adoption with `--adopt`.
 
 ### Obsidian is running (plugins or snippet not enabled)
 
-A running Obsidian keeps `community-plugins.json` and `appearance.json` in memory and overwrites them on disk, so `./install.sh` copies the plugins and `nexo.css` without editing those JSON files and reports enabling them as a `manual` action. Either enable **Nexo Navigator**, **Nexo City** (*Settings › Community plugins*), and **nexo** (*Settings › Appearance › CSS snippets*) inside Obsidian, or quit Obsidian and rerun `./install.sh`.
+A running Obsidian keeps `community-plugins.json` and `appearance.json` in memory and overwrites them on disk, so the installer copies the plugins and `nexo.css` without editing those JSON files and reports enabling them as a `manual` action. Either enable **Nexo Navigator**, **Nexo City** (*Settings › Community plugins*), and **nexo** (*Settings › Appearance › CSS snippets*) inside Obsidian, or quit Obsidian and rerun `./install.sh` (`.\install.cmd` on Windows).
 
 ### City check skipped (no `jsc` or `node`)
 
-Stage 8 runs `city/tools/preview.py` using macOS JavaScriptCore (`/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc`) or `node`. On Linux without Node.js, stage 8 ends as `skipped`. This is not an error: Nexo City still runs normally inside Obsidian's desktop runtime.
+Stage 8 runs `city/tools/preview.py` using macOS JavaScriptCore (`/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc`) or `node`. On Linux and Windows without Node.js (`node`), stage 8 ends as `skipped`. This is not an error: Nexo City still runs normally inside Obsidian's desktop runtime.
 
 ### City check failed
 
@@ -48,25 +48,38 @@ Stage 8 reported an error from `city/tools/preview.py`. Run it directly to inspe
 python3 city/tools/preview.py ~/Documents/Nexo
 ```
 
+```powershell
+# Windows (PowerShell)
+py city\tools\preview.py "$HOME\Documents\Nexo"
+```
+
 If you configured a custom profile in `<vault>/.obsidian/plugins/nexo-city/data.json`, verify that it is valid JSON matching the keys in [Customizing the city](city.md#customizing-the-city).
 
-### Windows is not supported
+### Windows: WSL vs native Windows
 
-Stage 1 stops immediately on Windows: Nexo's crash-safe vault transactions require POSIX file operations (`flock`, descriptor-relative ops, `O_NOFOLLOW`, hard links). Use macOS or Linux (see [Platforms](platforms.md)).
+WSL counts as Linux. If Obsidian runs in Windows, install Nexo natively in Windows with `.\install.cmd` rather than inside WSL (see [Platforms](platforms.md)).
 
 ### `pip` / `setuptools` download needs network
 
-Nexo itself makes no network calls at runtime, but stage 3 runs `pip install` on the local checkout inside `$NEXO_HOME/venv`, which may need network access the first time to fetch build backend tooling (`setuptools`). Connect to the network and rerun `./install.sh` (or pass `--no-cli` during offline development/testing to run directly from `src/`).
+Nexo itself makes no network calls at runtime, but stage 3 runs `pip install` on the local checkout inside `$NEXO_HOME/venv`, which may need network access the first time to fetch build backend tooling (`setuptools`). Connect to the network and rerun `./install.sh` (`.\install.cmd` on Windows), or pass `--no-cli` during offline development/testing to run directly from `src/`.
 
 ## Common problems
 
-### `command not found: nexo`
+### `command not found: nexo` (or `'nexo' is not recognized`)
 
-`./install.sh` installs the launcher into `~/.local/bin/nexo` (`$NEXO_BIN_DIR/nexo`). Add `$HOME/.local/bin` to your `PATH` (see [Fresh install](install/fresh-install.md#3-read-the-report)). If you installed manually into a project virtual environment instead, activate it (`. .venv/bin/activate`).
+The installer places the launcher in `~/.local/bin/nexo` (`%USERPROFILE%\.local\bin\nexo.exe` on Windows). Add that directory to your `PATH` (see [Fresh install](install/fresh-install.md#3-read-the-report)), then open a new terminal (and reopen your agent and Obsidian on Windows). If you installed manually into a project virtual environment instead, activate it (`. .venv/bin/activate` on macOS/Linux, `.venv\Scripts\Activate.ps1` in PowerShell, `.venv\Scripts\activate.bat` in CMD).
 
-### `Nexo requires a POSIX platform (Linux or macOS).`
+### Windows: a file is open in another program
 
-Windows is not supported. Use Linux or macOS.
+Windows refuses to replace a file that another program holds open. Nexo retries for a few seconds, then stops and rolls back. Close the program holding the file (such as Obsidian or an editor) and repeat the command. If the rollback itself was blocked by an open file, close the program and run `nexo vault recover <vault>`.
+
+### Windows: paths longer than 260 characters
+
+Above 260 characters, Windows needs "Enable Win32 long paths" enabled in the system configuration. `nexo doctor` reports `long_paths`. Keeping your vault in a short path avoids this limit.
+
+### Windows PowerShell 5.1 rejects inline JSON arguments
+
+Windows PowerShell 5.1 drops double quotes inside command arguments, so inline JSON such as `nexo calendar change '{...}'` fails there. Write the changes as a JSON list in a file and run `nexo calendar batch FILE`, `nexo degree batch FILE`, or `nexo work batch FILE` instead (files saved by PowerShell as UTF-16 or with a BOM are accepted). PowerShell 7.3+ and Git Bash take the inline form.
 
 ### `Destination is not empty; refusing to adopt or overwrite existing files.`
 
@@ -124,7 +137,7 @@ Run `nexo vault audit` afterwards.
 
 ### `nexo run`: `No user configuration at …`
 
-Create `$HOME/.config/nexo/config.toml` with `vault = "/path/to/vault"`, or point `NEXO_CONFIG` at a file. See [Configuration](reference/configuration.md#user-configuration).
+Create `$HOME/.config/nexo/config.toml` (`%USERPROFILE%\.config\nexo\config.toml` on Windows) with `vault = "/path/to/vault"` (on Windows in single quotes, which keep the backslashes: `vault = 'D:\Notes\Nexo'`), or point `NEXO_CONFIG` at a file. See [Configuration](reference/configuration.md#user-configuration).
 
 ### `nexo run`: `The configured vault declares no extension in .nexo/config.toml.`
 
@@ -140,7 +153,7 @@ Project commands need a Git checkout. Run them inside one or pass `--path`.
 
 ### `internal error (…); please report it`
 
-A defect in Nexo. Nothing is half written: changes to the vault are transactions. Run the same command with `NEXO_DEBUG=1` in front to see the trace, remove private text from it, and open an issue.
+A defect in Nexo. Nothing is half written: changes to the vault are transactions. Run the same command with `NEXO_DEBUG=1` in front (`$env:NEXO_DEBUG = "1"; nexo ...` in PowerShell) to see the trace, remove private text from it, and open an issue.
 
 ### The privacy scan reports a false positive
 
@@ -173,18 +186,18 @@ No. Use Obsidian, `grep`/`rg`, or an extension command.
 No. It protects against interrupted writes and lets you undo its latest changes. See [Backup and recovery](guides/backup-and-recovery.md).
 
 **Is the 3D city part of Nexo?**
-Yes. [Nexo City](city.md) (`nexo-city`) is an optional package: its files come with the vault template, and `./install.sh` turns it on only if you choose it (`--packages city`). It is desktop only and read-only.
+Yes. [Nexo City](city.md) (`nexo-city`) is an optional package: its files come with the vault template, and the installer turns it on only if you choose it (`--packages city`). It is desktop only and read-only.
 
 **The plugins or snippet do not appear in Obsidian.**
-Obsidian starts new vaults in restricted mode: open *Settings › Community plugins*, turn restricted mode off (or choose *Trust author and enable plugins* when asked), and check that **Nexo Navigator** is enabled (and **Nexo City**, if you chose it). Check *Settings › Appearance › CSS snippets* for **nexo**. If they are missing, run `./install.sh --vault <path>` (add `--adopt` for an existing non-Nexo vault) or `nexo obsidian install <vault>` and reload Obsidian.
+Obsidian starts new vaults in restricted mode: open *Settings › Community plugins*, turn restricted mode off (or choose *Trust author and enable plugins* when asked), and check that **Nexo Navigator** is enabled (and **Nexo City**, if you chose it). Check *Settings › Appearance › CSS snippets* for **nexo**. If they are missing, run `./install.sh --vault <path>` (`.\install.cmd --vault <path>` on Windows; add `--adopt` for an existing non-Nexo vault) or `nexo obsidian install <vault>` and reload Obsidian.
 
-**`./install.sh` says Obsidian is running and did not enable the plugins.**
-A running Obsidian keeps `community-plugins.json` and `appearance.json` in memory and rewrites them on disk, so the installer leaves them untouched and lists enabling as a manual action. Either enable what the message names in Obsidian's settings (the **nexo** snippet is under *Appearance*), or quit Obsidian and rerun `./install.sh`.
+**The installer says Obsidian is running and did not enable the plugins.**
+A running Obsidian keeps `community-plugins.json` and `appearance.json` in memory and rewrites them on disk, so the installer leaves them untouched and lists enabling as a manual action. Either enable what the message names in Obsidian's settings (the **nexo** snippet is under *Appearance*), or quit Obsidian and rerun the installer.
 
 **A plugin looks wrong after an update, or I want the previous version back.**
-Reload Obsidian first (Command palette › *Reload app without saving*). To go back, run `./install.sh --vault <path> --restore`: it puts back the plugin folders saved before the last change, after backing up the current ones. `./install.sh --vault <path> --list-backups` shows what is available. See [Upgrade and recovery](install/upgrade-and-recovery.md).
+Reload Obsidian first (Command palette › *Reload app without saving*). To go back, run `./install.sh --vault <path> --restore` (`.\install.cmd --vault <path> --restore` on Windows): it puts back the plugin folders saved before the last change, after backing up the current ones. `--list-backups` shows what is available. See [Upgrade and recovery](install/upgrade-and-recovery.md).
 
-**`./install.sh` asks for `--vault` or refuses without a terminal.**
+**The installer asks for `--vault` or refuses without a terminal.**
 When run interactively without `--vault`, the installer asks for a path. With `--yes` or without a terminal (scripts, AI agents, CI), `--vault <path>` is required so the installer never guesses which vault you mean.
 
 **`nexo obsidian install` says the vault uses the standard layout.**

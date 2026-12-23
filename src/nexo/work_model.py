@@ -24,6 +24,7 @@ from . import records
 from . import workflows as wf
 from .errors import ConflictError, ValidationError
 from .extensions import resolve_vault
+from .osfiles import is_link
 from .paths import checked_target
 from .privacy import redact
 from .projects import code_state
@@ -245,7 +246,7 @@ class Workspace:
             return []
         found = []
         for entry in sorted(base.iterdir(), key=lambda p: p.name):
-            if entry.is_dir() and not entry.is_symlink() and PROJECT_ID.match(entry.name) and (entry / PROJECT).is_file():
+            if entry.is_dir() and not is_link(entry) and PROJECT_ID.match(entry.name) and (entry / PROJECT).is_file():
                 found.append(entry.name)
         return found
 

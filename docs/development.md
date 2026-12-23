@@ -1,6 +1,6 @@
 # Development and testing
 
-Nexo uses only the Python standard library at runtime (Python 3.11+) and requires no Node.js or npm packages to build or test. macOS includes JavaScriptCore (`jsc`), which runs the JavaScript test suites; on Linux, `node` is used when available.
+Nexo uses only the Python standard library at runtime (Python 3.11+) and requires no Node.js or npm packages to build or test. macOS includes JavaScriptCore (`jsc`), which runs the JavaScript test suites; on Linux and Windows, `node` is used when available.
 
 ## Quick setup
 
@@ -9,7 +9,13 @@ Nexo uses only the Python standard library at runtime (Python 3.11+) and require
 . .venv/bin/activate
 ```
 
-`./install.sh --dev` creates `.venv`, installs Nexo in editable mode (`pip install -e .`), builds both Obsidian plugins, and runs the test suite, the privacy scan and the whitespace check. Rerunning it is safe.
+```powershell
+# Windows (PowerShell; if it does not let you run scripts, use CMD and .venv\Scripts\activate.bat)
+.\install.cmd --dev
+.venv\Scripts\Activate.ps1
+```
+
+`./install.sh --dev` (`.\install.cmd --dev` on Windows) creates `.venv`, installs Nexo in editable mode (`pip install -e .`), builds both Obsidian plugins, and runs the test suite, the privacy scan and the whitespace check. Rerunning it is safe. On Windows, use `py` instead of `python3`, `$env:PYTHONPATH = "src"` instead of `PYTHONPATH=src`, and a folder such as `"$HOME\nexo-demo"` instead of `/tmp/...`.
 
 ## Test suite
 
@@ -19,7 +25,11 @@ python3 scripts/run_tests.py test_degree    # one module
 PYTHONPATH=src python3 -m unittest discover -s tests   # the same tests in one process, several times slower
 ```
 
-One test installs Nexo for real (virtual environment and `pip`, in a temporary home) and needs the network, so it runs only with `NEXO_SLOW_TESTS=1`; CI runs it on Linux and macOS.
+On Windows: `py scripts\run_tests.py` (or `$env:PYTHONPATH = "src"; py -m unittest discover -s tests`).
+
+One test installs Nexo for real (virtual environment and `pip`, in a temporary home) and needs the network, so it runs only with `NEXO_SLOW_TESTS=1`; CI runs it on Linux, macOS, and Windows.
+
+Some tests create symbolic links. On Windows, turn on Developer Mode (Settings) or run them as administrator; Nexo itself does not need either.
 
 The Python suite requires Git and runs exclusively against temporary synthetic vaults and repositories. It includes:
 
@@ -115,12 +125,20 @@ PYTHONPATH=src python3 -m nexo privacy scan .
 git diff --check "$(git hash-object -t tree /dev/null)"   # every tracked file, as CI does
 ```
 
+```powershell
+# Windows (PowerShell)
+$env:PYTHONPATH = "src"; py -m nexo privacy scan .
+git diff --check 4b825dc642cb6eb9a060e54bf8d69288fbee4904   # the empty tree: every tracked file, as CI does
+```
+
+The repository includes a `.gitattributes` that keeps LF line endings across platforms.
+
 ## Continuous integration
 
 [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs on every push to `main` and every pull request:
 
-1. **Test matrix** (`ubuntu-latest` and `macos-latest`, Python 3.11 to 3.15): full unit test suite, `nexo privacy scan .`, and the whitespace check.
-2. **Install job** (`ubuntu-latest` and `macos-latest`): a real `./install.sh` run in a temporary home, with its virtual environment, `pip` and launcher.
+1. **Test matrix** (`ubuntu-latest`, `macos-latest`, and `windows-latest`, Python 3.11 to 3.15; Windows with 3.11, 3.13 and 3.15): full unit test suite, `nexo privacy scan .`, and the whitespace check.
+2. **Install job** (`ubuntu-latest`, `macos-latest`, and `windows-latest`): a real `./install.sh` (or `.\install.cmd`) run in a temporary home, with its virtual environment, `pip` and launcher. On Windows also `install.cmd` from PowerShell and from CMD.
 3. **Package job** (`ubuntu-latest`, Python 3.11): builds sdist and wheel (`python -m build`), verifies `tests/` is not inside the wheel, installs the wheel into a fresh venv and runs the sdist test suite against it, runs CLI smoke tests (`doctor`, `init`, `vault audit`, `template archive`, `template extract`), and runs `nexo privacy scan dist`.
 
 See [CONTRIBUTING.md](../CONTRIBUTING.md) for contribution guidelines and release steps.

@@ -12,6 +12,7 @@ Exit codes: 0 generated, 1 the engine failed, 2 bad input, 3 no JavaScript runti
 """
 import json
 import os
+import pathlib
 import shutil
 import subprocess
 import sys
@@ -60,8 +61,8 @@ def generate(vault, profile=None, timeout=120):
             handle.write("export const SNAPSHOT = {};\nexport const PROFILE = {};\n".format(json.dumps(data, ensure_ascii=False), json.dumps(profile)))
         runner = os.path.join(tmp, "run.mjs")
         with open(runner, "w", encoding="utf-8") as handle:
-            handle.write(RUNNER % {"city": CITY.replace(os.sep, "/")})
-        proc = subprocess.run(cmd + [runner], capture_output=True, text=True, timeout=timeout, cwd=tmp)
+            handle.write(RUNNER % {"city": pathlib.Path(CITY).as_uri() if os.name == "nt" else CITY})
+        proc = subprocess.run(cmd + [runner], capture_output=True, encoding="utf-8", errors="replace", timeout=timeout, cwd=tmp)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     for line in proc.stdout.splitlines():
@@ -92,7 +93,7 @@ def main(argv):
         print(json.dumps({"ok": False, "error": str(exc)}) if as_json else "skipped: {}".format(exc))
         return 3
     if as_json:
-        print(json.dumps(result, ensure_ascii=False, indent=2))
+        print(json.dumps(result, indent=2))
     elif result.get("ok"):
         print("City of {}: {} islands, {} buildings, {} viaducts, {} vehicles ({} files, {} links, {} ms)".format(
             result["vault"], len(result["islands"]) + (1 if result["workshop"]["available"] else 0), result["buildings"],

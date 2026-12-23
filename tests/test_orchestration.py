@@ -20,11 +20,11 @@ class OrchestrationTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
-        self.env = {key: os.environ.get(key) for key in ("NEXO_ORCHESTRATION_CONFIG", "XDG_CONFIG_HOME", "HOME", "CODEX_HOME")}
+        self.env = {key: os.environ.get(key) for key in ("NEXO_ORCHESTRATION_CONFIG", "XDG_CONFIG_HOME", "HOME", "USERPROFILE", "CODEX_HOME")}
         os.environ.pop("CODEX_HOME", None)
         os.environ["NEXO_ORCHESTRATION_CONFIG"] = str(self.root / "global.toml")
         os.environ["XDG_CONFIG_HOME"] = str(self.root / "xdg")
-        os.environ["HOME"] = str(self.root / "home")
+        os.environ["HOME"] = os.environ["USERPROFILE"] = str(self.root / "home")
 
     def tearDown(self):
         for key, value in self.env.items():

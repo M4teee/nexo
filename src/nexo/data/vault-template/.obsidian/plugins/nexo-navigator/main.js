@@ -696,8 +696,7 @@ const CHECK_MS = 15000;  // at most one check for a newer page in this time
 function findNexo(configured, env = process.env, exists = defaultExists) {
   const path = require("path"), os = require("os");
   if (configured) return exists(configured) ? configured : null;
-  const win = process.platform === "win32";
-  const names = win ? ["nexo.exe", "nexo.cmd", "nexo.bat", "nexo"] : ["nexo"];
+  const names = process.platform === "win32" ? ["nexo.exe"] : ["nexo"];   // Node does not start .cmd or .bat files
   const dirs = [env.NEXO_BIN_DIR, path.join(os.homedir(), ".local", "bin"), ...String(env.PATH || "").split(path.delimiter),
     "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"].filter(Boolean);
   for (const dir of [...new Set(dirs)]) for (const name of names) { const p = path.join(dir, name); if (exists(p)) return p; }
@@ -1047,6 +1046,6 @@ class NavigatorSettings extends PluginSettingTab {
     new Setting(containerEl).setName(t("setRestyle")).setDesc(t("setRestyleDesc"))
       .addToggle(x => x.setValue(s.restyleExplorer).onChange(v => p.set("restyleExplorer", v)));
     new Setting(containerEl).setName(t("setNexoPath")).setDesc(t("setNexoPathDesc"))
-      .addText(x => x.setPlaceholder("~/.local/bin/nexo").setValue(s.nexoPath).onChange(v => { p.set("nexoPath", v.trim().replace(/^~(?=\/|$)/, require("os").homedir())); }));
+      .addText(x => x.setPlaceholder("~/.local/bin/nexo").setValue(s.nexoPath).onChange(v => { p.set("nexoPath", v.trim().replace(/^~(?=[\\/]|$)/, require("os").homedir())); }));
   }
 }

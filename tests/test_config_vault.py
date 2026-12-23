@@ -57,7 +57,7 @@ class VaultTests(unittest.TestCase):
             "import nexo.transaction as tx\n"
             "real = os.replace\n"
             "def crash(src, dst, *a, **k):\n"
-            "    if str(dst).endswith('/vault/00-System/README.md'): os._exit(9)\n"
+            "    if str(dst).replace(os.sep, '/').endswith('/vault/00-System/README.md'): os._exit(9)\n"
             "    return real(src, dst, *a, **k)\n"
             "tx.os.replace = crash\n"
             "from nexo.vault import initialize_vault\n"

@@ -1,12 +1,12 @@
 # Conversational setup protocol
 
-This protocol is how any AI agent configures Nexo with a user through conversation. The agent decides **what** should happen together with the user; Nexo decides **how** approved changes are executed, through the one installer described in the [installation standard](standard.md). The protocol adds no second installation path: every operation below is an option of `./install.sh` or the equivalent `nexo packages` command, both backed by the same code (`src/nexo/packages.py`) and the same [package catalog](../packages.md).
+This protocol is how any AI agent configures Nexo with a user through conversation. The agent decides **what** should happen together with the user; Nexo decides **how** approved changes are executed, through the one installer described in the [installation standard](standard.md). The protocol adds no second installation path: every operation below is an option of `./install.sh` (`.\install.cmd` on Windows) or the equivalent `nexo packages` command, both backed by the same code (`src/nexo/packages.py`) and the same [package catalog](../packages.md).
 
 An agent following this protocol never writes Nexo files itself, never edits Obsidian or agent configuration by hand, and never runs a changing command the user has not approved in the conversation.
 
 ## Operations
 
-All operations print one JSON object with `--json` and exit with Nexo's codes (0 ok, 1 ran with problems, 2 invalid input, 3 conflict, 4 recovery needed). Read operations write nothing anywhere.
+All operations print one JSON object with `--json` and exit with Nexo's codes (0 ok, 1 ran with problems, 2 invalid input, 3 conflict, 4 recovery needed). Read operations write nothing anywhere. On Windows, replace `./install.sh` with `.\install.cmd` in PowerShell or CMD (or run `./install.sh` in Git Bash).
 
 | # | Operation | Command (from the clone) | After installation, from anywhere | Writes |
 |---|---|---|---|---|
@@ -51,7 +51,7 @@ Later conversations ("add the academic package", "remove development", "update N
 ## Rules
 
 - **Authorization.** Operations 4, 5, 7 and 8 change the machine, and so do 9, 10 and 11 with `--yes`. Run them only after the user approved that exact change in the conversation. Never pass `--adopt`, `--remove` or `--yes` on your own initiative.
-- **One execution path.** Do not run `pip`, copy skill folders, create symbolic links, edit `community-plugins.json`, `appearance.json` or agent configuration files yourself. If the installer cannot do something, say so; do not work around it.
+- **One execution path.** Do not run `pip`, copy skill folders, create symbolic links or directory junctions, edit `community-plugins.json`, `appearance.json` or agent configuration files yourself. If the installer cannot do something, say so; do not work around it.
 - **Existing resources.** A user's own skill, plugin or file with a name Nexo wants is never overwritten: the plan and the report list it as a conflict. Skills the user edited after installation are not replaced by updates (the new version is left beside them) and not deleted by removals.
 - **Privacy.** Do not read note contents to recommend packages; ask the user. Reports contain paths on the user's machine; do not send them anywhere.
 - **Idempotency.** Every operation can be repeated. Applying the same plan twice changes nothing the second time; an interrupted apply is finished by running it again.
@@ -73,4 +73,4 @@ Field lists are stable additions to the formats in the standard; agents must ign
 | Gemini CLI | `GEMINI.md` → `AGENTS.md` | none (instructions only) | protocol usable; skills not installed |
 | Others with a shell (OpenCode, Cursor…) | `AGENTS.md` | none (instructions only) | protocol usable; untested |
 
-"Verified" means the folder was confirmed against the agent's own discovery code on a real installation; whether a given model then chooses to use a skill is up to the agent. See [agent compatibility](agents.md).
+"Verified" means the folder was confirmed against the agent's own discovery code on a real installation; whether a given model then chooses to use a skill is up to the agent. On Windows, `~` is `%USERPROFILE%`, and skills are linked with directory junctions. See [agent compatibility](agents.md).

@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <b>Alpha</b> · MIT · Python 3.11+ · macOS and Linux · no runtime dependencies · no network calls
+  <b>Alpha</b> · MIT · Python 3.11+ · macOS, Linux and Windows (experimental) · no runtime dependencies · no network calls
 </p>
 
 <p align="center">
@@ -58,6 +58,8 @@ It asks what you want and where your vault is, shows the plan, and installs afte
 ```sh
 ./install.sh --check --vault ~/Documents/Nexo      # the plan; writes nothing
 ./install.sh --vault ~/Documents/Nexo              # installs it
+
+.\install.cmd --vault "$HOME\Documents\Nexo"        # the same on Windows, in PowerShell
 ```
 
 Already have a vault? Add `--adopt`: Nexo adds a `.nexo/` folder and leaves your notes and structure as they are. Guides: [with an agent](docs/install/agents.md), [new vault](docs/install/fresh-install.md), [existing vault](docs/install/existing-vault.md), [upgrade, undo and uninstall](docs/install/upgrade-and-recovery.md).
@@ -95,7 +97,7 @@ These rules protect you from mistakes, not from an agent that sets out to deceiv
 
 Nexo is an alpha by one author. The [roadmap](docs/roadmap.md) says what must be true before 1.0 and what stays compatible until then.
 
-- **macOS and Linux.** Windows is not supported, because crash recovery needs POSIX file operations. Linux is tested in CI, not on a desktop with Obsidian.
+- **macOS, Linux and Windows 11.** Windows is experimental: tested in CI, not yet on a computer with Obsidian. Linux is tested in CI, not on a desktop with Obsidian. [What is tested where](docs/platforms.md)
 - **Desktop only.** The Obsidian plugins do not run on mobile; the notes do.
 - **Agents.** The skills follow the open `SKILL.md` format. No agent was tested end to end with every skill ([platforms](docs/platforms.md)).
 - **Not on PyPI.** You install it from a clone or from a [GitHub release](https://github.com/M4teee/nexo/releases).
@@ -103,6 +105,6 @@ Nexo is an alpha by one author. The [roadmap](docs/roadmap.md) says what must be
 
 ## Contributing
 
-`./install.sh --dev` prepares an environment, builds the plugins and runs the 1,000+ tests. See [CONTRIBUTING.md](CONTRIBUTING.md), and the [changelog](CHANGELOG.md) for what changed.
+`./install.sh --dev` (`.\install.cmd --dev`) prepares an environment, builds the plugins and runs the 1,000+ tests. See [CONTRIBUTING.md](CONTRIBUTING.md), and the [changelog](CHANGELOG.md) for what changed.
 
 [MIT](LICENSE). Third-party code and adapted material: [THIRD-PARTY.md](THIRD-PARTY.md).
