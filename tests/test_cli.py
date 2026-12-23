@@ -44,11 +44,42 @@ class CliLifecycleTests(unittest.TestCase):
 
     def test_version_and_help(self):
         code, stdout, _ = nexo("--version")
-        self.assertEqual((code, stdout.strip()), (0, "nexo 0.1.0"))
+        self.assertEqual((code, stdout.strip()), (0, "nexo 0.2.0"))
         code, stdout, _ = nexo("--help")
         self.assertEqual(code, 0)
         for command in ("init", "vault", "project", "agent", "doctor", "privacy", "template"):
             self.assertIn(command, stdout)
+
+    def test_an_old_python_gets_an_explanation(self):
+        code = "import sys, runpy; sys.version_info = (3, 9, 6); runpy.run_module('nexo', run_name='__main__')"
+        done = subprocess.run([sys.executable, "-c", code], env=dict(os.environ, PYTHONPATH=SRC), capture_output=True, text=True)
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("needs Python 3.11 or newer; this is 3.9", done.stderr)
+        self.assertNotIn("Traceback", done.stderr)
+
+    def test_vault_checks_use_the_configured_vault(self):
+        from unittest import mock
+        vault, config = self.tmp / "V", self.tmp / "config.toml"
+        nexo("init", vault)
+        config.write_text("vault = {}\n".format(json.dumps(str(vault))), encoding="utf-8")
+        with mock.patch.dict(os.environ, NEXO_CONFIG=str(config)):
+            code, result = nexo_json("vault", "validate")
+        self.assertEqual((code, result["path"]), (0, str(vault)))
+
+    def test_an_internal_error_keeps_the_json_contract(self):
+        import contextlib
+        import io
+        from unittest import mock
+        from nexo import cli
+        for value, traced in (("", False), ("1", True)):
+            out, err = io.StringIO(), io.StringIO()
+            with mock.patch.dict(cli._COMMANDS, doctor=mock.Mock(side_effect=KeyError("boom"))), \
+                    mock.patch.dict(os.environ, NEXO_DEBUG=value), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                code = cli.main(["doctor", "--json"])
+            answer = json.loads(out.getvalue())
+            self.assertEqual((code, answer["ok"], answer["exit_code"]), (2, False, 2))
+            self.assertIn("internal error (KeyError", answer["error"])
+            self.assertEqual("Traceback" in err.getvalue(), traced)
 
     def test_vault_lifecycle(self):
         vault = self.tmp / "Notes"

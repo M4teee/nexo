@@ -49,6 +49,32 @@ class OrchestrationTests(unittest.TestCase):
         lines.extend(f"{key} = {json.dumps(value)}" for key, value in fields.items())
         self.write(path, current + "\n".join(lines) + "\n")
 
+    def test_a_repository_cannot_put_shell_code_in_a_worker(self):
+        for field in ("agent", "model", "effort", "family"):
+            for value in ("$(touch${IFS}/tmp/x)", "a;b", "`x`", "a|b", "a&b", "a>b", "-x", "a'b", "a\nb"):
+                with self.subTest(field=field, value=value):
+                    worker = {"runtime": "orca", "tier": "low", "agent": "x", "model": "m", field: value}
+                    text = "[workers.w]\n" + "\n".join("{} = {}".format(k, json.dumps(v)) for k, v in worker.items())
+                    self.write(self.root / "repo" / ".nexo" / "orchestration.toml", text)
+                    with self.assertRaises(ValidationError):
+                        orch.route("explore", "low", "large", start=self.root / "repo")
+
+    def test_a_worker_from_the_repository_is_announced(self):
+        self.write(self.root / "repo" / ".nexo" / "orchestration.toml",
+                   '[workers.w]\nruntime = "manual"\ntier = "low"\nmodel = "org/model-1.5:latest[1m]"\n')
+        result = orch.route("explore", "low", "large", start=self.root / "repo")
+        self.assertEqual("project", result["worker"]["source"])
+        self.assertTrue(any("repository's own file" in note for note in result["notes"]))
+
+    def test_the_instruction_is_not_written_through_a_link_out_of_the_project(self):
+        victim = self.write(self.root / "victim.md", "untouched")
+        repo = self.root / "repo"
+        repo.mkdir()
+        (repo / "AGENTS.md").symlink_to(victim)
+        with self.assertRaises(ConflictError):
+            orch.enable(project=repo, yes=True)
+        self.assertEqual("untouched", victim.read_text(encoding="utf-8"))
+
     def route_with(self, profile, workers, category="explore", **kwargs):
         text = f'profile = "{profile}"\n'
         for worker in workers:
@@ -339,6 +365,14 @@ class OrchestrationTests(unittest.TestCase):
     def test_set_profile_unknown_profile_is_rejected(self):
         with self.assertRaises(ValidationError):
             orch.set_profile("unknown")
+
+    def test_enable_skips_agents_that_cannot_have_the_skill(self):
+        for name in (".claude", ".gemini"):
+            (self.root / "home" / name).mkdir(parents=True)
+        self.assertEqual([c["agent"] for c in orch.enable()["changes"]], ["claude"])
+        with self.assertRaisesRegex(ValidationError, "cannot install skills for gemini"):
+            orch.enable(agents="gemini")
+        self.assertEqual([c["agent"] for c in orch.enable(agents="gemini", disable=True)["changes"]], ["gemini"])
 
     def test_add_worker_appends_valid_table_and_refuses_duplicate(self):
         path = self.set_global('# keep this\nprofile = "balanced"\n')

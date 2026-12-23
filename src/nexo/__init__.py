@@ -1,3 +1,3 @@
-"""Nexo: a CLI and Obsidian vault template for notes and Git projects."""
+"""Nexo: a CLI, agent skills and an Obsidian vault template to run a degree together with an AI agent."""
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"

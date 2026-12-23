@@ -2,7 +2,8 @@
 #
 # Read by src/nexo/packages.py (and through it by ./install.sh and `nexo packages`). Agents present it to users during the
 # conversational setup described in docs/install/protocol.md. Adding a package or a skill means adding an entry here and
-# its files under src/nexo/data/; the installer needs no change.
+# its files under src/nexo/data/; the installer needs no change. One exception: a package that keeps its data in a folder
+# of the vault, which also needs a config key, its `init` command and an entry in FOLDER_FEATURES (CONTRIBUTING.md).
 #
 # Package fields
 #   id, name, category, summary, description   what it is, for people
@@ -73,7 +74,7 @@ platforms = ["darwin", "linux"]
 id = "academic"
 name = "Academic workflows"
 category = "academic"
-recommended = false
+recommended = true
 summary = "Courses, class notes from slides, PDFs and lecture transcripts, study sessions and exam preparation."
 description = """For students of any discipline: a course structure in the vault (theory, practice, exams, sources), \
 turning class material (PDF, PPTX, DOCX, transcripts of recorded lectures) into complete notes with a coverage check, \
@@ -88,7 +89,7 @@ platforms = ["darwin", "linux"]
 id = "degree"
 name = "Degree roadmap"
 category = "academic"
-recommended = false
+recommended = true
 summary = "Your official degree plan as an interactive graph, your academic history and your own study roadmap."
 description = """Import your university's official degree plan (from its PDF, web page, spreadsheet or by hand), review \
 every subject, year and prerequisite with your agent before it is confirmed, and see it as an interactive graph grouped \
@@ -105,7 +106,7 @@ platforms = ["darwin", "linux"]
 id = "calendar"
 name = "Study calendar"
 category = "academic"
-recommended = false
+recommended = true
 summary = "Classes, exams and deadlines in one calendar, and a daily study plan that adapts when things change."
 description = """An academic calendar with your classes, exams, finals and deadlines, and an automatic study planner: \
 choose which subjects take part, give their content (theory units, practical work, assignments) and when you can study, \
@@ -188,7 +189,7 @@ platforms = ["darwin", "linux"]
 id = "city"
 name = "Nexo City"
 category = "city"
-recommended = true
+recommended = false
 summary = "Your vault as a 3D city, generated from your own folders, notes and links."
 description = """An Obsidian plugin that draws the vault as a city: islands for top-level folders, towers for projects, \
 areas and courses, buildings for notes, viaducts for links and vehicles for agent skills. Read-only, refreshes when the \

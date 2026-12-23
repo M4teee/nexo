@@ -17,7 +17,7 @@ through ``./install.sh`` (macOS and Linux). Standard library only, Python 3.11+.
     ./install.sh --no-cli               use this checkout's src/ instead of installing into a venv
     ./install.sh --reinstall            reinstall the CLI even when the installed version matches
     ./install.sh --open                 open the vault in Obsidian after a successful installation
-    ./install.sh --yes                  non-interactive; do not ask for confirmation
+    ./install.sh --yes                  do not ask for confirmation (required without a terminal, once the user approved the plan)
     ./install.sh --json                 print one machine-readable JSON report
     ./install.sh --uninstall            remove Nexo plugins and snippet (after backup) and disable them
     ./install.sh --restore [NAME]       restore a plugin/snippet backup (latest by default)
@@ -103,6 +103,20 @@ def user_config_path():
         os.path.abspath(os.path.expanduser("~")), ".config"
     )
     return os.path.join(base, "nexo", "config.toml")
+
+
+def configured_vault():
+    """The vault recorded in the user's configuration. When it is not there, nothing else is taken for it."""
+    try:
+        with open(user_config_path(), "rb") as handle:
+            vault = tomllib.load(handle).get("vault")
+    except (OSError, tomllib.TOMLDecodeError):
+        return None
+    vault = os.path.abspath(os.path.expanduser(vault)) if isinstance(vault, str) and vault.strip() else None
+    if vault and not os.path.isdir(vault):
+        raise InstallError("Nexo works with the vault {}, and that folder is not there now (is it on a drive that is not connected?). "
+                           "Connect it, or name another vault with --vault PATH. Nothing was changed.".format(vault))
+    return vault
 
 
 def backup_root():
@@ -446,11 +460,42 @@ def resolve_install_vault(args):
     return validate_vault_path(chosen)
 
 
+def check_selection(args, vault):
+    """A mistyped package or agent stops here, before anything is created."""
+    flags = [(flag, value) for flag, value in (("--add", args.packages), ("--remove", args.remove), ("--agents", args.agents)) if value]
+    if flags:
+        command, env = checkout_cli_runner()
+        proc, payload = run_cli(command, env, "packages", "plan", *(part for pair in flags for part in pair), "--vault", vault, "--json")
+        if proc.returncode == 2:
+            raise InstallError("{} Nothing was changed.".format((payload or {}).get("error") or proc.stderr.strip()))
+
+
+def confirm(args, vault):
+    """One question before the first change; without a terminal, --yes is the answer."""
+    if args.yes:
+        return
+    if args.json or not sys.stdin.isatty():
+        raise InstallError("Nothing was changed: there is no terminal to ask in. Show the user the plan (the same command with "
+                           "--check) and, once they approve it, repeat it with --yes.")
+    packages = args.packages or "the ones already chosen, or the starter set"
+    what = {"new": "create the vault {}", "non_nexo": "adopt {} (your notes and folders stay as they are)",
+            "existing_nexo": "update the vault {}"}[classify_vault(vault)].format(vault)
+    say("Nexo will {}, install the `nexo` command, and link its skills to your AI agents.".format(what))
+    say("Packages: {}. See every step without changing anything: ./install.sh --check --vault \"{}\"".format(packages, vault))
+    if input("Continue? [Y/n] ").strip().lower() not in ("", "y", "yes", "s", "si", "sí"):
+        raise InstallError("Cancelled. Nothing was changed.")
+
+
 def choose_vault_for_maintenance(args):
     """Resolve vault path for --restore, --uninstall, --list-backups."""
     if args.vault:
         return validate_vault_path(args.vault)
     vaults = known_vaults()
+    configured = configured_vault()
+    if configured:   # the vault Nexo works with, whatever others Obsidian knows
+        if args.list_backups:
+            return validate_vault_path(configured)
+        vaults = [{"path": configured, "open": False}]
     interactive = sys.stdin.isatty() and not args.yes
     if not vaults:
         raise InstallError(
@@ -484,12 +529,37 @@ def classify_vault(vault):
     """Classify vault path read-only: 'new', 'existing_nexo', or 'non_nexo'."""
     if not os.path.exists(vault):
         return "new"
-    entries = os.listdir(vault)
-    if not entries:
-        return "new"
+    if not [name for name in os.listdir(vault) if name != ".nexo"] or _creation_was_interrupted(vault):
+        return "new"  # `nexo init` clears what the interruption left and starts again
     if os.path.isfile(os.path.join(vault, ".nexo", "config.toml")):
         return "existing_nexo"
     return "non_nexo"
+
+
+def _version_of_newer_vault(vault, version):
+    """The version of the Nexo that last wrote this vault, if it is newer than this one."""
+    def key(text):
+        return tuple(int(part) for part in re.findall(r"\d+", text)[:3])
+    try:
+        with open(os.path.join(vault, ".nexo", "config.toml"), "rb") as handle:
+            found = tomllib.load(handle).get("product_version")
+    except (OSError, tomllib.TOMLDecodeError):
+        return None  # the vault stage says what is wrong with it
+    return found if isinstance(found, str) and key(found) > key(version) else None
+
+
+def _creation_was_interrupted(vault):
+    """Whether `nexo init` was stopped halfway in this folder: what is in it is Nexo's, not notes to adopt."""
+    folder = os.path.join(vault, ".nexo", "transactions")
+    for name in os.listdir(folder) if os.path.isdir(folder) else ():
+        try:
+            with open(os.path.join(folder, name, "journal.json"), encoding="utf-8") as handle:
+                journal = json.load(handle)
+        except (OSError, ValueError):
+            continue
+        if isinstance(journal, dict) and journal.get("operation") == "initialize" and journal.get("state") in ("prepared", "applying"):
+            return True
+    return False
 
 
 # ---------- backups ----------
@@ -629,6 +699,7 @@ class StageRunner:
         self.installed = []
         self.configured = []
         self.manual_actions = []
+        self.new_vault = False  # this run created the vault: nobody has set anything in it yet
         self.backups = []
         self.packages = None
         self.agents = []
@@ -796,6 +867,36 @@ def _installed_venv_version(venv_nexo):
     return None
 
 
+def _venv_works(python):
+    """Whether a virtual environment was finished: an interrupted one has a Python and no pip."""
+    try:
+        return subprocess.run([python, "-E", "-m", "pip", "--version"], capture_output=True, timeout=60).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def _create_venv(folder):
+    """Create the virtual environment again from nothing. Raises InstallError, also before emptying a folder that is not one."""
+    has_files = os.path.islink(folder) or any(names for _, _, names in os.walk(folder))
+    if has_files and (os.path.islink(folder) or not os.path.isfile(os.path.join(folder, "pyvenv.cfg"))):
+        raise InstallError("{} is not a virtual environment made by this installer. Move it away and run the same command again; "
+                           "nothing in it was changed.".format(folder))
+    proc = subprocess.run([sys.executable, "-m", "venv", "--clear", folder], capture_output=True, text=True, timeout=120)
+    if proc.returncode != 0:
+        raise InstallError("failed to create venv: {}".format((proc.stderr or proc.stdout or "venv creation failed").strip()[-500:]))
+
+
+def _sources_for_pip(folder):
+    """Copy to ``folder`` only what the package is built from. Built in the checkout, pip leaves a ``build`` folder there, and the
+    next version would bring back from it the files that no longer exist."""
+    shutil.copytree(os.path.join(ROOT, "src", "nexo"), os.path.join(folder, "src", "nexo"),
+                    ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store"))
+    for name in ("pyproject.toml", "README.md", "LICENSE", "THIRD-PARTY.md", os.path.join("city", "vendor", "LICENSE-three.txt")):
+        os.makedirs(os.path.dirname(os.path.join(folder, name)), exist_ok=True)
+        shutil.copyfile(os.path.join(ROOT, name), os.path.join(folder, name))
+    return folder
+
+
 def _stage_cli(runner, args, version):
     if args.no_cli:
         cmd, env = checkout_cli_runner()
@@ -837,7 +938,8 @@ def _stage_cli(runner, args, version):
     if args.check:
         plan = []
         if needs_pip:
-            action = "create venv and pip install --upgrade (may download setuptools)" if not os.path.exists(venv_python) else "pip install --upgrade into existing venv (may download setuptools)"
+            action = ("pip install --upgrade into existing venv" if _venv_works(venv_python) else "create venv and pip install --upgrade"
+                      ) + " (may download setuptools)"
             if source_changed:
                 action += "; the installed code differs from this checkout"
             plan.append(action)
@@ -872,32 +974,23 @@ def _stage_cli(runner, args, version):
     if needs_pip:
         try:
             os.makedirs(home, exist_ok=True)
-            if not os.path.exists(venv_python):
+            if not _venv_works(venv_python):
                 say("  creating virtual environment at {} ...".format(venv_dir), quiet=runner.quiet)
-                proc = subprocess.run(
-                    [sys.executable, "-m", "venv", venv_dir],
-                    capture_output=True,
-                    text=True,
-                    timeout=120,
-                )
-                if proc.returncode != 0:
-                    err = (proc.stderr or proc.stdout or "venv creation failed").strip()[-500:]
-                    runner.record(3, "cli", "failed", "failed to create venv: {}".format(err), details)
-                    return False, None, None
+                _create_venv(venv_dir)
             say(
                 "  installing Nexo into {} (pip may download setuptools) ...".format(venv_dir),
                 quiet=runner.quiet,
             )
-            proc = subprocess.run(
-                [venv_python, "-m", "pip", "install", "--upgrade", ROOT],
-                capture_output=True,
-                text=True,
-                timeout=300,
-            )
+            with tempfile.TemporaryDirectory(prefix="nexo-build-") as folder:
+                proc = subprocess.run([venv_python, "-m", "pip", "install", "--upgrade", _sources_for_pip(folder)],
+                                      capture_output=True, text=True, timeout=300)
             if proc.returncode != 0:
                 err = (proc.stderr or proc.stdout or "pip install failed").strip()[-500:]
                 runner.record(3, "cli", "failed", "pip install failed: {}".format(err), details)
                 return False, None, None
+        except InstallError as exc:
+            runner.record(3, "cli", "failed", str(exc), details)
+            return False, None, None
         except (OSError, subprocess.SubprocessError) as exc:
             runner.record(3, "cli", "failed", "CLI installation error: {}".format(exc), details)
             return False, None, None
@@ -1044,6 +1137,7 @@ def _stage_vault(runner, args, vault, cli_cmd, cli_env):
         details.update(layout="standard", action="init", result=payload)
         if payload.get("status") == "initialized":
             runner.installed.append("standard vault at {}".format(vault))
+            runner.new_vault = True
         runner.record(4, "vault", "ok", "initialized standard vault ({} files)".format(payload.get("files", 0)), details)
         return True, "standard", details
 
@@ -1309,6 +1403,11 @@ def _stage_templates(runner, args, vault, layout, cli_cmd, cli_env):
     details["agents"] = list(pkg_summary["agents"])
 
     stage_manual = []
+    if not runner.agents:
+        step = ("No supported AI agent was found, so no skill was linked, and Nexo is used through an agent. Install Claude Code or "
+                "Codex and run ./install.sh again.")
+        stage_manual.append(step)
+        runner.add_manual(step)
     for step in pkg_summary["manual"]:
         if args.check and "rerun ./install.sh with Obsidian closed" in step:
             continue
@@ -1415,9 +1514,17 @@ def _stage_obsidian(runner, args, vault, layout, prereqs, cli_cmd, cli_env, sele
     obs_app = prereqs["obsidian_app"]
 
     if not obsidian_selected:
-        if vault and layout == "standard":
-            if not any("Community plugins" in m for m in runner.manual_actions):
-                runner.add_manual("Disable Nexo Navigator and Nexo City in Obsidian › Settings › Community plugins.")
+        if vault and layout == "standard" and not args.check:
+            config_dir = os.path.join(vault, args.config_dir)
+            enabled = _read_community_plugins_lenient(config_dir) or []
+            ours = [pid for pid in enabled if pid in prereqs["plugins"]]
+            if ours and runner.new_vault:  # the template enables them; nobody has opened this vault yet
+                write_atomic(os.path.join(config_dir, COMMUNITY), (json.dumps([p for p in enabled if p not in ours], indent=2) + "\n").encode())
+                looks = _read_appearance_lenient(config_dir) or {}
+                looks["enabledCssSnippets"] = [name for name in looks.get("enabledCssSnippets") or [] if name != SNIPPET_ID]
+                write_atomic(os.path.join(config_dir, APPEARANCE), (json.dumps(looks, indent=2) + "\n").encode())
+            elif ours and not any("Community plugins" in m for m in runner.manual_actions):
+                runner.add_manual("Disable {} in Obsidian › Settings › Community plugins.".format(_plugin_names_label(ours)))
         runner.record(6, "obsidian", "skipped", "package not selected", {"selected": False, "layout": layout})
         return True
 
@@ -1447,7 +1554,8 @@ def _stage_obsidian(runner, args, vault, layout, prereqs, cli_cmd, cli_env, sele
         manual_here = True
         runner.add_manual("Install Obsidian from https://obsidian.md")
 
-    if layout == "standard" and not city_selected:
+    if layout == "standard" and not city_selected and not runner.new_vault \
+            and "nexo-city" in (_read_community_plugins_lenient(config_dir) or []):
         if not any("nexo-city" in m.lower() or "nexo city" in m.lower() for m in runner.manual_actions):
             manual_here = True
             runner.add_manual("Disable Nexo City in Obsidian › Settings › Community plugins.")
@@ -1489,10 +1597,19 @@ def _stage_obsidian(runner, args, vault, layout, prereqs, cli_cmd, cli_env, sele
             return False
         enabled_list = _read_community_plugins_lenient(config_dir)
         missing_enabled = [pid for pid in plugin_ids if pid not in (enabled_list or [])]
+        if args.enable and runner.new_vault and enabled_list is not None and enabled_list != plugin_ids:
+            # the template turns on only Nexo Navigator: list the chosen ones
+            write_atomic(os.path.join(config_dir, COMMUNITY), (json.dumps(plugin_ids, indent=2) + "\n").encode("utf-8"))
+        elif args.enable and missing_enabled and enabled_list is not None and obsidian_running() is False:
+            runner.backups.append(make_backup(vault, config_dir, "enable", plugin_ids=plugin_ids))
+            write_atomic(os.path.join(config_dir, COMMUNITY),
+                         (json.dumps(enabled_list + missing_enabled, indent=2) + "\n").encode("utf-8"))
+            runner.configured.append("enabled {} in {}".format(_plugin_names_label(missing_enabled), COMMUNITY))
+            missing_enabled = []
         details["plugins_enabled"] = not missing_enabled
         if missing_enabled:
             manual_here = True
-            runner.add_manual("Enable {} in Obsidian › Settings › Community plugins.".format(plugin_label))
+            runner.add_manual("Enable {} in Obsidian › Settings › Community plugins.".format(_plugin_names_label(missing_enabled)))
         status = "manual" if manual_here else "ok"
         summary = "verified {} (SHA-256)".format(", ".join(plugin_ids))
         if not obs_app["found"]:
@@ -1634,7 +1751,8 @@ def _stage_obsidian(runner, args, vault, layout, prereqs, cli_cmd, cli_env, sele
 
 def _stage_theme(runner, args, vault, layout, prereqs, selected_packages):
     if "obsidian" not in selected_packages:
-        if vault and layout == "standard" and not any("CSS snippets" in m for m in runner.manual_actions):
+        looks = _read_appearance_lenient(os.path.join(vault, args.config_dir)) if vault and layout == "standard" and not args.check else None
+        if SNIPPET_ID in ((looks or {}).get("enabledCssSnippets") or []) and not any("CSS snippets" in m for m in runner.manual_actions):
             runner.add_manual(
                 "Disable the '{}' CSS snippet in Obsidian › Settings › Appearance › CSS snippets.".format(SNIPPET_ID)
             )
@@ -1773,7 +1891,7 @@ def _stage_city(runner, args, vault, prereqs, selected_packages):
         8,
         "city",
         "ok",
-        "{} island(s), {} building(s)".format(islands, buildings),
+        "{} island(s), {} file(s)".format(islands, payload.get("files", 0)),
         details,
     )
     return True
@@ -1914,8 +2032,11 @@ def _stage_validate(runner, args, vault, prereqs, cli_cmd, cli_env, selected_pac
     details["audit_ok"] = audit_ok
     details["audit_warnings"] = len(warnings)
     details["audit_errors"] = len(errors)
-    if aud_proc.returncode != 0 or not audit_ok:
-        failures.append("nexo vault audit reported {} error(s)".format(len(errors) or 1))
+    damaged = [f for f in errors if f.get("user_data")]  # the installation is well; the user has a file to look at
+    for finding in damaged:
+        runner.add_manual("Ask your agent to look at {}: {}".format(finding.get("path"), finding.get("message")))
+    if not (aud and "findings" in aud) or len(errors) > len(damaged):
+        failures.append("nexo vault audit reported {} error(s)".format(len(errors) - len(damaged) or 1))
 
     # 5. nexo packages verify --json
     pv_proc, pv = run_cli(cli_cmd, cli_env, "packages", "verify", "--json")
@@ -1955,17 +2076,28 @@ def _stage_validate(runner, args, vault, prereqs, cli_cmd, cli_env, selected_pac
         runner.record(10, "validate", "failed", "; ".join(failures), details)
         return False
 
-    summary = "all checks passed" + (" ({} audit warning(s))".format(len(warnings)) if warnings else "")
+    summary = "the installation is well; {} data file(s) of the vault need a look".format(len(damaged)) if damaged else "all checks passed"
+    summary += " ({} audit warning(s))".format(len(warnings)) if warnings else ""
     runner.record(10, "validate", "ok", summary, details)
     return True
 
 
+def _undo_steps(runner, vault):
+    """Only what applies to this run, each with what it does."""
+    steps = []
+    update = next((s["details"].get("transaction") for s in runner.stages if s["name"] == "vault" and s.get("details")), None)
+    if update:
+        steps.append('nexo vault rollback "{}" {}   (the template files that this run updated)'.format(vault, update))
+    if runner.backups:
+        steps.append('./install.sh --vault "{}" --restore   (the plugin files that were there before)'.format(vault))
+    if (runner.packages or {}).get("selected") and "obsidian" in runner.packages["selected"]:
+        steps.append('./install.sh --vault "{}" --uninstall   (the Obsidian plugins and the snippet; quit Obsidian first)'.format(vault))
+    steps.append("docs/install/upgrade-and-recovery.md   (how to remove the skills and the `nexo` command; your notes stay)")
+    return steps
+
+
 def _build_report(runner, args, version, vault, layout, started_at, finished_at):
-    undo = []
-    if vault:
-        undo.append('./install.sh --vault "{}" --restore'.format(vault))
-        undo.append('./install.sh --vault "{}" --uninstall'.format(vault))
-        undo.append('nexo vault rollback "{}" <transaction_id>'.format(vault))
+    undo = _undo_steps(runner, vault) if vault and not args.check else []
     report = {
         "ok": not runner.has_failed(),
         "mode": "check" if args.check else "install",
@@ -1980,11 +2112,36 @@ def _build_report(runner, args, version, vault, layout, started_at, finished_at)
         "manual_actions": list(runner.manual_actions),
         "backups": list(runner.backups),
         "undo": undo,
+        "next": _next_steps(runner, vault) if not args.check and not runner.has_failed() else [],
     }
     if runner.packages is not None:
         report["packages"] = runner.packages
         report["agents"] = list(runner.agents)
     return report
+
+
+# What to ask an agent first, by package: the ones that give a result soonest come first.
+FIRST_REQUESTS = (
+    ("degree", "Import my degree plan"),
+    ("calendar", "Set up my study calendar"),
+    ("academic", "Set up a folder for my Calculus course"),
+    ("work", "Set up a project for this repository"),
+    ("discovery", "Save this link to evaluate later: <link>"),
+    ("knowledge", "Process my inbox"),
+)
+
+
+def _next_steps(runner, vault):
+    selected = set((runner.packages or {}).get("selected", []))
+    asks = ["\u201c{}\u201d".format(text) for package, text in FIRST_REQUESTS if package in selected][:3]
+    steps = []
+    if asks and runner.agents:
+        steps.append("Open a new session of your AI agent and ask: {}.".format(", ".join(asks)))
+    if {"degree", "calendar"} & selected:
+        steps.append("See it working first, with an invented student: nexo demo ~/nexo-demo")
+    if vault:
+        steps.append("Open {} as a vault in Obsidian.".format(vault))
+    return steps
 
 
 def _stage_state(runner, args, version, prereqs, vault, layout, started_at, should_write, selected_packages=()):
@@ -2130,13 +2287,23 @@ def _finish_report(runner, args, version, vault, layout, started_at, report_path
             say("  Manual actions:")
             for item in runner.manual_actions:
                 say("    - {}".format(item))
-        else:
+        elif ok:
             say("  Manual actions: none")
+        for stage in runner.stages:
+            if stage["status"] == "failed" and stage["name"] != "report":
+                say("  What stopped it ({}): {}".format(stage["name"], stage["summary"]))
+        if report["next"]:
+            say("  Next:")
+            for item in report["next"]:
+                say("    - {}".format(item))
         if report["undo"]:
             say("  Undo:")
             for item in report["undo"]:
                 say("    - {}".format(item))
     return 0 if ok else 1
+
+
+STOPPABLE_STAGES = ((4, "vault"), (5, "templates"), (6, "obsidian"), (7, "theme"), (8, "city"), (9, "config"), (10, "validate"))
 
 
 def install(args):
@@ -2147,13 +2314,24 @@ def install(args):
     layout = None
     prereqs = {}
 
+    def stop(reason=None, first=None, write=False):
+        """End here: record the stages that did not run and give the report."""
+        for number, name in STOPPABLE_STAGES:
+            if first is not None and number >= first:
+                runner.record(number, name, "skipped", "not run: " + reason)
+        if first is None:
+            return _finish_report(runner, args, version, vault, layout, started_at)
+        _, report_path = _stage_state(runner, args, version, prereqs, vault, layout, started_at, should_write=write)
+        return _finish_report(runner, args, version, vault, layout, started_at, report_path=report_path if write else None,
+                              write_final_report=write)
+
     ok, _ = _stage_detect(runner)
     if not ok:
-        return _finish_report(runner, args, version, vault, layout, started_at)
+        return stop()
 
     ok, prereqs = _stage_prerequisites(runner)
     if not ok:
-        return _finish_report(runner, args, version, vault, layout, started_at)
+        return stop()
     version = prereqs["version"]
 
     # Resolve and pre-flight check the vault path before mutating Stage 3 (CLI),
@@ -2165,91 +2343,49 @@ def install(args):
         except InstallError as exc:
             runner.record(3, "cli", "skipped", "not run: vault path invalid or missing")
             runner.record(4, "vault", "failed", str(exc))
-            for num, name in (
-                (5, "templates"),
-                (6, "obsidian"),
-                (7, "theme"),
-                (8, "city"),
-                (9, "config"),
-                (10, "validate"),
-            ):
-                runner.record(num, name, "skipped", "not run: vault stage failed")
-            _stage_state(runner, args, version, prereqs, vault, layout, started_at, should_write=False)
-            return _finish_report(runner, args, version, vault, layout, started_at)
+            return stop("vault stage failed", first=5)
 
         if classify_vault(vault) == "non_nexo" and not args.adopt:
             runner.record(3, "cli", "skipped", "not run: existing folder requires --adopt")
             _stage_vault(runner, args, vault, None, None)
-            for num, name in (
-                (5, "templates"),
-                (6, "obsidian"),
-                (7, "theme"),
-                (8, "city"),
-                (9, "config"),
-                (10, "validate"),
-            ):
-                runner.record(num, name, "skipped", "not run: vault stage failed")
-            _stage_state(runner, args, version, prereqs, vault, layout, started_at, should_write=False)
-            return _finish_report(runner, args, version, vault, layout, started_at)
+            return stop("vault stage failed", first=5)
+
+        newer = _version_of_newer_vault(vault, version)
+        if newer:
+            runner.record(3, "cli", "skipped", "not run: the vault belongs to a newer Nexo")
+            runner.record(4, "vault", "failed", "{} was created or updated by Nexo {} and this is {}: an older one cannot open it. Nothing was changed. "
+                          "Get the newer version of this repository and run it again.".format(vault, newer, version))
+            return stop("vault stage failed", first=5)
+
+        asked = set(re.split(r"[\s,]+", args.packages or "recommended"))
+        if asked & {"recommended", "obsidian", "city"} and classify_vault(vault) != "existing_nexo":
+            try:  # stage 6 refuses these links: say it before anything is written
+                _check_obsidian_symlinks(os.path.join(vault, args.config_dir), sorted(prereqs.get("plugins") or {}))
+            except InstallError as exc:
+                runner.record(3, "cli", "skipped", "not run: Obsidian's folder cannot be used")
+                runner.record(4, "vault", "failed", "{} Nothing was changed.".format(exc))
+                return stop("vault stage failed", first=5)
+
+    if not args.check:
+        check_selection(args, vault)
+        confirm(args, vault)
 
     cli_ok, cli_cmd, cli_env = _stage_cli(runner, args, version)
     if not cli_ok:
-        for num, name in (
-            (4, "vault"),
-            (5, "templates"),
-            (6, "obsidian"),
-            (7, "theme"),
-            (8, "city"),
-            (9, "config"),
-            (10, "validate"),
-        ):
-            runner.record(num, name, "skipped", "not run: CLI stage failed")
-        _, report_path = _stage_state(runner, args, version, prereqs, vault, layout, started_at, should_write=True)
-        return _finish_report(
-            runner, args, version, vault, layout, started_at, report_path=report_path, write_final_report=True
-        )
+        return stop("CLI stage failed", first=4, write=True)
 
     if vault is None:
-        runner.record(
-            4,
-            "vault",
-            "manual",
-            "no --vault specified; pass --vault PATH to plan vault actions",
-            {"vault": None},
-        )
+        runner.record(4, "vault", "manual", "no --vault specified; pass --vault PATH to plan vault actions", {"vault": None})
     else:
         # the vault update (stage 4) and the plugin install (stage 6) can both replace plugin files
         runner.plugin_digests = _plugin_digests(os.path.join(vault, args.config_dir), sorted(prereqs.get("plugins") or {}))
         vault_ok, layout, _ = _stage_vault(runner, args, vault, cli_cmd, cli_env)
         if not vault_ok:
-            for num, name in (
-                (5, "templates"),
-                (6, "obsidian"),
-                (7, "theme"),
-                (8, "city"),
-                (9, "config"),
-                (10, "validate"),
-            ):
-                runner.record(num, name, "skipped", "not run: vault stage failed")
-            _, report_path = _stage_state(runner, args, version, prereqs, vault, layout, started_at, should_write=True)
-            return _finish_report(
-                runner, args, version, vault, layout, started_at, report_path=report_path, write_final_report=True
-            )
+            return stop("vault stage failed", first=5, write=True)
 
     pkg_ok, pkg_summary = _stage_templates(runner, args, vault, layout, cli_cmd, cli_env)
     if not pkg_ok:
-        for num, name in (
-            (6, "obsidian"),
-            (7, "theme"),
-            (8, "city"),
-            (9, "config"),
-            (10, "validate"),
-        ):
-            runner.record(num, name, "skipped", "not run: templates/packages stage failed")
-        _, report_path = _stage_state(runner, args, version, prereqs, vault, layout, started_at, should_write=True)
-        return _finish_report(
-            runner, args, version, vault, layout, started_at, report_path=report_path, write_final_report=True
-        )
+        return stop("templates/packages stage failed", first=6, write=True)
 
     selected_packages = pkg_summary["selected"]
     _stage_obsidian(runner, args, vault, layout, prereqs, cli_cmd, cli_env, selected_packages)
@@ -2446,11 +2582,34 @@ def restore(args):
             write_atomic(os.path.join(config, SNIPPET_REL), handle.read())
 
     restored_items = backed_plugins + (["snippets/nexo.css"] if backed_snippet else [])
-    say("Restored {} from backup {}".format(", ".join(restored_items), backup_dir))
+    say("Restored {} in {} from backup {}".format(", ".join(restored_items), vault, backup_dir))
     if safety:
         say("The replaced version was saved first in {}".format(safety))
+    pending = _enable_again(config, backup_dir, backed_plugins, backed_snippet)
+    if pending:
+        say("Obsidian is open, so they were not enabled again: turn on {} in Obsidian's Settings.".format(", ".join(pending)))
     say("Reload Obsidian to load it (Command palette › “Reload app without saving”).")
     return 0
+
+
+def _enable_again(config, backup_dir, plugin_ids, snippet):
+    """What was enabled when the backup was made is enabled again; with Obsidian open, only names what is missing."""
+    _, before = read_community_plugins(backup_dir)
+    _, looks_before = read_appearance(backup_dir)
+    community_path, enabled = read_community_plugins(config)
+    appearance_path, looks = read_appearance(config)
+    enabled, looks = enabled or [], looks or {}
+    snippets = looks.get("enabledCssSnippets") or []
+    plugins = [pid for pid in plugin_ids if pid in (before or []) and pid not in enabled]
+    snippet = snippet and SNIPPET_ID in ((looks_before or {}).get("enabledCssSnippets") or []) and SNIPPET_ID not in snippets
+    if (plugins or snippet) and obsidian_running() is not False:
+        return plugins + (["the '{}' snippet".format(SNIPPET_ID)] if snippet else [])
+    if plugins:
+        write_atomic(community_path, (json.dumps(enabled + plugins, indent=2) + "\n").encode("utf-8"))
+    if snippet:
+        looks = dict(looks, enabledCssSnippets=snippets + [SNIPPET_ID])
+        write_atomic(appearance_path, (json.dumps(looks, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
+    return []
 
 
 def uninstall(args):
@@ -2496,7 +2655,7 @@ def uninstall(args):
         os.unlink(snippet_path)
 
     removed = installed_plugins + (["snippets/nexo.css"] if has_snippet else [])
-    say("Removed {} (plugin settings included) and disabled them.".format(", ".join(removed) or "settings entries"))
+    say("Removed {} from {} (plugin settings included) and disabled them.".format(", ".join(removed) or "settings entries", vault))
     say("Backup: {}   (put it back with --restore)".format(backup))
     return 0
 
@@ -2535,16 +2694,18 @@ def dev(args):
     venv = os.path.join(ROOT, ".venv")
     python = os.path.join(venv, "Scripts" if sys.platform.startswith("win") else "bin", "python")
     steps = []
-    if not os.path.exists(python):
-        steps.append(("create .venv", [sys.executable, "-m", "venv", venv]))
+    if not _venv_works(python):
+        steps.append(("create .venv", [sys.executable, "-m", "venv", "--clear", venv]))
     steps += [
         ("install Nexo in editable mode (downloads setuptools)", [python, "-m", "pip", "install", "--quiet", "-e", ROOT]),
         ("build the Obsidian Navigator plugin", [python, os.path.join(ROOT, "scripts", "build_obsidian_plugin.py")]),
         ("build the Obsidian City plugin", [python, os.path.join(ROOT, "scripts", "build_city_plugin.py")]),
-        ("run the test suite", [python, "-m", "unittest", "discover", "-s", os.path.join(ROOT, "tests")]),
+        ("run the test suite (one or two minutes)", [python, os.path.join(ROOT, "scripts", "run_tests.py")]),
     ]
     if os.path.isdir(os.path.join(ROOT, ".git")) or os.path.isfile(os.path.join(ROOT, ".git")):
         steps.append(("privacy scan", [python, "-m", "nexo", "privacy", "scan", ROOT]))
+        empty = subprocess.run(["git", "hash-object", "-t", "tree", os.devnull], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+        steps.append(("whitespace check", ["git", "diff", "--check", empty or "HEAD"]))
     for label, cmd in steps:
         say("» " + label)
         env = dict(os.environ, PYTHONPATH=os.path.join(ROOT, "src"))
@@ -2653,7 +2814,7 @@ def build_parser():
         metavar="FOLDER",
         help="vault-relative folder for the project workspace (package `work`; default 20-Projects/Workspace on standard vaults)",
     )
-    parser.add_argument("--yes", "-y", action="store_true", help="do not ask for confirmation")
+    parser.add_argument("--yes", "-y", action="store_true", help="do not ask for confirmation; required without a terminal, once the user approved the plan of --check")
     parser.add_argument("--json", action="store_true", help="print one machine-readable JSON report")
 
     group = parser.add_mutually_exclusive_group()
@@ -2691,6 +2852,8 @@ def build_parser():
 def main(argv=None):
     args = build_parser().parse_args(argv)
     try:
+        if args.config_dir in ("", ".", "..") or "/" in args.config_dir or "\\" in args.config_dir:
+            raise InstallError("--config-dir is the name of a folder of the vault, such as .obsidian: {}".format(args.config_dir))
         if args.catalog:
             return show_catalog(args)
         if args.status:

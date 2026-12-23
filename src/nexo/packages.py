@@ -139,7 +139,7 @@ def _closure(packages, ids, stack=()):
         if pid in stack:
             raise ValidationError("Package dependency cycle: {}".format(" -> ".join(stack + (pid,))))
         if pid not in packages:
-            raise ValidationError("Unknown package: {} (see `nexo packages catalog`)".format(pid))
+            raise ValidationError("Unknown package: {}; the packages are {}".format(pid, ", ".join(packages)))
         for dep in _closure(packages, packages[pid]["requires"], stack + (pid,)):
             if dep not in found:
                 found.append(dep)
@@ -405,6 +405,9 @@ def plan(add=(), remove=(), agents=None, vault=None, catalog=None, state=None, i
                 continue
             if not copy.exists():
                 action({"component": cid, "package": pid, "action": "install" if not recorded else "restore", "path": str(copy)})
+            elif recorded is None and tree_hashes(copy) == tree_hashes(source):
+                # an interrupted run copied it and could not record it
+                action({"component": cid, "package": pid, "action": "adopt", "path": str(copy)})
             elif recorded is None:
                 result["conflicts"].append({"component": cid, "path": str(copy), "reason": "a folder with this name exists and was not installed by Nexo; left untouched"})
                 continue
@@ -500,6 +503,12 @@ def _plan_skill_removal(result, catalog, state, pid, cid, store):
 
 # ---------------------------------------------------------------- apply
 
+def _record_skill(state, cid, path):
+    """Record the copy at once: if a later step fails, the next run must know that this folder is Nexo's."""
+    state["skills"][cid] = {"files": tree_hashes(path)}
+    _write_json(state_path(), state)
+
+
 def apply(add=(), remove=(), agents=None, vault=None, catalog=None, apply_obsidian=True):
     """Execute the plan of the same arguments. Idempotent; safe to rerun after an interruption."""
     catalog = catalog or load_catalog()
@@ -516,10 +525,12 @@ def apply(add=(), remove=(), agents=None, vault=None, catalog=None, apply_obsidi
             path = Path(item["path"]) if "path" in item else None
             if kind in ("install", "restore"):
                 _copy_skill(Path(components[cid]["source"]), path)
-                state["skills"][cid] = {"files": tree_hashes(path)}
+                _record_skill(state, cid, path)
             elif kind == "update":
                 _replace_skill(Path(components[cid]["source"]), path)
-                state["skills"][cid] = {"files": tree_hashes(path)}
+                _record_skill(state, cid, path)
+            elif kind == "adopt":
+                _record_skill(state, cid, path)
             elif kind == "link":
                 path.parent.mkdir(parents=True, exist_ok=True)
                 os.symlink(store / cid, path, target_is_directory=True)
@@ -553,6 +564,8 @@ def apply(add=(), remove=(), agents=None, vault=None, catalog=None, apply_obsidi
         for pid in result["packages"]["selected"]:
             entry = state["packages"].setdefault(pid, {"installed_at": now})
             entry["version"] = __version__
+        for pid in set(state["packages"]) - set(catalog["packages"]):  # Nexo no longer ships it: nothing left to update or remove
+            state["packages"].pop(pid)
         for cid in set(state["skills"]) - set(components):  # a retired skill whose copy is already gone
             if not (store / cid).exists() and not (store / cid).is_symlink():
                 state["skills"].pop(cid)
@@ -580,12 +593,15 @@ def status(vault=None, catalog=None):
         except ValueError:
             source = None
     report = verify(catalog=catalog, state=state)
+    info = _vault_info(vault)
+    if info and not Path(info["path"]).is_dir():
+        report["problems"].append("the vault {} is not there (is it on a drive that is not connected?)".format(info["path"]))
     return {
-        "ok": report["ok"],
+        "ok": not report["problems"],
         "nexo_version": __version__,
         "state": str(state_path()),
         "source": source,
-        "vault": _vault_info(vault),
+        "vault": info,
         "packages": [{"id": pid, "version": state["packages"][pid].get("version"),
                       "update_available": state["packages"][pid].get("version") != __version__}
                      for pid in catalog["packages"] if pid in state["packages"]],

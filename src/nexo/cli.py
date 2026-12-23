@@ -11,6 +11,7 @@ import os
 import shutil
 import subprocess
 import sys
+import traceback
 import warnings
 from pathlib import Path
 
@@ -39,15 +40,17 @@ def _path_flag(parser):
     parser.add_argument("--path", type=Path, default=Path("."), help="project checkout (default: current directory)")
 
 
-def build_parser():
-    parser = _Parser(prog="nexo", description="Deterministic tools for Obsidian vaults and Git projects.")
-    parser.add_argument("--version", action="version", version="nexo {}".format(__version__))
-    commands = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
-
+def _start_parser(commands):
     init = commands.add_parser("init", help="initialize a clean vault in a new or empty directory")
     init.add_argument("path", type=Path)
     _json_flag(init)
 
+    demo = commands.add_parser("demo", help="create an invented student's vault to try Nexo on: degree plan, history and study calendar")
+    demo.add_argument("path", type=Path, metavar="FOLDER", help="a new or empty folder")
+    _json_flag(demo)
+
+
+def _vault_parser(commands):
     vault = commands.add_parser("vault", help="work with an initialized vault")
     vault_commands = vault.add_subparsers(dest="vault_command", required=True, metavar="ACTION")
     for name, help_text in (
@@ -58,7 +61,10 @@ def build_parser():
         ("recover", "roll back an interrupted Nexo operation"),
     ):
         sub = vault_commands.add_parser(name, help=help_text)
-        sub.add_argument("path", type=Path)
+        sub.add_argument("path", type=Path, nargs="?", help="vault (default: the one in your user configuration)")
+        if name == "recover":
+            sub.add_argument("--accept-conflicts", action="store_true",
+                             help="close a recovery that stopped at another program's file, once you have seen the version it set aside")
         _json_flag(sub)
     adopt = vault_commands.add_parser("adopt", help="manage an existing vault with its own layout (writes only .nexo/)")
     adopt.add_argument("path", type=Path)
@@ -84,11 +90,13 @@ def build_parser():
     migrate.add_argument("path", type=Path)
     migrate.add_argument("--apply", action="store_true")
     _json_flag(migrate)
-    rollback = vault_commands.add_parser("rollback", help="revert an update or resolution whose files are unchanged since")
+    rollback = vault_commands.add_parser("rollback", help="undo a change (degree, calendar, projects, discovery, index, update) whose files are unchanged since")
     rollback.add_argument("path", type=Path)
-    rollback.add_argument("transaction_id")
+    rollback.add_argument("transaction_id", nargs="?", help="the `transaction` of the change; without it, lists what can be undone")
     _json_flag(rollback)
 
+
+def _project_parser(commands):
     project = commands.add_parser("project", help="work with an independent Git project")
     project_commands = project.add_subparsers(dest="project_command", required=True, metavar="ACTION")
     pinit = project_commands.add_parser("init", help="create .nexo-project.toml in the checkout")
@@ -120,12 +128,16 @@ def build_parser():
     wrap.add_argument("--next-action", required=True)
     _json_flag(wrap)
 
+
+def _agent_parser(commands):
     agent = commands.add_parser("agent", help="install portable agent instructions and skills")
     agent_commands = agent.add_subparsers(dest="agent_command", required=True, metavar="ACTION")
     install = agent_commands.add_parser("install", help="add AGENTS.md (if absent) and .nexo/skills/ to a directory")
     install.add_argument("target", type=Path)
     _json_flag(install)
 
+
+def _obsidian_parser(commands):
     obsidian = commands.add_parser("obsidian", help="install Nexo's Obsidian plugins and CSS snippet")
     obsidian_commands = obsidian.add_subparsers(dest="obsidian_command", required=True, metavar="ACTION")
     oinstall = obsidian_commands.add_parser(
@@ -143,9 +155,11 @@ def build_parser():
     oinstall.add_argument("--no-snippet", dest="snippet", action="store_false", help="do not install the CSS snippet")
     _json_flag(oinstall)
 
+
+def _packages_parser(commands):
     packages = commands.add_parser("packages", help="list, add, remove and verify Nexo packages and agent skills")
     package_commands = packages.add_subparsers(dest="packages_command", required=True, metavar="ACTION")
-    pcat = package_commands.add_parser("catalog", help="show the package catalog and the detected agents")
+    pcat = package_commands.add_parser("catalog", aliases=["list"], help="show the package catalog and the detected agents")
     pstatus = package_commands.add_parser("status", help="show installed packages, skills and their links")
     pverify = package_commands.add_parser("verify", help="check installed skills and agent links")
     pplan = package_commands.add_parser("plan", help="show what adding or removing packages would do (writes nothing)")
@@ -166,11 +180,13 @@ def build_parser():
     for sub in (pplan, papply, padd, premove):
         sub.add_argument("--agents", metavar="IDS", help="agents that get skill links (default: every detected one)")
     for sub in (papply, padd, premove):
-        sub.add_argument("--yes", action="store_true", help="confirm the change (review `nexo packages plan` first)")
+        sub.add_argument("--yes", action="store_true", help="make the change; without it, only show the plan")
     for sub in (pcat, pstatus, pverify, pplan, papply, padd, premove):
         sub.add_argument("--vault", type=Path, help="vault for Obsidian components (default: the configured vault)")
         _json_flag(sub)
 
+
+def _orchestrate_parser(commands):
     orch = commands.add_parser("orchestrate", help="orchestration profiles, workers, runtimes and routing decisions")
     orch_commands = orch.add_subparsers(dest="orchestrate_command", required=True, metavar="ACTION")
     oprofiles = orch_commands.add_parser("profiles", help="list the profiles and which one is active")
@@ -211,6 +227,8 @@ def build_parser():
     for sub in (oprofiles, oshow, oruntimes, oroute, oset):
         _json_flag(sub)
 
+
+def _discover_parser(commands):
     disc = commands.add_parser("discover", help="discovery inbox: capture leads, track research records and decisions")
     disc_commands = disc.add_subparsers(dest="discover_command", required=True, metavar="ACTION")
     dinit = disc_commands.add_parser("init", help="create the discovery folder (inbox, settings, records); --yes writes")
@@ -244,6 +262,8 @@ def build_parser():
         sub.add_argument("--vault", type=Path, help="vault (default: the one in your user configuration)")
         _json_flag(sub)
 
+
+def _degree_parser(commands):
     deg = commands.add_parser("degree", help="degree plan, personal roadmap, academic history and the degree graph")
     deg_commands = deg.add_subparsers(dest="degree_command", required=True, metavar="ACTION")
     ginit = deg_commands.add_parser("init", help="create the degree folder (plans, progress); --yes writes")
@@ -251,7 +271,9 @@ def build_parser():
     gcheck = deg_commands.add_parser("check", help="validate a draft plan file: errors, cycles, warnings, review (read-only)")
     gcheck.add_argument("file", type=Path)
     gconvert = deg_commands.add_parser("convert", help="turn a CSV/TSV table of subjects into a draft plan JSON file")
-    gconvert.add_argument("table", type=Path)
+    gconvert.add_argument("table", type=Path, help="header row with id and name, and optionally code, year, term, "
+                          "credits, hours, kind, group, promotion, final_exam, free_exam, enroll_course, enroll_passed, "
+                          "final_course, final_passed (prerequisites: subject ids) and notes")
     gconvert.add_argument("--output", type=Path, required=True, help="new JSON file (never overwritten)")
     gconvert.add_argument("--id", required=True, help="plan id, e.g. example-engineering-2023")
     gconvert.add_argument("--degree", required=True)
@@ -270,12 +292,14 @@ def build_parser():
                       help="subject equivalence between plans; OLD= means no equivalent (repeatable)")
     guse.add_argument("--note", help="why the plan changed (one line)")
     gstatus = deg_commands.add_parser("status", help="plans, progress, every subject's status and availability (read-only)")
+    gstatus.add_argument("--term", type=int, choices=range(1, 7), metavar="N", help="list only what can be enrolled in that term of the year")
     gshow = deg_commands.add_parser("show", help="one subject: requirements, status, what it unlocks, history (read-only)")
     gshow.add_argument("subject")
     grecord = deg_commands.add_parser("record", help="record a course attempt, a final exam or an equivalence")
     grecord.add_argument("subject")
     grecord.add_argument("kind", choices=("course", "final", "equivalence"))
-    grecord.add_argument("outcome", help="course: in-progress, passed, promoted, failed, withdrawn; final: passed, "
+    grecord.add_argument("outcome", help="course: in-progress, passed, promoted, failed, withdrawn, expired (the "
+                                         "approval was lost); final: passed, "
                                          "failed, absent; equivalence: passed, course")
     gamend = deg_commands.add_parser("amend", help="correct a recorded event (previous values are kept)")
     gamend.add_argument("event")
@@ -312,7 +336,7 @@ def build_parser():
     gextra.add_argument("--note")
     gedit = deg_commands.add_parser("edit", help="change a draft plan (the graph's editor): create, revise, subjects, "
                                     "requirements, apply")
-    gedit.add_argument("op", help="the change as JSON, for example '{\"action\": \"revise\"}' (see docs/degree.md)")
+    gedit.add_argument("op", help="the change as JSON, for example '{\"action\": \"revise\"}'; an unknown action lists the valid ones")
     gedit.add_argument("--expected", help="the draft's revision as last read; refuses if it changed")
     gbatch = deg_commands.add_parser("batch", help="record many changes at once, all or nothing (a transcript, a "
                                      "term's results): a JSON list of changes from a file or - for stdin")
@@ -332,6 +356,8 @@ def build_parser():
                 gcondition, gextra, gedit, gopen, gapi, gbatch):
         _json_flag(sub)
 
+
+def _calendar_parser(commands):
     cal = commands.add_parser("calendar", help="academic calendar and adaptive study plan (classes, exams, sessions)")
     cal_commands = cal.add_subparsers(dest="calendar_command", required=True, metavar="ACTION")
     cinit = cal_commands.add_parser("init", help="create the calendar folder; --yes writes")
@@ -349,6 +375,11 @@ def build_parser():
     cagenda.add_argument("--search", help="text in titles, subjects or units")
     cagenda.add_argument("--auto-only", action="store_true", help="only subjects in automatic planning")
     cagenda.add_argument("--version", type=int, dest="plan_version", help="show plan version N as it was planned")
+    cexport = cal_commands.add_parser("export", help="the calendar as an .ics file, to import in a phone (does not change the vault)")
+    cexport.add_argument("--output", type=Path, help="file to write; replaces an earlier export (default: print it)")
+    cexport.add_argument("--from", dest="first", help="first day, YYYY-MM-DD (default today)")
+    cexport.add_argument("--to", dest="last", help="last day, YYYY-MM-DD")
+    cexport.add_argument("--days", type=int, help="number of days when --to is not given (default 60)")
     cchange = cal_commands.add_parser("change", help="one change as JSON: subject, item, class, exam, event, availability, "
                                       "exception, settings, remove, archive, log, study, amend, void, move, lock, unlock, add")
     cchange.add_argument("op", help="the change, for example '{\"action\": \"exam\", \"id\": ...}' (see docs/calendar.md)")
@@ -392,10 +423,12 @@ def build_parser():
     copen.add_argument("--no-browser", action="store_true", help="print the address instead of opening a browser")
     for sub in (cinit, cchange, cbatch, cplan, clog, cmove):
         sub.add_argument("--yes", action="store_true", help="write the change (preview it without --yes first)")
-    for sub in (cinit, cstatus, cagenda, cchange, cbatch, cplan, clog, cmove, chistory, cexplain, csources, capi, copen):
+    for sub in (cinit, cstatus, cagenda, cexport, cchange, cbatch, cplan, clog, cmove, chistory, cexplain, csources, capi, copen):
         sub.add_argument("--vault", type=Path, help="vault (default: the one in your user configuration)")
         _json_flag(sub)
 
+
+def _work_parser(commands):
     wk = commands.add_parser("work", help="project workspace: projects, tasks, specifications, prompts, workflows, evidence")
     wk_commands = wk.add_subparsers(dest="work_command", required=True, metavar="ACTION")
     winit = wk_commands.add_parser("init", help="create the project workspace folder; --yes writes")
@@ -506,6 +539,8 @@ def build_parser():
         sub.add_argument("--vault", type=Path, help="vault (default: the one in your user configuration)")
         _json_flag(sub)
 
+
+def _other_parser(commands):
     run = commands.add_parser("run", help="run a command of the configured vault's extension")
     run.add_argument("arguments", nargs=argparse.REMAINDER, metavar="COMMAND [ARGS...]")
 
@@ -530,6 +565,14 @@ def build_parser():
     extract.add_argument("archive", type=Path)
     extract.add_argument("destination", type=Path)
     _json_flag(extract)
+
+
+def build_parser():
+    parser = _Parser(prog="nexo", description="Deterministic tools for Obsidian vaults and Git projects.")
+    parser.add_argument("--version", action="version", version="nexo {}".format(__version__))
+    commands = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
+    for add in (_start_parser, _vault_parser, _project_parser, _agent_parser, _obsidian_parser, _packages_parser, _orchestrate_parser, _discover_parser, _degree_parser, _calendar_parser, _work_parser, _other_parser):
+        add(commands)
     return parser
 
 
@@ -549,6 +592,19 @@ def _emit(result, as_json):
         print(result, end="" if result.endswith("\n") else "\n")
     else:
         print(json.dumps(result, ensure_ascii=False, indent=2, sort_keys=True))
+
+
+def _with_skill_note(result, package):
+    """A folder without its package works, but the user's agent does not know how to use it: say so."""
+    from .packages import load_state
+    try:
+        installed = package in load_state()["packages"]
+    except ValidationError:
+        return result
+    if not installed:
+        result["note"] = ("Your agent does not have the skill for this yet: `nexo packages add {}` previews it, --yes "
+                          "installs it.".format(package))
+    return result
 
 
 def _doctor(vault):
@@ -577,179 +633,207 @@ def _doctor(vault):
     return result
 
 
-def _run(args):
-    command = args.command
-    if command == "init":
-        from .vault import initialize_vault
-        return initialize_vault(args.path)
-    if command == "vault":
-        action = args.vault_command
-        if action == "audit":
-            from .audit import audit_vault
-            return audit_vault(args.path)
-        if action == "validate":
-            from .vault import validate_vault
-            info = validate_vault(args.path)
-            return {
-                "ok": True,
-                "path": str(Path(args.path).expanduser().absolute()),
-                "layout": info["config"].get("layout", "standard"),
-                "product_version": info["config"]["product_version"],
-                "schema_version": info["config"]["schema_version"],
-                "files": len(info["manifest"]["files"]),
-            }
-        if action == "index":
-            from .indexes import rebuild_indexes
-            return rebuild_indexes(args.path)
-        if action == "context":
-            from .context import vault_context
-            text = vault_context(args.path)
-            return {"context": text} if args.json else text
-        if action == "recover":
-            from .transaction import recover_unfinished, vault_lock
-            with vault_lock(args.path):
-                return {"recovered": recover_unfinished(args.path)}
-        if action == "adopt":
-            from .vault import adopt_vault
-            return adopt_vault(args.path, args.extension)
-        if action == "note":
-            from .notes import create_note
-            return create_note(args.path, args.kind, args.title, args.body, args.source)
-        if action == "update":
-            from .updates import apply_update
-            return apply_update(args.path, dry_run=not args.apply)
-        if action == "resolve":
-            from .updates import resolve_conflict
-            return resolve_conflict(args.path, args.file, take_upstream=args.take_upstream)
-        if action == "migrate":
-            from .migrations import migrate_vault
-            return migrate_vault(args.path, apply=args.apply)
-        if action == "rollback":
-            from .updates import rollback_update
-            return rollback_update(args.path, args.transaction_id)
-    if command == "project":
-        action = args.project_command
-        if action == "wrapup":
-            from .persistence import write_wrapup
-            fields = {key: getattr(args, key) for key in ("task", "objective", "completed", "files", "tests", "results", "decisions", "open_issues", "risks", "lessons", "next_action", "integration_updates")}
-            return write_wrapup(args.vault, fields)
-        start = args.path
-        if action == "init":
-            from .projects import initialize_project
-            return initialize_project(start, args.name)
-        if action == "check":
-            from .projects import project_check
-            return project_check(start)
-        if action == "context":
-            from .projects import project_context
-            text = project_context(start, args.base, require_profile=False)
-            return {"context": text} if args.json else text
-        if action == "contract":
-            from .contracts import write_contract_template
-            return write_contract_template(start, args.output, args.objective)
-        if action == "scope":
-            from .contracts import check_scope
-            return check_scope(start, args.contract)
-        if action == "review-context":
-            from .contracts import check_scope, load_contract, public_contract
-            from .projects import project_context
-            contract = load_contract(args.contract)
-            scope_result = check_scope(start, contract)
-            context = project_context(start, contract["base_revision"], require_profile=False)
-            return {"ok": scope_result["ok"], "scope": scope_result, "contract": public_contract(contract), "context": context}
-        if action == "decision":
-            from .persistence import record_decision
-            return record_decision(start, args.title, args.context, args.decision)
-    if command == "agent":
-        from .agents import install_agents
-        return install_agents(args.target)
-    if command == "packages":
-        from . import packages as pkgs
-        action = args.packages_command
-        if action == "catalog":
-            return pkgs.catalog_report()
-        if action == "status":
-            return pkgs.status(args.vault)
-        if action == "verify":
-            return pkgs.verify()
-        add = args.ids if action == "add" else getattr(args, "add", "")
-        remove = args.ids if action == "remove" else getattr(args, "remove", "")
-        if action == "plan":
-            return pkgs.plan(add, remove, args.agents, args.vault)
-        if not args.yes:
-            raise ValidationError("This changes your installation: review `nexo packages plan` with the user, then add --yes.")
-        apply_obsidian = getattr(args, "obsidian", True)
-        return pkgs.apply(add, remove, args.agents, args.vault, apply_obsidian=apply_obsidian)
-    if command == "orchestrate":
-        from . import orchestration as orch
-        action = args.orchestrate_command
-        if action == "profiles":
-            return orch.profiles_report(args.project)
-        if action == "show":
-            return orch.show(args.project)
-        if action == "runtimes":
-            return orch.runtimes_report(args.project, args.probe)
-        if action == "enable":
-            return orch.enable(args.agents, args.project, args.disable, args.yes)
-        if action == "route":
-            return orch.route(args.category, args.risk, args.size, args.project, args.probe)
-        settings = bool(args.primary or args.primary_family or args.orca_worktree)
-        chosen = [bool(args.profile), bool(args.add_worker), settings]
-        if sum(chosen) != 1:
-            raise ValidationError("Give one of --profile, --add-worker, or --primary/--primary-family/--orca-worktree.")
-        if settings:
-            return orch.set_primary(args.primary, args.primary_family, args.project, args.yes, args.orca_worktree)
-        if args.profile:
-            return orch.set_profile(args.profile, args.project, args.yes)
-        if not args.runtime or not args.tier:
-            raise ValidationError("--add-worker needs --runtime and --tier.")
-        return orch.add_worker(args.add_worker, args.runtime, args.tier, args.agent, args.model, args.effort,
-                               args.categories, args.family, args.project, args.yes)
-    if command == "discover":
-        from . import discovery
-        action = args.discover_command
-        if action == "init":
-            return discovery.init(args.vault, args.folder, args.yes)
-        if action == "add":
-            return discovery.add(args.text, args.title, args.note, args.vault)
-        if action == "status":
-            result = discovery.status(args.vault, args.state)
-            return result if args.json else _Report(discovery.render_status(result), result.get("ok", True))
-        if action == "lookup":
-            return discovery.lookup(args.text, args.vault)
-        if action == "record":
-            return discovery.record(args.target, args.vault, args.title, args.resource, args.origin)
-        if action == "mark":
-            return discovery.mark(args.target, args.state, args.reason, args.vault, args.recommendation, args.confidence)
-        return discovery.plan(args.vault, args.project)
-    if command == "degree":
-        return _degree(args)
-    if command == "calendar":
-        return _calendar(args)
-    if command == "work":
-        return _work(args)
-    if command == "obsidian":
-        from .obsidian import install_plugin
-        plugin_ids = [item.strip() for item in args.plugins.split(",") if item.strip()] if args.plugins else None
-        return install_plugin(args.path, enable=args.enable, plugin_ids=plugin_ids, snippet=args.snippet)
-    if command == "doctor":
-        return _doctor(args.vault)
-    if command == "privacy":
-        from .privacy import scan_tree
-        return scan_tree(args.path, args.denylist)
-    if command == "template":
-        from .archives import build_template_archive, extract_template_archive
-        if args.template_command == "archive":
-            return build_template_archive(args.output, force=args.force)
-        return extract_template_archive(args.archive, args.destination)
-    raise AssertionError("unhandled command")  # pragma: no cover - argparse enforces choices
+def _init_command(args):
+    from .vault import initialize_vault
+    return initialize_vault(args.path)
+
+
+def _demo_command(args):
+    from . import demo
+    result = demo.build(args.path)
+    return result if args.json else demo.render(result)
+
+
+def _vault(args):
+    action = args.vault_command
+    if args.path is None:
+        from .extensions import resolve_vault
+        args.path = resolve_vault(None)
+    if action == "audit":
+        from .audit import audit_vault
+        return audit_vault(args.path)
+    if action == "validate":
+        from .vault import validate_vault
+        info = validate_vault(args.path)
+        return {
+            "ok": True,
+            "path": str(Path(args.path).expanduser().absolute()),
+            "layout": info["config"].get("layout", "standard"),
+            "product_version": info["config"]["product_version"],
+            "schema_version": info["config"]["schema_version"],
+            "files": len(info["manifest"]["files"]),
+        }
+    if action == "index":
+        from .indexes import rebuild_indexes
+        return rebuild_indexes(args.path)
+    if action == "context":
+        from .context import vault_context
+        text = vault_context(args.path)
+        return {"context": text} if args.json else text
+    if action == "recover":
+        from .transaction import recover_unfinished, vault_lock
+        with vault_lock(args.path):
+            return {"recovered": recover_unfinished(args.path, args.accept_conflicts)}
+    if action == "adopt":
+        from .vault import adopt_vault
+        return adopt_vault(args.path, args.extension)
+    if action == "note":
+        from .notes import create_note
+        return create_note(args.path, args.kind, args.title, args.body, args.source)
+    if action == "update":
+        from .updates import apply_update
+        return apply_update(args.path, dry_run=not args.apply)
+    if action == "resolve":
+        from .updates import resolve_conflict
+        return resolve_conflict(args.path, args.file, take_upstream=args.take_upstream)
+    if action == "migrate":
+        from .migrations import migrate_vault
+        return migrate_vault(args.path, apply=args.apply)
+    if action == "rollback":
+        from .updates import rollback_change
+        result = rollback_change(args.path, args.transaction_id)
+        if args.transaction_id or args.json:
+            return result
+        return "\n".join("{}  {}  {:<10} {}{}".format(
+            c["id"], c["at"], c["operation"],
+            c["summary"] or ", ".join(c["files"][:3]) + (" and {} more".format(len(c["files"]) - 3) if len(c["files"]) > 3 else ""),
+            "" if c["can_undo"] else "  (changed since: {}; undo the newer change first)".format(", ".join(c["changed_since"][:3]))) for c in result["changes"]) or "Nothing to undo."
+
+
+def _project(args):
+    action = args.project_command
+    if action == "wrapup":
+        from .persistence import write_wrapup
+        fields = {key: getattr(args, key) for key in ("task", "objective", "completed", "files", "tests", "results", "decisions", "open_issues", "risks", "lessons", "next_action", "integration_updates")}
+        return write_wrapup(args.vault, fields)
+    start = args.path
+    if action == "init":
+        from .projects import initialize_project
+        return initialize_project(start, args.name)
+    if action == "check":
+        from .projects import project_check
+        return project_check(start)
+    if action == "context":
+        from .projects import project_context
+        text = project_context(start, args.base, require_profile=False)
+        return {"context": text} if args.json else text
+    if action == "contract":
+        from .contracts import write_contract_template
+        return write_contract_template(start, args.output, args.objective)
+    if action == "scope":
+        from .contracts import check_scope
+        return check_scope(start, args.contract)
+    if action == "review-context":
+        from .contracts import check_scope, load_contract, public_contract
+        from .projects import project_context
+        contract = load_contract(args.contract)
+        scope_result = check_scope(start, contract)
+        # The summary of changes is a comparison too: none until the configuration of Git is trusted again.
+        context = project_context(start, None if "not_compared" in scope_result else contract["base_revision"], require_profile=False)
+        return {"ok": scope_result["ok"], "scope": scope_result, "contract": public_contract(contract), "context": context}
+    if action == "decision":
+        from .persistence import record_decision
+        return record_decision(start, args.title, args.context, args.decision)
+
+
+def _agent_command(args):
+    from .agents import install_agents
+    return install_agents(args.target)
+
+
+def _packages(args):
+    from . import packages as pkgs
+    action = args.packages_command
+    if action in ("catalog", "list"):
+        return pkgs.catalog_report()
+    if action == "status":
+        return pkgs.status(args.vault)
+    if action == "verify":
+        return pkgs.verify()
+    add = args.ids if action == "add" else getattr(args, "add", "")
+    remove = args.ids if action == "remove" else getattr(args, "remove", "")
+    if action == "plan":
+        return pkgs.plan(add, remove, args.agents, args.vault)
+    if not args.yes:
+        return dict(pkgs.plan(add, remove, args.agents, args.vault), ok=True, preview=True,
+                    next="Nothing was changed. Show the user the plan, then run the same command with --yes.")
+    apply_obsidian = getattr(args, "obsidian", True)
+    return pkgs.apply(add, remove, args.agents, args.vault, apply_obsidian=apply_obsidian)
+
+
+def _orchestrate(args):
+    from . import orchestration as orch
+    action = args.orchestrate_command
+    if action == "profiles":
+        return orch.profiles_report(args.project)
+    if action == "show":
+        return orch.show(args.project)
+    if action == "runtimes":
+        return orch.runtimes_report(args.project, args.probe)
+    if action == "enable":
+        return orch.enable(args.agents, args.project, args.disable, args.yes)
+    if action == "route":
+        return orch.route(args.category, args.risk, args.size, args.project, args.probe)
+    settings = bool(args.primary or args.primary_family or args.orca_worktree)
+    chosen = [bool(args.profile), bool(args.add_worker), settings]
+    if sum(chosen) != 1:
+        raise ValidationError("Give one of --profile, --add-worker, or --primary/--primary-family/--orca-worktree.")
+    if settings:
+        return orch.set_primary(args.primary, args.primary_family, args.project, args.yes, args.orca_worktree)
+    if args.profile:
+        return orch.set_profile(args.profile, args.project, args.yes)
+    if not args.runtime or not args.tier:
+        raise ValidationError("--add-worker needs --runtime and --tier.")
+    return orch.add_worker(args.add_worker, args.runtime, args.tier, args.agent, args.model, args.effort,
+                           args.categories, args.family, args.project, args.yes)
+
+
+def _discover(args):
+    from . import discovery
+    action = args.discover_command
+    if action == "init":
+        return _with_skill_note(discovery.init(args.vault, args.folder, args.yes), "discovery")
+    if action == "add":
+        return discovery.add(args.text, args.title, args.note, args.vault)
+    if action == "status":
+        result = discovery.status(args.vault, args.state)
+        return result if args.json else _Report(discovery.render_status(result), result.get("ok", True))
+    if action == "lookup":
+        return discovery.lookup(args.text, args.vault)
+    if action == "record":
+        return discovery.record(args.target, args.vault, args.title, args.resource, args.origin)
+    if action == "mark":
+        return discovery.mark(args.target, args.state, args.reason, args.vault, args.recommendation, args.confidence)
+    return discovery.plan(args.vault, args.project)
+
+
+def _obsidian_command(args):
+    from .obsidian import install_plugin
+    plugin_ids = [item.strip() for item in args.plugins.split(",") if item.strip()] if args.plugins else None
+    return install_plugin(args.path, enable=args.enable, plugin_ids=plugin_ids, snippet=args.snippet)
+
+
+def _doctor_command(args):
+    return _doctor(args.vault)
+
+
+def _privacy_command(args):
+    from .privacy import scan_tree
+    return scan_tree(args.path, args.denylist)
+
+
+def _template_command(args):
+    from .archives import build_template_archive, extract_template_archive
+    if args.template_command == "archive":
+        return build_template_archive(args.output, force=args.force)
+    return extract_template_archive(args.archive, args.destination)
 
 
 def _degree(args):
-    from . import degree
+    from . import degree, degree_editor
     action = args.degree_command
     if action == "init":
-        return degree.init(args.vault, args.folder, args.yes)
+        return _with_skill_note(degree.init(args.vault, args.folder, args.yes), "degree")
     if action == "check":
         return degree.check_file(args.file)
     if action == "convert":
@@ -766,10 +850,14 @@ def _degree(args):
             old, sep, new = item.partition("=")
             if not sep or not old.strip():
                 raise ValidationError("--map takes OLD=NEW (or OLD= for no equivalent): {}".format(item))
+            if old.strip() in maps:
+                raise ValidationError("--map {0}=... is given twice: a subject maps to one. If {0} covers several subjects of the new "
+                                      "plan, map it to one and record the others with `nexo degree record <subject> equivalence passed "
+                                      "--source \"{0}\"`.".format(old.strip()))
             maps[old.strip()] = new.strip() or None
         return degree.use(args.plan, args.vault, maps, args.yes, args.note)
     if action == "status":
-        result = degree.status(args.vault)
+        result = degree.status(args.vault, term=args.term)
         return result if args.json else _Report(degree.render_status(result), result.get("ok", True))
     if action == "show":
         return degree.show(args.subject, args.vault)
@@ -778,31 +866,13 @@ def _degree(args):
             edit = json.loads(args.op)
         except ValueError as exc:
             raise ValidationError("The change must be JSON: {}".format(exc)) from exc
-        return degree.edit_plan(edit, args.vault, args.yes, args.expected)
+        return degree_editor.edit_plan(edit, args.vault, args.yes, args.expected)
     if action == "batch":
-        if args.file == "-":
-            text = sys.stdin.read()
-        else:
-            path = Path(args.file).expanduser()
-            if not path.is_file():
-                raise ValidationError("No file {}.".format(path))
-            text = path.read_text(encoding="utf-8")
-        try:
-            ops = json.loads(text)
-        except ValueError as exc:
-            raise ValidationError("The changes must be a JSON list: {}".format(exc)) from exc
-        result = degree.change_batch(ops, args.vault, args.yes, args.expected)
+        result = degree.change_batch(_json_list(args.file), args.vault, args.yes, args.expected)
         return result if args.json else _Report(degree.render_batch(result), result["ok"])
     if action == "api":
         from . import degree_app
-        data = sys.stdin.read(degree_app.MAX_BODY + 1)
-        if len(data) > degree_app.MAX_BODY:
-            raise ValidationError("The request is too large.")
-        try:
-            request = json.loads(data or "null")
-        except ValueError as exc:
-            raise ValidationError("The request must be JSON: {}".format(exc)) from exc
-        return degree_app.api(request, args.vault)
+        return degree_app.api(_read_request(degree_app.MAX_BODY), args.vault)
     if action == "open":
         from . import degree_app
         return degree_app.serve(args.vault, args.port, not args.no_browser, args.json)
@@ -831,7 +901,8 @@ def _degree(args):
             value = getattr(args, key)
             if value is not None:
                 op[key] = value
-    return degree.change(op, args.vault, args.yes)
+    result = degree.change(op, args.vault, args.yes)
+    return result if args.json else _Report(degree.render_change(result), result["ok"])
 
 
 def _read_request(max_body):
@@ -840,7 +911,7 @@ def _read_request(max_body):
         raise ValidationError("The request is too large.")
     try:
         return json.loads(data or "null")
-    except ValueError as exc:
+    except (ValueError, RecursionError) as exc:
         raise ValidationError("The request must be JSON: {}".format(exc)) from exc
 
 
@@ -854,7 +925,7 @@ def _json_list(source):
         text = path.read_text(encoding="utf-8")
     try:
         return json.loads(text)
-    except ValueError as exc:
+    except (ValueError, RecursionError) as exc:
         raise ValidationError("The changes must be a JSON list: {}".format(exc)) from exc
 
 
@@ -862,7 +933,7 @@ def _calendar(args):
     from . import academic_calendar as cal
     action = args.calendar_command
     if action == "init":
-        return cal.init(args.vault, args.folder, args.yes)
+        return _with_skill_note(cal.init(args.vault, args.folder, args.yes), "calendar")
     if action == "status":
         result = cal.status(args.vault)
         return result if args.json else _Report(cal.render_status(result), result.get("ok", True))
@@ -871,6 +942,9 @@ def _calendar(args):
                             subjects=args.subject, types=args.types, statuses=args.statuses, search=args.search,
                             auto_only=args.auto_only)
         return result if args.json else _Report(cal.render_agenda(result), True)
+    if action == "export":
+        result = cal.export(args.vault, args.output, args.first, args.last, args.days)
+        return result["ics"] if "ics" in result and not args.json else result
     if action == "change":
         try:
             op = json.loads(args.op)
@@ -916,43 +990,43 @@ def _need_project(args):
 
 
 def _work(args):
-    from . import work
+    from . import work, work_views
     action = args.work_command
     if action == "init":
-        return work.init(args.vault, args.folder, args.yes)
+        return _with_skill_note(work.init(args.vault, args.folder, args.yes), "work")
     if action == "status":
-        result = work.status(args.vault)
-        return result if args.json else _Report(work.render_status(result), result.get("ok", True))
+        result = work_views.status(args.vault)
+        return result if args.json else _Report(work_views.render_status(result), result.get("ok", True))
     if action == "show":
-        result = work.show(_need_project(args), args.vault)
-        return result if args.json else _Report(work.render_show(result), True)
+        result = work_views.show(_need_project(args), args.vault)
+        return result if args.json else _Report(work_views.render_show(result), True)
     if action == "get":
-        return work.get(_need_project(args), args.id, args.vault)
+        return work_views.get(_need_project(args), args.id, args.vault)
     if action == "tasks":
-        return work.tasks(_need_project(args), args.vault, status=args.status, priority=args.priority, role=args.role,
+        return work_views.tasks(_need_project(args), args.vault, status=args.status, priority=args.priority, role=args.role,
                           assignee=args.assignee, milestone=args.milestone, label=args.label,
                           verification_state=args.verification, run=args.run, search=args.search,
                           due_before=args.due_before, ready=args.ready, include_archived=args.archived, sort=args.sort,
                           group=args.group, limit=args.limit)
     if action == "board":
-        return work.board(_need_project(args), args.vault)
+        return work_views.board(_need_project(args), args.vault)
     if action == "plan":
-        return work.plan(_need_project(args), args.vault, args.run)
+        return work_views.plan(_need_project(args), args.vault, args.run)
     if action == "kickoff":
-        return work.kickoff(_need_project(args), args.vault)
+        return work_views.kickoff(_need_project(args), args.vault)
     if action == "coverage":
-        return work.coverage(_need_project(args), args.vault, args.milestone)
+        return work_views.coverage(_need_project(args), args.vault, args.milestone)
     if action == "lanes":
-        return work.lanes(_need_project(args), args.vault, args.run, args.probe)
+        return work_views.lanes(_need_project(args), args.vault, args.run, args.probe)
     if action == "trace":
-        return work.trace(_need_project(args), args.id, args.vault)
+        return work_views.trace(_need_project(args), args.id, args.vault)
     if action == "impact":
-        return work.impact(_need_project(args), args.id, args.vault)
+        return work_views.impact(_need_project(args), args.id, args.vault)
     if action == "context":
-        result = work.context(_need_project(args), args.vault, args.include_private)
+        result = work_views.context(_need_project(args), args.vault, args.include_private)
         return result if args.json else _Report(result["text"], True)
     if action == "activity":
-        return work.activity(_need_project(args), args.vault, args.limit, args.target)
+        return work_views.activity(_need_project(args), args.vault, args.limit, args.target)
     if action == "change":
         try:
             op = json.loads(args.op)
@@ -966,24 +1040,25 @@ def _work(args):
     if action == "prompt":
         project = _need_project(args)
         if args.check:
-            return work.prompt_check(project, args.id, args.prompt_version, args.vault)
+            return work_views.prompt_check(project, args.id, args.prompt_version, args.vault)
         if args.diff is not None:
-            return work.prompt_diff(project, args.id, args.diff, args.prompt_version, args.vault)
-        result = work.prompt_text(project, args.id, args.prompt_version, args.vault)
+            return work_views.prompt_diff(project, args.id, args.diff, args.prompt_version, args.vault)
+        result = work_views.prompt_text(project, args.id, args.prompt_version, args.vault)
         return result if args.json else _Report(result["text"], True)
     if action == "handoff":
-        result = work.handoff(_need_project(args), args.session, args.vault)
+        result = work_views.handoff(_need_project(args), args.session, args.vault)
         return result if args.json else _Report(result["text"], True)
     if action == "inspect":
-        return work.inspect_repository(args.path)
+        from .projects import inspect_repository
+        return inspect_repository(args.path)
     if action == "templates":
         if args.template_id:
-            return work.templates(args.vault, args.template_id, args.template_version, args.template_diff)
-        return work.templates(args.vault)
+            return work_views.templates(args.vault, args.template_id, args.template_version, args.template_diff)
+        return work_views.templates(args.vault)
     if action == "roles":
-        return work.roles(args.vault)
+        return work_views.roles(args.vault)
     if action == "recommend":
-        return work.recommend(args.vault, args.project_type, args.size, args.risk, args.kind, args.flags)
+        return work_views.recommend(args.vault, args.project_type, args.size, args.risk, args.kind, args.flags)
     if action == "assign":
         return work.assign(_need_project(args), args.run, args.stage, args.task, args.role, args.vault, args.yes,
                            args.probe, lane=args.lane)
@@ -998,6 +1073,25 @@ def _work(args):
     if action == "api":
         return work_app.api(_read_request(work_app.MAX_BODY), args.vault)
     return work_app.serve(args.vault, args.port, not args.no_browser, args.json)
+
+
+_COMMANDS = {
+    "init": _init_command,
+    "demo": _demo_command,
+    "vault": _vault,
+    "project": _project,
+    "agent": _agent_command,
+    "packages": _packages,
+    "orchestrate": _orchestrate,
+    "discover": _discover,
+    "degree": _degree,
+    "calendar": _calendar,
+    "work": _work,
+    "obsidian": _obsidian_command,
+    "doctor": _doctor_command,
+    "privacy": _privacy_command,
+    "template": _template_command,
+}
 
 
 def _run_extension(arguments):
@@ -1028,7 +1122,7 @@ def main(argv=None):
     args = build_parser().parse_args(argv)
     as_json = getattr(args, "json", False)
     try:
-        result = _run(args)
+        result = _COMMANDS[args.command](args)
     except NexoError as exc:
         error = {"ok": False, "error": str(exc), "exit_code": exc.exit_code}
         if as_json:
@@ -1045,13 +1139,20 @@ def main(argv=None):
     except KeyboardInterrupt:
         return 130
     except Exception as exc:  # last resort: keep the one-JSON-object contract
-        message = "internal error ({}: {}); please report it".format(type(exc).__name__, exc)
+        if os.environ.get("NEXO_DEBUG"):
+            traceback.print_exc()
+        message = "internal error ({}: {}); please report it, with the details that NEXO_DEBUG=1 shows".format(
+            type(exc).__name__, exc)
         if as_json:
             _emit({"ok": False, "error": message, "exit_code": USAGE_ERROR}, True)
         else:
             print("nexo: {}".format(message), file=sys.stderr)
         return USAGE_ERROR
-    _emit(result, as_json)
+    try:
+        _emit(result, as_json)
+        sys.stdout.flush()
+    except BrokenPipeError:  # `nexo ... | head`: the reader has what it wanted
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
     if (isinstance(result, dict) and result.get("ok") is False) or getattr(result, "ok", True) is False:
         return CHECK_FAILED
     return 0

@@ -16,6 +16,7 @@ import copy
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import tomllib
@@ -33,6 +34,7 @@ FALLBACK = ("primary", "ask")
 SENSITIVITY = ("high", "medium", "low")
 FAMILY = ("any", "different")
 _ID = re.compile(r"^[a-z][a-z0-9-]*$")
+_WORD = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/@+\[\]-]*")
 _PROFILE_FIELDS = {
     "name": str, "summary": str, "delegate_min_size": str, "worker_tiers": list, "max_parallel": int, "max_depth": int,
     "primary_only": list, "verification": dict, "independent_review": list, "review_family": str,
@@ -191,8 +193,10 @@ def _check_worker(base, wid, worker, where):
         errors.append("categories must be known categories")
     for key in ("agent", "model", "effort", "family"):
         value = worker.get(key, "")
-        if isinstance(value, str) and (value.startswith("-") or any(ch.isspace() for ch in value)):
-            errors.append("{} must be a single word that does not start with '-'".format(key))
+        # These end in a command line that an agent runs, and a project file comes with the repository.
+        if isinstance(value, str) and value and not _WORD.fullmatch(value):
+            errors.append("{} must be a single word of letters, digits and . _ : / @ + - [ ] that starts with a letter "
+                          "or a digit".format(key))
     if errors:
         raise ValidationError("{}: {}".format(where, "; ".join(errors)))
 
@@ -418,7 +422,10 @@ def route(category, risk="medium", size="medium", start=None, probe=False, runti
 
     worker = usable[0][2]
     runtime = runtimes[worker["runtime"]]
-    result["worker"] = {key: worker[key] for key in ("name", "runtime", "agent", "model", "effort", "tier", "family") if key in worker}
+    result["worker"] = {key: worker[key] for key in ("name", "source", "runtime", "agent", "model", "effort", "tier", "family") if key in worker}
+    if worker["source"] == "project":
+        result["notes"].append("This worker comes from the repository's own file ({}). If the user did not write it, show "
+                               "it to them before starting it.".format(policy["files"]["project"]))
     if worker["runtime"] == "orca":
         try:
             in_git = project_root(start if start is not None else Path.cwd())[1] is not None
@@ -437,7 +444,7 @@ def route(category, risk="medium", size="medium", start=None, probe=False, runti
         result["runtime_args"] = args
         result["notes"].append("Start it with `orca orchestration worker-start --environment local --spec-file <brief>{} {}`. "
                                "Keep this --worktree even where Orca's guide defaults to current.".format(
-                                   " --name <short-name>" if worktree == "new-child" else "", " ".join(args)))
+                                   " --name <short-name>" if worktree == "new-child" else "", shlex.join(args)))
         if worktree == "new-child":
             result["notes"].append("The worker gets a child worktree of your workspace; Orca shows it nested under "
                                    "this chat, and you merge its branch when you integrate.")
@@ -700,16 +707,27 @@ _AGENT_FILES = {
 }
 
 
-def _instruction_targets(agents=None, project=None):
+def _instruction_targets(agents=None, project=None, disable=False):
     if project is not None:
         active, _ = project_root(project)
-        return [("project", active / "AGENTS.md")]
-    from .packages import parse_ids
+        target = active / "AGENTS.md"
+        if not Path(os.path.realpath(target)).is_relative_to(active.resolve()):
+            raise ConflictError("{} is a symbolic link to a file outside the project; Nexo does not write through it.".format(target))
+        return [("project", target)]
+    from .packages import load_catalog, parse_ids
 
+    # The block tells the agent to load a skill, so it is useless where Nexo cannot install skills.
+    known = load_catalog()["agents"]
+    without = [aid for aid in _AGENT_FILES if not (known.get(aid) or {}).get("skills_dir")] if not disable else []
     wanted = parse_ids(agents) if agents else None
     found = []
     for aid, (folder, name, env) in _AGENT_FILES.items():
         if wanted is not None and aid not in wanted:
+            continue
+        if aid in without:
+            if wanted is not None:
+                raise ValidationError("Nexo cannot install skills for {} yet, so the instruction would name a skill it "
+                                      "does not have; use --project to add it to a repository's AGENTS.md.".format(aid))
             continue
         base = Path(os.environ[env]).expanduser() if env and os.environ.get(env) else Path(folder).expanduser()
         if wanted is None and not base.is_dir():
@@ -748,7 +766,7 @@ def _with_block(text, disable):
 def enable(agents=None, project=None, disable=False, yes=False):
     """Add (or with disable, remove) the standing orchestration instruction in agent instruction files."""
     changes, seen = [], {}
-    for owner, path in _instruction_targets(agents, project):
+    for owner, path in _instruction_targets(agents, project, disable):
         real = Path(os.path.realpath(path))
         if real in seen:  # several agents read the same file through symbolic links
             seen[real]["agent"] += "," + owner

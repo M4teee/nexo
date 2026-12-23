@@ -131,6 +131,25 @@ class PackagesTest(unittest.TestCase):
             with self.subTest(label), self.assertRaises(ValidationError):
                 pkgs.load_catalog(text, root=self.data)
 
+    def test_a_run_that_fails_halfway_can_be_repeated(self):
+        real = os.symlink
+        with mock.patch.object(pkgs.os, "symlink", side_effect=PermissionError("read-only")):
+            with self.assertRaises(PermissionError):
+                self.apply("study")
+        self.assertIs(os.symlink, real)
+        result = self.apply("study")
+        self.assertEqual([], result["conflicts"])
+        self.assertTrue((self.home / ".claude" / "skills" / "course").is_symlink())
+
+    def test_a_copy_that_could_not_be_recorded_is_adopted_if_it_is_identical(self):
+        self.apply("study")
+        (self.tmp / "nexo" / "packages.json").unlink()
+        (self.store("capture") / "SKILL.md").write_text("mine", encoding="utf-8")
+        result = self.apply("study")
+        self.assertEqual({"capture"}, {c["component"] for c in result["conflicts"]})
+        self.assertIn("adopt", {a["action"] for a in result["applied"]})
+        self.assertTrue(pkgs.verify(catalog=self.catalog())["skills"])
+
     def test_remove_rules(self):
         self.apply("study")
         with self.assertRaises(ValidationError):
@@ -212,6 +231,17 @@ class PackagesTest(unittest.TestCase):
         self.assertFalse((self.codex / "skills" / "course").exists())
         self.assertTrue(any(c["component"] == "course" for c in removed["conflicts"]))
 
+    def test_an_update_that_fails_keeps_the_previous_copy(self):
+        self.apply("study")
+        before = (self.store("capture") / "SKILL.md").read_text()
+        skill(self.data, "capture", body="New version.\n")
+        with mock.patch.object(pkgs, "_copy_skill", side_effect=OSError("disk full")), self.assertRaises(OSError):
+            self.apply()
+        self.assertEqual((self.store("capture") / "SKILL.md").read_text(), before)
+        self.assertEqual([p.name for p in self.store("capture").parent.iterdir() if p.name.startswith(".")], [])
+        self.apply()
+        self.assertIn("New version.", (self.store("capture") / "SKILL.md").read_text())
+
     def test_remove_deletes_only_nexo_owned_unmodified_items(self):
         self.apply("study")
         self.apply("", "study")
@@ -221,6 +251,20 @@ class PackagesTest(unittest.TestCase):
         state = json.loads((self.tmp / "nexo" / "packages.json").read_text())
         self.assertNotIn("study", state["packages"])
         self.assertNotIn("course", state["skills"])
+
+    def test_a_package_nexo_no_longer_ships_is_forgotten(self):
+        self.apply("study")
+        text = (self.data / "catalog.toml").read_text(encoding="utf-8")
+        catalog = self.catalog()
+        self.assertIn("study", catalog["packages"])
+        state_file = self.tmp / "nexo" / "packages.json"
+        state = json.loads(state_file.read_text())
+        state["packages"]["old"] = {"installed_at": "2026-01-01T00:00:00+00:00", "version": "0.0.1"}
+        state_file.write_text(json.dumps(state))
+        self.assertFalse(pkgs.verify(catalog=self.catalog())["ok"])
+        self.apply()
+        self.assertTrue(pkgs.verify(catalog=self.catalog())["ok"])
+        self.assertEqual((self.data / "catalog.toml").read_text(encoding="utf-8"), text)
 
     def retire_course(self):
         """The catalog of a later Nexo that no longer ships the `course` skill (its package stays, with another one)."""
@@ -323,11 +367,13 @@ class PackagesTest(unittest.TestCase):
             code = main(["packages", *args, "--json"])
         return code, json.loads(out.getvalue())
 
-    def test_cli_requires_explicit_confirmation(self):
-        code, result = self.run_cli("add", "notes")
-        self.assertEqual(code, 2)
-        self.assertFalse(result["ok"])
-        self.assertFalse((self.tmp / "nexo" / "packages.json").exists())
+    def test_cli_changes_nothing_without_explicit_confirmation(self):
+        for words in (["add", "notes"], ["apply", "--add", "notes"], ["remove", "notes"]):
+            code, result = self.run_cli(*words)
+            self.assertEqual((code, result["preview"]), (0, True), result)
+            self.assertIn("--yes", result["next"])
+            self.assertFalse((self.tmp / "nexo" / "packages.json").exists())
+            self.assertFalse((self.tmp / "nexo" / "skills").exists())
         code, result = self.run_cli("add", "notes", "--yes")
         self.assertEqual(code, 0, result)
         code, result = self.run_cli("status")
@@ -351,6 +397,14 @@ class RealCatalogTest(unittest.TestCase):
         data = tomllib.loads(text)["tool"]["setuptools"]["package-data"]["nexo"]
         self.assertIn("data/catalog.toml", data)
         self.assertTrue(any(item.startswith("data/skills/") for item in data))
+
+
+class MissingVaultTests(unittest.TestCase):
+    def test_status_says_that_the_vault_is_not_there(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"NEXO_HOME": tmp}):
+            result = pkgs.status(Path(tmp) / "unplugged")
+        self.assertFalse(result["ok"])
+        self.assertIn("unplugged is not there", " ".join(result["problems"]))
 
 
 if __name__ == "__main__":

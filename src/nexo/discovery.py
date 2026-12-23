@@ -27,8 +27,9 @@ from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from .config import is_custom
 from .errors import ConflictError, ValidationError
+from .extensions import resolve_vault
 from .paths import checked_target, safe_relative
-from .transaction import _file_state, apply_transaction, atomic_write_new, recover_unfinished, vault_lock
+from .transaction import file_state, apply_transaction, atomic_write_new, recover_unfinished, vault_lock
 from .vault import CONFIG_PATH, config_bytes, validate_vault
 
 DEFAULT_FOLDER = "60-Discovery"
@@ -377,16 +378,6 @@ def _read(path, relative, strict=False):
                               "first.".format(relative, exc.start)) from exc
 
 
-def resolve_vault(vault):
-    if vault is not None:
-        return Path(vault).expanduser().absolute()
-    from .extensions import load_user_config
-    try:
-        return load_user_config()["vault"]
-    except ValidationError as exc:
-        raise ValidationError("Pass --vault, or name your vault in the user configuration ({}).".format(exc)) from exc
-
-
 def _folder(root, config, required=True):
     folder = config.get("discovery")
     if folder is None and required:
@@ -710,7 +701,7 @@ def init(vault=None, folder=None, yes=False):
             expected[relative] = {"exists": False, "sha256": None, "mode": None}
         if current != chosen:
             changes[CONFIG_PATH] = config_bytes(new_config, version=config["product_version"])
-            expected[CONFIG_PATH] = _file_state(root, CONFIG_PATH)
+            expected[CONFIG_PATH] = file_state(root, CONFIG_PATH)
         result = {"ok": True, "vault": str(root), "folder": chosen, "create": sorted(p for p in changes if p != CONFIG_PATH),
                   "keep": kept, "config": CONFIG_PATH in changes, "applied": False, "transaction": None}
         if not changes:
@@ -771,7 +762,7 @@ def add(text, title=None, note=None, vault=None, today=None):
         folder = _folder(root, config)
         relative = "{}/{}".format(folder, INBOX)
         path = checked_target(root, relative)
-        before = _file_state(root, relative)
+        before = file_state(root, relative)
         raw = _read_bytes(path, relative) if path.exists() else INBOX_TEMPLATE.encode("utf-8")
         current = _read(path, relative, strict=True) if path.exists() else INBOX_TEMPLATE
         parsed = parse_inbox(current)
@@ -793,7 +784,7 @@ def add(text, title=None, note=None, vault=None, today=None):
         extra += line + "\n"
         # Append to the bytes as read: what the user wrote is never re-encoded.
         apply_transaction(root, {relative: raw + extra.encode("utf-8")}, "discovery", validator=lambda: validate_vault(root),
-                          expected={relative: before})
+                          expected={relative: before}, summary="saved for later: " + line)
     return {"ok": True, "added": True, "inbox": relative, "line": line, "key": key}
 
 
@@ -951,7 +942,7 @@ def _mark(result, target, state, reason, recommendation, confidence, today):
         detail = "recommendation {}{}: {}".format(recommendation, " ({} confidence)".format(confidence) if confidence else "", reason)
     history = "- {} · {} → {} · {}".format(today, previous, state, detail)
     path = checked_target(root, rec["path"], allow_missing=False)
-    before = _file_state(root, rec["path"])
+    before = file_state(root, rec["path"])
     text = _read(path, rec["path"], strict=True)
     props = front_matter(text)[0]
     if any((props.get(key) or None) != (rec[key] or None) for key in ("status", "recommendation", "confidence")):
@@ -959,7 +950,8 @@ def _mark(result, target, state, reason, recommendation, confidence, today):
         raise ConflictError("{} changed while it was being updated; run the command again.".format(rec["path"]))
     updated = _append_history(_set_props(text, values), history)
     apply_transaction(root, {rec["path"]: updated.encode("utf-8")}, "discovery",
-                      validator=lambda: validate_vault(root), expected={rec["path"]: before})
+                      validator=lambda: validate_vault(root), expected={rec["path"]: before},
+                      summary="{}: {} → {}".format(rec["id"], previous, state))
     return {"ok": True, "path": rec["path"], "id": rec["id"], "from": previous, "to": state, "history": history,
             "decision": state in DECISIONS, "reconsidered": previous in ("rejected", "deferred") and state == "researching"}
 

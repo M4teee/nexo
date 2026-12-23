@@ -18,7 +18,7 @@ has_python311() {
 }
 
 python=""
-for candidate in python3.13 python3.12 python3.11 python3 python; do
+for candidate in python3.15 python3.14 python3.13 python3.12 python3.11 python3 python; do
   if command -v "$candidate" >/dev/null 2>&1 && has_python311 "$candidate"; then
     python="$candidate"
     break
@@ -27,7 +27,7 @@ done
 
 if [ -z "$python" ]; then
   for bindir in /opt/homebrew/bin /usr/local/bin; do
-    for candidate in python3.13 python3.12 python3.11 python3; do
+    for candidate in python3.15 python3.14 python3.13 python3.12 python3.11 python3; do
       if [ -x "$bindir/$candidate" ] && has_python311 "$bindir/$candidate"; then
         python="$bindir/$candidate"
         break 2
