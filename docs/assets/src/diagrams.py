@@ -140,7 +140,7 @@ def ecosystem():
         d.box(key, 80 + i * 360, 112, 320, 78, title, sub, "actor")
     d.box("cli", 80, 262, 1040, 110, "<code>nexo</code> command-line tool",
           "degree · calendar · vault · project · work · orchestrate · agent · obsidian · doctor · privacy\n"
-          "Python standard library only · deterministic · one JSON object per command with --json", "core", "core · nexo-kit 0.2.0")
+          "Python standard library only · deterministic · one JSON object per command with --json", "core", "core · nexo-kit")
     d.box("vault", 80, 450, 330, 156, "Obsidian vault",
           "your notes, owned by you\n.nexo/ config · manifest · base\nlock · transaction journals\nAGENTS.md · Home.md · indexes",
           "", "data")

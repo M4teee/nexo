@@ -10,11 +10,21 @@ import sys
 from pathlib import Path
 
 try:
-    from PIL import Image
+    from PIL import Image, ImageChops
 except ImportError:  # pragma: no cover - optional tool
     sys.exit("optimize.py needs Pillow: python3 -m pip install Pillow")
 
 WIDTH = 1600
+ACCENT = (234, 217, 162)  # --amber-t in brand.css
+
+
+def keep_accent(image: Image.Image) -> Image.Image:
+    """Reduce to 255 tones plus the accent, which covers too few pixels to get a palette entry by itself."""
+    small = image.quantize(colors=255, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.FLOYDSTEINBERG)
+    small.putpalette((small.getpalette() + [0] * 765)[:765] + list(ACCENT))
+    red, _, blue = image.split()
+    small.paste(255, mask=ImageChops.subtract(red, blue).point(lambda value: 255 if value > 45 else 0))
+    return small
 
 
 def recompress(assets: Path) -> None:
@@ -26,8 +36,8 @@ def recompress(assets: Path) -> None:
                 # Flat graphite diagrams and interface captures survive an adaptive 256-colour palette without visible loss.
                 image = image.convert("RGB").quantize(colors=256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
             elif folder == "banner":
-                # The banner is almost monochrome: 256 dithered tones keep the city render intact at a third of the size.
-                image = image.convert("RGB").quantize(colors=256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.FLOYDSTEINBERG)
+                # The banner is almost monochrome: 255 dithered tones and the accent keep the city render intact at a third of the size.
+                image = keep_accent(image.convert("RGB"))
             image.save(png, optimize=True)
             print(f"{png.relative_to(assets)}: {png.stat().st_size // 1024} KB")
 
