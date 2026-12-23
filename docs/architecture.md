@@ -51,7 +51,7 @@ Nexo touches these kinds of location:
 | `privacy.py`, `archives.py` | Privacy scanner, template ZIP |
 | `obsidian.py` | Installs the template's Obsidian plugins and CSS snippet into adopted vaults (`nexo obsidian install`) |
 
-The modules marked pure import no files, clock or commands, and imports at the top of the modules form no cycle; `tests/test_code_health.py` checks both. Rules live in the pure modules, so that they can be tested one by one; the module that writes the vault is always the last layer.
+The modules marked pure import nothing that reads files or runs commands, and imports at the top of the modules form no cycle; `tests/test_code_health.py` checks both. Rules live in the pure modules, so that they can be tested one by one; the module that writes the vault is always the last layer.
 
 ## Vault ownership
 
@@ -115,7 +115,7 @@ The [inbox](discovery.md) is free text that the user writes, so its parser never
 - **Computed, not stored.** The kickoff checklist, the coverage of an assignment and the lanes are worked out from the records on every read, so none can stay "ready" after an approval is withdrawn.
 - **Lanes** group open tasks by feature and join the features that wait for each other. One lane per phase was rejected, because it repeats the context in every agent.
 - **Prompts** are composed only from what is recorded. Gaps are reported instead of filled, repository text is fenced as data, secrets are redacted, and the version of every source is kept to notice when a prompt is stale.
-- **Evidence.** A check counts only if Nexo ran it, the user had agreed to that command before the run, and no file changed while it ran. It expires when the code changes. The worst result among the agreed commands decides, and a checkout that Git cannot read proves nothing. The agent cannot loosen these rules.
+- **Evidence.** A check counts only if Nexo ran it, the user had agreed to that command before the run, and no file changed while it ran. It expires when the code changes. The worst result among the agreed commands decides, and a checkout that Git cannot read proves nothing. Loosening these rules needs the user's word (a protocol that the agent follows, not a lock: see [Security](../SECURITY.md#threat-model)).
 
 ## Pages
 
