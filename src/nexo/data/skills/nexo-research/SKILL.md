@@ -32,6 +32,7 @@ Not for filing a link or a file (`nexo-capture`), material of a course the user 
    - a direct answer or summary at the top;
    - structured findings with claim tags and links to related vault notes;
    - a **Sources** section citing every reference note with URL and date.
+   When the question belongs to one project, its conclusion goes in `RESEARCH.md` of the project's private notebook (`nexo project docs status --project <id>`), with a link to the Knowledge note if part of it is useful elsewhere. Never in the project's repository.
 6. **Record references.** For each source cited, create a reference note in `40-References/` (avoiding duplicates) via `nexo vault note <vault> reference "<Title>" --source "<URL or citation>"` on standard vaults (or directly on custom vaults), and link it from the research note.
 7. **Refresh indexes and summarize.** Run `nexo vault index <vault>` on standard vaults. Report the created/updated notes, key findings, open questions, and sources recorded.
 

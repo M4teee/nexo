@@ -29,7 +29,7 @@ A project for a course joins three places, each with one job:
 | the project workspace | requirements, decisions, tasks, evidence | this skill |
 | the project's own repository | code, tests, the README | the lanes |
 
-1. **Find the course.** If its folder does not exist, create it first with `nexo-course`. Put a loose assignment file in `practice/` (`nexo-capture`).
+1. **Find the course.** If its folder does not exist, create it first with `nexo-course`. Put a loose assignment file in its `practice/` folder.
 2. **Create the project** with `course` and `sources`:
 
 ```json

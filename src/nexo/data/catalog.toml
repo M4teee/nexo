@@ -140,17 +140,18 @@ id = "work"
 name = "Project workspace"
 category = "development"
 recommended = false
-summary = "Projects, tasks and milestones, specifications, implementation prompts and engineering workflows with verified progress."
+summary = "Projects, tasks, specifications, prompts and workflows with verified progress, and a private notebook for each project."
 description = """A project workspace in your vault for software and any other complex project: tasks with dependencies, \
 milestones and acceptance criteria on a board, table and plan; requirements, decisions and project knowledge that persist \
 across AI sessions and providers; a prompt studio that turns a discussion into a grounded implementation prompt you \
 review, version and approve; and workflow templates (small task, bug fix, feature, security-sensitive feature, refactor, \
 research, migration, documentation, onboarding, release, paper) whose stages have contracts, gates, approvals and bounded \
 retries. A task is done only with its criteria met and checks that Nexo ran itself, never because an agent said so. \
-Delegation follows your orchestration profile when the orchestration package is installed. Opens in Obsidian (Nexo: \
+Each project gets a private notebook of Markdown notes (goals, roadmap, status, decisions, research), apart from the public \
+documentation of its repository. Delegation follows your orchestration profile when the orchestration package is installed. Opens in Obsidian (Nexo: \
 Projects, with the Obsidian package) or in your browser with `nexo work open`."""
 requires = ["core"]
-components = ["nexo-work"]
+components = ["nexo-work", "nexo-docs"]
 prerequisites = [{ program = "git", why = "repository context, scope checks and worktrees (optional for projects without a repository)", optional = true }]
 platforms = ["darwin", "linux", "win32"]
 
@@ -277,6 +278,11 @@ summary = "Set up the study calendar, build subjects' content, generate and revi
 kind = "skill"
 path = "skills/nexo-work"
 summary = "Set up projects, turn ideas into specifications and prompts, run engineering workflows, record verified progress."
+
+[component.nexo-docs]
+kind = "skill"
+path = "skills/nexo-docs"
+summary = "Keep public documents in the repository and the owner's plans, status and decisions in a private notebook."
 
 [component.nexo-task-contract]
 kind = "skill"

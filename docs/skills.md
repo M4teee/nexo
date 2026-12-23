@@ -4,7 +4,7 @@ A skill is a folder with a `SKILL.md` that teaches your AI agent one workflow: w
 
 > "Process the slides I left in the inbox" · "Quiz me on unit 3" · "Is this tool worth installing?" · "Let's discuss this feature before writing code"
 
-Nexo ships 16, in the five groups below. You install the ones you want by [package](packages.md): tell your agent *"which Nexo skills do I have, and which would help me?"*. To name one yourself, type `/nexo-study` in Claude Code or `$nexo-study` in Codex.
+Nexo ships 17, in the five groups below. You install the ones you want by [package](packages.md): tell your agent *"which Nexo skills do I have, and which would help me?"*. To name one yourself, type `/nexo-study` in Claude Code or `$nexo-study` in Codex.
 
 | Group | Skills | Package |
 |---|---|---|
@@ -14,7 +14,7 @@ Nexo ships 16, in the five groups below. You install the ones you want by [packa
 | [Studying](#studying) | [`nexo-course`](#nexo-course) · [`nexo-process-class`](#nexo-process-class) · [`nexo-study`](#nexo-study) | `academic` |
 | | [`nexo-calendar`](#nexo-calendar) | `calendar` |
 | | [`nexo-degree`](#nexo-degree) | `degree` |
-| [Projects and code](#projects-and-code) | [`nexo-work`](#nexo-work) | `work` |
+| [Projects and code](#projects-and-code) | [`nexo-work`](#nexo-work) · [`nexo-docs`](#nexo-docs) | `work` |
 | | [`nexo-task-contract`](#nexo-task-contract) · [`nexo-review`](#nexo-review) | `development` |
 | [Several agents](#several-agents) | [`nexo-orchestrate`](#nexo-orchestrate) | `orchestration` |
 
@@ -29,6 +29,7 @@ Nexo ships 16, in the five groups below. You install the ones you want by [packa
 | Turn material of a course you take into notes | `nexo-process-class` | `nexo-research` |
 | Learn it | `nexo-study` | `nexo-calendar`, which decides on which day |
 | End the day | `nexo-close` | `nexo-task-contract`, which records one finished task |
+| Write something about a project | `nexo-docs`, which decides between the repository and your notebook | `nexo-work`, which keeps tasks and requirements |
 | Check a change against what was agreed | `nexo-review` | your agent's own code review, which looks for bugs in any diff |
 
 ## Nexo itself
@@ -150,6 +151,15 @@ Runs a project from the first conversation to a verified delivery. See [Project 
 - **Takes / gives:** your goals and, if there is one, a repository → projects, tasks, specifications, versioned prompts and evidence in your vault.
 - **Needs:** its folder (`nexo work init`); Git for repositories. **Limits:** Nexo starts no agents and cannot judge the quality of a text.
 
+### `nexo-docs`
+
+Decides where a project's documentation goes: the repository for others, a notebook in your vault for you. See [Public and private documents](project-documentation.md).
+
+- **Ask for it:** "where should I write this?", "record this decision", "move my plans out of the repository", "is anything private in the README?".
+- **How it works:** asks who needs the text, and whether it is worth writing; updates the document that covers the subject instead of adding another; for a mixed repository, lists each file with its audience and agrees with you on where it goes.
+- **Takes / gives:** a project → its notebook, up to date and short, and a repository with only public documents.
+- **Needs:** the workspace (`nexo work init`); Git for repositories. **Limits:** the check reads declarations and names, not meaning.
+
 ### `nexo-task-contract`
 
 Bounds one task before it starts, and records it when it ends.
@@ -195,7 +205,7 @@ Each skill is copied to `$NEXO_HOME/skills/<id>/` (by default `~/.local/share/ne
 - A skill of yours with the same name is never replaced: it is reported as a conflict.
 - A Nexo skill that you edited is neither updated nor deleted.
 - A skill that Nexo stops shipping is removed in the next update, unless you edited it. `nexo-wrapup` is one: it is now the last part of `nexo-task-contract`.
-- `nexo agent install <repository>` copies the skills of *Projects and code* and *Several agents*, except `nexo-work`, into `<repository>/.nexo/skills/`, for teams that do not have Nexo installed.
+- `nexo agent install <repository>` copies the skills of *Projects and code* and *Several agents*, except `nexo-work` and `nexo-docs`, into `<repository>/.nexo/skills/`, for teams that do not have Nexo installed.
 
 ## Your own skills
 

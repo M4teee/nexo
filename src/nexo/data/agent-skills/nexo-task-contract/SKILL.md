@@ -35,7 +35,7 @@ A one-file fix needs no contract. Closing a session (status, decisions, commit s
 ### At the end: record
 
 7. With a vault, store the outcome with `nexo project wrapup <vault> --task ... --objective ... --completed ... --files ... --tests ... --results ... --decisions ... --open-issues ... --risks ... --lessons ... --next-action ... --integration-updates ...` (list options repeat). Without one, give the same sections in the final report. Write only what helps future work, with the results that were really obtained.
-8. Shared status files are updated by the coordinator alone, after accepting the result.
+8. The project's status is updated by the coordinator alone, after accepting the result, in the private notebook (`STATUS.md`; `nexo project docs status` says where). Neither the wrap-up nor a report of the work goes in the repository.
 
 ## Outputs
 

@@ -21,15 +21,15 @@ Use this skill at the end of a working session to verify changes, leave accurate
    - **Vault / course:** run `nexo vault validate <vault> --json` and `nexo vault audit <vault> --json`.
    - Record every command run and its actual result. Never claim checks that were not executed, and never report a failing check as done.
 2. **Update current status in place.** Replace outdated status fields rather than appending dated logs (history belongs in Git):
-   - **Project:** update its status note (e.g., `STATUS.md` or `docs/status.md` if the project uses one) with active focus, open issues, and last verified progress. Mark completed steps in any active plan.
+   - **Project:** `nexo project docs status --path <dir> --json` says where its private notebook is. Rewrite its `STATUS.md` (focus, last verified progress, what comes next, what is blocked) and move in `ROADMAP.md` what advanced. Never write status, plans or a report of the session in the repository. Without a notebook, offer `nexo project docs init`.
    - **Knowledge area / course:** update any status note only if the area uses one; otherwise leave progress reflected in the notes themselves.
-3. **Record decisions.** When a non-trivial choice was made between alternatives in a project, propose the record to the user and, once they confirm it, write it with `nexo project decision --title "<Title>" --context "<Context>" --decision "<Decision>" --path <dir>`.
+3. **Record decisions.** When a non-trivial choice was made between alternatives in a project, propose the record to the user and, once they confirm it, write it with `nexo project decision --title "<Title>" --context "<Context>" --decision "<Decision>" --path <dir>`: it goes to the private notebook. Add `--public` only if the user wants contributors to read it in the repository.
 4. **Update affected docs only.** Update project docs (`README.md`, architecture docs, `CHANGELOG.md`) only if behavior, interfaces, or user-visible features changed.
 5. **Capture durable learnings.** If something worth reusing outside the project emerged, propose adding or extending a note in `30-Knowledge/` (or a structured wrap-up note of a finished task with `nexo project wrapup`, see `nexo-task-contract`). On adopted (`custom`) vaults, ask where to save learnings.
 6. **Refresh indexes.** On a standard-layout vault, run `nexo vault index <vault>` after vault edits.
 7. **Prepare commit or push — never execute without approval.**
    - Show `git status -s`, a concise diff summary, and a proposed commit message.
-   - Before a push or public release, run `nexo privacy scan <path> --json` and check the diff for secrets, personal paths, or unapproved material, then state explicitly **READY TO PUSH** or **NOT READY TO PUSH** with reasons.
+   - Before a push or public release, run `nexo privacy scan <path> --json` and `nexo project docs check --path <path> --json` (its errors are private documents that would be published) and check the diff for secrets, personal paths, or unapproved material, then state explicitly **READY TO PUSH** or **NOT READY TO PUSH** with reasons.
    - Stop here: do **not** run `git commit` or `git push` unless the user explicitly authorizes it.
 
 ## Outputs
@@ -51,8 +51,8 @@ Use this skill at the end of a working session to verify changes, leave accurate
 ## Dependencies
 
 - Package: `knowledge` (requires `core`).
-- Programs: `nexo` CLI (`vault validate`, `vault audit`, `vault index`, `project check`, `project decision`, `project wrapup`, `privacy scan`); optional `git`.
-- Related skills: `nexo-resume`, `nexo-review`, `nexo-task-contract`, `nexo-audit`.
+- Programs: `nexo` CLI (`vault validate`, `vault audit`, `vault index`, `project check`, `project docs`, `project decision`, `project wrapup`, `privacy scan`); optional `git`.
+- Related skills: `nexo-docs`, `nexo-resume`, `nexo-review`, `nexo-task-contract`, `nexo-audit`.
 
 ## Agents
 

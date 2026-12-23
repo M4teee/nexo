@@ -19,7 +19,7 @@ Use this skill at the start of a session when returning to a vault, knowledge ar
 1. **Identify the target.** Determine whether the user is resuming a vault/area, a course (`25-Courses/<Course>/`), or a Git project. Do not modify any files yet.
 2. **Gather bounded context (read-only):**
    - **Vault / area / course:** run `nexo vault validate <vault> --json` and `nexo vault context <vault>`. Read the target folder's `Home.md` or `README.md`, local `AGENTS.md` (if any), and any status note. In a course, check for `status: draft` notes, unprocessed files in `sources/`, and any in-progress coverage file (`*.progress.md`). On custom vaults (`layout = "custom"`), ask for the target folder path if not obvious.
-   - **Git project:** run `nexo project context --path <dir>` and `nexo project check --path <dir>`, plus `git status -s` and `git log -n 5 --oneline`. Check active plans or status notes (e.g., `docs/` or `STATUS.md`) if present.
+   - **Git project:** run `nexo project context --path <dir>` and `nexo project check --path <dir>`, plus `git status -s` and `git log -n 5 --oneline`. Then `nexo project docs status --path <dir> --json`: if the project has a private notebook in the vault, read its `STATUS.md` and `ROADMAP.md`, and `DECISIONS.md` when the task touches the design; `attention` says what is out of date. If it has none, say so and go on.
 3. **Summarize in at most six bullets:**
    - what the target is and its current state;
    - last verified progress (actual commits or completed files — not intentions);
@@ -52,7 +52,7 @@ Use this skill at the start of a session when returning to a vault, knowledge ar
 ## Dependencies
 
 - Package: `knowledge` (requires `core`).
-- Programs: `nexo` CLI (`vault validate`, `vault context`, `project check`, `project context`); optional `git` for software projects.
+- Programs: `nexo` CLI (`vault validate`, `vault context`, `project check`, `project context`, `project docs status`); optional `git` for software projects.
 - Related skills: `nexo-close`, `nexo-task-contract`, `nexo-review`, `nexo-process-class`.
 
 ## Agents

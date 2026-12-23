@@ -11,7 +11,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 DATA = REPO / "src" / "nexo" / "data"
 LISTING_BUDGET = 7500  # characters: agents load every description in every session and shorten them past a limit
-LISTED = re.compile(r"\bnexo-(?!new\b)[a-z]+(?:-[a-z]+)*\b")
+LISTED = re.compile(r"\bnexo-(?!new\b|project\.toml)[a-z]+(?:-[a-z]+)*\b")
 
 
 def load():

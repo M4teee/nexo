@@ -11,6 +11,8 @@ A change is a JSON object with `"action"`. `nexo work change '<json>' --project 
 {"action": "project.update", "stage": "implementation", "approvals": ["push", "merge", "release", "deploy"]}
 ```
 
+`project.create` also creates the project's private notebook beside the workspace; `"notebook": false` leaves it out, and a folder path puts it elsewhere.
+
 Types: software, research, academic, infrastructure, automation, personal, other. Stages: idea, discovery, requirements, design, implementation, verification, delivery, maintenance, closed. `status: "completed"` needs no open tasks and `"by": "user"`. Lowering `rigor` (here or in `run.start`), removing one of the `approvals` and changing `repository` once there is evidence are the user's decisions too: ask, then send `"by": "user"`. `course` (a vault folder) and `sources` (`[{"path", "role", "note"}]`, vault paths) join the project to a course; `worker_commits` says whether workers may commit in their own branch.
 
 ## Tasks
