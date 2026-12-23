@@ -1,3 +1,4 @@
+include CHANGELOG.md CONTRIBUTING.md SECURITY.md THIRD-PARTY.md
 graft obsidian-plugin
 include scripts/*.py
 include install.sh

@@ -4,17 +4,18 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nexo-kit"
-version = "0.1.0"
-description = "Deterministic CLI and clean Obsidian vault template for notes and Git projects shared with AI agents"
+version = "0.2.0"
+description = "Run your degree from an Obsidian vault with your AI agent: degree plan, study calendar, class notes and projects"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "THIRD-PARTY.md", "city/vendor/LICENSE-three.txt"]
 authors = [{ name = "Mateo Rivas" }]
-keywords = ["obsidian", "cli", "knowledge-management", "git-worktree", "ai-agents"]
+keywords = ["obsidian", "students", "study-planner", "degree-plan", "ai-agents", "knowledge-management", "cli"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Environment :: Console",
+    "Intended Audience :: Education",
     "Intended Audience :: Developers",
     "Operating System :: MacOS",
     "Operating System :: POSIX :: Linux",
@@ -23,10 +24,19 @@ classifiers = [
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Topic :: Education",
     "Topic :: Text Processing :: Markup :: Markdown",
     "Topic :: Utilities",
 ]
 dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/M4teee/nexo"
+Documentation = "https://github.com/M4teee/nexo/tree/main/docs"
+Changelog = "https://github.com/M4teee/nexo/blob/main/CHANGELOG.md"
+Issues = "https://github.com/M4teee/nexo/issues"
 
 [project.scripts]
 nexo = "nexo.cli:main"
@@ -35,4 +45,4 @@ nexo = "nexo.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-nexo = ["data/catalog.toml", "data/orchestration.toml", "data/page-base.css", "data/skills/*/*", "data/degree-app/*", "data/calendar-app/*", "data/work/*", "data/work-app/*", "data/**/*.md", "data/vault-template/.obsidian/*.json", "data/vault-template/.obsidian/plugins/*/*", "data/vault-template/.obsidian/snippets/*.css"]
+nexo = ["data/catalog.toml", "data/orchestration.toml", "data/page-base.*", "data/skills/*/*", "data/degree-app/*", "data/calendar-app/*", "data/work/*", "data/demo/*", "data/work-app/*", "data/**/*.md", "data/vault-template/.obsidian/*.json", "data/vault-template/.obsidian/plugins/*/*", "data/vault-template/.obsidian/snippets/*.css"]

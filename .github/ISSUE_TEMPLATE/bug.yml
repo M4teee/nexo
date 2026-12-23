@@ -1,0 +1,31 @@
+name: Something does not work
+description: A command, page or plugin fails or gives a wrong result
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Reproduce it with synthetic data. Do not paste real notes, transcripts, tokens or home paths.
+        Security problems: use **Report a vulnerability** on the Security tab instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps or commands to reproduce it
+      render: sh
+    validations: { required: true }
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `nexo doctor --json`
+      description: Remove personal paths.
+      render: json
+    validations: { required: true }
+  - type: input
+    id: system
+    attributes:
+      label: Operating system, Python and Obsidian versions

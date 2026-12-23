@@ -1,0 +1,6 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions  # the only dependencies: Nexo has none at runtime
+    directory: /
+    schedule:
+      interval: monthly

@@ -8,35 +8,60 @@ on:
 permissions:
   contents: read
 
+concurrency:  # a new push to a branch replaces its previous run; every push to main is checked
+  group: ci-${{ github.ref }}-${{ github.ref == 'refs/heads/main' && github.sha || 'latest' }}
+  cancel-in-progress: true
+
 jobs:
   test:
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
-        python: ["3.11", "3.12", "3.13"]
+        python: ["3.11", "3.12", "3.13", "3.14", "3.15"]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
         with:
           python-version: ${{ matrix.python }}
       - name: Tests
-        run: PYTHONPATH=src python -m unittest discover -s tests
+        run: python scripts/run_tests.py
       - name: Privacy scan
         run: PYTHONPATH=src python -m nexo privacy scan .
       - name: Whitespace check
         run: git diff --check "$(git hash-object -t tree /dev/null)" HEAD
 
-  package:
-    runs-on: ubuntu-latest
+  install:  # a real installation: virtual environment, pip and launcher in a temporary home
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      NEXO_SLOW_TESTS: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
+        with:
+          python-version: "3.13"
+      - name: Install for real
+        run: PYTHONPATH=tests:src python -m unittest test_install_script.InstallScriptTests.test_real_venv_and_pip_install_into_temp_nexo_home
+
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
         with:
           python-version: "3.11"
       - name: Build
@@ -57,6 +82,8 @@ jobs:
           mkdir /tmp/sdist
           tar -xzf dist/*.tar.gz -C /tmp/sdist
           cd /tmp/sdist/nexo_kit-*
+          rm -r src  # what the tests read and run is what the wheel installed, not the sources beside them
+          ln -s "$(/tmp/venv/bin/python -c 'import nexo, os; print(os.path.dirname(os.path.dirname(nexo.__file__)))')" src
           /tmp/venv/bin/python -m unittest discover -s tests
       - name: Smoke test
         working-directory: /tmp
