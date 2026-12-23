@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
+## 0.2.1 - unreleased
+
+Nothing changes in what Nexo does or in your files.
+
+### Changed
+
+- The study calendar, its scheduler, the project workspace and the command line are split into smaller modules, with the same functions.
+- The documentation says each thing in one place: [Architecture](docs/architecture.md), [Orchestration](docs/orchestration.md), [Nexo Navigator](docs/obsidian.md), [Discovery](docs/discovery.md) and [Features](docs/features.md) are shorter, and what they repeated is a link.
+
 ## 0.2.0 - 2026-12-23
 
 **Nexo is now for students**: 0.1.0 managed a vault and the work of coding agents; 0.2.0 adds the degree, the study calendar, course work and an installer, and lets you choose only the parts you need. Changes are listed against 0.1.0; *Fixed* also covers what only the development version had, for those who installed it from `main`.

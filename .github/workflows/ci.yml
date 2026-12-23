@@ -54,6 +54,15 @@ jobs:
       - name: Install for real
         run: PYTHONPATH=tests:src python -m unittest test_install_script.InstallScriptTests.test_real_venv_and_pip_install_into_temp_nexo_home
 
+  passed:  # the one check that `main` requires, so that the matrix can change without touching the rule
+    name: CI passed
+    if: always()
+    needs: [test, install, package]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: test "${{ needs.test.result }} ${{ needs.install.result }} ${{ needs.package.result }}" = "success success success"
+
   package:
     runs-on: ubuntu-latest
     timeout-minutes: 30

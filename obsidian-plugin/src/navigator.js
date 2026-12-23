@@ -35,6 +35,7 @@ function drawMark(parent) {
 export class NavigatorView extends ItemView {
   constructor(leaf, plugin) {
     super(leaf); this.plugin = plugin;
+    // `expanded`, not `open`: a field with that name would hide View.open(), and the view would stay blank
     this.expanded = new Set(); this.list = []; this.cursor = 0; this.active = null;
     this.typed = ""; this.typedUntil = 0; this.frame = 0; this.entering = false;
   }
