@@ -8,7 +8,7 @@ from .config import load_toml
 from .errors import ConflictError, ValidationError
 from .manifest import HASH_RE, MANIFEST_PATH, PRODUCT_OWNERSHIP, base_path, digest, encode_manifest
 from .paths import checked_target
-from .transaction import _file_state, apply_transaction, recover_unfinished, vault_lock
+from .transaction import file_state, apply_transaction, recover_unfinished, vault_lock
 from .vault import CONFIG_PATH, validate_vault
 
 CURRENT_SCHEMA = 1
@@ -79,7 +79,7 @@ def plan_migration(root):
         raise ValidationError("Legacy config and manifest versions are invalid or inconsistent.")
     new_config = migrate_config_text(config_path.read_text(encoding="utf-8"), config_schema)
     new_manifest = migrate_manifest_data(manifest, root)
-    expected = {CONFIG_PATH: _file_state(root, CONFIG_PATH), MANIFEST_PATH: _file_state(root, MANIFEST_PATH)}
+    expected = {CONFIG_PATH: file_state(root, CONFIG_PATH), MANIFEST_PATH: file_state(root, MANIFEST_PATH)}
     return {"from_schema": config_schema, "to_schema": CURRENT_SCHEMA, "actions": ["rename legacy ownership fields", "upgrade config and manifest schema markers"], "_changes": {CONFIG_PATH: new_config.encode("utf-8"), MANIFEST_PATH: encode_manifest(new_manifest)}, "_expected": expected}
 
 

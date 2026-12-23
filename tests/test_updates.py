@@ -4,9 +4,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from nexo import __version__
 from nexo.errors import ConflictError, RecoveryError, ValidationError
 from nexo.manifest import MANIFEST_PATH, base_path, load_manifest
-from nexo.updates import apply_update, plan_update, resolve_conflict, rollback_update, version_key
+from nexo.updates import apply_update, plan_update, resolve_conflict, rollback_change, version_key
 from nexo.vault import initialize_vault, template_files, validate_vault
 
 
@@ -155,6 +156,19 @@ class PlanAndApplyTests(UpdateCase):
         self.assertEqual(result["conflicts"][0]["reason"], "path_exists_but_not_managed")
         self.assertEqual(self.read("50-Resources/Taken.md"), b"mine\n")
 
+    def test_an_update_never_turns_a_plugin_off(self):
+        """0.2.0 lists fewer plugins in its template than the version before it: vaults that had both kept neither choice."""
+        relative = ".obsidian/community-plugins.json"
+        was = self.read(relative)
+        for mine in (was, b'["nexo-navigator", "another"]\n'):
+            (self.root / relative).write_bytes(mine)
+            with self.upstream({relative: b'["only-this-one"]\n'}):
+                result = apply_update(self.root)
+                self.assertEqual(plan_update(self.root)["actions"], [], "and it is said once")
+            self.assertEqual((result["conflicts"], self.read(relative)), ([], mine))
+            apply_update(self.root)
+        validate_vault(self.root)
+
     def test_file_removed_from_product_is_released_not_deleted(self):
         with self.upstream({"50-Resources/README.md": None}):
             result = apply_update(self.root)
@@ -169,7 +183,7 @@ class PlanAndApplyTests(UpdateCase):
             version_key("latest")
         for relative in (".nexo/config.toml", MANIFEST_PATH):
             path = self.root / relative
-            path.write_text(path.read_text(encoding="utf-8").replace("0.1.0", "9.0.0"), encoding="utf-8")
+            path.write_text(path.read_text(encoding="utf-8").replace(__version__, "9.0.0"), encoding="utf-8")
         with self.assertRaises(ConflictError):
             plan_update(self.root)
 
@@ -179,7 +193,7 @@ class RollbackTests(UpdateCase):
         with self.upstream({"Home.md": b"# New home\n"}):
             result = apply_update(self.root)
         old = self.template["Home.md"]
-        rollback_update(self.root, result["transaction"])
+        rollback_change(self.root, result["transaction"])
         self.assertEqual(self.read("Home.md"), old)
         self.assertEqual(self.read(base_path("Home.md")), old)
         validate_vault(self.root)
@@ -189,20 +203,20 @@ class RollbackTests(UpdateCase):
             result = apply_update(self.root)
         (self.root / "Home.md").write_bytes(b"edited after update\n")
         with self.assertRaises(ConflictError):
-            rollback_update(self.root, result["transaction"])
+            rollback_change(self.root, result["transaction"])
         (self.root / "Home.md").write_bytes(b"# New home\n")
         backup = self.root / ".nexo" / "transactions" / result["transaction"] / "backup" / "Home.md"
         backup.write_bytes(b"corrupt\n")
         with self.assertRaisesRegex(RecoveryError, "corrupt"):
-            rollback_update(self.root, result["transaction"])
+            rollback_change(self.root, result["transaction"])
         self.assertEqual(self.read("Home.md"), b"# New home\n")
 
     def test_only_updates_can_be_rolled_back(self):
         journal_ids = [p.name for p in (self.root / ".nexo" / "transactions").iterdir()]
         with self.assertRaises(ConflictError):
-            rollback_update(self.root, journal_ids[0])
+            rollback_change(self.root, journal_ids[0])
         with self.assertRaises(ValidationError):
-            rollback_update(self.root, "../../etc")
+            rollback_change(self.root, "../../etc")
 
 
 if __name__ == "__main__":

@@ -4,6 +4,7 @@ from pathlib import Path
 
 from nexo.context import bounded_file_text, vault_context
 from nexo.errors import ValidationError
+from nexo.vault import initialize_vault
 
 
 class ContextTests(unittest.TestCase):
@@ -16,6 +17,16 @@ class ContextTests(unittest.TestCase):
             (root / "Home.md").symlink_to(outside)
             with self.assertRaises(ValidationError):
                 vault_context(root)
+
+    def test_the_vault_context_hides_credentials(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "vault"
+            initialize_vault(root)
+            home = root / "Home.md"
+            home.write_text(home.read_text(encoding="utf-8") + "\npass" + "word: Tr0ub4dor3xyz\n", encoding="utf-8")
+            text = vault_context(root)
+        self.assertNotIn("Tr0ub4dor", text)
+        self.assertIn("Nexo redacted", text)
 
     def test_context_file_output_is_bounded(self):
         with tempfile.TemporaryDirectory() as tmp:

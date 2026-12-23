@@ -7,7 +7,7 @@ from pathlib import Path
 from .errors import ValidationError
 from .manifest import MANIFEST_PATH, base_path, digest, encode_manifest, load_manifest
 from .paths import checked_target
-from .transaction import _file_state, apply_transaction, recover_unfinished, vault_lock
+from .transaction import file_state, apply_transaction, recover_unfinished, vault_lock
 from .vault import INDEX_FOLDERS, require_standard_layout, template_files, validate_vault
 
 MAX_NOTE_METADATA_BYTES = 16 * 1024
@@ -87,11 +87,11 @@ def rebuild_indexes(root):
         require_standard_layout(root, "nexo vault index")
         manifest = load_manifest(root)
         template = template_files()
-        changes, expected, count = {}, {MANIFEST_PATH: _file_state(root, MANIFEST_PATH)}, 0
+        changes, expected, count = {}, {MANIFEST_PATH: file_state(root, MANIFEST_PATH)}, 0
         for kind, relative in INDEX_KINDS.items():
             raw = render_index(root, kind)
             count += raw.count(b"\n- [[")
-            expected[relative] = _file_state(root, relative)
+            expected[relative] = file_state(root, relative)
             if expected[relative]["sha256"] != digest(raw):
                 changes[relative] = raw
             entry = manifest["files"].get(relative)
@@ -99,7 +99,7 @@ def rebuild_indexes(root):
                 upstream = template[relative]
                 entry = {"ownership": "generated", "base_sha256": digest(upstream)}
                 changes[base_path(relative)] = upstream
-                expected[base_path(relative)] = _file_state(root, base_path(relative))
+                expected[base_path(relative)] = file_state(root, base_path(relative))
             entry["sha256"] = digest(raw)
             manifest["files"][relative] = entry
         transaction = None

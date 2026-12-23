@@ -79,3 +79,14 @@ def run_extension(argv):
     module, context = load_extension()
     code = module.main(context, list(argv))
     return code if isinstance(code, int) else 0
+
+
+def resolve_vault(vault):
+    """The vault given, or the one in the user configuration."""
+    if vault is not None:
+        return Path(vault).expanduser().absolute()
+    try:
+        return load_user_config()["vault"]
+    except ValidationError as exc:
+        raise ValidationError("Say which vault (--vault PATH; `nexo vault` commands take the path itself), or name yours in the user "
+                              "configuration ({}).".format(exc)) from exc

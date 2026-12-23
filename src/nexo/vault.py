@@ -7,7 +7,7 @@ from . import __version__
 import json
 
 from .config import FOLDER_KEYS, is_custom, load_vault_config
-from .errors import ConflictError, ValidationError
+from .errors import ConflictError, MissingPathError, ValidationError
 from .manifest import MANIFEST_PATH, PRODUCT_OWNERSHIP, base_path, digest, encode_manifest, load_manifest, make_entry
 from .paths import checked_target
 from .transaction import apply_transaction, recover_unfinished, vault_lock
@@ -81,6 +81,9 @@ def validate_vault(root):
     versions must be intact.
     """
     root = Path(root)
+    if not (root / CONFIG_PATH).exists():
+        raise MissingPathError("{} is not a Nexo vault ({} is missing). Create one with `nexo init`, or add Nexo to an "
+                               "existing folder with `nexo vault adopt`.".format(root, CONFIG_PATH))
     config = load_vault_config(checked_target(root, CONFIG_PATH, allow_missing=False))
     manifest = load_manifest(root)
     if config["product_version"] != manifest["product_version"]:

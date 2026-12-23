@@ -1,3 +1,4 @@
+import errno
 import json
 import os
 import subprocess
@@ -5,12 +6,13 @@ import tempfile
 import sys
 import time
 import unittest
+import warnings
 from pathlib import Path
 from unittest.mock import patch
 
 from nexo.errors import ConflictError, RecoveryError, ValidationError
 from nexo.paths import checked_target, safe_relative
-from nexo.transaction import apply_transaction, recover_unfinished, vault_lock
+from nexo.transaction import apply_transaction, recover_unfinished, rollback_committed, vault_lock
 
 
 class PathTests(unittest.TestCase):
@@ -91,6 +93,63 @@ class TransactionTests(unittest.TestCase):
             self.assertEqual(list((root / ".nexo" / "transactions").iterdir()), [])
             self.assertEqual((root / "a.txt").read_bytes(), b"current")
 
+    @unittest.skipUnless(hasattr(os, "fork"), "needs fork")
+    def test_a_crash_at_any_write_leaves_all_or_nothing_and_no_copies(self):
+        """The process dies without cleaning up at each durable step in turn; the next command must find one state."""
+        import nexo.transaction as tx
+        before = {"a.md": b"old a", "d/b.md": b"old b", "gone.md": b"old gone"}
+        after = {"a.md": b"new a", "d/b.md": b"new b", "new/c.md": b"new c"}
+        seen, step = set(), 0
+        while True:
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                for rel, data in before.items():
+                    (root / rel).parent.mkdir(exist_ok=True)
+                    (root / rel).write_bytes(data)
+                child = os.fork()
+                if not child:
+                    left = [step]
+
+                    def dying(real):
+                        def call(*args, **kwargs):
+                            if not left[0]:
+                                os._exit(9)
+                            left[0] -= 1
+                            return real(*args, **kwargs)
+                        return call
+                    try:
+                        with vault_lock(root, create=True):
+                            tx.os.fsync, tx.os.replace = dying(os.fsync), dying(os.replace)
+                            apply_transaction(root, {**after, "gone.md": None})
+                    finally:
+                        os._exit(0)
+                died = os.waitstatus_to_exitcode(os.waitpid(child, 0)[1]) == 9
+                with vault_lock(root, create=True):
+                    recover_unfinished(root)
+                found = {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*")
+                         if p.is_file() and ".nexo" not in p.parts}
+                self.assertIn(found, (before, after), "mixed after dying at step {}".format(step))
+                for txn in (root / ".nexo" / "transactions").glob("*"):
+                    self.assertTrue((txn / "journal.json").is_file(), "private copies left at step {}".format(step))
+                seen.add(found == after)
+            if not died:
+                break
+            step += 1
+        self.assertGreater(step, 30)
+        self.assertEqual({True, False}, seen)
+
+    def test_copies_without_a_journal_stay_when_the_file_changed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "a.md").write_bytes(b"text")
+            for name, copy in (("0" * 32, b"text"), ("1" * 32, b"another text"), ("not-ours", b"text")):
+                backup = root / ".nexo/transactions" / name / "backup"
+                backup.mkdir(parents=True)
+                (backup / "a.md").write_bytes(copy)
+            with vault_lock(root, create=True):
+                recover_unfinished(root)
+            self.assertEqual({"1" * 32, "not-ours"}, {p.name for p in (root / ".nexo/transactions").iterdir()})
+
     def test_metadata_replace_failures_preserve_order_and_restore(self):
         import nexo.transaction as tx
         for failing in (".nexo/config.toml", ".nexo/manifest.json"):
@@ -132,6 +191,16 @@ class TransactionTests(unittest.TestCase):
                 rollback_committed(root, rollback_id)
             self.assertEqual((outside / "x").read_bytes(), b"sensitive")
 
+    @unittest.skipUnless(sys.platform == "darwin", "macOS only")
+    def test_the_journal_is_ordered_on_the_drive_and_a_drive_without_support_is_fine(self):
+        import nexo.transaction as tx
+        for error in (None, OSError(errno.ENOTSUP, "no support")):
+            with tempfile.TemporaryDirectory() as tmp, patch("fcntl.fcntl", side_effect=error) as flush:
+                apply_transaction(Path(tmp), {"note.md": b"x"}, "test")
+                self.assertEqual((Path(tmp) / "note.md").read_bytes(), b"x")
+                self.assertEqual({call.args[1] for call in flush.call_args_list}, {tx.F_BARRIERFSYNC})
+                self.assertGreater(flush.call_count, 1)
+
     def test_directory_fsync_tolerates_only_documented_unsupported_errors(self):
         import errno
         import nexo.transaction as tx
@@ -168,6 +237,82 @@ class TransactionTests(unittest.TestCase):
             _prune_transactions(root, "t12")
             self.assertLessEqual(len(list(txns.iterdir())), 20 + 3)
 
+    def test_undoing_does_not_use_up_the_changes_that_can_be_undone(self):
+        from nexo.transaction import list_committed
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for n in range(12):
+                apply_transaction(root, {"a.md": str(n).encode()}, "calendar", summary="change {}".format(n))
+            undone = []
+            while True:
+                newest = [c for c in list_committed(root, ("calendar",)) if c["can_undo"]]
+                if not newest:
+                    break
+                undone.append(newest[0]["summary"])
+                rollback_committed(root, newest[0]["id"], allowed_operations=("calendar",))
+            self.assertEqual(undone[:10], ["change {}".format(n) for n in range(11, 1, -1)])
+
+    def test_a_disk_without_hard_links_is_refused_before_writing(self):
+        import errno
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "a.md").write_text("mine", encoding="utf-8")
+            with patch("nexo.transaction.os.link", side_effect=OSError(errno.ENOTSUP, "no")), self.assertRaisesRegex(ValidationError, "no hard links"):
+                apply_transaction(root, {"a.md": b"new"})
+            self.assertEqual((root / "a.md").read_text(encoding="utf-8"), "mine")
+            self.assertEqual(list((root / ".nexo" / "transactions").iterdir()), [])
+
+    def test_prune_keeps_the_backup_of_a_resolved_conflict(self):
+        from nexo.transaction import _prune_transactions
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp); txns = root / ".nexo/transactions"
+            for i in range(20):
+                d = txns / ("t%02d" % i); (d / "backup").mkdir(parents=True); (d / "backup/file").write_text("mine")
+                (d / "journal.json").write_text(json.dumps({"state": "committed", "operation": "calendar" if i else "resolve", "created_ns": i, "id": d.name}))
+            _prune_transactions(root, "t19")
+            self.assertTrue((txns / "t00/backup/file").exists())
+
+    def test_a_backup_that_cannot_be_removed_does_not_fail_the_command(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with patch("nexo.transaction._remove_old_transactions", side_effect=PermissionError("read only")), \
+                    warnings.catch_warnings(record=True) as seen:
+                warnings.simplefilter("always")
+                apply_transaction(root, {"note.md": b"x"}, "test")
+            self.assertEqual((root / "note.md").read_bytes(), b"x")
+            self.assertIn("could not be removed", str(seen[0].message))
+
+    def test_prune_keeps_what_a_rollback_did_not_dare_to_delete(self):
+        from nexo.transaction import _prune_transactions
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp); txns = root / ".nexo/transactions"; txns.mkdir(parents=True)
+            for i in range(30):
+                d = txns / ("t%02d" % i); d.mkdir()
+                item = {0: {"preserved_displaced": True}, 1: {"restore_conflict": True}}.get(i, {})
+                (d / "journal.json").write_text(json.dumps({"state": "rolled_back", "created_ns": i, "id": d.name, "files": [item]}))
+            (txns / "t02/restore/slot").mkdir(parents=True)
+            (txns / "t02/restore/slot/displaced").write_text("the user's version")
+            (txns / "t03/restore/slot").mkdir(parents=True)
+            _prune_transactions(root, "current")
+            kept = {d.name for d in txns.iterdir()}
+            self.assertLessEqual({"t00", "t01", "t02"}, kept)
+            self.assertNotIn("t03", kept)
+
+    def test_recovery_does_not_restore_a_damaged_copy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / ".nexo").mkdir()
+            (root / "a.md").write_text("before", encoding="utf-8")
+            with vault_lock(root):
+                txn = apply_transaction(root, {"a.md": b"after"})
+            folder = root / ".nexo" / "transactions" / txn
+            journal = json.loads((folder / "journal.json").read_text(encoding="utf-8"))
+            (folder / "journal.json").write_text(json.dumps(dict(journal, state="applying")), encoding="utf-8")
+            (folder / "backup" / "a.md").write_text("damage", encoding="utf-8")
+            with vault_lock(root), self.assertRaisesRegex(RecoveryError, "before-image"):
+                recover_unfinished(root)
+            self.assertEqual((root / "a.md").read_text(encoding="utf-8"), "after")
+
     def test_prune_preserves_and_reports_corrupt_unknown_and_bad_timestamp(self):
         import warnings
         from nexo.transaction import _prune_transactions
@@ -191,6 +336,18 @@ class TransactionTests(unittest.TestCase):
             for path, content in paths: self.assertEqual(path.read_bytes(), content)
             self.assertEqual(external.read_text(), json.dumps({"state":"rolled_back"}))
             self.assertTrue((linked / "journal.json").is_symlink())
+
+    def test_prune_removes_nothing_while_there_is_room(self):
+        from nexo.transaction import _prune_transactions
+        for finished, undoable, kept in ((9, 0, 9), (12, 0, 10), (9, 5, 10), (3, 12, 10)):
+            with self.subTest(finished=finished, undoable=undoable), tempfile.TemporaryDirectory() as tmp:
+                txns = Path(tmp) / ".nexo/transactions"
+                for i in range(finished + undoable):
+                    folder = txns / ("t-%02d" % i)
+                    folder.mkdir(parents=True)
+                    (folder / "journal.json").write_text(json.dumps({"state": "rolled_back" if i < finished else "committed", "created_ns": i, "id": folder.name}))
+                _prune_transactions(Path(tmp), "current")
+                self.assertEqual(len(list(txns.iterdir())), kept)
 
     def test_prune_bound_accounts_for_variable_protected_journals(self):
         import warnings
@@ -266,14 +423,15 @@ class TransactionTests(unittest.TestCase):
             self.assertEqual(destination.read_bytes(), b"replacement")
             self.assertEqual(list(root.glob(".nexo-new-*")), [])
 
-    def test_recovery_preserves_unknown_and_prepared_journals(self):
+    def test_recovery_closes_prepared_journals_and_preserves_unknown_ones(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp); saved = []
             for name, state in (("a", "prepared"), ("b", "mystery")):
                 path = root / ".nexo/transactions" / name / "journal.json"; path.parent.mkdir(parents=True)
                 path.write_text(json.dumps({"id": name, "state": state, "files": []})); saved.append((path, path.read_bytes()))
             with self.assertRaises(RecoveryError): recover_unfinished(root)
-            for path, data in saved: self.assertEqual(path.read_bytes(), data)
+            self.assertEqual(json.loads(saved[0][0].read_text())["state"], "rolled_back")
+            self.assertEqual(saved[1][0].read_bytes(), saved[1][1])
 
     def test_created_dirs_recorded_shallow_first_and_pruned_on_rollback(self):
         from nexo.transaction import rollback_committed
@@ -355,6 +513,69 @@ class TransactionTests(unittest.TestCase):
             original = journal.read_bytes()
             with self.assertRaises(RecoveryError): recover_unfinished(root)
             self.assertEqual(journal.read_bytes(), original)
+
+    def test_a_rollback_interrupted_anywhere_can_be_finished(self):
+        """Stops the transaction, then its rollback at each of its writes, as a crash or a full disk would."""
+        import nexo.transaction as tx
+        before = {"a.md": b"mine a", "folder/b.md": b"mine b"}
+
+        class Killed(BaseException):
+            pass
+
+        def stop_at(number, error, names=("link", "rename", "replace", "mkdir", "fsync", "open", "unlink", "write")):
+            count = [0]
+
+            def wrap(real):
+                def call(*args, **kwargs):
+                    count[0] += 1
+                    if count[0] == number:
+                        raise error
+                    return real(*args, **kwargs)
+                return call
+            patches = [patch.object(tx.os, name, wrap(getattr(os, name))) for name in names]
+            # the module asks whether the system's own os.open accepts folder descriptors
+            patches.append(patch.object(tx.os, "supports_dir_fd", {patches[names.index("open")].new}))
+            return count, patches
+
+        def attempt(root, number, error):
+            count, patches = stop_at(number, error)
+            for item in patches:
+                item.start()
+            try:
+                recover_unfinished(root)
+            except (Killed, OSError, RecoveryError):
+                pass
+            finally:
+                for item in patches:
+                    item.stop()
+            return count[0]
+
+        real_write = tx._journal_write
+        for error in (Killed(), OSError(28, "No space left on device")):
+            number, reached = 0, True
+            while reached:
+                number += 1
+                with tempfile.TemporaryDirectory() as tmp, self.subTest(error=error, stopped_at=number):
+                    root = Path(tmp)
+                    for name, data in before.items():
+                        (root / name).parent.mkdir(exist_ok=True)
+                        (root / name).write_bytes(data)
+
+                    def crash(path, journal):
+                        if journal["state"] == "committed":
+                            raise Killed()
+                        real_write(path, journal)
+                    with vault_lock(root, create=True), patch.object(tx, "_journal_write", crash), \
+                            patch.object(tx, "_restore", side_effect=Killed()):
+                        with self.assertRaises(Killed):
+                            apply_transaction(root, {name: b"new" for name in before})
+                    self.assertEqual((root / "a.md").read_bytes(), b"new")
+                    with warnings.catch_warnings():
+                        warnings.simplefilter("ignore")
+                        reached = attempt(root, number, error) >= number
+                        recover_unfinished(root)
+                    self.assertEqual({name: (root / name).read_bytes() for name in before}, before)
+            self.assertGreater(number, 40)
 
     def test_staged_mode_is_fsynced_after_chmod_before_commit(self):
         import nexo.transaction as transaction
@@ -440,6 +661,78 @@ class TransactionTests(unittest.TestCase):
             with vault_lock(root, create=True), self.assertRaises(ConflictError):
                 apply_transaction(root, {"note.md": b"product update"}, expected=expected)
             self.assertEqual(target.read_bytes(), b"new user edit")
+
+    def test_an_edit_made_after_staging_stops_the_write_before_any_file_changes(self):
+        import nexo.transaction as tx
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ("a.md", "b.md"):
+                (root / name).write_bytes(b"old")
+            real = tx._journal_write
+
+            def edit_once_prepared(path, journal):
+                real(path, journal)
+                if journal["state"] == "prepared":
+                    (root / "b.md").write_bytes(b"typed meanwhile")
+            with vault_lock(root, create=True), patch("nexo.transaction._journal_write", side_effect=edit_once_prepared), \
+                    self.assertRaisesRegex(ConflictError, "during transaction staging"):
+                apply_transaction(root, {"a.md": b"new", "b.md": b"new"})
+            self.assertEqual([(root / name).read_bytes() for name in ("a.md", "b.md")], [b"old", b"typed meanwhile"])
+
+    def test_journals_with_a_malformed_entry_are_reported_and_preserved(self):
+        good = {"path": "note.md", "existed": True}
+        for entry in ("text", {}, {"path": "note.md"}, {"existed": True}, {**good, "path": 3}, {**good, "existed": "yes"}):
+            with self.subTest(entry=entry), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                (root / "note.md").write_bytes(b"mine")
+                journal = root / ".nexo/transactions/bad/journal.json"
+                journal.parent.mkdir(parents=True)
+                journal.write_text(json.dumps({"id": "bad", "state": "applying", "files": [entry]}))
+                original = journal.read_bytes()
+                with self.assertRaisesRegex(RecoveryError, "Invalid transaction file entry"):
+                    recover_unfinished(root)
+                self.assertEqual((journal.read_bytes(), (root / "note.md").read_bytes()), (original, b"mine"))
+
+    def test_rollback_only_accepts_a_committed_update_with_its_own_journal(self):
+        from nexo.transaction import rollback_committed
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "note.md").write_bytes(b"old")
+            with vault_lock(root, create=True):
+                txn_id = apply_transaction(root, {"note.md": b"new"})
+            journal = root / ".nexo/transactions" / txn_id / "journal.json"
+            good = json.loads(journal.read_text())
+            for change in ({"id": "b" * 32}, {"state": "rolled_back"}, {"operation": "degree"}):
+                journal.write_text(json.dumps({**good, **change}))
+                with self.subTest(change=change), self.assertRaisesRegex(ConflictError, "Only a finished change"):
+                    rollback_committed(root, txn_id)
+            outside = root / "journal-elsewhere.json"
+            outside.write_text(json.dumps(good))
+            journal.unlink()
+            journal.symlink_to(outside)
+            with self.assertRaises((RecoveryError, ValidationError)):
+                rollback_committed(root, txn_id)
+            self.assertEqual((root / "note.md").read_bytes(), b"new")
+
+    def test_a_file_edited_in_the_middle_of_a_commit_is_not_overwritten(self):
+        import nexo.transaction as transaction
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ("a.txt", "b.txt"):
+                (root / name).write_bytes(b"before")
+            original = transaction.os.replace
+
+            def edit_the_next_file(source, destination):
+                original(source, destination)
+                if str(destination).endswith("a.txt"):
+                    (root / "b.txt").write_bytes(b"typed just now")
+
+            with vault_lock(root, create=True):
+                with patch("nexo.transaction.os.replace", side_effect=edit_the_next_file), \
+                        self.assertRaisesRegex(ConflictError, "changed during transaction commit; preserving it: b.txt"):
+                    apply_transaction(root, {"a.txt": b"after", "b.txt": b"after"})
+            self.assertEqual((root / "a.txt").read_bytes(), b"before", "nothing is left half done")
+            self.assertEqual((root / "b.txt").read_bytes(), b"typed just now")
 
     def test_commit_failure_preserves_concurrent_edit_and_restores_other_files(self):
         import nexo.transaction as transaction
@@ -540,11 +833,68 @@ class TransactionTests(unittest.TestCase):
                 with patch("nexo.transaction.os.link", side_effect=link_then_fail), self.assertRaises(RecoveryError):
                     recover_unfinished(root)
                 self.assertEqual(target.read_bytes(), b"before")
-                self.assertEqual(recover_unfinished(root), [txn_id])
+                self.assertEqual(len(list((txn_dir / "restore").glob("*/before"))), 1)
+                with self.assertWarnsRegex(RuntimeWarning, "retained for inspection: note.md"):
+                    self.assertEqual(recover_unfinished(root), [txn_id])
+                journal = json.loads(journal_path.read_text())
+                self.assertEqual((journal["state"], journal["files"][0]["preserved_displaced"]), ("rolled_back", True))
+                self.assertEqual([p.name for p in (txn_dir / "restore").glob("*/*")], ["displaced"])
+                self.assertEqual(next((txn_dir / "restore").glob("*/displaced")).read_bytes(), b"after")
+
+    def _interrupted(self, root, **item):
+        """A transaction that wrote note.md and then stopped before it was committed."""
+        (root / "note.md").write_bytes(b"before")
+        txn_id = apply_transaction(root, {"note.md": b"after"}, prune=False)
+        journal_path = root / ".nexo/transactions" / txn_id / "journal.json"
+        journal = json.loads(journal_path.read_text())
+        journal["state"] = "applying"
+        journal["files"][0].update(item)
+        journal_path.write_text(json.dumps(journal))
+        return journal_path
+
+    def test_recovery_keeps_an_edit_written_into_the_same_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with vault_lock(root, create=True):
+                journal_path = self._interrupted(root)
+                with open(root / "note.md", "r+b") as stream:  # same inode, other content
+                    stream.write(b"MINE!")
+                with self.assertRaisesRegex(RecoveryError, "Concurrent replacement preserved"):
+                    recover_unfinished(root)
+                kept = next((journal_path.parent / "restore").glob("*/displaced"))
+                self.assertEqual(kept.read_bytes(), b"MINE!")
+                self.assertTrue(json.loads(journal_path.read_text())["files"][0]["restore_conflict"])
+                with self.assertRaises(RecoveryError) as again:
+                    recover_unfinished(root)
+                self.assertIn(str(kept), str(again.exception), "the message names the file to look at")
+                self.assertIn("--accept-conflicts", str(again.exception))
+                self.assertEqual(len(recover_unfinished(root, accept_conflicts=True)), 1)
                 self.assertEqual(json.loads(journal_path.read_text())["state"], "rolled_back")
-                displaced = list((txn_dir / "restore").glob("*/displaced"))
-                self.assertEqual(len(displaced), 1)
-                self.assertEqual(displaced[0].read_bytes(), b"after")
+                self.assertEqual(kept.read_bytes(), b"MINE!", "accepting deletes nothing")
+                self.assertEqual(recover_unfinished(root), [])
+
+    def test_recovery_says_which_files_it_left_as_another_program_wrote_them(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with vault_lock(root, create=True):
+                journal_path = self._interrupted(root)
+                journal = json.loads(journal_path.read_text())
+                journal["files"][0]["applied"] = False  # the crash came between the rename and this record
+                journal_path.write_text(json.dumps(journal))
+                (root / "note.md").write_bytes(b"an edit of the user")
+                with self.assertWarnsRegex(RuntimeWarning, "note.md was changed by another program"):
+                    recover_unfinished(root)
+            self.assertEqual((root / "note.md").read_bytes(), b"an edit of the user")
+
+    def test_recovery_without_proof_of_ownership_does_not_move_the_file(self):
+        for missing in ({"after_dev": None}, {"after_ino": None}, {"after_exists": False}):
+            with self.subTest(missing=missing), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                with vault_lock(root, create=True):
+                    self._interrupted(root, **missing)
+                    with self.assertRaisesRegex(RecoveryError, "cannot prove ownership"):
+                        recover_unfinished(root)
+                    self.assertEqual((root / "note.md").read_bytes(), b"after")
 
     def test_restore_retry_preserves_displaced_inode_modified_after_fsync_failure(self):
         import nexo.transaction as tx

@@ -10,6 +10,7 @@ base, and the new template:
 * locally edited files are kept and the new version is written beside them
   as ``<name>.nexo-new``; ``nexo vault resolve`` records the decision;
 * files the user deleted stay deleted;
+* Obsidian's own settings are written once, when the vault is created: which plugins are on is the user's choice;
 * files removed from the product are released to the user, never deleted.
 """
 
@@ -19,12 +20,13 @@ from pathlib import Path
 from . import __version__
 from .config import is_custom
 from .errors import ConflictError, ValidationError
-from .manifest import MANIFEST_PATH, PRODUCT_OWNERSHIP, base_path, digest, encode_manifest, load_manifest
+from .manifest import MANIFEST_PATH, PRODUCT_OWNERSHIP, base_path, digest, encode_manifest
 from .paths import checked_target, safe_relative
-from .transaction import _file_state, apply_transaction, recover_unfinished, rollback_committed, vault_lock
-from .vault import CONFIG_PATH, INDEX_FOLDERS, config_bytes, ownership_for, template_files, validate_vault
+from .transaction import file_state, apply_transaction, list_committed, recover_unfinished, rollback_committed, vault_lock
+from .vault import CONFIG_PATH, config_bytes, ownership_for, template_files, validate_vault
 
 CONFLICT_SUFFIX = ".nexo-new"
+OBSIDIAN_SETTINGS = (".obsidian/community-plugins.json", ".obsidian/appearance.json")
 _VERSION_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)")
 _BEGIN = "<!-- nexo:begin managed -->"
 _END = "<!-- nexo:end managed -->"
@@ -89,6 +91,10 @@ def _plan(root, template):
     for relative, upstream in template.items():
         record = entries.get(relative)
         current = _read(root, relative)
+        if relative in OBSIDIAN_SETTINGS and current is not None:
+            if record is None or digest(upstream) != record["base_sha256"]:
+                actions.append({"path": relative, "action": "keep_settings"})
+            continue
         if record is None or record["ownership"] not in PRODUCT_OWNERSHIP:
             if current is None and not checked_target(root, relative).exists():
                 actions.append({"path": relative, "action": "add"})
@@ -135,7 +141,7 @@ def _snapshot(root, template):
     paths = {CONFIG_PATH, MANIFEST_PATH}
     for relative in set(template) | set(entries):
         paths.update((relative, base_path(relative), relative + CONFLICT_SUFFIX))
-    return {path: _file_state(root, path) for path in paths}
+    return {path: file_state(root, path) for path in paths}
 
 
 def plan_update(root):
@@ -201,7 +207,7 @@ def apply_update(root, dry_run=False):
         transaction = None
         if changes:
             changes[MANIFEST_PATH] = encode_manifest(manifest)
-            expected = {relative: snapshot.get(relative) or _file_state(root, relative) for relative in changes}
+            expected = {relative: snapshot.get(relative) or file_state(root, relative) for relative in changes}
             transaction = apply_transaction(root, changes, "update", validator=lambda: validate_vault(root), expected=expected)
     return _report(previous_version, version_changed, actions, conflicts, transaction, dry_run=False)
 
@@ -233,10 +239,16 @@ def resolve_conflict(root, relative, take_upstream=False):
         if removed_artifact:
             changes[artifact] = None
         changes[MANIFEST_PATH] = encode_manifest(manifest)
-        expected = {path: snapshot.get(path) or _file_state(root, path) for path in changes}
+        expected = {path: snapshot.get(path) or file_state(root, path) for path in changes}
         transaction = apply_transaction(root, changes, "resolve", validator=lambda: validate_vault(root), expected=expected)
     return {"path": relative, "resolution": "upstream" if take_upstream else "local", "artifact_removed": removed_artifact, "transaction": transaction}
 
 
-def rollback_update(root, transaction_id):
-    return rollback_committed(root, transaction_id, validator=lambda: validate_vault(root), allowed_operations=("update", "resolve"))
+UNDOABLE = ("update", "resolve", "calendar", "degree", "work", "discovery", "index")
+
+
+def rollback_change(root, transaction_id=None):
+    """Undo a change whose files are as it left them; without an id, list (read-only) what can be undone."""
+    if transaction_id is None:
+        return {"changes": list_committed(root, UNDOABLE)}
+    return rollback_committed(root, transaction_id, validator=lambda: validate_vault(root), allowed_operations=UNDOABLE)

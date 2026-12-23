@@ -9,7 +9,6 @@ from .projects import discover_project
 from .transaction import atomic_write_new, recover_unfinished, vault_lock
 from .vault import validate_vault
 
-WRAPUP_LIST_FIELDS = ("completed", "files", "tests", "results", "decisions", "open_issues", "risks", "lessons", "integration_updates")
 WRAPUP_REQUIRED = ("task", "objective", "completed", "tests", "results", "decisions", "open_issues", "risks", "lessons", "next_action", "integration_updates")
 WRAPUP_FOLDER = "90-Archive/Task Wrap-ups"
 

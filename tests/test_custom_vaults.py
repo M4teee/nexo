@@ -150,6 +150,13 @@ class UserConfigAndExtensionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValidationError, "no extension"):
             load_extension(load_user_config(self.config))
 
+    def test_a_linked_vault_runs_no_extension(self):
+        link = self.tmp / "link"
+        link.symlink_to(self.root, target_is_directory=True)
+        self.config.write_text('vault = "{}"\n'.format(link), encoding="utf-8")
+        with self.assertRaisesRegex(ValidationError, "not a symlink"):
+            load_extension(load_user_config(self.config))
+
     def test_extension_must_define_main(self):
         (self.root / "ext.py").write_text("VALUE = 1\n", encoding="utf-8")
         with self.assertRaisesRegex(ValidationError, "main"):

@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -8,6 +9,7 @@ import warnings
 from pathlib import Path
 from unittest.mock import patch
 
+from nexo import academic_calendar, demo, work
 from nexo.audit import audit_vault
 from nexo.config import validate_vault_config
 from nexo.errors import ConflictError, ValidationError
@@ -126,6 +128,50 @@ class VaultTests(unittest.TestCase):
         manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
         with self.assertRaisesRegex(ValidationError, "not canonical"):
             validate_vault(self.root)
+
+    def test_audit_opens_the_calendar_the_projects_and_the_degree(self):
+        vault = self.root.parent / "demo"
+        demo.build(vault)
+        work.init(vault, yes=True)
+        work.change({"action": "project.create", "id": "p", "name": "P"}, "p", vault, True)
+        self.assertEqual(audit_vault(vault)["findings"], [])
+        broken = {}
+        for path in [*vault.rglob("Inputs.json"), *vault.rglob("Project.json"), *vault.rglob("Progress.json"), *vault.rglob("Plans/*.json")]:
+            broken[path] = path.read_bytes()
+        self.assertGreaterEqual(len(broken), 4)
+        for path, good in broken.items():
+            for bad in (b"", good[:len(good) // 2]):
+                with self.subTest(path=path.name, size=len(bad)):
+                    path.write_bytes(bad)
+                    found = [item for item in audit_vault(vault)["findings"] if item["severity"] == "error"]
+                    self.assertTrue(found and all(path.name in item["message"] for item in found), found)
+            path.write_bytes(good)
+        self.assertTrue(audit_vault(vault)["ok"])
+
+    def test_a_damaged_file_says_where_its_previous_version_is(self):
+        vault = self.root.parent / "demo"
+        demo.build(vault)
+        path = next(vault.rglob("Inputs.json"))
+        academic_calendar.change({"action": "exception", "id": "w", "from": "2027-02-01", "to": "2027-02-01", "windows": []}, vault, yes=True)
+        before = path.read_bytes()
+        academic_calendar.change({"action": "exception", "id": "x", "from": "2027-01-01", "to": "2027-01-01", "windows": []}, vault, yes=True)
+        path.write_text("{", encoding="utf-8")
+        with self.assertRaises(ValidationError) as caught:
+            academic_calendar.Workspace(vault).load()
+        copy = re.search(r"is in (\.nexo/transactions/\w+/backup/\S+Inputs\.json)", str(caught.exception))
+        self.assertEqual((vault / copy.group(1)).read_bytes(), before, "the newest one, not any")
+        path.chmod(0)
+        if not os.access(path, os.R_OK):
+            findings = audit_vault(vault)["findings"]
+            self.assertEqual([item["severity"] for item in findings], ["error"], findings)
+        path.chmod(0o600)
+
+    def test_audit_counts_a_journal_that_cannot_be_read(self):
+        initialize_vault(self.root)
+        folder = self.root / ".nexo" / "transactions" / ("a" * 32)
+        folder.mkdir(parents=True)
+        (folder / "journal.json").write_text("{", encoding="utf-8")
+        self.assertIn("unreadable", audit_vault(self.root)["findings"][0]["message"])
 
     def test_audit_reports_unfinished_transactions_and_conflict_artifacts(self):
         initialize_vault(self.root)

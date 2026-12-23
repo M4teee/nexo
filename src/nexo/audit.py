@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 
 from .config import is_custom
-from .errors import ValidationError
+from .errors import ConflictError, ValidationError
 from .indexes import INDEX_KINDS, render_index
 from .manifest import PRODUCT_OWNERSHIP, digest
 from .paths import checked_target
@@ -44,6 +44,46 @@ def _conflict_artifacts(root):
     return sorted(found)
 
 
+def _data_files(root, config):
+    """Findings of the calendar, the projects, the degree and the discovery inbox, each one read by its own code.
+
+    ``user_data`` tells the installer that the vault itself is well: the user has a file to look at."""
+    from . import academic_calendar, degree, discovery, work_model
+
+    def attempt(relative, read):
+        try:
+            yield from read() or ()
+        except (ValidationError, ConflictError, OSError) as exc:  # one that cannot be read does not hide the rest
+            yield dict(_finding("error", relative, str(exc)), user_data=True)
+
+    def read_degree():
+        ws = degree.Workspace(root)
+        for plan_id in ws.plan_ids():
+            relative = ws.rel(degree.PLANS, plan_id + ".json")
+            try:
+                errors = ws.plan(plan_id)[1]
+            except ValidationError as exc:
+                errors = [str(exc)]
+            if errors:
+                yield dict(_finding("error", relative, "; ".join(errors[:5])), user_data=True)
+        ws.progress()
+
+    def read_discovery():
+        for item in discovery.status(root)["problems"]:  # notes that the user writes: nothing is blocked
+            yield _finding("warning", item["path"], item["problem"])
+
+    if config.get("calendar"):
+        yield from attempt(config["calendar"], lambda: academic_calendar.Workspace(root).load() and ())
+    if config.get("degree"):
+        yield from attempt(config["degree"], read_degree)
+    if config.get("work"):
+        ws = work_model.Workspace(root)
+        for project in ws.projects():
+            yield from attempt("{}/{}".format(config["work"], project), lambda: work_model.Workspace(root).load(project) and ())
+    if config.get("discovery"):
+        yield from attempt(config["discovery"], read_discovery)
+
+
 def audit_vault(root):
     """Report errors (state that blocks Nexo operations) and warnings (attention needed)."""
     root = Path(root)
@@ -63,8 +103,11 @@ def audit_vault(root):
         path = checked_target(root, relative)
         if not path.exists():
             findings.append(_finding("warning", relative, "Product file was deleted; updates will leave it deleted."))
+        elif relative.startswith(".obsidian/") and relative.count("/") == 1:
+            continue  # Obsidian and the installer write its settings (enabled plugins, theme) all the time
         elif entry["ownership"] == "managed" and digest(path.read_bytes()) != entry["base_sha256"]:
             findings.append(_finding("warning", relative, "Product file has local edits; updates will offer a .nexo-new copy instead of replacing it."))
+    findings.extend(_data_files(root, info["config"]))
     custom = is_custom(info["config"])
     for name in () if custom else REQUIRED_FOLDERS:
         try:
