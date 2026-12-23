@@ -5,7 +5,7 @@ Nexo reads four kinds of TOML file. All are validated strictly; an invalid file 
 | File | Location | Written by | Read by |
 |---|---|---|---|
 | [Vault configuration](#vault-configuration) | `<vault>/.nexo/config.toml` | `nexo init`, `nexo vault adopt`, updates | every vault command |
-| [User configuration](#user-configuration) | see lookup order below | `./install.sh` (`.\install.cmd` on Windows) or you | `nexo run`, and as the default `--vault` of `nexo packages`, `nexo discover`, `nexo degree`, `nexo calendar` and `nexo work` |
+| [User configuration](#user-configuration) | see lookup order below | `./install.sh` (`.\install.cmd` on Windows) or you | `nexo run`, and as the default `--vault` of `nexo packages`, `nexo discover`, `nexo degree`, `nexo calendar`, `nexo work` and `nexo project` |
 | [Project profile](#project-profile) | `<checkout>/.nexo-project.toml` | `nexo project init` | project commands |
 | Orchestration policy | `~/.config/nexo/orchestration.toml` and `<checkout>/.nexo/orchestration.toml` | `nexo orchestrate set` or you | `nexo orchestrate`, `nexo discover plan`; see [AI orchestration](../orchestration.md) |
 
@@ -61,7 +61,7 @@ Do not edit `manifest.json` or `.nexo/base/` by hand: they record which files Ne
 
 ## User configuration
 
-Optional. It names the **one** vault whose extension `nexo run` may execute, and holds machine-specific settings for that extension. Other commands read only its `vault`, as the default when `--vault` is omitted (`nexo packages`, `nexo discover`, `nexo calendar`, `nexo degree`, `nexo work`).
+Optional. It names the **one** vault whose extension `nexo run` may execute, and holds machine-specific settings for that extension. Other commands read only its `vault`, as the default when `--vault` is omitted (`nexo packages`, `nexo discover`, `nexo calendar`, `nexo degree`, `nexo work`, and the `nexo project` commands that use the notebook).
 
 Lookup order (the first that is set wins; the file must exist):
 

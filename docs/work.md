@@ -185,7 +185,7 @@ This protects against forgetting, not against someone who wants to fool it: whoe
     └── Project.md     generated overview (left alone once you edit it)
 ```
 
-This is the data of the project. Its notebook, the notes that you write, is the folder beside it: `20-Projects/Notes API/`, recorded as `notebook` in `Project.json`. Creating a project creates it, unless `project.create` says `"notebook": false`; a text there names another folder. Undoing the creation takes away the notes that you have not edited.
+This is the data of the project. Its notebook, the notes that you write, is the folder beside it: `20-Projects/Notes API/`, recorded as `notebook` in `Project.json`. Creating a project creates it, unless `project.create` says `"notebook": false`; a text there names another folder. Undoing the creation takes the notes away too; if you have already edited one, Nexo undoes nothing and names it.
 
 The folder is recorded as `work` in `.nexo/config.toml`. Like the other feature folders, the files are yours: not in the vault manifest, never touched by `vault update`, kept when the package is removed. Files carry a schema number; limits: 5 000 tasks per project, 500 changes per batch, 16 MiB per file.
 

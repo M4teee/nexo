@@ -14,6 +14,7 @@ it can run in CI. Findings name a place and a rule, never the text.
 
 import os
 import re
+import unicodedata
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -48,7 +49,7 @@ OWNER_TEXT = tuple(re.compile(p, re.I) for p in (
 QUOTED = re.compile(r"\"[^\"\n]*\"|“[^”\n]*”|«[^»\n]*»")  # what somebody says, such as an example of a request
 VAULT_LINK = re.compile(r"\bobsidian://(?:open|vault|advanced-uri)[^\s)\"'`<>]*[?/=][\w%]", re.I)
 _LINK = re.compile(r"!?\[[^\]\n]*\]\(\s*<?([^)\s>]+)>?(?:\s+[\"'(][^)\n]*)?\)")
-_FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+_FENCE = re.compile(r"^ {0,3}(`{3,}(?!.*`)|~{3,})")
 
 
 def policy(root, info=None):
@@ -82,38 +83,49 @@ def classify(relative, text, rules=()):
     name = relative.rsplit("/", 1)[-1].rsplit(".", 1)[0]
     if relative in rules:
         return {"audience": "public", "reason": "listed in [docs] public"}
-    if name.casefold() in WELL_KNOWN or relative.startswith(".github/"):
-        return {"audience": "public", "reason": "well-known name"}
     names = [*relative.split("/")[:-1], name]
     owners = [part for part in names if OWNER_NAME.fullmatch(part)]
+    if not owners and (name.casefold() in WELL_KNOWN or relative.startswith(".github/")):
+        return {"audience": "public", "reason": "well-known name"}
     for rule in rules:
-        if match_rule(relative, rule, True) and all(part in re.split(r"[/.]", rule) for part in owners):
+        parts = rule.split("/")
+        if match_rule(relative, rule, True) and all(part in parts or part == parts[-1].rsplit(".", 1)[0] for part in owners):
             return {"audience": "public", "reason": "[docs] public: " + rule}
     return {"audience": None, "reason": "owner_name" if owners else "undeclared"}
 
 
-def _documents(root):
+def _documents(root, names):
     """Every Markdown file that Git would publish, as (path, text or None if it cannot be read)."""
-    names = privacy.git_files(root)
-    if names is None:
-        raise ValidationError("Not a folder that Git tracks: {}".format(root))
     for relative in names:
         path = root / relative
         if not relative.casefold().endswith(SUFFIXES) or path.is_dir():
             continue
-        if is_link(path) or not path.is_file() or path.stat().st_size > MAX_BYTES:
+        try:
+            read = not is_link(path) and path.is_file() and path.stat().st_size <= MAX_BYTES
+            yield relative, privacy.decode_text(path.read_bytes())[0] if read else None
+        except OSError:
             yield relative, None
-            continue
-        yield relative, path.read_bytes().decode("utf-8", "replace")
 
 
-def _broken_links(root, relative, prose):
+def _places(root, names):
+    """Whether a path is a file or folder that Git publishes, or is inside a submodule that is there."""
+    known = {"."}
+    for name in names:
+        name = unicodedata.normalize("NFC", name.rstrip("/"))
+        while name and name not in known:
+            known.add(name)
+            name = name.rpartition("/")[0]
+    modules = tuple(name.rstrip("/") + "/" for name in names if (root / name).is_dir() and not is_link(root / name))
+    return lambda path: path in known or path.startswith(modules) and (root / path).exists()
+
+
+def _broken_links(published, relative, prose):
     for number, line in prose:
         for target in _LINK.findall(line):
             if re.match(r"[a-z][a-z0-9+.-]*:|#|/", target, re.I) or any(char in target for char in "{}<>*"):
                 continue
             wanted = os.path.normpath(os.path.join(os.path.dirname(relative), unquote(target.split("#")[0].split("?")[0])))
-            if wanted.startswith("..") or not (root / wanted).exists():
+            if not published(unicodedata.normalize("NFC", wanted).replace(os.sep, "/")):
                 yield number
 
 
@@ -121,7 +133,7 @@ def _finding(severity, rule, path, message, line=None):
     return {"severity": severity, "rule": rule, "path": path, **({"line": line} if line else {}), "message": message}
 
 
-def _check_document(root, relative, text, rules):
+def _check_document(published, relative, text, rules):
     row = {"path": relative, **classify(relative, text, rules)}
     found = []
     if row["audience"] == "private":
@@ -144,7 +156,7 @@ def _check_document(root, relative, text, rules):
             found.append(_finding("warning", "speaks_to_the_owner", relative, "This line seems to be addressed to the owner of the "
                                   "project; that belongs in the notebook.", number))
     found += [_finding("warning", "broken_link", relative, "A link of this line leads to no file.", number)
-              for number in _broken_links(root, relative, prose)]
+              for number in _broken_links(published, relative, prose)]
     return row, found
 
 
@@ -155,15 +167,23 @@ def check(path=".", strict=False):
     info = discover_project(path)
     root = info["active_root"]
     rules = policy(root, info).get("public") or []
+    names = privacy.git_files(root)
+    if names is None:
+        raise ValidationError("Not a folder that Git tracks: {}".format(root))
+    published = _places(root, names)
     documents, findings = [], []
-    for relative, text in _documents(root):
+    for relative, text in _documents(root, names):
         if text is None:
             documents.append({"path": relative, "audience": None, "reason": "unread"})
-            findings.append(_finding("warning", "unread", relative, "It is a link or too large, so it was not read."))
+            findings.append(_finding("warning", "unread", relative, "It is a link, too large or without permission, so it was not read."))
             continue
-        row, found = _check_document(root, relative, text, rules)
+        row, found = _check_document(published, relative, text, rules)
         documents.append(row)
         findings += found
+    for relative, raw in privacy.staged_versions(root):  # the next commit takes this version, not the one on disk
+        if relative.casefold().endswith(SUFFIXES):
+            found = _check_document(published, relative, privacy.decode_text(raw)[0], rules)[1]
+            findings += [dict(f, message="In the version that Git has staged: " + f["message"]) for f in found if f["severity"] == "error"]
     paths = [d["path"] for d in documents]
     findings += [_finding("warning", "unused_pattern", ".nexo-project.toml", "[docs] public names nothing: {}".format(rule))
                  for rule in rules if not any(match_rule(p, rule, True) for p in paths)]
@@ -202,8 +222,8 @@ def _project_id(path, project, vault):
 
 
 def _new_id(ws, name):
-    from .notes import slugify
-    base = re.sub(r"[^a-z0-9]+", "-", slugify(name).encode("ascii", "ignore").decode()).strip("-")[:40].strip("-") or "project"
+    plain = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()
+    base = re.sub(r"[^a-z0-9]+", "-", plain).strip("-")[:40].strip("-") or "project"
     taken, ident, n = {p.name.casefold() for p in (ws.root / ws.folder).iterdir()} if (ws.root / ws.folder).is_dir() else set(), base, 2
     while ident in taken:
         ident, n = "{}-{}".format(base, n), n + 1
@@ -221,8 +241,8 @@ def init(path=".", project=None, name=None, folder=None, vault=None, yes=False):
         root = info["canonical_root"] or info["active_root"]
         profile = find_profile(info)
         name = name or (load_project_config(profile)["name"] if profile else root.name)
-        op = {"action": "project.create", "id": _new_id(ws, name), "name": name, "repository": str(root)}
-        if folder:
+        op = {"action": "project.create", "id": _new_id(ws, name), "name": name[:120].strip(), "repository": str(root)}
+        if folder is not None:
             op["notebook"] = folder
         result = work.change(op, None, vault, yes)
         result["registered"] = True
@@ -270,7 +290,20 @@ def _in_last_commit(root, relative):
     """Whether Git can give the file back: it is committed, and neither the index nor the disk has another version."""
     listed = git(root, "ls-tree", "--name-only", "-z", "HEAD", "--", ":(literal)" + relative, check=False).stdout
     changed = git(root, "status", "--porcelain", "-z", "--", ":(literal)" + relative, check=False)
-    return bool(listed) and not changed.returncode and not changed.stdout
+    # H: tracked without a flag (assume-unchanged, skip-worktree) that hides its edits from status
+    plain = git(root, "ls-files", "-v", "-z", "--", ":(literal)" + relative, check=False).stdout.startswith("H ")
+    return bool(listed) and plain and not changed.returncode and not changed.stdout
+
+
+def _relative(root, path, name, published):
+    """The path in the repository of a file that the user named, without following links inside it."""
+    given = Path(os.path.abspath(os.path.join(Path(path).expanduser(), Path(name).expanduser())))
+    for parent in given.parents:
+        if os.path.realpath(parent) == os.path.realpath(root):
+            relative = given.relative_to(parent).as_posix()
+            same = [p for p in published if unicodedata.normalize("NFC", p) == unicodedata.normalize("NFC", relative)]
+            return same[0] if same else relative
+    raise ValidationError("Not in the repository: {}".format(name))
 
 
 def migrate(files, path=".", project=None, vault=None, remove_originals=False, yes=False):
@@ -286,11 +319,7 @@ def migrate(files, path=".", project=None, vault=None, remove_originals=False, y
     published = set(privacy.git_files(root) or ())
     contents, gone = {}, []
     for name in files:
-        given = Path(name).expanduser()
-        try:
-            relative = (given if given.is_absolute() else Path(path).expanduser().resolve() / given).resolve().relative_to(root).as_posix()
-        except ValueError as exc:
-            raise ValidationError("Not in the repository: {}".format(name)) from exc
+        relative = _relative(root, path, name, published)
         source = checked_target(root, safe_relative(relative))
         if remove_originals and not source.exists():
             gone.append(relative)

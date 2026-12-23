@@ -222,7 +222,7 @@ def _project_create(ctx, op):
     if fields.get("repository") and not Path(fields["repository"]).is_dir():
         ctx.warn("The repository folder does not exist on this machine: {}".format(fields["repository"]))
     ctx.log(actor(op), "project.create", pid, "created project " + fields["name"])
-    if wanted:
+    if wanted is not False:
         _create_notebook(ctx, data["project"], wanted if isinstance(wanted, str) else None)
 
 
@@ -230,7 +230,7 @@ def _create_notebook(ctx, project, folder):
     try:
         ctx.notes = notebook.plan(ctx.ws, project, folder)
     except (ValidationError, ConflictError) as exc:
-        if folder:
+        if folder is not None:
             raise
         ctx.warn("The project has no private notebook: {}".format(exc))
         return

@@ -79,7 +79,7 @@ In the vault everything is private. In the repository, a Markdown file is public
    public = ["docs/", "docs/roadmap.md"]
    ```
 
-3. **Its name**, when it means the same everywhere: `README.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `AGENTS.md`, `SKILL.md` and similar, and what is in `.github/`.
+3. **Its name**, when it means the same everywhere: `README.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `AGENTS.md`, `SKILL.md` and similar, and what is in `.github/`. Not inside a folder with a name such as the ones below.
 
 Anything else has **no declared audience**. Nexo does not assume that it is public: it tells you. A file or folder called `roadmap`, `status`, `ideas`, `notes`, `plans` or the like is reported even inside a public folder, until a rule names it, as in the example. A public roadmap is a good document when you write it for the public; the usual accident is publishing your own.
 
@@ -100,7 +100,7 @@ nexo project docs check --strict        # for CI: any finding fails
 | A line that seems addressed to the owner | Warning | Move it to the notebook, or rewrite it for the reader |
 | A link that leads to no file, a rule that names nothing, no README, a file that could not be read | Warning | Correct it |
 
-Errors end with exit code 1. The command reads only what Git would publish and **never opens your vault**, so it can run in CI, and its findings name a file and a line without quoting them. `nexo privacy scan` looks for credentials and personal paths, and also stops at a document marked as private: every note of a notebook carries that mark, so a copy that ends in a repository is noticed.
+Errors end with exit code 1. The command reads only what Git would publish, the version already staged included, and **never opens your vault**, so it can run in CI, and its findings name a file and a line without quoting them. `nexo privacy scan` looks for credentials and personal paths, and also stops at a document marked as private: every note of a notebook carries that mark, so a copy that ends in a repository is noticed.
 
 What it cannot do is understand the text. A private plan in a file that is listed as public passes, unless one of its lines gives it away. Read what you publish.
 

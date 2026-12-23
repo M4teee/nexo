@@ -116,12 +116,13 @@ BINARY_KINDS = {"private_key", "github_token", "aws_access_key", "slack_token", 
 GZIP_MAGIC = b"\x1f\x8b"
 ZIP_MAGIC = b"PK\x03\x04"  # office documents, packages and many other formats are ZIP files with another suffix
 # A note of a project's private notebook (`nexo project docs`), or any document that says it is private.
-PRIVATE_NOTE = re.compile(r"\A\ufeff?---[ \t]*\r?\n(?:(?!---[ \t]*\r?$)[^\n]*\n){0,60}?audience[ \t]*:[ \t]*[\"']?private\b", re.I | re.M)
+PRIVATE_NOTE = re.compile(r"\A\ufeff?---[ \t]*\r?\n(?:(?!---[ \t]*\r?$)[^\n]*\n){0,500}?audience[ \t]*:[ \t]*[\"']?private\b", re.I | re.M)
 PERSONAL_PATH = re.compile(r"(?:/Users/|/home/)[A-Za-z0-9._-]+|\b[A-Za-z]:\\(?i:users)\\[^\\\s]+")
 SENSITIVE_NAMES = {".env", ".netrc", ".pgpass", ".npmrc", ".pypirc", ".htpasswd", "credentials.json", "id_rsa", "id_dsa", "id_ecdsa", "id_ed25519"}
 SENSITIVE_SUFFIXES = (".pem", ".p12", ".pfx", ".key", ".keystore", ".jks", ".kdbx")
 SENSITIVE_DIRS = {".ssh", ".gnupg", ".aws"}
 ENV_TEMPLATES = {".env.example", ".env.sample", ".env.template"}
+STAGED = " (version in Git's index)"
 MACHINE_METADATA = {".ds_store", "thumbs.db", "desktop.ini"}
 ZIP_SUFFIXES = (".zip", ".whl", ".egg", ".jar")
 TAR_SUFFIXES = (".tar", ".tar.gz", ".tgz", ".tar.bz2", ".tar.xz")
@@ -164,7 +165,7 @@ def _sensitive_name(relative):
     return name.startswith(".env.") and name not in ENV_TEMPLATES
 
 
-def _decode(raw):
+def decode_text(raw):
     """The text to search, and whether it comes from a binary file."""
     if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
         return raw.decode("utf-16", "replace"), False
@@ -196,10 +197,10 @@ def _scan_bytes(display, raw, findings, budget, depth):
         if budget[0] < 0:
             findings.append({"path": display, "kind": "archive_too_large"})
             return
-    text, binary = _decode(raw)
+    text, binary = decode_text(raw)
     if PERSONAL_PATH.search(text):
         findings.append({"path": display, "kind": "personal_absolute_path"})
-    if lowered.endswith((".md", ".markdown", ".mdx")) and PRIVATE_NOTE.match(text):
+    if lowered.removesuffix(STAGED.casefold()).endswith((".md", ".markdown", ".mdx")) and PRIVATE_NOTE.match(text):
         findings.append({"path": display, "kind": "private_document"})
     for kind, pattern in SECRET_PATTERNS:
         if (not binary or kind in BINARY_KINDS) and pattern.search(text):
@@ -307,7 +308,7 @@ def git_files(root):
     return sorted(name for name in names if os.path.lexists(root / name))
 
 
-def _staged_versions(root):
+def staged_versions(root):
     """(path, content) of tracked files whose version in the index is not the one on disk: Git publishes the index's."""
     listed = _git(root, "diff-files", "--name-only", "--relative", "-z")
     for item in sorted(listed.stdout.split(b"\x00")):
@@ -353,7 +354,7 @@ def scan_tree(target, denylist=None):
         if relatives is None:
             relatives = _walk_files(root)
         else:
-            staged = _staged_versions(root)
+            staged = staged_versions(root)
     else:
         root, relatives = target.parent, [target.name]
     findings, not_scanned = [], []
@@ -384,7 +385,7 @@ def scan_tree(target, denylist=None):
             continue
         _scan_bytes(relative, raw, findings, [MAX_ARCHIVE_BYTES], 0)
     for relative, raw in staged:
-        display = relative + " (version in Git's index)"
+        display = relative + STAGED
         if len(raw) > MAX_FILE_BYTES:
             findings.append({"path": display, "kind": "too_large_to_scan"})
         elif _check_name(relative, []):  # a sensitive name was already reported above, unless the file is gone

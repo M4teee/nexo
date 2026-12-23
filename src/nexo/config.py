@@ -79,7 +79,8 @@ def validate_project_config(data):
     if not isinstance(public, list) or not all(type(rule) is str and rule.strip() == rule and rule for rule in public):
         raise ValidationError("Project configuration: [docs] public must be a list of paths, for example [\"docs/\"].")
     for rule in public:
-        safe_relative(rule)
+        if "\\" in rule or safe_relative(rule).as_posix() != rule.removesuffix("/"):
+            raise ValidationError("Project configuration: write the path as docs/guide.md, not {!r}.".format(rule))
     return data
 
 

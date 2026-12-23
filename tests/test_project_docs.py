@@ -82,6 +82,15 @@ class Classify(unittest.TestCase):
         self.assertEqual(self.audience("docs/ideas/one.md", rules=["docs/ideas/"]), "public")
 
 
+    def test_a_well_known_name_in_the_owners_folder(self):
+        for path in ("private/README.md", "plans/CONTRIBUTING.md", "internal/AGENTS.md", ".github/private-notes.md"):
+            self.assertEqual(project_docs.classify(path, "# T\n")["reason"], "owner_name", path)
+
+    def test_a_folder_with_a_dot_in_its_name(self):
+        self.assertEqual(self.audience("docs/v1.private/a.md", rules=["docs/v1.private/"]), "public")
+        self.assertIsNone(self.audience("docs/v1.private/a.md", rules=["docs/"]))
+
+
 class Repository(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -120,6 +129,38 @@ class Check(Repository):
         self.assertEqual(found, [("error", "private_in_repository", "PLAN.md", None)])
         self.assertFalse(result["ok"])
         self.assertNotIn("secret plan", json.dumps(result), "findings never quote the document")
+
+    def test_the_staged_version_counts(self):
+        note = self.repo / "PLAN.md"
+        write(note, "---\naudience: private\n---\n")
+        git(self.repo, "add", "PLAN.md")
+        for hide in (lambda: write(note, "---\naudience: public\n---\n"), note.unlink):
+            hide()
+            self.assertEqual([f[1] for f in self.rules()[0]], ["private_in_repository"])
+            self.assertEqual([f["kind"] for f in privacy.scan_tree(self.repo)["findings"]], ["private_document"])
+
+    def test_other_encodings(self):
+        text = "---\naudience: private\n---\n"
+        (self.repo / "SUPPORT.md").write_bytes(text.encode("utf-16"))
+        self.assertEqual([f[1] for f in self.rules()[0]], ["private_in_repository"])
+
+    @unittest.skipIf(os.name == "nt" or getattr(os, "geteuid", lambda: 1)() == 0, "needs permissions that bind")
+    def test_a_file_that_cannot_be_read_is_a_warning(self):
+        write(self.repo / "SUPPORT.md", "x\n")
+        os.chmod(self.repo / "SUPPORT.md", 0)
+        self.addCleanup(os.chmod, self.repo / "SUPPORT.md", 0o644)
+        self.assertEqual(self.rules()[0], [("warning", "unread", "SUPPORT.md", None)])
+
+    def test_code_in_a_line_does_not_hide_the_rest(self):
+        write(self.repo / "README.md", "# Demo\n\n```inline```\n\n[plan](obsidian://open?vault=Mine)\n")
+        self.assertEqual(self.rules()[0], [("error", "vault_link", "README.md", 5)])
+
+    def test_a_link_to_a_file_that_is_not_published(self):
+        write(self.repo / ".gitignore", "local.txt\n")
+        write(self.repo / "local.txt", "x\n")
+        write(self.repo / "img" / "ñ.txt", "x\n")
+        write(self.repo / "README.md", "[a](local.txt) [b](img) [c](img/%C3%B1.txt) [d](.)\n")
+        self.assertEqual(self.rules()[0], [("warning", "broken_link", "README.md", 1)])
 
     def test_what_git_ignores_is_not_published(self):
         write(self.repo / ".gitignore", "local/\n")
@@ -160,7 +201,7 @@ class Check(Repository):
         self.assertEqual({f[1] for f in self.rules()[0]}, {"unused_pattern", "missing_readme"})
 
     def test_a_bad_list_says_so(self):
-        for value in ('"docs/"', '["../x"]', "[1]", '["/abs"]'):
+        for value in ('"docs/"', '["../x"]', "[1]", '["/abs"]', '["./docs/"]', "['docs\\a.md']"):
             write(self.repo / ".nexo-project.toml", 'schema_version = 1\nname = "demo"\n[docs]\npublic = {}\n'.format(value))
             with self.assertRaises(ValidationError, msg=value):
                 project_docs.check(self.repo)
@@ -281,6 +322,38 @@ class Notebook(WithVault):
         self.assertFalse(self.book().exists())
         self.assertEqual((target / "IDEAS.md").read_text(encoding="utf-8"), "mine\n")
 
+    def test_a_notebook_moved_anywhere_in_the_vault(self):
+        self.init()
+        target = self.vault / "30-Knowledge" / "a" / "b" / "c" / "d" / "e" / "Mine"
+        target.parent.mkdir(parents=True)
+        shutil.move(self.book(), target)
+        self.assertEqual(self.init()["notebook"]["create"], [])
+        self.assertEqual(self.recorded()["notebook"], target.relative_to(self.vault).as_posix())
+        self.assertFalse(self.book().exists())
+
+    def test_without_its_readme_it_is_still_the_same_notebook(self):
+        self.init()
+        write(self.book() / "STATUS.md", "mine\n")
+        for change in ((self.book() / "README.md").unlink, lambda: write(self.book() / "README.md", "rewritten\n")):
+            change()
+            self.assertEqual(project_docs.status(self.repo, vault=self.vault)["folder"], "20-Projects/demo")
+            self.init()
+            self.assertEqual(self.recorded()["notebook"], "20-Projects/demo")
+            self.assertFalse((self.book() / "references" / "STATUS.md").exists())
+
+    def test_names_that_make_no_id(self):
+        self.assertEqual(self.init(name="!!!", yes=False)["project"], "project")
+        self.assertEqual(self.init(name="Á" * 150, yes=False)["project"], "a" * 40)
+
+    def test_a_damaged_record(self):
+        self.init()
+        path = self.vault / "20-Projects" / "Workspace" / "demo" / "Project.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["project"]["notebook"] = 5
+        write(path, json.dumps(data))
+        with self.assertRaisesRegex(ValidationError, "damaged"):
+            project_docs.status(self.repo, vault=self.vault)
+
     def test_a_name_that_is_taken_does_not_mix_with_what_is_there(self):
         write(self.vault / "20-Projects" / "DEMO" / "README.md", "somebody else's\n")
         self.init()
@@ -301,7 +374,9 @@ class Notebook(WithVault):
         self.init()
         other = self.dir / "second"
         self.make_repo(other)
-        for folder in ("../out", ".hidden/x", "20-Projects/a:b", "20-Projects/[x]", "con/notes", "20-Projects/Workspace", "20-Projects/Workspace/demo/notes", "20-Projects/demo"):
+        for folder in ("../out", ".hidden/x", "20-Projects/a:b", "20-Projects/[x]", "con/notes", "",
+                       "20-Projects/Workspace", "20-Projects/WORKSPACE",
+                       "20-Projects/Workspace/demo/notes", "20-Projects/Workspace/DEMO", "20-Projects/Workspace/second", "20-Projects/demo"):
             with self.assertRaises((ValidationError, ConflictError), msg=folder):
                 self.init(path=other, folder=folder)
 
@@ -322,6 +397,23 @@ class Notebook(WithVault):
             self.init()
             self.init(project="demo")  # the project may be registered with a warning, but never the notes
         self.assertEqual([p for p in (self.vault / "20-Projects").rglob("DECISIONS.md")], [])
+
+    def test_a_vault_inside_another_worktree_of_the_repository(self):
+        git(self.repo, "worktree", "add", "-q", str(self.dir / "other"), "-b", "other")
+        self.vault = self.dir / "other" / "vault"
+        initialize_vault(self.vault)
+        work.init(self.vault, yes=True)
+        self.init()
+        self.assertIsNone(self.recorded().get("notebook"))
+        self.assertEqual(list(self.vault.rglob("DECISIONS.md")), [])
+
+    def test_undoing_after_editing_a_note_undoes_nothing(self):
+        result = self.init()
+        write(self.book() / "STATUS.md", "mine\n")
+        before = tree(self.vault)
+        with self.assertRaisesRegex(ConflictError, "STATUS.md"):
+            rollback_change(self.vault, result["transaction"])
+        self.assertEqual(tree(self.vault), before)
 
     def test_undoing_the_creation(self):
         result = self.init()
@@ -382,6 +474,11 @@ class Decisions(WithVault):
         self.assertNotIn(notebook.PLACEHOLDER, text)
         self.assertEqual(notebook.properties(text)["project"], "demo")
         self.assertEqual(tree(self.repo), before)
+
+    def test_an_empty_one(self):
+        self.init()
+        with self.assertRaises(ValidationError):
+            project_docs.record_private_decision(self.repo, "Title", "  ", "d", vault=self.vault)
 
     def test_the_same_one_twice(self):
         self.init()
@@ -480,6 +577,25 @@ class Migrate(WithVault):
             self.migrate("docs/new.md", remove_originals=True)
         self.assertTrue(plan.exists())
         self.assertFalse(self.copy().exists())
+
+    def test_edits_that_git_was_told_not_to_see(self):
+        git(self.repo, "update-index", "--assume-unchanged", "docs/plan.md")
+        write(self.repo / "docs" / "plan.md", "edited\n")
+        with self.assertRaises(ConflictError):
+            self.migrate(remove_originals=True)
+        self.assertTrue((self.repo / "docs" / "plan.md").exists())
+
+    def test_a_link_never_stands_for_its_target(self):
+        try:
+            os.symlink("README.md", self.repo / "link.md")
+            os.symlink("docs", self.repo / "dirlink", target_is_directory=True)
+        except OSError:
+            self.skipTest("this system does not allow symbolic links")
+        self.commit()
+        for name in ("link.md", "dirlink/plan.md"):
+            with self.assertRaises((ValidationError, ConflictError), msg=name):
+                self.migrate(name, remove_originals=True)
+        self.assertTrue((self.repo / "README.md").exists() and (self.repo / "docs" / "plan.md").exists())
 
     def test_another_file_in_the_vault_with_that_name(self):
         write(self.copy(), "different\n")

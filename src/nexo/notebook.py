@@ -29,9 +29,8 @@ IMPORTED = "references/imported"
 PLACEHOLDER = "_Nothing here yet._"
 ENTRIES = "## Entries"
 STALE_DAYS = 30
-SEARCH_DEPTH = 4
 _NEW = {"exists": False, "sha256": None, "mode": None}
-_FRONTMATTER = re.compile(r"\A\ufeff?---[ \t]*\r?\n(.*?)^---[ \t]*\r?$", re.S | re.M)
+_FRONTMATTER = re.compile(r"\A\ufeff?---[ \t]*\r?\n(.*?)^(?:---|\.\.\.)[ \t]*\r?$", re.S | re.M)
 
 
 def properties(text):
@@ -70,21 +69,36 @@ def _owner(root, folder):
         return None
 
 
+def _search(root, base, pid):
+    """The first folder under ``base`` whose README says that it is the notebook of ``pid``."""
+    for current, dirs, files in os.walk(checked_target(root, base) if base else root):
+        # every note carries the id, so the README of references/ is not a notebook
+        dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d != "references" and not is_link(Path(current) / d))
+        relative = Path(current).relative_to(root).as_posix()
+        if "README.md" in files and relative != "." and _owner(root, relative) == pid:
+            return relative
+    return None
+
+
+def _recorded(project):
+    folder = project.get("notebook")
+    if folder is not None and not isinstance(folder, str):
+        raise ValidationError("Project.json of {} is damaged: `notebook` must be a folder of the vault.".format(project["id"]))
+    return folder
+
+
 def locate(ws, project):
     """The folder of the project's notebook, or None. It is searched by id when it is not where it was recorded."""
-    recorded, pid = project.get("notebook"), project["id"]
-    if recorded and _owner(ws.root, recorded) == pid:
+    recorded, pid = _recorded(project), project["id"]
+    if recorded:
+        owner = _owner(ws.root, recorded)
+        # Without its README, or with another one, the record still says whose notes these are.
+        if owner == pid or owner is None and any(checked_target(ws.root, "{}/{}".format(recorded, n)).is_file() for n in NOTES):
+            return recorded
+    found = _search(ws.root, _parent(ws), pid) or _search(ws.root, None, pid)
+    if found is None and recorded and owner is None and checked_target(ws.root, recorded).is_dir():
         return recorded
-    base = checked_target(ws.root, _parent(ws))
-    for current, dirs, files in os.walk(base):
-        relative = Path(current).relative_to(ws.root).as_posix()
-        depth = len(Path(current).relative_to(base).parts)
-        dirs[:] = sorted(d for d in dirs if not d.startswith(".") and not is_link(Path(current) / d)) if depth < SEARCH_DEPTH else []
-        if "README.md" in files and _owner(ws.root, relative) == pid:
-            return relative
-    if recorded and checked_target(ws.root, recorded).is_dir():
-        return recorded  # its README was deleted or rewritten: the record still says whose it is
-    return None
+    return found
 
 
 def _choose(ws, project):
@@ -108,6 +122,8 @@ def _refuse_published(ws, folder, repository):
     try:
         info = discover_project(repository)
         roots = {info["active_root"], info["canonical_root"]} - {None}
+        listed = git(info["active_root"], "worktree", "list", "--porcelain", "-z", check=False).stdout
+        roots |= {line[len("worktree "):] for line in listed.split("\0") if line.startswith("worktree ")}
     except ValidationError:
         roots = {Path(os.path.realpath(repository))}
     if any(inside.is_relative_to(os.path.realpath(root)) for root in roots):
@@ -135,7 +151,9 @@ def plan(ws, project, folder=None):
         if found and folder != found:
             raise ConflictError("The project already has its notebook in {}; move that folder and run this again without "
                                 "--folder.".format(found))
-        if folder == ws.folder or any((folder + "/").startswith("{}/{}/".format(ws.folder, pid)) for pid in ws.projects()):
+        data = [ws.folder.casefold()]  # without case, as macOS and Windows compare
+        data += ["{}/{}".format(data[0], pid.casefold()) for pid in {*ws.projects(), project["id"]}]
+        if folder.casefold() == data[0] or any((folder.casefold() + "/").startswith(place + "/") for place in data[1:]):
             raise ValidationError("That folder holds the workspace's data; choose another one for the notes.")
         owner = _owner(ws.root, folder)
         if owner and owner != project["id"]:
@@ -152,7 +170,7 @@ def plan(ws, project, folder=None):
             keep.append(path)
         else:
             changes[path] = _render(ws, project, chosen, relative)
-    recorded = project.get("notebook")
+    recorded = _recorded(project)
     return {"folder": chosen, "changes": changes, "keep": keep,
             "moved_from": recorded if recorded and recorded != chosen else None}
 
@@ -239,6 +257,8 @@ def _stale(repository, written, notes, now):
 def add_decision(ws, project, title, context, decision, alternatives="", consequences="", day=None):
     """The change that adds an entry at the top of DECISIONS.md: ``(path, new bytes, state of the file as read)``."""
     title = single_line(title, "Decision title")
+    if not context.strip() or not decision.strip():
+        raise ValidationError("Decision requires context and decision text.")
     folder = locate(ws, project)
     if folder is None:
         raise ValidationError("Project {0} has no private notebook yet; create it with `nexo project docs init --project "
