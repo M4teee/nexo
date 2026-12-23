@@ -42,7 +42,7 @@ def status(vault=None):
         projects.append({"id": pid, "name": p["name"], "type": p.get("type"), "stage": p.get("stage"),
                          "status": p.get("status"), "priority": p.get("priority"), "target": p.get("target"),
                          "tasks": counts, "open": sum(counts.get(s, 0) for s in OPEN_STATES),
-                         "active_runs": active_runs, "next_due": next_due(data, 3), "updated": p.get("updated")})
+                         "active_runs": active_runs, "notebook": p.get("notebook"), "next_due": next_due(data, 3), "updated": p.get("updated")})
     return {"ok": True, "set_up": True, "vault": str(ws.root), "folder": ws.folder, "projects": projects,
             "templates": len(ws.load().library["templates"]), "roles": len(ws.library["roles"])}
 
@@ -531,6 +531,8 @@ def render_overview(data, runs):
     lines += [" · ".join(meta), ""]
     if p.get("description"):
         lines += [p["description"], ""]
+    if p.get("notebook"):
+        lines += ["Goals, roadmap, decisions and research: [[{}/README|private notebook]].".format(p["notebook"]), ""]
     if p.get("course"):
         lines += ["## Course", "", "- [[{}/Home|{}]]".format(p["course"], p["course"].rsplit("/", 1)[-1])]
         lines += ["- {}: [[{}]]".format(s["role"], s["path"]) for s in p.get("sources") or []] + [""]

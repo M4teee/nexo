@@ -87,8 +87,11 @@ def _vault_parser(commands):
 def _project_parser(commands):
     project = commands.add_parser("project", help="work with an independent Git project")
     project_commands = project.add_subparsers(dest="project_command", required=True, metavar="ACTION")
-    pinit = project_commands.add_parser("init", help="create .nexo-project.toml in the checkout")
+    pinit = project_commands.add_parser("init", help="create .nexo-project.toml in the checkout and, with a project workspace, the project and "
+                                      "its private notebook")
     pinit.add_argument("--name", required=True)
+    pinit.add_argument("--vault", type=Path, help="vault of the private notebook (default: the one in your user configuration)")
+    pinit.add_argument("--no-notebook", action="store_true", help="only create .nexo-project.toml")
     pcheck = project_commands.add_parser("check", help="validate the profile and report Git state")
     pcontext = project_commands.add_parser("context", help="print a bounded project context pack")
     pcontext.add_argument("--base", help="also summarize changes since this revision")
@@ -99,10 +102,16 @@ def _project_parser(commands):
     scope.add_argument("contract", type=Path)
     review = project_commands.add_parser("review-context", help="emit contract, scope result, and context for a reviewer")
     review.add_argument("contract", type=Path)
-    decision = project_commands.add_parser("decision", help="add docs/decisions/<date>-<title>.md")
+    decision = project_commands.add_parser("decision", help="record a decision in the private notebook, or with --public in docs/decisions/")
     decision.add_argument("--title", required=True)
     decision.add_argument("--context", required=True)
     decision.add_argument("--decision", required=True)
+    decision.add_argument("--alternatives", default="", help="what else was considered")
+    decision.add_argument("--consequences", default="")
+    decision.add_argument("--public", action="store_true", help="contributors need it: write it in the repository")
+    decision.add_argument("--project", help="project id (default: the project that uses this repository)")
+    decision.add_argument("--vault", type=Path, help="vault (default: the one in your user configuration)")
+    _project_docs_parser(project_commands)
     for sub in (pinit, pcheck, pcontext, contract, scope, review, decision):
         _path_flag(sub)
         _json_flag(sub)
@@ -115,6 +124,29 @@ def _project_parser(commands):
     wrap.add_argument("--files", action="append", default=[], metavar="PATH", help="repeatable")
     wrap.add_argument("--next-action", required=True)
     _json_flag(wrap)
+
+
+def _project_docs_parser(project_commands):
+    docs = project_commands.add_parser("docs", help="public documents in the repository, private ones in the vault's notebook")
+    docs_commands = docs.add_subparsers(dest="docs_command", required=True, metavar="ACTION")
+    dinit = docs_commands.add_parser("init", help="create the project's private notebook, or the notes it lacks; --yes writes")
+    dinit.add_argument("--name", help="name of the project, if the workspace does not have it yet")
+    dinit.add_argument("--folder", help="folder of the vault for the notebook (default: beside the workspace, with the project's name)")
+    dstatus = docs_commands.add_parser("status", help="where the notebook is, which notes are empty and what needs attention (read-only)")
+    dcheck = docs_commands.add_parser("check", help="who each Markdown file of the repository is for, and what should not be there; "
+                                      "never reads the vault (read-only)")
+    dcheck.add_argument("--strict", action="store_true", help="fail with warnings too")
+    dmigrate = docs_commands.add_parser("migrate", help="without files, what to review; with files, copy them to the notebook; --yes writes")
+    dmigrate.add_argument("files", nargs="*", metavar="FILE")
+    dmigrate.add_argument("--remove", action="store_true", help="then delete them from the checkout, if the last commit has them")
+    for sub in (dinit, dmigrate):
+        sub.add_argument("--yes", action="store_true", help="write (preview it without --yes first)")
+    for sub in (dinit, dstatus, dmigrate):
+        sub.add_argument("--project", help="project id (default: the project that uses this repository)")
+        sub.add_argument("--vault", type=Path, help="vault (default: the one in your user configuration)")
+    for sub in (dinit, dstatus, dcheck, dmigrate):
+        _path_flag(sub)
+        _json_flag(sub)
 
 
 def _agent_parser(commands):

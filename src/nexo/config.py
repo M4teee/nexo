@@ -72,6 +72,14 @@ def validate_project_config(data):
     name = data.get("name")
     if type(name) is not str or not name.strip() or len(name) > 200 or any(char in name for char in _LINE_BREAKS):
         raise ValidationError("Project name must be non-empty, single-line, and at most 200 characters.")
+    docs = data.get("docs", {})
+    if not isinstance(docs, dict) or set(docs) - {"public"}:
+        raise ValidationError("Project configuration [docs] is a table that accepts `public`.")
+    public = docs.get("public", [])
+    if not isinstance(public, list) or not all(type(rule) is str and rule.strip() == rule and rule for rule in public):
+        raise ValidationError("Project configuration: [docs] public must be a list of paths, for example [\"docs/\"].")
+    for rule in public:
+        safe_relative(rule)
     return data
 
 

@@ -6,8 +6,9 @@ import shlex
 from pathlib import Path
 
 from . import kickoff as ko
+from . import notebook
 from . import workflows as wf
-from .errors import ValidationError
+from .errors import ConflictError, ValidationError
 from .paths import checked_target, safe_relative
 from .projects import inspect_repository
 from .work_library import all_roles
@@ -194,11 +195,14 @@ def kickoff_state(root, data):
 
 def _project_create(ctx, op):
     check = Check()
-    check.unknown(op, ("id",) + PROJECT_FIELDS, "project.create")
+    check.unknown(op, ("id", "notebook") + PROJECT_FIELDS, "project.create")
     pid = op.get("id")
     if not isinstance(pid, str) or not PROJECT_ID.match(pid):
         check.fail("id", "must be lowercase letters, digits and '-' (up to 48), for example \"billing-api\"")
     fields = _project_fields(op, check, {})
+    wanted = op.get("notebook", True)
+    if type(wanted) is not bool and not isinstance(wanted, str):
+        check.fail("notebook", "must be a folder of the vault, or false for a project without private notes")
     check.done()
     _agree_commands(op, fields, {})
     if pid in ctx.ws.projects() or ctx.created_project:
@@ -218,6 +222,20 @@ def _project_create(ctx, op):
     if fields.get("repository") and not Path(fields["repository"]).is_dir():
         ctx.warn("The repository folder does not exist on this machine: {}".format(fields["repository"]))
     ctx.log(actor(op), "project.create", pid, "created project " + fields["name"])
+    if wanted:
+        _create_notebook(ctx, data["project"], wanted if isinstance(wanted, str) else None)
+
+
+def _create_notebook(ctx, project, folder):
+    try:
+        ctx.notes = notebook.plan(ctx.ws, project, folder)
+    except (ValidationError, ConflictError) as exc:
+        if folder:
+            raise
+        ctx.warn("The project has no private notebook: {}".format(exc))
+        return
+    project["notebook"] = ctx.notes["folder"]
+    ctx.result["notebook"] = {"folder": ctx.notes["folder"], "create": sorted(ctx.notes["changes"]), "keep": ctx.notes["keep"]}
 
 
 def _project_update(ctx, op):

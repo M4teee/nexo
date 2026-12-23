@@ -1,0 +1,288 @@
+"""The private notebook of a project: the notes its owner keeps in the vault, apart from the public repository.
+
+A project of the workspace (``nexo work``) has one notebook: a folder of Markdown notes beside the workspace folder,
+``20-Projects/<Name>/`` on a standard vault. ``Project.json`` records the folder (``notebook``) and the README of the
+notebook records the project's id, so each finds the other when the folder is moved or the project renamed.
+
+The notes belong to the user. Nexo writes each one once, from ``data/project-notebook``, and never replaces it. The only
+note it changes later is DECISIONS.md, to add an entry when asked (``add_decision``). Tasks, requirements and evidence
+stay in the workspace files: the notebook links to them and keeps no copy.
+"""
+
+import os
+import re
+from datetime import datetime, timedelta, timezone
+from importlib import resources
+from pathlib import Path, PurePosixPath
+
+from .errors import ConflictError, ValidationError
+from .notes import single_line
+from .osfiles import is_link
+from .paths import checked_target, safe_relative
+from .projects import discover_project, git
+from .transaction import file_state
+
+# In reading order. README.md is the way in, and carries the project's id.
+NOTES = ("README.md", "PROJECT.md", "STATUS.md", "ROADMAP.md", "ARCHITECTURE.md", "DECISIONS.md", "RESEARCH.md", "IDEAS.md",
+         "RISKS.md", "HISTORY.md", "references/README.md")
+IMPORTED = "references/imported"
+PLACEHOLDER = "_Nothing here yet._"
+ENTRIES = "## Entries"
+STALE_DAYS = 30
+SEARCH_DEPTH = 4
+_NEW = {"exists": False, "sha256": None, "mode": None}
+_FRONTMATTER = re.compile(r"\A\ufeff?---[ \t]*\r?\n(.*?)^---[ \t]*\r?$", re.S | re.M)
+
+
+def properties(text):
+    """The simple ``key: value`` lines of a note's frontmatter. Lists and nested values are left out."""
+    match = _FRONTMATTER.match(text)
+    found = {}
+    for line in match.group(1).splitlines() if match else ():
+        key, colon, value = line.partition(":")
+        if colon and key and not key[0].isspace() and not key.startswith(("#", "-")):
+            found[key.strip().casefold()] = re.sub(r"\s+#.*$", "", value).strip().strip("\"'")
+    return found
+
+
+def folder_name(name):
+    """A folder that every system and Obsidian's links accept, as close to the project's name as possible."""
+    text = " ".join(re.sub(r"[\\/:*?\"<>|#^\[\]\x00-\x1f]", " ", name).split()).strip(". ")[:80].strip(". ")
+    try:
+        safe_relative(text, check_windows_reserved=True)
+    except ValidationError:
+        return "Project" if not text else text + " project"
+    return text
+
+
+def _parent(ws):
+    """Where notebooks go: beside the workspace folder, or inside it when it is at the top of the vault."""
+    parent = PurePosixPath(ws.folder).parent.as_posix()
+    return ws.folder if parent == "." else parent
+
+
+def _owner(root, folder):
+    """The project id written in the README of a notebook, or None."""
+    try:
+        path = checked_target(root, folder + "/README.md")
+        return properties(path.read_bytes().decode("utf-8", "replace")).get("project") if path.is_file() else None
+    except (OSError, ValidationError):
+        return None
+
+
+def locate(ws, project):
+    """The folder of the project's notebook, or None. It is searched by id when it is not where it was recorded."""
+    recorded, pid = project.get("notebook"), project["id"]
+    if recorded and _owner(ws.root, recorded) == pid:
+        return recorded
+    base = checked_target(ws.root, _parent(ws))
+    for current, dirs, files in os.walk(base):
+        relative = Path(current).relative_to(ws.root).as_posix()
+        depth = len(Path(current).relative_to(base).parts)
+        dirs[:] = sorted(d for d in dirs if not d.startswith(".") and not is_link(Path(current) / d)) if depth < SEARCH_DEPTH else []
+        if "README.md" in files and _owner(ws.root, relative) == pid:
+            return relative
+    if recorded and checked_target(ws.root, recorded).is_dir():
+        return recorded  # its README was deleted or rewritten: the record still says whose it is
+    return None
+
+
+def _choose(ws, project):
+    """A folder for a new notebook that nothing else uses, compared without case as macOS and Windows do."""
+    parent, name = _parent(ws), folder_name(project["name"])
+    base = checked_target(ws.root, parent)
+    taken = {entry.name.casefold() for entry in base.iterdir()} if base.is_dir() else set()
+    if parent == ws.folder:
+        taken.add(project["id"])  # the folder of its data, which may not exist yet
+    for candidate in (name, "{} ({})".format(name, project["id"]), "{} ({}) notebook".format(name, project["id"])):
+        if candidate.casefold() not in taken:
+            return "{}/{}".format(parent, candidate)
+    raise ConflictError("There are already folders called {} in {}; choose one with --folder.".format(name, parent))
+
+
+def _refuse_published(ws, folder, repository):
+    """Notes inside the project's own repository would be published with it."""
+    if not repository or not Path(repository).is_dir():
+        return
+    inside = Path(os.path.realpath(ws.root / folder))
+    try:
+        info = discover_project(repository)
+        roots = {info["active_root"], info["canonical_root"]} - {None}
+    except ValidationError:
+        roots = {Path(os.path.realpath(repository))}
+    if any(inside.is_relative_to(os.path.realpath(root)) for root in roots):
+        raise ValidationError("The vault is inside the project's repository, so its private notes would be published with it. "
+                              "Move the vault or the repository.")
+
+
+def _render(ws, project, folder, relative):
+    source = resources.files("nexo").joinpath("data", "project-notebook", *relative.split("/"))
+    overview = os.path.relpath(ws.rel("Project.md", project["id"]), folder).replace(os.sep, "/").replace(" ", "%20")
+    body = source.read_bytes().decode("utf-8").replace("{{name}}", project["name"]).replace("{{overview}}", overview)
+    return "---\naudience: private\nproject: {}\n---\n\n{}".format(project["id"], body).encode("utf-8")
+
+
+def plan(ws, project, folder=None):
+    """What creating the notebook writes: ``{"folder", "changes", "keep", "moved_from"}``. Notes that exist are kept."""
+    found = locate(ws, project)
+    if folder is not None:
+        folder = safe_relative(str(folder).strip().strip("/")).as_posix()
+        if any(part.startswith(".") for part in folder.split("/")):
+            raise ValidationError("Obsidian does not show hidden folders; choose another one.")
+        if found and folder != found:
+            raise ConflictError("The project already has its notebook in {}; move that folder and run this again without "
+                                "--folder.".format(found))
+        if folder == ws.folder or any((folder + "/").startswith("{}/{}/".format(ws.folder, pid)) for pid in ws.projects()):
+            raise ValidationError("That folder holds the workspace's data; choose another one for the notes.")
+        owner = _owner(ws.root, folder)
+        if owner and owner != project["id"]:
+            raise ConflictError("{} is the notebook of project {}.".format(folder, owner))
+    chosen = found or folder or _choose(ws, project)
+    _refuse_published(ws, chosen, project.get("repository"))
+    target = checked_target(ws.root, chosen)
+    if target.exists() and not target.is_dir():
+        raise ValidationError("Not a folder: {}".format(chosen))
+    changes, keep = {}, []
+    for relative in NOTES:
+        path = "{}/{}".format(chosen, relative)
+        if checked_target(ws.root, path).exists():
+            keep.append(path)
+        else:
+            changes[path] = _render(ws, project, chosen, relative)
+    recorded = project.get("notebook")
+    return {"folder": chosen, "changes": changes, "keep": keep,
+            "moved_from": recorded if recorded and recorded != chosen else None}
+
+
+def expected_new(changes):
+    return {path: dict(_NEW) for path in changes}
+
+
+def find_project(vault, path):
+    """The id of the workspace project whose repository is the one of ``path``, from any of its worktrees, or None."""
+    from .work_model import PROJECT, Workspace, read_json, MAX_FILE_BYTES
+    ws = Workspace(vault)
+    here = discover_project(path)
+    matches = []
+    for pid in ws.projects():
+        relative = ws.rel(PROJECT, pid)
+        try:
+            data = read_json(checked_target(ws.root, relative), relative, MAX_FILE_BYTES)[0]
+            repository = data["project"].get("repository")
+            if repository and Path(repository).is_dir() and discover_project(repository)["common_dir"] == here["common_dir"]:
+                matches.append(pid)
+        except (ValidationError, OSError, KeyError, TypeError, AttributeError):
+            continue  # a damaged project, or a folder that is not a repository: it is not this one
+    if len(matches) > 1:
+        raise ValidationError("Several projects use this repository ({}); name one with --project.".format(", ".join(matches)))
+    return matches[0] if matches else None
+
+
+def status(ws, project, now=None):
+    """Which notes exist, which are still empty, and what needs attention. Contents are never returned."""
+    folder = locate(ws, project)
+    result = {"project": project["id"], "folder": folder, "path": str(ws.root / folder) if folder else None, "notes": [],
+              "imported": [], "attention": []}
+    if folder is None:
+        result["attention"].append("The project has no notebook: `nexo project docs init --project {}` creates it.".format(project["id"]))
+        return result
+    if folder != project.get("notebook"):
+        result["attention"].append("The notebook is now in {}: `nexo project docs init --project {}` records the new "
+                                   "place.".format(folder, project["id"]))
+    updated = {}
+    for relative in NOTES:
+        path = checked_target(ws.root, "{}/{}".format(folder, relative))
+        if not path.is_file():
+            result["notes"].append({"note": relative, "state": "missing"})
+            continue
+        text = path.read_bytes().decode("utf-8", "replace")
+        updated[relative] = datetime.fromtimestamp(path.stat().st_mtime, timezone.utc)
+        # the way in has something to say from the first day
+        state = "empty" if PLACEHOLDER in text and relative != "README.md" else "written"
+        result["notes"].append({"note": relative, "state": state, "modified": updated[relative].date().isoformat()})
+        if properties(text).get("audience", "private") != "private":
+            result["attention"].append("{} says that it is for another audience. Everything in the vault is private: write the "
+                                       "public text in the repository.".format(relative))
+    missing = [n["note"] for n in result["notes"] if n["state"] == "missing"]
+    if missing:
+        result["attention"].append("Missing: {}. `nexo project docs init --project {}` creates them again.".format(
+            ", ".join(missing), project["id"]))
+    copies = checked_target(ws.root, "{}/{}".format(folder, IMPORTED))
+    if copies.is_dir():
+        result["imported"] = sorted(p.relative_to(copies).as_posix() for p in copies.rglob("*") if p.is_file() and not p.name.startswith("."))
+    if result["imported"]:
+        result["attention"].append("{} imported file(s) wait in {}: move what is useful to the notes, then delete them.".format(
+            len(result["imported"]), IMPORTED))
+    result["attention"] += _stale(project.get("repository"), updated.get("STATUS.md"), result["notes"], now)
+    return result
+
+
+def _stale(repository, written, notes, now):
+    """Whether the project moved on after STATUS.md was last written."""
+    if written is None or any(n["note"] == "STATUS.md" and n["state"] != "written" for n in notes):
+        return []
+    if not repository or not Path(repository).is_dir():
+        return []
+    last = git(repository, "log", "-1", "--format=%ct", check=False).stdout.strip()
+    if not last.isdigit():
+        return []
+    committed = min(datetime.fromtimestamp(int(last), timezone.utc), now or datetime.now(timezone.utc))
+    if committed - written <= timedelta(days=STALE_DAYS):
+        return []
+    return ["STATUS.md is from {} and the repository has commits from {}: check whether it still holds.".format(
+        written.date().isoformat(), committed.date().isoformat())]
+
+
+def add_decision(ws, project, title, context, decision, alternatives="", consequences="", day=None):
+    """The change that adds an entry at the top of DECISIONS.md: ``(path, new bytes, state of the file as read)``."""
+    title = single_line(title, "Decision title")
+    folder = locate(ws, project)
+    if folder is None:
+        raise ValidationError("Project {0} has no private notebook yet; create it with `nexo project docs init --project "
+                              "{0}`.".format(project["id"]))
+    path = folder + "/DECISIONS.md"
+    state = file_state(ws.root, path)
+    target = checked_target(ws.root, path)
+    raw = target.read_bytes() if state["exists"] else _render(ws, project, folder, "DECISIONS.md")
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise ValidationError("{} is not UTF-8 text; Nexo will not rewrite it.".format(path)) from exc
+    end = "\r\n" if "\r\n" in text else "\n"
+    heading = "### {} · {}".format(day or datetime.now().date().isoformat(), title)
+    if heading in text.splitlines():
+        raise ConflictError("DECISIONS.md already has \"{}\"; edit that entry.".format(heading[4:]))
+    entry = [heading, "", "- **Status:** accepted"]
+    entry += ["- **{}:** {}".format(label, " ".join(value.split())) for label, value in (
+        ("Context", context), ("Decision", decision), ("Alternatives", alternatives), ("Consequences", consequences)) if value and value.strip()]
+    lines = [line for line in text.splitlines() if line.strip() != PLACEHOLDER]
+    if ENTRIES in lines:
+        at = lines.index(ENTRIES) + 1
+        before, after = lines[:at], lines[at:]
+        while after and not after[0].strip():
+            after.pop(0)
+        lines = before + [""] + entry + ([""] + after if after else [])
+    else:  # the user gave the note another shape: add at the end
+        lines = [*lines, "", *entry]
+    return path, (end.join(lines).rstrip() + end).encode("utf-8"), state
+
+
+def import_plan(ws, project, files):
+    """Copies of repository documents for the notebook: ``files`` is ``{repository path: bytes}``.
+
+    A file that is already there with the same bytes is not written again; one with other bytes is a conflict."""
+    folder = locate(ws, project)
+    if folder is None:
+        raise ValidationError("Project {0} has no private notebook yet; create it with `nexo project docs init --project "
+                              "{0}`.".format(project["id"]))
+    changes, present = {}, []
+    for relative, data in files.items():
+        path = "{}/{}/{}".format(folder, IMPORTED, relative)
+        target = checked_target(ws.root, path, check_windows_reserved=True)
+        if not target.exists():
+            changes[path] = data
+        elif target.is_file() and target.read_bytes() == data:
+            present.append(path)
+        else:
+            raise ConflictError("{} is already in the vault with other contents; finish with that copy first.".format(path))
+    return {"folder": folder, "changes": changes, "present": present}

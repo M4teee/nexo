@@ -18,6 +18,7 @@ SRC = str(Path(__file__).resolve().parents[1] / "src")
 
 def nexo(*args, cwd=None):
     env = dict(os.environ, PYTHONPATH=SRC, PYTHONDONTWRITEBYTECODE="1")
+    env.setdefault("NEXO_CONFIG", os.devnull)  # never the vault of whoever runs the tests
     result = subprocess.run([sys.executable, "-m", "nexo", *map(str, args)], cwd=cwd, env=env, capture_output=True, text=True)
     return result.returncode, result.stdout, result.stderr
 
@@ -44,7 +45,7 @@ class CliLifecycleTests(unittest.TestCase):
 
     def test_version_and_help(self):
         code, stdout, _ = nexo("--version")
-        self.assertEqual((code, stdout.strip()), (0, "nexo 0.3.0"))
+        self.assertEqual((code, stdout.strip()), (0, "nexo 0.4.0"))
         code, stdout, _ = nexo("--help")
         self.assertEqual(code, 0)
         for command in ("init", "vault", "project", "agent", "doctor", "privacy", "template"):
@@ -149,7 +150,7 @@ class CliLifecycleTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("src/app.py", review["context"])
         self.assertEqual(review["contract"]["allowed_paths"], ["src/"])
-        code, decision = nexo_json("project", "decision", "--path", repo, "--title", "Keep it small", "--context", "c", "--decision", "d")
+        code, decision = nexo_json("project", "decision", "--public", "--path", repo, "--title", "Keep it small", "--context", "c", "--decision", "d")
         self.assertTrue((repo / decision["path"]).is_file())
         self.assertFalse((repo / ".nexo").exists())
         code, _ = nexo_json("project", "context", "--path", repo, "--base", "--output=" + str(self.tmp / "victim"))

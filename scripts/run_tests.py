@@ -57,7 +57,8 @@ def main(argv=None):
             folder = os.path.join(base, str(n))
             os.mkdir(folder)
             output = open(os.path.join(base, "{}.log".format(n)), "w+", encoding="utf-8", errors="replace")
-            env = dict(os.environ, PYTHONPATH=os.pathsep.join(("tests", "src")), TMPDIR=folder, TEMP=folder, TMP=folder, **utf8)
+            env = dict(os.environ, PYTHONPATH=os.pathsep.join(("tests", "src")), TMPDIR=folder, TEMP=folder, TMP=folder,
+                       NEXO_CONFIG=os.path.join(folder, "no-config.toml"), **utf8)  # never the vault of whoever runs them
             running.append((output, subprocess.Popen([sys.executable, "-m", "unittest", *tests[n::jobs]],
                                                      stdout=output, stderr=output, env=env)))
         ran = skipped = 0

@@ -14,7 +14,7 @@ from nexo import osfiles, projects
 from nexo.contracts import _link_escapes, check_scope, load_contract, match_rule, validate_contract, write_contract_template
 from nexo.errors import ConflictError, ValidationError
 from nexo.osfiles import WINDOWS
-from nexo.persistence import record_decision
+from nexo.persistence import record_public_decision
 from nexo.projects import discover_project, initialize_project, load_project_profile, project_check, project_context
 
 
@@ -1025,11 +1025,11 @@ class ProjectTests(RepoCase):
     def test_decision_is_written_to_the_active_worktree_only(self):
         worktree = self.tmp / "feature"
         git(self.root, "worktree", "add", "-q", "--detach", str(worktree), "HEAD")
-        result = record_decision(worktree, "Use plain files", "Context text", "Decision text")
+        result = record_public_decision(worktree, "Use plain files", "Context text", "Decision text")
         self.assertTrue((worktree / result["path"]).is_file())
         self.assertFalse((self.root / "docs").exists())
         with self.assertRaises(ConflictError):
-            record_decision(worktree, "Use plain files", "Again", "Again")
+            record_public_decision(worktree, "Use plain files", "Again", "Again")
 
     def test_outside_git_is_a_validation_error(self):
         with self.assertRaises(ValidationError):

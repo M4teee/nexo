@@ -40,13 +40,19 @@ nexo vault resolve [--take-upstream] PATH FILE
 nexo vault migrate [--apply] PATH
 nexo vault rollback PATH [TRANSACTION_ID]
 
-nexo project init --name NAME [--path PATH]
+nexo project init --name NAME [--vault VAULT] [--no-notebook] [--path PATH]
 nexo project check [--path PATH]
 nexo project context [--base BASE] [--path PATH]
 nexo project contract --output OUTPUT --objective OBJECTIVE [--path PATH]
 nexo project scope [--path PATH] CONTRACT
 nexo project review-context [--path PATH] CONTRACT
-nexo project decision --title TITLE --context CONTEXT --decision DECISION [--path PATH]
+nexo project decision --title TITLE --context CONTEXT --decision DECISION [--alternatives ALTERNATIVES]
+    [--consequences CONSEQUENCES] [--public] [--project PROJECT] [--vault VAULT] [--path PATH]
+nexo project docs init [--name NAME] [--folder FOLDER] [--yes] [--project PROJECT] [--vault VAULT]
+    [--path PATH]
+nexo project docs status [--project PROJECT] [--vault VAULT] [--path PATH]
+nexo project docs check [--strict] [--path PATH]
+nexo project docs migrate [--remove] [--yes] [--project PROJECT] [--vault VAULT] [--path PATH] [FILE ...]
 nexo project wrapup --task TASK --objective OBJECTIVE --completed TEXT ... --tests TEXT ... --results TEXT ...
     --decisions TEXT ... --open-issues TEXT ... --risks TEXT ... --lessons TEXT ...
     --integration-updates TEXT ... [--files PATH ...] --next-action NEXT_ACTION VAULT
@@ -206,13 +212,17 @@ Project commands take `--path DIR` (default: the current directory) to select th
 
 | Command | Effect |
 |---|---|
-| `nexo project init --name NAME` | Create `.nexo-project.toml` in the checkout. |
+| `nexo project init --name NAME` | Create `.nexo-project.toml` in the checkout. If the vault has a project workspace, register the project there and create its private notebook; `--no-notebook` leaves the vault alone. |
 | `nexo project check` | Validate the profile and report `git status` of the active checkout. |
 | `nexo project context [--base REV]` | Print the profile name (or the directory name without a profile), `AGENTS.md`, `README.md`, and, with `--base`, a diff summary since `REV`. Git makes it with the repository's own configuration, filters included: check a checkout you do not trust with `scope` first. |
 | `nexo project contract --objective TEXT --output FILE` | Create a contract for the current `HEAD` with empty rules (nothing allowed). `FILE` must not exist and should be outside the checkout. |
 | `nexo project scope CONTRACT` | Check the checkout against the contract. Exit code 1 when `violations` is not empty. |
 | `nexo project review-context CONTRACT` | Contract, scope result, and context pack in one object for a reviewer. |
-| `nexo project decision --title T --context C --decision D` | Create `docs/decisions/<date>-<slug>.md` in the checkout. |
+| `nexo project decision --title T --context C --decision D` | Add an entry to `DECISIONS.md` of the project's private notebook. With `--public`, create `docs/decisions/<date>-<slug>.md` in the checkout instead. |
+| `nexo project docs init` | Preview the project's [private notebook](../project-documentation.md); `--yes` creates the notes that are missing, and registers the project if the workspace does not have it. `--folder` chooses the place. |
+| `nexo project docs status` | Notes of the notebook: written, empty or missing, date of the last change, and what needs attention. |
+| `nexo project docs check [--strict]` | Audience of each Markdown file that Git would publish, and what crosses the boundary. Does not read the vault. Exit code 1 with an error; with `--strict`, also with a warning. |
+| `nexo project docs migrate [FILE ...]` | Without files, what to review. With files, preview an exact copy to `references/imported/` of the notebook; `--yes` copies, and `--remove` then deletes the originals that the last commit has. |
 | `nexo project wrapup VAULT --task T --objective O --next-action A --completed … --tests … --results … --decisions … --open-issues … --risks … --lessons … --integration-updates … [--files …]` | Write a wrap-up note to `90-Archive/Task Wrap-ups/` in a vault. List options are repeatable. |
 
 ### Contract format
@@ -408,6 +418,12 @@ Real output, with `X.Y.Z` for the version of Nexo that you have; ids, dates and 
 
 ```json
 {"active_root": "/…/demo", "canonical_root": "/…/demo", "is_worktree": false, "name": "demo", "ok": true, "profile": "/…/demo/.nexo-project.toml", "status": ["## main"]}
+```
+
+`nexo project docs check`
+
+```json
+{"counts": {"private": 0, "public": 1, "unclassified": 1}, "documents": [{"audience": "public", "path": "README.md", "reason": "well-known name"}, {"audience": null, "path": "docs/guide.md", "reason": "undeclared"}], "errors": 0, "findings": [{"message": "Nothing says who it is for: add its path or its folder to [docs] public in .nexo-project.toml, or take it to the vault with `nexo project docs migrate`.", "path": "docs/guide.md", "rule": "unclassified", "severity": "warning"}], "ok": true, "path": "/…/demo", "warnings": 1}
 ```
 
 `nexo project scope ../contracts/greeting.json` with no violations

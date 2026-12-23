@@ -160,8 +160,9 @@ def _project(args):
         return write_wrapup(args.vault, fields)
     start = args.path
     if action == "init":
-        from .projects import initialize_project
-        return initialize_project(start, args.name)
+        return _project_init(args)
+    if action == "docs":
+        return _project_docs(args)
     if action == "check":
         from .projects import project_check
         return project_check(start)
@@ -184,8 +185,51 @@ def _project(args):
         context = project_context(start, None if "not_compared" in scope_result else contract["base_revision"], require_profile=False)
         return {"ok": scope_result["ok"], "scope": scope_result, "contract": public_contract(contract), "context": context}
     if action == "decision":
-        from .persistence import record_decision
-        return record_decision(start, args.title, args.context, args.decision)
+        if args.public:
+            from .persistence import record_public_decision
+            return record_public_decision(start, args.title, args.context, args.decision, args.alternatives, args.consequences)
+        from .project_docs import record_private_decision
+        return record_private_decision(start, args.title, args.context, args.decision, args.alternatives, args.consequences,
+                                       args.project, args.vault)
+
+
+def _project_init(args):
+    """The profile in the repository and, if the user has a project workspace, the project with its private notebook."""
+    from . import project_docs
+    from .extensions import resolve_vault
+    from .projects import initialize_project
+    from .work_model import Workspace
+    if not args.no_notebook and args.vault is not None:
+        Workspace(args.vault)  # a vault named by hand has to work: fail before writing the profile
+    result = initialize_project(args.path, args.name)
+    if args.no_notebook:
+        return result
+    try:
+        vault = resolve_vault(args.vault)
+        done = project_docs.init(args.path, name=args.name, vault=vault, yes=True)
+        result.update(project=done["project"], notebook=done.get("notebook"), transaction=done["transaction"])
+        if done.get("warnings"):
+            result["warnings"] = done["warnings"]
+    except (NexoError, OSError) as exc:
+        result.update(notebook=None, notebook_missing=_plain(exc), next="For the private notes of the project: `nexo work init` if "
+                      "the vault has no project workspace, then `nexo project docs init`.")
+    return result
+
+
+def _project_docs(args):
+    from . import project_docs
+    action = args.docs_command
+    if action == "check":
+        result = project_docs.check(args.path, args.strict)
+        return result if args.json else _Report(project_docs.render_check(result), result["ok"])
+    if action == "status":
+        result = project_docs.status(args.path, args.project, args.vault)
+        return result if args.json else _Report(project_docs.render_status(result), True)
+    if action == "init":
+        return project_docs.init(args.path, args.project, args.name, args.folder, args.vault, args.yes)
+    if args.files:
+        return project_docs.migrate(args.files, args.path, args.project, args.vault, args.remove, args.yes)
+    return project_docs.migration_plan(args.path)
 
 
 def _agent_command(args):

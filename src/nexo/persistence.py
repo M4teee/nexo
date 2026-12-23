@@ -42,14 +42,17 @@ def write_wrapup(vault, fields):
     return {"path": relative}
 
 
-def record_decision(start, title, context, decision):
-    """Add ``docs/decisions/<date>-<slug>.md`` to the active checkout; never overwrites."""
+def record_public_decision(start, title, context, decision, alternatives="", consequences=""):
+    """Add ``docs/decisions/<date>-<slug>.md`` to the active checkout, for contributors; never overwrites.
+
+    The private ones, which are the usual, go to the notebook (``project_docs.record_private_decision``)."""
     title = single_line(title, "Decision title")
     if not str(context).strip() or not str(decision).strip():
         raise ValidationError("Decision requires context and decision text.")
     info = discover_project(start)
     date_text = datetime.now(timezone.utc).date().isoformat()
     relative = "docs/decisions/{}-{}.md".format(date_text, slugify(title))
-    body = "# {}\n\n- Date: {}\n- Context: {}\n- Decision: {}\n".format(title, date_text, _flat(context), _flat(decision))
+    body = "---\naudience: public\n---\n\n# {}\n\n- Date: {}\n- Context: {}\n- Decision: {}\n".format(title, date_text, _flat(context), _flat(decision))
+    body += "".join("- {}: {}\n".format(label, _flat(text)) for label, text in (("Alternatives", alternatives), ("Consequences", consequences)) if text)
     atomic_write_new(info["active_root"], relative, body.encode("utf-8"))
-    return {"path": relative, "active_root": str(info["active_root"])}
+    return {"path": relative, "audience": "public", "active_root": str(info["active_root"])}

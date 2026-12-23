@@ -30,6 +30,7 @@ class Ctx:
         self.activity = ws.data.get(ACTIVITY)
         self.library = ws.data[LIBRARY]
         self.created_project = None
+        self.notes = None  # the plan of the notebook of a new project
 
     def log(self, by, action, target, summary, **extra):
         if self.activity is None:

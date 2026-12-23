@@ -19,6 +19,7 @@ import time
 from pathlib import Path
 
 from . import lanes as lanes_
+from . import notebook
 from . import prompts
 from . import records
 from . import workflows as wf
@@ -103,8 +104,10 @@ def _differences(ws):
     return lines
 
 
-def _write(ws, operation="work"):
-    changes, expected = {}, {}
+def _write(ws, operation="work", notes=None):
+    """Write what changed in the project's files, with the new ``notes`` ({path: bytes}) of its notebook."""
+    changes = dict(notes or {})
+    expected = notebook.expected_new(changes)
     names = [LIBRARY] + ([PROJECT, RUNS, ACTIVITY] if ws.project_id else [])
     for name in names:
         payload = dump_json(ws.data[name], MAX_FILE_BYTES)
@@ -125,6 +128,37 @@ def _write(ws, operation="work"):
     txn = apply_transaction(ws.root, changes, operation, validator=lambda: validate_vault(ws.root), expected=expected,
                             summary=records.summary_of(_differences(ws)), derived=(ws.rel(OVERVIEW),))
     return txn, note
+
+
+def write_notes(ws, changes, expected, summary):
+    """Write notes of a notebook alone, in one transaction. The caller holds the lock."""
+    return apply_transaction(ws.root, changes, "work", validator=lambda: validate_vault(ws.root), expected=expected, summary=summary)
+
+
+def create_notebook(project, folder=None, vault=None, yes=False):
+    """Create the notes that a project's notebook lacks, and record where it is. Notes that exist are never touched."""
+    ws = Workspace(vault)
+    with vault_lock(ws.root):
+        recover_unfinished(ws.root)
+        ws.load(project)
+        plan = notebook.plan(ws, ws.project["project"], folder)
+        result = {"ok": True, "vault": str(ws.root), "project": project, "applied": False, "transaction": None,
+                  "notebook": {"folder": plan["folder"], "create": sorted(plan["changes"]), "keep": plan["keep"],
+                               "moved_from": plan["moved_from"]}}
+        relinked = ws.project["project"].get("notebook") != plan["folder"]
+        if not plan["changes"] and not relinked:
+            result["status"] = "already_set_up"
+            return result
+        if not yes:
+            result.update(status="planned", next="Review this with the user, then repeat with --yes.")
+            return result
+        if relinked:
+            now = now_text()
+            ws.project["project"].update(notebook=plan["folder"], updated=now)
+            Ctx(ws, now, {}).log("nexo", "notebook", project, "private notebook in " + plan["folder"])
+        result["transaction"], result["overview"] = _write(ws, notes=plan["changes"])
+        result.update(applied=True, status="applied")
+    return result
 
 
 def _written_revision(ws):
@@ -213,7 +247,7 @@ def change_batch(ops, project=None, vault=None, yes=False, expected=None, now=No
             result.setdefault("status", "planned")
             result["next"] = result.get("next") or "Review this with the user, then repeat with --yes."
             return result
-        result["transaction"], result["overview"] = _write(ws)
+        result["transaction"], result["overview"] = _write(ws, notes=ctx.notes and ctx.notes["changes"])
         result["applied"] = True
         result.setdefault("status", "applied")
         result["revision"] = _written_revision(ws)

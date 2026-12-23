@@ -115,6 +115,8 @@ TERMINAL_CODES = re.compile(r"\x1b(?:\[[0-9;?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07
 BINARY_KINDS = {"private_key", "github_token", "aws_access_key", "slack_token", "google_api_key", "gitlab_token", "stripe_key", "json_web_token"}
 GZIP_MAGIC = b"\x1f\x8b"
 ZIP_MAGIC = b"PK\x03\x04"  # office documents, packages and many other formats are ZIP files with another suffix
+# A note of a project's private notebook (`nexo project docs`), or any document that says it is private.
+PRIVATE_NOTE = re.compile(r"\A\ufeff?---[ \t]*\r?\n(?:(?!---[ \t]*\r?$)[^\n]*\n){0,60}?audience[ \t]*:[ \t]*[\"']?private\b", re.I | re.M)
 PERSONAL_PATH = re.compile(r"(?:/Users/|/home/)[A-Za-z0-9._-]+|\b[A-Za-z]:\\(?i:users)\\[^\\\s]+")
 SENSITIVE_NAMES = {".env", ".netrc", ".pgpass", ".npmrc", ".pypirc", ".htpasswd", "credentials.json", "id_rsa", "id_dsa", "id_ecdsa", "id_ed25519"}
 SENSITIVE_SUFFIXES = (".pem", ".p12", ".pfx", ".key", ".keystore", ".jks", ".kdbx")
@@ -197,6 +199,8 @@ def _scan_bytes(display, raw, findings, budget, depth):
     text, binary = _decode(raw)
     if PERSONAL_PATH.search(text):
         findings.append({"path": display, "kind": "personal_absolute_path"})
+    if lowered.endswith((".md", ".markdown", ".mdx")) and PRIVATE_NOTE.match(text):
+        findings.append({"path": display, "kind": "private_document"})
     for kind, pattern in SECRET_PATTERNS:
         if (not binary or kind in BINARY_KINDS) and pattern.search(text):
             finding = {"path": display, "kind": kind}
@@ -284,7 +288,7 @@ def _git(root, *args):
     return git(root, *args, check=False, binary=True)
 
 
-def _git_files(root):
+def git_files(root):
     """Files Git would publish from ``root``, or None outside a working tree."""
     try:
         inside = _git(root, "rev-parse", "--is-inside-work-tree")
@@ -345,7 +349,7 @@ def scan_tree(target, denylist=None):
     staged = []
     if target.is_dir() and not is_link(target):
         root = target
-        relatives = _git_files(root)
+        relatives = git_files(root)
         if relatives is None:
             relatives = _walk_files(root)
         else:
@@ -387,4 +391,6 @@ def scan_tree(target, denylist=None):
             _scan_bytes(display, raw, findings, [MAX_ARCHIVE_BYTES], 0)
         elif not os.path.lexists(root / relative):
             _check_name(relative, findings)
+    if (root / ".nexo" / "config.toml").is_file():  # a vault: its private notes are at home
+        findings = [f for f in findings if f["kind"] != "private_document"]
     return {"ok": not findings, "scanned": len(relatives) - len(not_scanned), "not_scanned": not_scanned, "findings": findings}
