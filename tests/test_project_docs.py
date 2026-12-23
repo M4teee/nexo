@@ -301,7 +301,7 @@ class Notebook(WithVault):
         self.init()
         other = self.dir / "second"
         self.make_repo(other)
-        for folder in ("../out", ".hidden/x", "20-Projects/Workspace", "20-Projects/Workspace/demo/notes", "20-Projects/demo"):
+        for folder in ("../out", ".hidden/x", "20-Projects/a:b", "20-Projects/[x]", "con/notes", "20-Projects/Workspace", "20-Projects/Workspace/demo/notes", "20-Projects/demo"):
             with self.assertRaises((ValidationError, ConflictError), msg=folder):
                 self.init(path=other, folder=folder)
 

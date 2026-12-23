@@ -129,6 +129,9 @@ def plan(ws, project, folder=None):
         folder = safe_relative(str(folder).strip().strip("/")).as_posix()
         if any(part.startswith(".") for part in folder.split("/")):
             raise ValidationError("Obsidian does not show hidden folders; choose another one.")
+        if folder != found and any(folder_name(part) != part for part in folder.split("/")):
+            raise ValidationError("A name in {} does not work in every system or in Obsidian's links; choose another "
+                                  "one.".format(folder))
         if found and folder != found:
             raise ConflictError("The project already has its notebook in {}; move that folder and run this again without "
                                 "--folder.".format(found))
@@ -278,7 +281,8 @@ def import_plan(ws, project, files):
     changes, present = {}, []
     for relative, data in files.items():
         path = "{}/{}/{}".format(folder, IMPORTED, relative)
-        target = checked_target(ws.root, path, check_windows_reserved=True)
+        safe_relative(relative, check_windows_reserved=True)
+        target = checked_target(ws.root, path)
         if not target.exists():
             changes[path] = data
         elif target.is_file() and target.read_bytes() == data:
