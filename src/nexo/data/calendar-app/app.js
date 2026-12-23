@@ -11,7 +11,7 @@
   const STR = {
     en: {
       month: "Month", week: "Week", agenda: "Agenda", upcoming: "Upcoming", history: "History", today: "Today", prev: "Previous", next: "Next",
-      plan: "Plan", filters: "Filters", theme: "Theme", reload: "Reload", close: "Close", search: "Search", searchPh: "Search entries", add: "Add session", panel: "Panel",
+      plan: "Plan", filters: "Filters", theme: "Theme", reload: "Reload", close: "Close", detail: "Details", search: "Search", searchPh: "Search entries", add: "Add session", panel: "Panel",
       notSetUp: "No study calendar yet", notSetUpText: "Ask your agent: \"set up my study calendar\". It creates the calendar, adds your subjects, classes and exams, and plans your study time. It shows up here once it exists.",
       noSubjects: "No subjects yet", noSubjectsText: "Ask your agent to add your subjects, classes, exams and content (\"add my subjects to the study calendar\").",
       noPlan: "No plan yet", noPlanText: "Your subjects are in, but there is no study plan. Generate a preview and accept it when it looks right.", generate: "Generate preview",
@@ -41,7 +41,7 @@
     },
     es: {
       month: "Mes", week: "Semana", agenda: "Agenda", upcoming: "Próximos", history: "Historial", today: "Hoy", prev: "Anterior", next: "Siguiente",
-      plan: "Plan", filters: "Filtros", theme: "Tema", reload: "Recargar", close: "Cerrar", search: "Buscar", searchPh: "Buscar entradas", add: "Agregar sesión", panel: "Panel",
+      plan: "Plan", filters: "Filtros", theme: "Tema", reload: "Recargar", close: "Cerrar", detail: "Detalle", search: "Buscar", searchPh: "Buscar entradas", add: "Agregar sesión", panel: "Panel",
       notSetUp: "Todavía no hay calendario de estudio", notSetUpText: "Pedile a tu agente: \"configurá mi calendario de estudio\". Crea el calendario, carga tus materias, clases y exámenes, y planifica tu tiempo de estudio. Aparece acá cuando exista.",
       noSubjects: "Todavía no hay materias", noSubjectsText: "Pedile a tu agente que cargue tus materias, clases, exámenes y contenidos (\"agregá mis materias al calendario de estudio\").",
       noPlan: "Todavía no hay plan", noPlanText: "Las materias están cargadas, pero no hay un plan de estudio. Generá una vista previa y aceptala cuando te cierre.", generate: "Generar vista previa",
@@ -70,54 +70,15 @@
       keysHint: "t hoy · m mes · w semana · d agenda · / buscar · esc cerrar",
     },
   };
-  const HOST = window.NEXO_HOST || null;
-  const LANG = ((HOST && HOST.lang) || navigator.language || "en").toLowerCase().startsWith("es") ? "es" : "en";
-  const t = (key, vars) => {
-    let s = STR[LANG][key] ?? STR.en[key] ?? key;
-    for (const [k, v] of Object.entries(vars || {})) s = s.replace("{" + k + "}", v);
-    return s;
-  };
-  document.documentElement.lang = LANG;
+  const { HOST, LANG, t, h, s, shape, mark, showDialog, fold, store, toggleTheme, call } = nexoPage("calendar", STR);
 
-  // ---------------------------------------------------------------- storage (may throw inside Obsidian's srcdoc iframe)
-  const store = {
-    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
-    set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* no storage here */ } },
-  };
-  const session = {
-    get(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } },
-    set(k, v) { try { sessionStorage.setItem(k, v); } catch (e) { /* no storage here */ } },
-  };
-
-  // ---------------------------------------------------------------- dom helpers
-  const NS = ["http:", "", "www.w3.org", "2000", "svg"].join("/");   // an XML namespace identifier, never fetched
-  function h(tag, attrs, ...kids) {
-    const el = document.createElement(tag);
-    for (const [k, v] of Object.entries(attrs || {})) {
-      if (v == null || v === false) continue;
-      if (k === "class") el.className = v;
-      else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
-      else if (v === true) el.setAttribute(k, "");
-      else el.setAttribute(k, v);
-    }
-    for (const kid of kids.flat(Infinity)) if (kid != null && kid !== false) el.append(kid instanceof Node ? kid : String(kid));
-    return el;
-  }
-  function s(tag, attrs) {
-    const el = document.createElementNS(NS, tag);
-    for (const [k, v] of Object.entries(attrs || {})) if (v != null) el.setAttribute(k, v);
-    return el;
-  }
+  // ---------------------------------------------------------------- icons
   const ICONS = {
     plus: "M12 5v14M5 12h14", x: "M6 6l12 12M18 6L6 18", check: "M5 12l5 5L20 7", lock: "M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z",
     half: "M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16M12 4v16", alert: "M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16M12 8v5M12 16v.5",
     pause: "M9 5v14M15 5v14", play: "M8 5l11 7-11 7z", arrow: "M5 12h14M13 6l6 6-6 6", left: "M15 5l-7 7 7 7", right: "M9 5l7 7-7 7",
   };
-  function icon(name) {
-    const svg = s("svg", { viewBox: "0 0 24 24", class: "i", "aria-hidden": "true" });
-    svg.append(s("path", { d: ICONS[name] }));
-    return svg;
-  }
+  const icon = (name) => shape(24, ICONS[name]);
   const RAIL = {
     cal: "M4 5h12v11H4zM4 8.5h12M7 3v3M13 3v3",
     filter: "M3.5 5h13l-5 6v5l-3-1.5V11z",
@@ -126,26 +87,12 @@
     theme: "M10 2.5v1.5M10 16v1.5M2.5 10H4M16 10h1.5M4.7 4.7l1 1M14.3 14.3l1 1M4.7 15.3l1-1M14.3 5.7l1-1M10 6.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7",
     add: "M10 4v12M4 10h12",
   };
-  function railIcon(name) {
-    const svg = s("svg", { viewBox: "0 0 20 20", "aria-hidden": "true" });
-    svg.append(s("path", { d: RAIL[name] }));
-    return svg;
-  }
+  const railIcon = (name) => shape(20, RAIL[name]);
   const META = {
     reload: "M12 7a5 5 0 1 1-1.5-3.6M12 2v3h-3", menu: "M2 3.5h10M2 7h10M2 10.5h10", minus: "M2 5h6", plan: "M1.5 4h11M1.5 7h11M1.5 10h11M4 2.5v3M9 5.5v3M6 9.5v3",
   };
-  function metaIcon(name) {
-    const svg = s("svg", { viewBox: name === "minus" ? "0 0 10 10" : "0 0 14 14", "aria-hidden": "true" });
-    svg.append(s("path", { d: META[name] }));
-    return svg;
-  }
-  const MARK = [[10, 1, 4, 12, 3], [5, 6, 4, 7, 8], [15, 6, 4, 17, 8], [0, 11, 4, 2, 13], [10, 11, 4, 12, 13], [20, 11, 4, 22, 13], [5, 16, 4, 7, 18], [15, 16, 4, 17, 18], [10, 21, 3, 11.5, 22.5]];
-  function mark() {
-    const svg = s("svg", { viewBox: "0 0 24 24", class: "mark", "aria-hidden": "true" });
-    for (const [x, y, w, cx, cy] of MARK) svg.append(s("rect", { x, y, width: w, height: w, transform: `rotate(45 ${cx} ${cy})` }));
-    return svg;
-  }
-  const fold = (text) => String(text || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const metaIcon = (name) => shape(name === "minus" ? 10 : 14, META[name]);
+
   const pad = (n) => String(n).padStart(2, "0");
 
   // ---------------------------------------------------------------- dates (local calendar days, noon to dodge DST)
@@ -166,11 +113,6 @@
   const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 
   // ---------------------------------------------------------------- state
-  const token = (() => {
-    const m = /token=([^&]+)/.exec(location.hash);
-    if (m) { session.set("nexo-calendar-token", m[1]); history.replaceState(null, "", location.pathname); }
-    return session.get("nexo-calendar-token") || "";
-  })();
   const VIEWS = ["month", "week", "agenda", "upcoming", "history"];
   const prefs = (() => { try { return JSON.parse(store.get("nexo-calendar-prefs") || "{}") || {}; } catch (e) { return {}; } })();
   const wide = () => window.innerWidth >= 760;
@@ -184,20 +126,6 @@
   };
   if (["month", "week", "agenda"].includes(st.view)) st.lastCal = st.view;
   function savePrefs() { store.set("nexo-calendar-prefs", JSON.stringify({ view: st.view, side: st.side, flt: st.flt })); }
-  const theme = (HOST && HOST.theme) || store.get("nexo-calendar-theme") || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
-  document.documentElement.dataset.theme = theme;
-
-  async function api(path, body) {
-    if (HOST) return HOST.api(path, body || null);
-    const headers = { "X-Nexo-Token": token };
-    const opts = { headers };
-    if (body) Object.assign(opts, { method: "POST", body: JSON.stringify(body), headers: Object.assign({ "Content-Type": "application/json" }, headers) });
-    const res = await fetch(path, opts);
-    return res.json();
-  }
-  const call = async (path, body) => {
-    try { return (await api(path, body)) || { ok: false, error: "No answer" }; } catch (err) { return { ok: false, error: String(err && err.message || err) }; }
-  };
 
   // ---------------------------------------------------------------- derived lookups
   const subjects = () => (st.state && st.state.subjects) || [];
@@ -206,10 +134,13 @@
   function colorOf(id) {
     if (!id) return null;
     const sub = subjectBy(id);
-    if (sub && sub.color) return sub.color;
-    let n = 0;
-    for (const ch of String(id)) n = (n * 31 + ch.charCodeAt(0)) >>> 0;
-    return PALETTE[n % PALETTE.length];
+    if (!sub) return PALETTE[0];
+    if (sub.color) return sub.color;
+    // the free colors in the order of the subjects: two subjects share one only when there are more than eight
+    const chosen = subjects().map((x) => (x.color || "").toLowerCase());
+    const free = PALETTE.filter((c) => !chosen.includes(c));
+    const order = subjects().filter((x) => !x.color).indexOf(sub);
+    return (free.length ? free : PALETTE)[order % (free.length || PALETTE.length)];
   }
   const FINAL_STATUS = ["completed", "partial", "missed", "cancelled", "deferred"];
   const selected = () => (st.sel ? st.entries.find((e) => e.id === st.sel) || null : null);
@@ -333,11 +264,6 @@
     return h("button", { class: "ic" + (pressed ? " brk" : ""), "aria-label": label, "aria-pressed": pressed == null ? null : String(!!pressed), onclick },
       railIcon(name), pip ? h("span", { class: "pip" }) : null, h("span", { class: "tip" }, label));
   }
-  function setTheme(next) {
-    document.documentElement.dataset.theme = next;
-    if (!HOST) store.set("nexo-calendar-theme", next);
-  }
-  function toggleTheme() { setTheme(document.documentElement.dataset.theme === "light" ? "dark" : "light"); }
   function setView(v) {
     if (v === st.view) return;
     st.view = v; savePrefs();
@@ -379,7 +305,7 @@
     els.bar = h("div", { class: "scale", role: "group", "aria-label": t(st.view) });
     els.side = h("aside", { class: "side", "aria-label": t("filters") });
     els.stage = h("main", { class: "stage" });
-    els.pin = h("section", { class: "pin brk", "aria-live": "polite" });
+    els.pin = h("section", { class: "pin brk", "aria-label": t("detail") });
     app.append(els.stage, els.rail, els.top, els.bar, els.side, els.pin);
   }
   function renderChrome() {
@@ -398,9 +324,7 @@
       h("div", { class: "brand" }, mark(), "Nexo"),
       h("nav", { class: "nav", "aria-label": t("panel") }, tabs),
       h("div", { class: "meta" }, status ? h("span", { title: t("currentPlan", { n: st.state.plan.id, d: st.state.plan.from }) }, status) : null,
-        refresh,
-        h("button", { class: "sq only-narrow", title: t("plan"), "aria-label": t("plan"), onclick: () => togglePlan() }, metaIcon("plan")),
-        h("button", { class: "sq menu", title: t("filters"), "aria-label": t("filters"), onclick: () => toggleSide() }, metaIcon("menu"))));
+        refresh));
     const nav = st.view === "month" || st.view === "week" || st.view === "agenda";
     els.bar.replaceChildren(...[
       nav && h("button", { "aria-label": t("prev"), title: t("prev") + " (←)", onclick: () => shiftCursor(-1) }, icon("left")),
@@ -492,7 +416,7 @@
     return [range(e), subjName(e), e.title, e.fixed ? typeLabel(e.type) : "", e.status ? statusLabel(e.status) : ""].filter(Boolean).join(", ");
   }
   const dispTitle = (e) => (e.fixed && e.subject_name && ["class", "exam", "final"].includes(e.type) ? `${e.subject_name} · ${e.title}` : e.title);
-  const cellTitle = (e) => (["exam", "final"].includes(e.type) ? dispTitle(e) : e.title);
+  const cellTitle = (e) => (["class", "exam", "final"].includes(e.type) ? dispTitle(e) : e.title);
   function chip(e, mode) {
     const cls = ["ev", e.fixed ? "fixed" : "flex", "t-" + e.type, e.status ? "s-" + e.status : "", e.optional ? "optional" : "", st.sel === e.id ? "sel" : ""].filter(Boolean).join(" ");
     const dragOk = editable(e);
@@ -513,8 +437,8 @@
       el.addEventListener("dragend", () => { st.drag = null; el.classList.remove("dragging"); document.querySelectorAll(".over").forEach((n) => n.classList.remove("over")); document.querySelectorAll(".ghostdrop").forEach((n) => n.remove()); });
     }
     if (mode === "grid") {
-      el.append(h("span", { class: "r1" }, e.start ? h("span", { class: "tm" }, e.start) : null, h("span", { class: "tt" }, e.title), markers(e)),
-        h("span", { class: "sub" }, [subjName(e), e.minutes ? `${e.minutes} min` : ""].filter(Boolean).join(" · ")));
+      el.append(h("span", { class: "r1" }, h("span", { class: "tt" }, e.title), markers(e)),
+        h("span", { class: "sub" }, [e.start, subjName(e), e.minutes ? `${e.minutes} min` : ""].filter(Boolean).join(" · ")));
     } else if (mode === "row") {
       const parts = [e.fixed ? typeLabel(e.type) : (e.unit || typeLabel(e.type)), subjName(e), e.minutes ? `${e.minutes} min` : "", e.location || ""];
       const seen = new Set([dispTitle(e), e.title]);
@@ -646,6 +570,7 @@
         el.style.top = top + "px"; el.style.height = hh + "px";
         el.style.left = `calc(${it.lane / lanes.length * 100}% + 1px)`; el.style.width = `calc(${100 / lanes.length}% - 2px)`;
         if (hh < 34) el.classList.add("short");
+        else if (hh > 56) el.classList.add("tall");
         col.append(el);
       }
       cluster = [];
@@ -819,8 +744,13 @@
     const minutes = h("input", { type: "number", min: "1", max: "1440", placeholder: e.minutes ? String(e.minutes) : "", "aria-label": t("minutesDone") });
     const und = h("select", { "aria-label": t("understandingOpt") }, h("option", { value: "" }, "—"), [1, 2, 3, 4, 5].map((n) => h("option", { value: n }, n)));
     sec.append(h("div", { class: "two" }, field(`${t("minutesDone")} (${t("optional2")})`, minutes), field(`${t("understandingOpt")}`, und)));
-    const toggle = (k) => () => { st.act = st.act === k ? null : k; renderPin(); };
-    const tog = (k, label) => h("button", { class: "act", "aria-pressed": String(st.act === k), onclick: toggle(k) }, label);
+    const toggle = (k) => () => {   // the panel is drawn again: the focus goes to what it opened, or back to its button
+      st.act = st.act === k ? null : k;
+      renderPin();
+      const next = els.pin.querySelector(".inl input") || els.pin.querySelector(`[data-act="${k}"]`);
+      if (next) next.focus();
+    };
+    const tog = (k, label) => h("button", { class: "act", "data-act": k, "aria-pressed": String(st.act === k), onclick: toggle(k) }, label);
     const num = (inp) => (inp.value === "" ? undefined : Number(inp.value));
     const recordOp = (status, extra) => Object.assign({ action: "log", session: e.id, status }, extra || {});
     sec.append(h("div", { class: "acciones" },
@@ -1008,7 +938,7 @@
       item.replaceChildren(h("option", { value: "" }, t("noItem")), ...(st.state.items || []).filter((i) => i.subject === sub.value && !i.archived).map((i) => h("option", { value: i.id }, i.title)));
     }
     fillItems();
-    const msg = h("div", { class: "msgs" });
+    const msg = h("div", { class: "msgs", role: "alert" });
     const close = () => dialog.close();
     const form = h("form", { class: "form brk", onsubmit: async (ev) => {
       ev.preventDefault();
@@ -1027,8 +957,7 @@
       h("h2", null, t("addTitle")), field(t("subject"), sub), field(t("itemL"), item), field(t("titleL"), title),
       h("div", { class: "two" }, field(t("dateL"), date), field(t("newStart"), start)), field(t("minutes"), mins), msg,
       h("div", { class: "acciones" }, h("button", { class: "act", type: "button", onclick: close }, t("cancelBtn")), h("button", { class: "act primary", type: "submit" }, t("create"))));
-    dialog.replaceChildren(form);
-    dialog.showModal();
+    showDialog(dialog, form);
     sub.focus();
   }
   dialog.addEventListener("close", () => dialog.replaceChildren());

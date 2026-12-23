@@ -1,13 +1,17 @@
 """Study calendar and adaptive study scheduler (`nexo calendar`).
 
-Deterministic tests with synthetic subjects, schedules and study records only (tests/fixtures/calendar and inputs built
+Deterministic tests with synthetic subjects, schedules and study records only (src/nexo/data/demo and inputs built
 here). Dates are fixed and "today" is passed explicitly, so nothing depends on the clock. How the calendar page looks
 is checked visually (docs/calendar.md, "What is tested").
 """
 
+import contextlib
 import copy
+import http.client
+import io
 import json
 import os
+import random
 import subprocess
 import sys
 import tempfile
@@ -18,6 +22,7 @@ import urllib.error
 import urllib.request
 from datetime import date, timedelta
 from pathlib import Path
+from unittest import mock
 
 from nexo import academic_calendar as cal
 from nexo import calendar_app, scheduler
@@ -27,7 +32,7 @@ from nexo.vault import adopt_vault, initialize_vault, validate_vault
 
 REPO = Path(__file__).resolve().parents[1]
 SRC = str(REPO / "src")
-FIXTURE = REPO / "tests" / "fixtures" / "calendar" / "example-semester.json"
+FIXTURE = REPO / "src" / "nexo" / "data" / "demo" / "semester.json"
 MON = date(2027, 3, 1)  # a Monday
 EVENINGS = {d: [["18:00", "21:00"]] for d in scheduler.DAYS}
 
@@ -82,6 +87,162 @@ class EngineTests(unittest.TestCase):
         self.assertTrue(all(s["date"] <= "2027-03-18" for s in work), "everything before the exam (1-day margin)")
         self.assertLess(max(s["date"] for s in work), "2027-03-18", "and not all of it on the last day")
 
+    def test_never_exceeds_the_daily_limit(self):
+        data = inputs([subject("A")], units("A", 1, minutes=60) + units("A", 1, "practice", minutes=80),
+                      exams=[{"id": "x", "subject": "A", "date": "2027-03-05"}], max_daily_minutes=120)
+        days = {}
+        for s in build(data)["sessions"]:
+            days[s["date"]] = days.get(s["date"], 0) + s["minutes"]
+        self.assertLessEqual(max(days.values()), 120)
+        self.assertEqual(sum(s["minutes"] for s in study(build(data)["sessions"])), 140)
+
+    def test_random_plans_keep_every_hard_rule(self):
+        """Property test: whatever the inputs, sessions fit the availability and the limits, never overlap, respect
+        prerequisites and deadlines, and the work is either planned or reported."""
+        for seed in range(150):
+            rng = random.Random(seed)
+            cap = rng.choice([60, 90, 120, 180, 240])
+            hours = {d: [["17:00", "{}:00".format(rng.randint(18, 23))]] for d in scheduler.DAYS if rng.random() < 0.8}
+            hours.setdefault("mon", [["17:00", "20:00"]])
+            subjects = [subject(s) for s in "ABC"[:rng.randint(1, 3)]]
+            items, exams = [], []
+            for s in subjects:
+                items += units(s["id"], rng.randint(1, 6), rng.choice(["theory", "practice"]),
+                               rng.choice([20, 45, 60, 80, 130]), rng.random() < 0.5)
+                if rng.random() < 0.7:
+                    exams.append({"id": s["id"] + "-x", "subject": s["id"],
+                                  "date": (MON + timedelta(days=rng.randint(4, 30))).isoformat()})
+            data = inputs(subjects, items, exams, availability=hours, max_daily_minutes=cap,
+                          session_minutes=rng.choice([30, 50, 60]))
+            result, days, ends = build(data), {}, {}
+            for s in result["sessions"]:
+                day = date.fromisoformat(s["date"])
+                spans = hours.get(scheduler.DAYS[day.weekday()], [])
+                self.assertTrue(any(mins(a) <= mins(s["start"]) and mins(s["end"]) <= mins(b) for a, b in spans), (seed, s))
+                self.assertEqual(mins(s["end"]) - mins(s["start"]), s["minutes"], (seed, s))
+                days.setdefault(s["date"], []).append((mins(s["start"]), mins(s["end"])))
+            for day, spans in days.items():
+                spans.sort()
+                self.assertLessEqual(sum(e - b for b, e in spans), cap, (seed, day))
+                self.assertTrue(all(x[1] <= y[0] for x, y in zip(spans, spans[1:])), (seed, day))
+            planned = {}
+            for s in study(result["sessions"]):
+                planned[s["item"]] = planned.get(s["item"], 0) + s["minutes"]
+                ends[s["item"]] = max(ends.get(s["item"], ""), s["date"] + s["start"])
+            missing = {c["item"]: c["missing_minutes"] for c in result["conflicts"] if c.get("item")}
+            for item in data["items"]:
+                total = planned.get(item["id"], 0)
+                self.assertLessEqual(total, max(item["minutes"], 25), (seed, item["id"]))
+                if total < item["minutes"] and item["id"] not in missing:
+                    self.assertTrue(any(item["title"] in w for w in result["warnings"]), (seed, item["id"]))
+                starts = [s["date"] + s["start"] for s in study(result["sessions"]) if s["item"] == item["id"]]
+                for other in item["after"]:
+                    self.assertTrue(not starts or ends.get(other, "~") < min(starts), (seed, item["id"]))
+            for exam in exams:
+                self.assertTrue(all(s["date"] < exam["date"] for s in study(result["sessions"])
+                                    if s["subject"] == exam["subject"]), (seed, exam))
+
+    def test_subject_caps_hold_in_fresh_and_revised_plans(self):
+        """Property test: the daily and weekly caps of a subject count what was studied, kept and planned, and only
+        work with a deadline at risk goes over them, marked as such."""
+        kept = over = 0
+        for seed in range(60):
+            rng = random.Random(seed)
+            subjects = [subject(s, weekly_minutes=rng.choice([None, 90, 150]), max_daily_minutes=rng.choice([None, 60, 90]))
+                        for s in "AB"]
+            items, exams = [], []
+            for s in subjects:
+                items += units(s["id"], rng.randint(3, 8), minutes=rng.choice([45, 60, 90]))
+                if rng.random() < 0.5:
+                    exams.append({"id": s["id"] + "-x", "subject": s["id"],
+                                  "date": (MON + timedelta(days=rng.randint(6, 40))).isoformat()})
+            data = inputs(subjects, items, exams, horizon_days=28, max_subject_minutes_per_day=120)
+            first = build(data)["sessions"]
+            self.check_caps(data, first, [], seed)
+            thursday, records = MON + timedelta(days=3), []
+            for s in first:
+                if s["date"] <= thursday.isoformat() and rng.random() < 0.7:
+                    records.append({"id": "r-" + s["id"], "session": s["id"], "item": s["item"], "subject": s["subject"],
+                                    "date": s["date"], "status": "completed", "planned": s["minutes"], "type": s["type"]})
+            records.append({"id": "extra", "subject": "A", "date": MON.isoformat(), "status": "completed", "minutes": 30})
+            revised = build(data, start=thursday, log={"records": records}, previous=first,
+                            history=[s["id"] for s in first])["sessions"]
+            self.check_caps(data, revised, records, seed)
+            kept += sum(any(w.startswith("Kept") for w in s["why"]) for s in revised)
+            over += sum(bool(s.get("over_cap")) for s in revised)
+        self.assertGreater(kept, 100, "the revisions keep sessions")
+        self.assertGreater(over, 0, "some deadlines need more than the caps")
+
+    def check_caps(self, data, sessions, records, seed):
+        for s in sessions:
+            if s.get("over_cap"):
+                self.assertTrue(s["hard"], (seed, s))
+        used = [(s["subject"], s["date"], s["minutes"]) for s in sessions if not s.get("over_cap")]
+        used += [(r["subject"], r["date"], r.get("minutes") or r["planned"]) for r in records]
+        for sub in data["subjects"]:
+            days, weeks = {}, {}
+            for sid, day, minutes in used:
+                if sid == sub["id"]:
+                    week = date.fromisoformat(day).isocalendar()[:2]
+                    days[day], weeks[week] = days.get(day, 0) + minutes, weeks.get(week, 0) + minutes
+            planned = {s["date"] for s in sessions if s["subject"] == sub["id"] and not s.get("over_cap")}
+            for day in planned:
+                self.assertLessEqual(days[day], sub.get("max_daily_minutes") or 120, (seed, sub["id"], day))
+                week = date.fromisoformat(day).isocalendar()[:2]
+                if sub.get("weekly_minutes"):
+                    self.assertLessEqual(weeks[week], sub["weekly_minutes"], (seed, sub["id"], week))
+
+    def test_a_class_happens_from_its_first_to_its_last_day_included(self):
+        day = {"day": "mon", "from": "2027-03-01", "until": "2027-03-15", "cancelled": ["2027-03-08"]}
+        happens = [d for d in range(-7, 22) if scheduler.class_occurs(day, MON + timedelta(days=d))]
+        self.assertEqual(happens, [0, 14])
+
+    def test_a_partial_session_without_minutes_credits_half(self):
+        data = inputs([subject("A")], units("A", 1, minutes=120))
+        rec = {"id": "r", "session": "x", "item": "A-t1", "subject": "A", "date": "2027-03-01", "planned": 60}
+        for extra, credited in (({"status": "completed"}, 60), ({"status": "partial"}, 30), ({"status": "partial", "minutes": 45}, 45),
+                                ({"status": "missed"}, 0), ({"status": "completed", "voided": True}, 0)):
+            state = scheduler.item_progress(data, {"records": [dict(rec, **extra)]}, {})["A-t1"]
+            self.assertEqual((state["credited"], state["remaining"]), (credited, 120 - credited), extra)
+
+    def test_a_deferred_item_waits_until_its_date(self):
+        data = inputs([subject("A")], units("A", 1))
+        rec = {"id": "r", "session": "x", "item": "A-t1", "subject": "A", "date": "2027-03-01", "status": "deferred",
+               "until": "2027-03-10"}
+        sessions = study(build(data, log={"records": [rec]})["sessions"])
+        self.assertGreaterEqual(min(s["date"] for s in sessions), "2027-03-10")
+
+    def test_an_exam_that_names_what_it_covers_leaves_the_rest_alone(self):
+        exam = {"id": "A-x", "subject": "A", "date": "2027-03-12", "covers": ["A-t1"]}
+        result = build(inputs([subject("A")], units("A", 2), exams=[exam]))
+        deadline = {s["item"]: s["deadline"] for s in study(result["sessions"])}
+        self.assertLess(deadline["A-t1"], "2027-03-12")
+        self.assertGreater(deadline["A-t2"], "2027-03-12")
+
+    def test_an_exam_too_small_to_prepare_is_mentioned(self):
+        exam = {"id": "A-x", "subject": "A", "date": "2027-03-12"}
+        for minutes, silent in ((30, False), (600, True)):
+            result = build(inputs([subject("A")], units("A", 1, minutes=minutes), exams=[exam]))
+            self.assertEqual("No preparation time" not in " ".join(result["warnings"]), silent)
+            self.assertEqual(any(s["type"] == "exam-prep" for s in result["sessions"]), silent)
+
+    def test_a_lower_cap_releases_the_sessions_that_no_longer_fit(self):
+        plan = lambda cap: inputs([subject("A", weekly_minutes=cap)], units("A", 6), horizon_days=14)
+        first = build(plan(None))["sessions"]
+        weeks = lambda sessions: [sum(s["minutes"] for s in study(sessions) if low <= s["date"] <= high)
+                                  for low, high in (("2027-03-01", "2027-03-07"), ("2027-03-08", "2027-03-14"))]
+        self.assertGreater(max(weeks(first)), 90)
+        self.assertLessEqual(max(weeks(build(plan(90), previous=first)["sessions"])), 90)
+
+    def test_a_target_that_passed_no_longer_empties_the_plan(self):
+        for exams in ([], [{"id": "x", "subject": "A", "date": "2027-03-19"}]):
+            result = build(inputs([subject("A", target="2027-02-01")], units("A", 2), exams=exams))
+            self.assertEqual(sum(s["minutes"] for s in study(result["sessions"])), 120)
+            self.assertIn("target 2027-02-01 has passed", " ".join(result["warnings"]))
+
+    def test_a_long_chain_of_prerequisites_is_valid(self):
+        self.assertEqual(len(inputs([subject("A")], units("A", 1500, chain=True))["items"]), 1500)
+
     def test_is_deterministic(self):
         data = inputs([subject("A"), subject("B")], units("A", 5) + units("B", 5, "practice"),
                       exams=[{"id": "A-x", "subject": "A", "date": "2027-03-20"}])
@@ -109,13 +270,70 @@ class EngineTests(unittest.TestCase):
         self.assertTrue(any(s["type"] == "exam-prep" and s["exam"] == "A-mid" for s in build(data)["sessions"]))
 
     def test_priority_wins_when_subjects_compete(self):
-        data = inputs([subject("hi", priority=5), subject("lo", priority=1)], units("hi", 4) + units("lo", 4),
-                      exams=[{"id": "hi-x", "subject": "hi", "date": "2027-03-15"},
-                             {"id": "lo-x", "subject": "lo", "date": "2027-03-15"}])
-        work = study(build(data)["sessions"])
-        self.assertEqual(work[0]["subject"], "hi")
-        early = lambda sid: sum(s["minutes"] for s in work if s["subject"] == sid and s["date"] <= "2027-03-05")  # noqa: E731
-        self.assertGreater(early("hi"), early("lo"))
+        for first, second in (("a", "b"), ("b", "a")):  # whatever the alphabetical order says
+            data = inputs([subject(first, priority=5), subject(second, priority=1)], units(first, 4) + units(second, 4),
+                          exams=[{"id": s + "-x", "subject": s, "date": "2027-03-15"} for s in "ab"])
+            work = study(build(data)["sessions"])
+            self.assertEqual(work[0]["subject"], first)
+            early = lambda sid: sum(s["minutes"] for s in work if s["subject"] == sid and s["date"] <= "2027-03-05")  # noqa: E731
+            self.assertGreater(early(first), early(second))
+
+    def test_work_that_is_due_today_or_inside_the_margin_is_planned(self):
+        data = inputs([subject("A")], [{"id": "tp", "subject": "A", "kind": "assignment", "title": "TP", "minutes": 60, "due": "2027-03-01"}])
+        result = build(data)
+        self.assertEqual(([s["date"] for s in study(result["sessions"])], result["conflicts"]), (["2027-03-01"], []))
+        data = inputs([subject("A")], units("A", 2), exams=[{"id": "x", "subject": "A", "date": "2027-03-03"}], deadline_margin_days=3)
+        result = build(data)
+        self.assertTrue(study(result["sessions"]))
+        self.assertTrue(all(s["date"] < "2027-03-03" for s in study(result["sessions"])))
+        self.assertNotIn("past-deadline", [c["type"] for c in result["conflicts"]])
+        overdue = inputs([subject("A")], [{"id": "tp", "subject": "A", "kind": "assignment", "title": "TP", "minutes": 60, "due": "2027-02-28"}])
+        self.assertIn("past-deadline", [c["type"] for c in build(overdue)["conflicts"]])
+
+    def test_the_hours_already_gone_are_not_planned(self):
+        data = inputs([subject("A")], units("A", 4), exams=[{"id": "x", "subject": "A", "date": "2027-03-06"}])
+        now = scheduler.build(data, {"records": []}, MON, None, [], "full", MON, mins("19:07"))["sessions"]
+        today = [s for s in now if s["date"] == MON.isoformat()]
+        self.assertTrue(today)
+        self.assertTrue(all(s["start"] >= "19:10" for s in today), today)
+        first = build(data)["sessions"]
+        self.assertEqual(first[0]["start"], "18:00")
+        again = scheduler.build(data, {"records": []}, MON, first, [], "repair", MON, mins("19:07"))["sessions"]
+        self.assertIn(("A-t1@1", "18:00"), [(s["id"], s["start"]) for s in again], "it may be under way: only the user knows")
+
+    def test_a_session_under_way_is_not_planned_again(self):
+        data = inputs([subject("A")], units("A", 1, minutes=60))
+        first = build(data)["sessions"]
+        record = {"session": first[0]["id"], "item": "A-t1", "subject": "A", "type": "theory", "status": "in-progress",
+                  "planned": 60, "date": first[0]["date"]}
+        self.assertEqual(study(build(data, log={"records": [record]}, previous=first)["sessions"]), [])
+
+    def test_leftovers_lengthen_the_session_that_stays_or_become_a_whole_one(self):
+        def after(minutes, **options):
+            data = inputs([subject("A", **options)], units("A", 1, minutes=120), exams=[{"id": "x", "subject": "A", "date": "2027-03-20"}])
+            first = build(data)["sessions"]
+            done = study(first)[0]
+            record = {"session": done["id"], "item": "A-t1", "subject": "A", "type": "theory", "status": "partial",
+                      "planned": 60, "minutes": minutes, "date": done["date"]}
+            start = date.fromisoformat(done["date"]) + timedelta(days=1)
+            return [s["minutes"] for s in study(build(data, start, {"records": [record]}, first)["sessions"])]
+        self.assertEqual(after(50), [70])
+        self.assertEqual(after(60), [60])
+        capped = after(50, max_daily_minutes=60)  # the limit of the subject still counts
+        self.assertEqual((sum(capped), len(capped), min(capped) >= 30), (70, 2, True))
+
+    def test_a_short_session_waits_for_its_prerequisite_the_same_day(self):
+        days = {"mon": [["12:00", "12:30"], ["18:00", "21:00"]]}
+        data = inputs([subject("A")], [{"id": "a", "subject": "A", "kind": "theory", "title": "a", "minutes": 60, "order": 1, "due": "2027-03-01"},
+                                       {"id": "b", "subject": "A", "kind": "theory", "title": "b", "minutes": 30, "order": 2, "after": ["a"],
+                                        "due": "2027-03-01"}], availability=days)
+        a, b = sorted(study(build(data)["sessions"]), key=lambda s: s["item"])
+        self.assertEqual((a["date"], b["date"]), ("2027-03-01", "2027-03-01"))
+        self.assertGreaterEqual(b["start"], a["end"])
+
+    def test_content_left_after_the_last_exam_is_mentioned(self):
+        data = inputs([subject("A")], units("A", 2), exams=[{"id": "x", "subject": "A", "date": "2027-02-20"}])
+        self.assertTrue(any("last exam was on 2027-02-20" in w for w in build(data)["warnings"]))
 
     def test_classes_availability_and_exceptions_are_respected(self):
         data = inputs([subject("A")], units("A", 8),
@@ -293,9 +511,9 @@ class EngineTests(unittest.TestCase):
                           "date": (MON + timedelta(days=100 + 7 * n)).isoformat()})
         data = inputs(subjects, items, exams=exams, availability={d: [["08:00", "12:00"], ["15:00", "21:00"]]
                                                                   for d in scheduler.DAYS})
-        started = time.perf_counter()
+        started = time.process_time()
         result = build(data)
-        self.assertLess(time.perf_counter() - started, 10)
+        self.assertLess(time.process_time() - started, 10)
         self.assertTrue(result["feasible"], result["conflicts"][:2])
         self.assertGreater(len(result["sessions"]), 240)
 
@@ -480,7 +698,7 @@ class IntegrityTests(VaultCase):
             inputs = json.loads(json.dumps(ws.inputs))
             inputs["subjects"][0]["priority"] = 1
             with self.assertRaises(RuntimeError):
-                transaction.apply_transaction(ws.root, {ws.rel(cal.INPUTS): cal._dump(inputs)}, "calendar",
+                transaction.apply_transaction(ws.root, {ws.rel(cal.INPUTS): cal.dump_json(inputs)}, "calendar",
                                               validator=fail_validator, expected={ws.rel(cal.INPUTS): ws.states[cal.INPUTS]})
         self.assertEqual(calls["n"], 1)
         self.assertEqual(self.files(), before)
@@ -496,6 +714,54 @@ class ReplanTests(VaultCase):
     def sessions(self, version=None):
         plan = cal.Workspace(self.root).load().plan
         return plan["versions"][(version or plan["active"]) - 1]["sessions"]
+
+    def test_the_agenda_has_no_checkboxes_and_says_when_it_stops_following_the_plan(self):
+        path = self.root / cal.DEFAULT_FOLDER / cal.AGENDA
+        self.assertNotIn("[ ]", path.read_text(encoding="utf-8"))
+        self.assertIsNone(cal.status(self.root, MON)["agenda_note"])
+        path.write_text(path.read_text(encoding="utf-8") + "mine\n", encoding="utf-8")
+        self.assertIn("edited by hand", cal.status(self.root, MON)["agenda_note"])
+        self.assertIn("edited by hand", cal.render_status(cal.status(self.root, MON)))
+
+    def test_revisions_do_not_repeat_the_reasons_of_every_session(self):
+        for n in range(4):
+            day = MON + timedelta(days=n + 1)
+            cal.change({"action": "exception", "id": "x{}".format(n), "from": (day + timedelta(days=2)).isoformat(),
+                         "to": (day + timedelta(days=2)).isoformat(), "windows": []}, self.root, yes=True, today=day)
+            cal.plan(self.root, yes=True, today=day, allow_conflicts=True)
+        versions = json.loads((self.root / cal.DEFAULT_FOLDER / cal.PLAN).read_text(encoding="utf-8"))["versions"]
+        self.assertEqual(len(versions), 5)
+        self.assertTrue(all("why" in s for v in (versions[0], versions[-1]) for s in v["sessions"]))
+        listed = {s["id"] for s in versions[-1]["sessions"]}
+        self.assertTrue(all("why" not in s for v in versions[1:-1] for s in v["sessions"] if s["id"] in listed))
+        self.assertTrue(cal.explain(versions[-1]["sessions"][0]["id"], self.root, MON)["why"])
+
+    def test_export_for_a_phone(self):
+        out = self.root.parent / "calendar.ics"
+        result = cal.export(self.root, out, today=MON)
+        raw = out.read_bytes()
+        self.assertTrue(raw.startswith(b"BEGIN:VCALENDAR\r\n") and raw.endswith(b"END:VCALENDAR\r\n"))
+        self.assertTrue(all(len(line) <= 75 for line in raw.split(b"\r\n")))
+        events = raw.decode("utf-8").replace("\r\n ", "").split("BEGIN:VEVENT")[1:]
+        self.assertEqual(len(events), result["events"])
+        ids = [line for e in events for line in e.split("\r\n") if line.startswith("UID:")]
+        self.assertEqual(len(ids), len(set(ids)))
+        session = next(s for s in self.sessions() if s["type"] == "theory")
+        self.assertIn("DTSTART:{}T{}00".format(session["date"].replace("-", ""), session["start"].replace(":", "")), raw.decode("utf-8"))
+        cal.export(self.root, out, today=MON)  # an earlier export may be replaced
+        out.write_text("my notes", encoding="utf-8")
+        with self.assertRaises(ConflictError):
+            cal.export(self.root, out, today=MON)
+        self.assertEqual(out.read_text(encoding="utf-8"), "my notes")
+
+    def test_text_of_an_exported_event_is_escaped(self):
+        from nexo import ics
+        text = ics.render([{"id": "x@1", "date": "2027-03-01", "start": "23:00", "end": "24:00", "type": "exam", "subject_name": "A, B",
+                            "title": "Ñandú; \\ " + "é" * 60 + "\nEND:VCALENDAR"}], "2027-03-01")
+        self.assertIn("DTEND:20270302T000000\r\n", text)
+        self.assertEqual(text.count("\r\nEND:VCALENDAR"), 1)
+        self.assertIn("SUMMARY:A\\, B · Ñandú\\; \\\\ ", text)
+        self.assertTrue(all(len(line.encode("utf-8")) <= 75 for line in text.split("\r\n")))
 
     def test_versions_preserve_the_original_plan(self):
         day3 = MON + timedelta(days=2)
@@ -533,6 +799,20 @@ class ReplanTests(VaultCase):
         cal.plan(self.root, yes=True, today=day2)
         shown = cal.agenda(self.root, "2027-03-01", "2027-03-01", today=day2)["entries"]
         self.assertEqual(next(e for e in shown if e["id"] == missed["id"])["status"], "rescheduled")
+
+    def test_a_session_missed_today_suggests_a_revision_today(self):
+        session = next(s for s in self.sessions() if s["date"] >= "2027-03-01")
+        today = date.fromisoformat(session["date"])
+        self.assertFalse(cal.status(self.root, today=today)["replan"]["suggested"])
+        cal.change({"action": "log", "session": session["id"], "status": "missed"}, self.root, yes=True, today=today)
+        self.assertTrue(cal.status(self.root, today=today)["replan"]["suggested"])
+        revision = cal.plan(self.root, today=today)
+        self.assertFalse([s for s in revision["sessions"] if s["date"] == session["date"] and s["start"] < session["end"]
+                          and s["end"] > session["start"]], "the time the user could not use is not offered again")
+        text = cal.render_plan(revision)
+        added = next(s for s in revision["sessions"] if s["id"] in revision["diff"]["added"])
+        self.assertIn("  new      ", text[text.index("Changes:"):text.index("The whole plan:")])
+        self.assertIn("{}: {} {}".format(added["title"], added["date"], added["start"]), text)
 
     def test_catch_up_keeps_one_sitting_per_item_and_day(self):
         missed = self.v1["sessions"][0]
@@ -583,6 +863,110 @@ class ReplanTests(VaultCase):
         left = sum(s["minutes"] for s in preview["sessions"] if s["item"] == first["item"] and s["type"] != "review")
         self.assertEqual(left, 100)
 
+    def test_nothing_is_placed_where_the_plan_does_not_show_it(self):
+        day3, later = MON + timedelta(days=2), next(s for s in self.v1["sessions"] if s["date"] > "2027-03-08")
+        item = later["item"] or "calc-t1"
+        for change in ({"action": "move", "session": later["id"], "date": "2027-03-02", "start": "10:00"},
+                       {"action": "add", "item": item, "date": "2026-03-10", "start": "10:00", "minutes": 30}):
+            with self.assertRaisesRegex(ValidationError, "is already past"):
+                cal.change(change, self.root, today=day3)
+        self.assertTrue(cal.change({"action": "move", "session": later["id"], "date": day3.isoformat(), "start": "10:00"}, self.root, today=day3)["ok"])
+
+    def test_a_plan_from_later_on_does_not_repeat_the_work_until_then(self):
+        with self.assertRaisesRegex(ValidationError, "would repeat that work"):
+            cal.plan(self.root, today=MON, start="2027-03-15")
+        self.assertEqual(cal.plan(self.root, today=MON, start=MON)["status"], "unchanged")
+
+    def test_a_plan_made_before_the_term_can_be_revised(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "v"
+            initialize_vault(root)
+            cal.init(root, yes=True)
+            for op in ({"action": "subject", "id": "A", "name": "A"}, {"action": "item", "id": "a", "subject": "A", "kind": "theory", "title": "a", "minutes": 120},
+                       {"action": "availability", "day": "mon", "windows": [["18:00", "20:00"]]}):
+                cal.change(op, root, yes=True, today=MON - timedelta(days=30))
+            cal.plan(root, yes=True, today=MON - timedelta(days=30), start=MON)
+            cal.change({"action": "item", "id": "a", "minutes": 240}, root, yes=True, today=MON - timedelta(days=20))
+            again = cal.plan(root, yes=True, today=MON - timedelta(days=20))
+            self.assertEqual((again["from"], again["status"]), (MON.isoformat(), "accepted"))
+            self.assertEqual(sum(s["minutes"] for s in again["sessions"] if s["item"] == "a" and s["type"] == "theory"), 240)
+            with self.assertRaisesRegex(ValidationError, "active plan starts on"):
+                cal.change({"action": "add", "item": "a", "date": "2027-02-20", "start": "10:00", "minutes": 30}, root, today=MON - timedelta(days=20))
+
+    def test_sessions_nobody_recorded_are_listed(self):
+        first, second = self.v1["sessions"][:2]
+        when = date.fromisoformat(second["date"]) + timedelta(days=1)
+        cal.change({"action": "log", "session": first["id"], "status": "in-progress"}, self.root, yes=True, today=date.fromisoformat(first["date"]))
+        listed = {s["id"]: s["status"] for s in cal.status(self.root, today=when)["unrecorded"]}
+        self.assertEqual((listed[first["id"]], listed[second["id"]]), ("in-progress", "overdue"))
+        text = cal.render_status(cal.status(self.root, today=when))
+        self.assertIn("min, still open)", text)
+        self.assertIn("min, no record)", text)
+        self.assertTrue(cal.status(self.root, today=when)["replan"]["suggested"], "one left open is not work done")
+        cal.plan(self.root, yes=True, today=when, allow_conflicts=True)
+        self.assertEqual(cal.status(self.root, today=when)["replan"]["reasons"], [])
+
+        self.assertEqual([s["id"] for s in cal.status(self.root, today=when)["unrecorded"]], [first["id"]], "the other one moved to another day")
+
+    def test_a_session_corrected_to_missed_is_planned_again(self):
+        first = self.v1["sessions"][0]
+        when = date.fromisoformat(first["date"])
+        self.assertIsNotNone(first["item"])
+        subject = lambda: next(s for s in cal.status(self.root, today=when)["subjects"] if s["id"] == first["subject"])  # noqa: E731
+        left = lambda: subject()["remaining"]  # noqa: E731
+        whole = left()
+        record = cal.change({"action": "log", "session": first["id"], "status": "completed", "item_done": True}, self.root, yes=True, today=when)["record"]
+        self.assertLess(left(), whole)
+        cal.change({"action": "amend", "record": record["id"], "status": "missed", "reason": "it was another day"}, self.root, yes=True, today=when)
+        self.assertEqual(left(), whole)
+
+    def test_what_the_log_says_of_the_past_suggests_a_revision(self):
+        first = self.v1["sessions"][0]
+        when = date.fromisoformat(first["date"])
+        later = when + timedelta(days=1)
+        do = lambda op, day=later: cal.change(op, self.root, yes=True, today=day)["record"]["id"]  # noqa: E731
+        reasons = lambda: " ".join(cal.status(self.root, today=later)["replan"]["reasons"])  # noqa: E731
+        revise = lambda: cal.plan(self.root, yes=True, today=later, allow_conflicts=True)  # noqa: E731
+        done = do({"action": "log", "session": first["id"], "status": "completed"}, when)
+        cal.change({"action": "settings", "break_minutes": 15}, self.root, yes=True, today=later)
+        revise()
+        self.assertEqual(reasons(), "")
+        do({"action": "amend", "record": done, "status": "missed", "reason": "x"})
+        self.assertIn("before this plan was corrected", reasons())
+        revise()
+        study = do({"action": "study", "item": first["item"], "minutes": 30})
+        self.assertIn("1 record that this plan does not count yet", reasons())
+        revise()
+        self.assertEqual(reasons(), "")
+        do({"action": "void", "record": study, "reason": "x"})
+        self.assertIn("before this plan was corrected", reasons())
+        revise()
+        do({"action": "study", "item": first["item"], "item_done": True})
+        self.assertIn("1 record", reasons())
+        revise()
+        self.assertEqual(reasons(), "")
+
+    def test_study_has_to_say_how_much(self):
+        study = {"action": "study", "item": self.v1["sessions"][0]["item"]}
+        with self.assertRaisesRegex(ValidationError, "how long you studied"):
+            cal.change(study, self.root, today=MON)
+        for more in ({"minutes": 30}, {"remaining": 0}, {"item_done": True}):
+            cal.change(dict(study, **more), self.root, today=MON)
+
+    def test_a_revision_always_ends_the_suggestion_to_make_one(self):
+        review = next(s for s in self.v1["sessions"] if s["type"] == "review")
+        day_ = date.fromisoformat(review["date"])
+        batch = [{"action": "log", "session": s["id"], "status": "completed"} for s in self.v1["sessions"] if s["date"] <= review["date"] and s is not review]
+        cal.change_batch(batch + [{"action": "log", "session": review["id"], "status": "missed"}], self.root, yes=True, today=day_)
+        self.assertTrue(cal.status(self.root, today=day_)["replan"]["suggested"])
+        cal.plan(self.root, yes=True, today=day_, allow_conflicts=True)
+        self.assertEqual(cal.status(self.root, today=day_)["replan"]["reasons"], [])
+
+    def test_a_session_of_the_user_without_content_is_not_unlocked(self):
+        own = cal.change({"action": "add", "subject": "calc", "date": "2027-03-14", "start": "10:00", "minutes": 30}, self.root, yes=True, today=MON)["session"]
+        with self.assertRaisesRegex(ValidationError, "no plan would place it"):
+            cal.change({"action": "unlock", "session": own["id"]}, self.root, today=MON)
+
     def test_item_done_finishes_the_item(self):
         first = self.v1["sessions"][0]
         cal.change({"action": "log", "session": first["id"], "status": "completed", "item_done": True}, self.root,
@@ -630,6 +1014,9 @@ class ReplanTests(VaultCase):
 
     def test_filters_select_without_changing_data(self):
         before = self.files()
+        for days in (0, -3):
+            with self.assertRaisesRegex(ValidationError, "--days must be 1 or more"):
+                cal.agenda(self.root, days=days, today=MON)
         result = cal.agenda(self.root, "2027-03-01", "2027-03-31", today=MON, types=["exams"])
         self.assertEqual({e["type"] for e in result["entries"]}, {"exam"})
         finals = cal.agenda(self.root, "2027-03-01", "2027-05-31", today=MON, types=["finals"])["entries"]
@@ -665,6 +1052,9 @@ class IntegrationTests(VaultCase):
         (self.root / "25-Courses" / "Algebra").mkdir(parents=True)
         found = cal.sources(self.root)
         self.assertEqual([s["id"] for s in found["degree"]["subjects"]], ["M1"])
+        degree.change({"action": "schedule", "subject": "M2", "planning": "planned", "period": "2027-1"}, self.root, yes=True)
+        self.assertEqual([(s["id"], s["period"]) for s in cal.sources(self.root)["degree"]["subjects"]],
+                         [("M1", None), ("M2", "2027-1")])
         self.assertIn("25-Courses/Algebra", found["courses"])
         self.assertNotIn("25-Courses/Calendar", found["courses"])
 
@@ -747,7 +1137,57 @@ class AppTests(VaultCase):
         self.assertEqual(self.call("/api/state", token="wrong")[0], 403)
         self.assertEqual(self.call("/api/state", headers={"Origin": "http://evil.example"})[0], 403)
         self.assertEqual(self.call("/api/state", headers={"Host": "evil.example"})[0], 421)
+        self.assertEqual(self.call("/api/view", {}, headers={"Host": "evil.example"})[0], 421)
         self.assertEqual(self.call("/api/view", {"nope": 1})[0], 400)
+
+    def test_a_request_that_is_too_large_is_refused_unread(self):
+        from nexo import localapp
+        for size, expected in ((localapp.MAX_BODY + 1, 413), (0, 413), (-5, 413)):  # only announced: nothing is sent
+            connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+            self.addCleanup(connection.close)
+            connection.putrequest("POST", "/api/view")
+            for key, value in (("X-Nexo-Token", self.server.pairing), ("Content-Type", "application/json"), ("Content-Length", str(size))):
+                connection.putheader(key, value)
+            connection.endheaders()
+            self.assertEqual(connection.getresponse().status, expected, size)
+
+    def test_json_nested_without_end_is_an_answer_not_a_dropped_connection(self):
+        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        self.addCleanup(connection.close)
+        connection.request("POST", "/api/view", "[" * 200_000, {"X-Nexo-Token": self.server.pairing, "Content-Type": "application/json"})
+        self.assertEqual(connection.getresponse().status, 400)
+
+    def test_changes_are_made_one_at_a_time(self):
+        from nexo import localapp
+        running, most = [], []
+
+        def dispatch(vault, path, body):
+            running.append(path)
+            most.append(len(running))
+            time.sleep(0.05)
+            running.pop()
+            return {"ok": True}
+        self.server.app = localapp.App("calendar", "calendar-app", "", dispatch, self.server.app.get_paths, self.server.app.post_paths)
+        callers = [threading.Thread(target=self.call, args=("/api/view", {"op": {}})) for _ in range(6)]
+        for each in callers:
+            each.start()
+        for each in callers:
+            each.join()
+        self.assertEqual((len(most), max(most)), (6, 1))
+
+    def test_an_internal_error_is_reported_and_traced_only_on_request(self):
+        import contextlib
+        import io
+        from nexo import localapp
+
+        def dispatch(vault, path, body):
+            raise KeyError("boom")
+        self.server.app = localapp.App("calendar", "calendar-app", "", dispatch, self.server.app.get_paths, self.server.app.post_paths)
+        for value, traced in (("", False), ("1", True)):
+            with mock.patch.dict(os.environ, NEXO_DEBUG=value), contextlib.redirect_stderr(io.StringIO()) as log:
+                status, body, _ = self.call("/api/view", {"op": {}})
+            self.assertEqual((status, "KeyError" in json.loads(body)["error"]), (500, True))
+            self.assertEqual("Traceback" in log.getvalue(), traced)
 
     def test_state_view_plan_change_explain_round_trip(self):
         status, body, _ = self.call("/api/state")
@@ -789,11 +1229,167 @@ class AppTests(VaultCase):
             text = (base / name).read_text(encoding="utf-8")
             self.assertNotRegex(text, r"https?://", name)
             self.assertNotIn("style=\"", text if name == "index.html" else "", name)
-        script = (base / "app.js").read_text(encoding="utf-8")
+        script = calendar_app.APP.static("app.js").decode("utf-8")
         self.assertIn("NEXO_HOST", script)
         self.assertIn("X-Nexo-Token", script)
         page = calendar_app.page()
         self.assertNotIn("/app.js", page["html"])
+
+
+class StatusTests(VaultCase):
+    def status(self, today=MON):
+        result = cal.status(self.root, today)
+        return result, cal.render_status(result)
+
+    def do(self, *ops, today=MON):
+        return cal.change_batch(list(ops), self.root, yes=True, today=today)
+
+    def test_what_is_overdue_and_what_does_not_fit_is_said(self):
+        self.do({"action": "subject", "id": "A", "name": "Algebra"}, {"action": "availability", "day": "mon", "windows": [["18:00", "19:00"]]},
+                {"action": "item", "id": "late", "subject": "A", "title": "Old sheet", "minutes": 60, "due": "2027-02-20"},
+                {"action": "item", "id": "big", "subject": "A", "title": "Report", "minutes": 300, "due": "2027-03-05"})
+        cal.plan(self.root, yes=True, allow_conflicts=True, today=MON)
+        result, text = self.status()
+        self.assertEqual([i["id"] for i in result["overdue"]], ["late"])
+        self.assertIn("Overdue:\n  2027-02-20  Algebra · Old sheet (60 min left)", text)
+        self.assertIn("Does not fit in this plan (you accepted it):", text)
+        self.assertIn("Report (Algebra): 240 min do not fit", text)
+
+    def test_a_mistyped_id_is_not_a_new_entry(self):
+        self.do({"action": "subject", "id": "physics", "name": "Physics"})
+        for op, message in (({"action": "subject", "id": "phys", "auto": False}, r"No subject 'phys' \(known: physics\).*name"),
+                            ({"action": "exam", "id": "final", "date": "2027-04-01"}, r"No exam 'final' \(known: none yet\).*subject")):
+            with self.assertRaisesRegex(ValidationError, message):
+                cal.change(op, self.root, yes=True, today=MON)
+
+    def test_it_suggests_what_the_degree_and_the_projects_already_know(self):
+        from nexo import degree, work
+        degree.init(self.root, yes=True)
+        draft = Path(self.tmp.name) / "plan.json"
+        draft.write_text(json.dumps({"schema": 1, "id": "p", "degree": "Bachelor of Testing", "institution": "Example University", "version": "1",
+                                     "sources": [{"title": "synthetic"}], "subjects": [
+                                         {"id": s, "name": n, "year": 1, "requires": {"enroll": None, "final": None}}
+                                         for s, n in (("M1", "Mathematics I"), ("M2", "Mathematics II"), ("M3", "Mathematics III"))]}), encoding="utf-8")
+        degree.import_plan(draft, self.root, yes=True)
+        degree.confirm("p", self.root, yes=True)
+        for sid, outcome in (("M1", "in-progress"), ("M2", "passed")):
+            degree.change({"action": "record", "subject": sid, "kind": "course" if sid == "M1" else "equivalence", "outcome": outcome}, self.root, yes=True)
+        work.init(self.root, yes=True)
+        work.change({"action": "project.create", "id": "app", "name": "Course app", "target": "2027-04-20"}, None, self.root, True)
+        self.do({"action": "subject", "id": "two", "name": "Maths 2", "degree_subject": "M2"})
+        result, text = self.status()
+        self.assertEqual([s["change"]["action"] for s in result["suggestions"]], ["subject", "archive", "event"])
+        self.assertIn("Suggestion: Mathematics I is in progress in your degree and is not in the calendar.", text)
+        self.assertIn("Course app is due on 2027-04-20", text)
+        self.do(*[s["change"] for s in result["suggestions"]])
+        self.assertEqual(self.status()[0]["suggestions"], [], "each suggestion is a change that can be applied as it is")
+
+
+class UndoTests(VaultCase):
+    def test_an_edited_agenda_stays_and_the_change_is_undone(self):
+        from nexo.cli import main
+        from nexo.updates import rollback_change
+        cal.change({"action": "subject", "id": "A", "name": "Algebra"}, self.root, yes=True, today=MON)
+        agenda = self.folder / "Agenda.md"
+        before = agenda.read_bytes()
+        soon = cal.change({"action": "exam", "id": "s", "subject": "A", "date": "2027-03-03"}, self.root, yes=True, today=MON)
+        self.assertNotEqual(agenda.read_bytes(), before)
+        self.assertEqual(rollback_change(self.root, soon["transaction"])["left_as_edited"], [])
+        self.assertEqual(agenda.read_bytes(), before, "nobody edited it: it goes back too")
+        exam = cal.change({"action": "exam", "id": "x", "subject": "A", "date": "2027-04-01"}, self.root, yes=True, today=MON)
+        agenda.write_text(agenda.read_text(encoding="utf-8") + "\nmine\n", encoding="utf-8")
+        self.assertTrue(rollback_change(self.root)["changes"][0]["can_undo"])
+        out = rollback_change(self.root, exam["transaction"])
+        self.assertEqual(out["left_as_edited"], [agenda.relative_to(self.root).as_posix()])
+        self.assertEqual(cal.Workspace(self.root).load().inputs["exams"], [])
+        self.assertIn("mine", agenda.read_text(encoding="utf-8"))
+        inputs = self.folder / "Inputs.json"
+        cal.change({"action": "exam", "id": "y", "subject": "A", "date": "2027-04-01"}, self.root, yes=True, today=MON)
+        inputs.write_text(inputs.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+        with contextlib.redirect_stdout(io.StringIO()) as shown:
+            main(["vault", "rollback", str(self.root)])
+        self.assertIn("(changed since: {}; undo".format(inputs.relative_to(self.root).as_posix()), shown.getvalue())
+
+    def test_a_change_can_be_undone_until_something_newer_touches_its_files(self):
+        from nexo.updates import rollback_change
+        files = lambda: {p.name: p.read_bytes() for p in self.folder.glob("*") if p.is_file()}  # noqa: E731
+        cal.change({"action": "subject", "id": "A", "name": "Algebra"}, self.root, yes=True, today=MON)
+        before = files()
+        exam = cal.change({"action": "exam", "id": "x", "subject": "A", "date": "2027-04-01"}, self.root, yes=True, today=MON)
+        gone = cal.change({"action": "remove", "what": "exam", "id": "x"}, self.root, yes=True, today=MON)
+        listed = rollback_change(self.root)["changes"]
+        self.assertEqual([(c["id"], c["can_undo"]) for c in listed[:2]], [(gone["transaction"], True), (exam["transaction"], False)])
+        with self.assertRaisesRegex(ConflictError, "changed after"):
+            rollback_change(self.root, exam["transaction"])
+        rollback_change(self.root, gone["transaction"])
+        self.assertEqual([e["id"] for e in cal.Workspace(self.root).load().inputs["exams"]], ["x"])
+        rollback_change(self.root, exam["transaction"])
+        self.assertEqual(files(), before)
+        with self.assertRaisesRegex(ConflictError, "not undone already"):
+            rollback_change(self.root, exam["transaction"])
+
+
+    def test_a_preview_and_the_undo_list_say_what_changes(self):
+        from nexo.updates import rollback_change
+        change = lambda yes, *ops: cal.change_batch(list(ops), self.root, yes=yes, today=MON)  # noqa: E731
+        change(True, {"action": "subject", "id": "A", "name": "Algebra"}, {"action": "exam", "id": "mid", "subject": "A", "date": "2027-04-02"},
+               {"action": "availability", "day": "mon", "windows": [["18:00", "20:00"]]}, {"action": "item", "id": "u1", "subject": "A", "title": "Unit 1"})
+        moved = change(False, {"action": "exam", "id": "mid", "date": "2027-04-09"})
+        self.assertEqual(moved["difference"], ["exams mid date: 2027-04-02 → 2027-04-09"])
+        change(True, {"action": "exam", "id": "mid", "date": "2027-04-09"})
+        cal.plan(self.root, yes=True, today=MON)
+        newest, before = [c["summary"] for c in rollback_change(self.root)["changes"][:2]]
+        self.assertRegex(newest, r"^plan version 1: 0 kept, 0 moved, [1-9][0-9]* new, 0 removed$")
+        self.assertEqual(before, moved["difference"][0])
+
+    def test_a_date_already_past_is_doubted(self):
+        self.change = lambda op: cal.change(op, self.root, today=MON)
+        cal.change({"action": "subject", "id": "A", "name": "Algebra"}, self.root, yes=True, today=MON)
+        for op, said in (({"action": "exam", "id": "x", "subject": "A", "date": "2027-02-28"}, 1), ({"action": "exam", "id": "x", "subject": "A", "date": "2027-03-01"}, 0),
+                         ({"action": "item", "id": "i", "subject": "A", "title": "Sheet", "due": "2026-03-10"}, 1)):
+            self.assertEqual(sum("already past" in w for w in self.change(op)["warnings"]), said, op)
+
+    def test_an_unknown_field_answers_with_the_known_ones(self):
+        with self.assertRaisesRegex(ValidationError, "unknown field title; it accepts .*name"):
+            cal.change({"action": "subject", "id": "A", "name": "Algebra", "title": "x"}, self.root, today=MON)
+
+    def test_a_repair_that_misses_more_than_a_rebuild_is_not_proposed(self):
+        self.addCleanup(mock.patch.stopall)
+        for op in ({"action": "subject", "id": "A", "name": "Algebra"}, {"action": "availability", "day": "mon", "windows": [["18:00", "20:00"]]},
+                   {"action": "item", "id": "u1", "subject": "A", "title": "Unit 1", "minutes": 60}):
+            cal.change(op, self.root, yes=True, today=MON)
+        cal.plan(self.root, yes=True, today=MON)
+        real = cal.scheduler.build
+        for missing, mode in ({"repair": 60, "full": 30}, "full"), ({"repair": 30, "full": 30}, "repair"):
+            def build(inputs, log, start, previous, history, how, *rest):
+                conflict = {"type": "deadline", "item": "u1", "subject": "A", "deadline": "2027-03-08", "missing_minutes": missing[how], "message": how}
+                return dict(real(inputs, log, start, previous, history, how, *rest), feasible=False, conflicts=[conflict])
+            mock.patch.object(cal.scheduler, "build", build).start()
+            self.assertEqual(cal.plan(self.root, today=MON)["mode"], mode)
+            mock.patch.stopall()
+
+    def test_nothing_that_cannot_be_read_back_is_written(self):
+        """A repeated id used to be accepted, and then no command could open the calendar."""
+        for op in ({"action": "subject", "id": "A", "name": "Algebra"}, {"action": "availability", "day": "mon", "windows": [["18:00", "20:00"]]},
+                   {"action": "item", "id": "u1", "subject": "A", "title": "Unit 1", "minutes": 240}):
+            cal.change(op, self.root, yes=True, today=MON)
+        real = cal.scheduler.build
+
+        def repeated(*args, **kwargs):
+            result = real(*args, **kwargs)
+            result["sessions"].append(dict(result["sessions"][0]))
+            return result
+        plan = self.folder / cal.PLAN
+        before = plan.read_bytes()
+        with mock.patch.object(cal.scheduler, "build", repeated), self.assertRaisesRegex(ValidationError, "nothing was written"):
+            cal.plan(self.root, yes=True, today=MON)
+        self.assertEqual(plan.read_bytes(), before)
+        cal.plan(self.root, yes=True, today=MON)
+        broken = json.loads(plan.read_text(encoding="utf-8"))
+        broken["versions"][0]["sessions"].append(broken["versions"][0]["sessions"][0])
+        plan.write_text(json.dumps(broken), encoding="utf-8")
+        with self.assertRaisesRegex(ValidationError, "twice.*nexo vault rollback"):
+            cal.status(self.root, MON)
 
 
 if __name__ == "__main__":

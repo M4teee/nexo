@@ -26,14 +26,16 @@ skill, and it reaches the vault only through these validated changes.
 import hashlib
 import json
 import re
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from . import scheduler
+from . import ics, records, scheduler
 from .config import is_custom
+from .extensions import resolve_vault
 from .errors import ConflictError, ValidationError
 from .paths import checked_target, safe_relative
-from .transaction import _file_state, apply_transaction, recover_unfinished, vault_lock
+from .records import dump_json, find_cycle, generated_note, note_untouched, read_json
+from .transaction import apply_transaction, atomic_write_new, file_state, naming_the_previous_version, recover_unfinished, vault_lock
 from .vault import CONFIG_PATH, config_bytes, validate_vault
 
 DEFAULT_FOLDER = "25-Courses/Calendar"
@@ -52,6 +54,7 @@ EVENT_KINDS = ("personal", "milestone", "deadline", "other")
 LOG_STATUSES = ("completed", "partial", "missed", "cancelled", "deferred", "in-progress")
 FINAL_STATUSES = ("completed", "partial", "missed", "cancelled", "deferred")
 SESSION_TYPES = scheduler.ITEM_KINDS + ("review", "exam-prep")
+SESSION_CORE = ("id", "item", "subject", "type", "title", "date", "start", "end", "minutes", "exam", "locked", "catch_up")
 INPUT_ACTIONS = ("settings", "availability", "exception", "subject", "item", "class", "exam", "event", "remove", "archive")
 LOG_ACTIONS = ("log", "study", "amend", "void")
 EDIT_ACTIONS = ("move", "lock", "unlock", "add")
@@ -63,19 +66,12 @@ _ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _TIME = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$|^24:00$")
 _COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
-_MARKER = re.compile(r"^<!-- nexo:generated sha256=([0-9a-f]{64}) -->$", re.M)
 
 
 # ---------------------------------------------------------------- validation helpers
 
-class _Check:
+class _Check(records.Check):
     """Collects errors with the path of the value that caused them."""
-
-    def __init__(self):
-        self.errors = []
-
-    def fail(self, label, message):
-        self.errors.append("{}: {}".format(label, message))
 
     def text(self, value, label, required=False, limit=300, multiline=False):
         if value is None or value == "":
@@ -114,14 +110,6 @@ class _Check:
         if type(value) not in (int, float) or not low <= value <= high:
             self.fail(label, "must be a number from {} to {}".format(low, high))
             return None
-        return value
-
-    def flag(self, value, label, default):
-        if value is None:
-            return default
-        if type(value) is not bool:
-            self.fail(label, "must be true or false")
-            return default
         return value
 
     def day(self, value, label, required=False):
@@ -183,7 +171,8 @@ class _Check:
     def unknown(self, raw, allowed, label):
         extra = sorted(set(raw) - set(allowed))
         if extra:
-            self.fail(label, "unknown field{} {}".format("s" if len(extra) > 1 else "", ", ".join(extra)))
+            self.fail(label, "unknown field{} {}; it accepts {}".format("s" if len(extra) > 1 else "", ", ".join(extra),
+                                                                         ", ".join(sorted(allowed))))
 
 
 SETTING_RULES = {
@@ -224,7 +213,7 @@ def _settings(raw, check):
             if value is not None:
                 out[key] = value
     if "review" in raw:
-        if raw["review"] not in scheduler.REVIEW_POLICIES:
+        if type(raw["review"]) is not str or raw["review"] not in scheduler.REVIEW_POLICIES:
             check.fail("settings.review", "must be one of " + ", ".join(scheduler.REVIEW_POLICIES))
         else:
             out["review"] = raw["review"]
@@ -439,11 +428,11 @@ def normalize_inputs(raw):
     items = {i["id"]: i for i in out["items"] if i["id"]}
     for name in ("items", "classes", "exams"):
         for entry in out[name]:
-            if entry["subject"] not in subjects:
+            if type(entry["subject"]) is not str or entry["subject"] not in subjects:
                 check.fail("{} {}".format(name[:-1] if name != "classes" else "class", entry["id"]),
                            "unknown subject {!r}".format(entry["subject"]))
     for event in out["events"]:
-        if event["subject"] is not None and event["subject"] not in subjects:
+        if event["subject"] is not None and (type(event["subject"]) is not str or event["subject"] not in subjects):
             check.fail("event " + str(event["id"]), "unknown subject {!r}".format(event["subject"]))
     for item in out["items"]:
         for other in item["after"]:
@@ -457,37 +446,10 @@ def normalize_inputs(raw):
                 check.fail("exam " + str(exam["id"]), "`covers` names unknown item {!r}".format(other))
             elif items[other]["subject"] != exam["subject"]:
                 check.fail("exam " + str(exam["id"]), "covers {} of another subject".format(other))
-    cycle = _cycle(items)
+    cycle = find_cycle({k: [o for o in v["after"] if o in items] for k, v in items.items()})
     if cycle:
         check.fail("items", "prerequisite cycle: " + " -> ".join(cycle))
     return out, check.errors
-
-
-def _cycle(items):
-    state, stack = {}, []
-
-    def visit(node):
-        state[node] = 1
-        stack.append(node)
-        for other in items[node]["after"]:
-            if other not in items:
-                continue
-            if state.get(other) == 1:
-                return stack[stack.index(other):] + [other]
-            if state.get(other) is None:
-                found = visit(other)
-                if found:
-                    return found
-        stack.pop()
-        state[node] = 2
-        return None
-
-    for node in sorted(items):
-        if state.get(node) is None:
-            found = visit(node)
-            if found:
-                return found
-    return None
 
 
 def empty_plan():
@@ -535,25 +497,8 @@ def normalize_log(raw):
 
 # ---------------------------------------------------------------- files
 
-def resolve_vault(vault):
-    from .discovery import resolve_vault as resolve
-    return resolve(vault)
-
-
 def _read_json(path, relative):
-    if path.is_symlink() or not path.is_file():
-        raise ValidationError("Not a regular file: {}".format(relative))
-    data = path.read_bytes()
-    if len(data) > MAX_FILE_BYTES:
-        raise ValidationError("File too large ({} bytes): {}".format(len(data), relative))
-    try:
-        return json.loads(data.decode("utf-8")), data
-    except (UnicodeDecodeError, ValueError) as exc:
-        raise ValidationError("{} is not valid UTF-8 JSON: {}".format(relative, exc)) from exc
-
-
-def _dump(data):
-    return (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    return read_json(path, relative, MAX_FILE_BYTES)
 
 
 class Workspace:
@@ -575,22 +520,21 @@ class Workspace:
                                        (LOG, empty_log, normalize_log)):
             relative = self.rel(name)
             path = checked_target(self.root, relative)
-            self.states[name] = _file_state(self.root, relative)
+            self.states[name] = file_state(self.root, relative)
             if not path.exists():
                 self.data[name], self.raw[name] = empty(), b""
                 continue
-            raw, data = _read_json(path, relative)
-            if self.states[name]["sha256"] != hashlib.sha256(data).hexdigest():
-                raise ConflictError("Your calendar changed while it was being read; try again.")
-            self.raw[name] = data
-            if normalize is None:
-                inputs, errors = normalize_inputs(raw)
-                if errors:
-                    raise ValidationError("{} has errors (fix them by hand or restore a backup; Nexo will not rewrite "
-                                          "it): {}".format(relative, "; ".join(errors[:8])))
-                self.data[name] = inputs
-            else:
-                self.data[name] = normalize(raw)
+            with naming_the_previous_version(self.root, relative):
+                raw, data = _read_json(path, relative)
+                if self.states[name]["sha256"] != hashlib.sha256(data).hexdigest():
+                    raise ConflictError("Your calendar changed while it was being read; try again.")
+                self.raw[name] = data
+                if normalize is None:
+                    self.data[name], errors = normalize_inputs(raw)
+                    if errors:
+                        raise ValidationError("{} has errors (Nexo will not rewrite it): {}".format(relative, "; ".join(errors[:8])))
+                else:
+                    self.data[name] = normalize(raw)
         return self
 
     @property
@@ -615,12 +559,12 @@ class Workspace:
 def _revision_of(inputs, plan, log):
     digest = hashlib.sha256()
     for data in (inputs, plan, log):
-        digest.update(hashlib.sha256(_dump(data)).digest())
+        digest.update(hashlib.sha256(dump_json(data)).digest())
     return digest.hexdigest()[:16]
 
 
 def _inputs_revision(inputs):
-    return hashlib.sha256(_dump(inputs)).hexdigest()[:16]
+    return hashlib.sha256(dump_json(inputs)).hexdigest()[:16]
 
 
 def _active(plan):
@@ -674,8 +618,8 @@ def init(vault=None, folder=None, yes=False):
         if target.exists() and not target.is_dir():
             raise ValidationError("Not a folder: {}".format(chosen))
         changes, expected, kept = {}, {}, []
-        wanted = {README: README_TEXT.encode("utf-8"), INPUTS: _dump(empty_inputs()), PLAN: _dump(empty_plan()),
-                  LOG: _dump(empty_log())}
+        wanted = {README: README_TEXT.encode("utf-8"), INPUTS: dump_json(empty_inputs()), PLAN: dump_json(empty_plan()),
+                  LOG: dump_json(empty_log())}
         for name, data in wanted.items():
             relative = "{}/{}".format(chosen, name)
             if checked_target(root, relative).exists():
@@ -685,7 +629,7 @@ def init(vault=None, folder=None, yes=False):
             expected[relative] = {"exists": False, "sha256": None, "mode": None}
         if current != chosen:
             changes[CONFIG_PATH] = config_bytes(new_config, version=config["product_version"])
-            expected[CONFIG_PATH] = _file_state(root, CONFIG_PATH)
+            expected[CONFIG_PATH] = file_state(root, CONFIG_PATH)
         result = {"ok": True, "vault": str(root), "folder": chosen,
                   "create": sorted(p for p in changes if p != CONFIG_PATH), "keep": kept,
                   "config": CONFIG_PATH in changes, "applied": False, "transaction": None}
@@ -848,7 +792,7 @@ def _snapshot(inputs):
             "due": {i["id"]: i["due"] for i in inputs["items"] if i["due"] and not i["archived"]},
             "auto": sorted(s["id"] for s in inputs["subjects"] if s["auto"] and not s["archived"]),
             "items": sorted(i["id"] for i in inputs["items"] if not i["archived"]),
-            "availability": hashlib.sha256(_dump([inputs["availability"], inputs["exceptions"], inputs["classes"],
+            "availability": hashlib.sha256(dump_json([inputs["availability"], inputs["exceptions"], inputs["classes"],
                                                   inputs["settings"]])).hexdigest()[:12]}
 
 
@@ -890,11 +834,68 @@ def _replan_reasons(ws, today):
         reasons.extend(input_changes(version.get("snapshot"), _snapshot(ws.inputs)) or ["inputs changed"])
     records = _latest_records(ws.log)
     iso = today.isoformat()
-    behind = [s for s in version["sessions"] if s["date"] < iso and s["date"] >= version["from"]
-              and (s["id"] not in records or records[s["id"]]["status"] in ("missed", "cancelled", "deferred", "partial"))]
+    # a day that is over needs a record; today's sessions count as soon as they are recorded as not done
+    behind = [s for s in version["sessions"] if version["from"] <= s["date"]
+              and (records[s["id"]]["status"] in ("missed", "cancelled", "deferred", "partial")
+                   or records[s["id"]].get("item_done") is False
+                   if s["id"] in records and records[s["id"]]["status"] != "in-progress" else s["date"] < iso)]
     if behind:
-        reasons.append("{} past session{} missed, partial or not recorded".format(len(behind), "s" if len(behind) > 1 else ""))
+        reasons.append("{} session{} missed, partial or not recorded".format(len(behind), "s" if len(behind) > 1 else ""))
+    seen = version.get("log")
+    if seen:  # versions of an earlier Nexo do not say
+        if _log_state(ws.log["records"][:seen["records"]]) != seen:
+            reasons.append("what was recorded before this plan was corrected")
+        ahead = {s["id"]: s for s in version["sessions"] if s["date"] >= version["from"]}
+        pending = {s.get("item") for s in ahead.values() if s["id"] not in records and s.get("type") != "review"}
+        extra = [r for r in ws.log["records"][seen["records"]:] if not r.get("voided") and r["status"] in ("completed", "partial") and r.get("type") != "review"
+                 and (r.get("session") not in ahead or r.get("remaining") is not None or r.get("item_done") and r["item"] in pending)]
+        if extra:
+            reasons.append("{} record{} that this plan does not count yet".format(len(extra), "s" if len(extra) > 1 else ""))
     return reasons
+
+
+def _log_state(records):
+    """What the first records of the log say, to notice later that one was corrected."""
+    said = [[r.get(key) for key in ("id", "status", "minutes", "remaining", "item_done", "date")] + [bool(r.get("voided"))] for r in records]
+    return {"records": len(records), "hash": hashlib.sha256(dump_json(said)).hexdigest()[:12]}
+
+
+def _elsewhere(ws, today):
+    """What the degree and the projects of the vault say and this calendar does not know yet: [{message, change}].
+
+    Read-only, and never a reason to fail: the calendar works without them."""
+    out, inputs = [], ws.inputs
+    active = [s for s in inputs["subjects"] if not s["archived"]]
+    if ws.config.get("degree"):
+        from . import degree
+        try:
+            info = degree.status(ws.root)
+        except Exception:  # damaged or missing: `nexo degree status` says why
+            info = {}
+        states, names = info.get("subjects") or {}, {s["id"]: s["name"] for s in (info.get("plan") or {}).get("subjects", ())}
+        linked = {s["degree_subject"]: s for s in inputs["subjects"] if s["degree_subject"]}
+        for sid, state in sorted(states.items()):
+            subject = linked.get(sid)
+            if state["state"] == "in-progress" and subject is None:
+                out.append({"message": "{} is in progress in your degree and is not in the calendar.".format(names.get(sid, sid)),
+                            "change": {"action": "subject", "id": sid, "name": names.get(sid, sid), "degree_subject": sid}})
+            elif state["state"] == "passed" and subject in active:
+                out.append({"message": "{} is passed in your degree; archive it here if you finished with it.".format(subject["name"]),
+                            "change": {"action": "archive", "what": "subject", "id": subject["id"]}})
+    if ws.config.get("work"):
+        from . import work_views
+        try:
+            projects = work_views.status(ws.root).get("projects", ())
+        except Exception:  # `nexo work status` says why
+            projects = ()
+        dates = {i["due"] for i in inputs["items"]} | {e["date"] for e in inputs["events"]}
+        for project in projects:
+            target = project.get("target")
+            if target and target >= today.isoformat() and project.get("status") == "active" and target not in dates:
+                out.append({"message": "Project {} is due on {} and nothing in the calendar has that date.".format(project["name"], target),
+                            "change": {"action": "event", "id": "project-" + project["id"], "title": project["name"] + ": due",
+                                       "date": target, "kind": "milestone"}})
+    return out
 
 
 def status(vault=None, today=None):
@@ -934,6 +935,16 @@ def status(vault=None, today=None):
                           "created": version["created"], "reason": version.get("reason"),
                           "conflicts": version.get("conflicts", []), "warnings": version.get("warnings", []),
                           "accepted_conflicts": version.get("accepted_conflicts", False)}
+    iso = today.isoformat()
+    result["overdue"] = [{"id": i["id"], "title": i["title"], "subject": i["subject"], "due": i["due"], "remaining": progress[i["id"]]["remaining"]}
+                         for i in sorted(inputs["items"], key=lambda i: (i["due"] or "", i["id"]))
+                         if i["due"] and i["due"] < iso and not i["archived"] and progress[i["id"]]["remaining"] > 0]
+    first = plan["versions"][0]["from"] if version else iso  # also the ones that a revision left behind
+    past = entries(ws, _as_date(first, "from"), today - timedelta(days=1), iso) if first < iso else []
+    result["unrecorded"] = [{k: e[k] for k in ("id", "title", "subject", "date", "start", "minutes", "status")}
+                            for e in past if e.get("status") in ("overdue", "in-progress")]
+    result["suggestions"] = _elsewhere(ws, today)
+    result["agenda_note"] = _agenda_note_state(ws)
     reasons = _replan_reasons(ws, today)
     result["replan"] = {"suggested": bool(reasons), "reasons": reasons}
     if not inputs["subjects"]:
@@ -951,8 +962,10 @@ def agenda(vault=None, first=None, last=None, days=None, today=None, version=Non
     today = today or date.today()
     ws = Workspace(vault).load()
     first = _as_date(first, "from") or today
+    if days is not None and days < 1:
+        raise ValidationError("--days must be 1 or more.")
     if last is None:
-        last = first + timedelta(days=(days or 7) - 1)
+        last = first + timedelta(days=(7 if days is None else days) - 1)
     else:
         last = _as_date(last, "to")
     if last < first:
@@ -963,6 +976,24 @@ def agenda(vault=None, first=None, last=None, days=None, today=None, version=Non
                           **filters)
     return {"ok": True, "from": first.isoformat(), "to": last.isoformat(), "today": today.isoformat(),
             "entries": items, "count": len(items), "revision": ws.revision()}
+
+
+def export(vault=None, output=None, first=None, last=None, days=None, today=None):
+    """The classes, exams, deadlines and pending sessions between two dates (60 days by default) as an iCalendar file, to
+    import in a phone. ``output`` replaces a file only when it is an earlier export."""
+    found = agenda(vault, first, last, 60 if days is None else days, today)
+    entries_ = [e for e in found["entries"] if e.get("status") not in ("cancelled", "missed", "deferred", "rescheduled", "completed")]
+    text = ics.render(entries_, found["today"])
+    result = {"ok": True, "from": found["from"], "to": found["to"], "events": len(entries_)}
+    if output is None:
+        return dict(result, ics=text)
+    target = Path(output).expanduser().absolute()
+    if target.is_symlink() or target.exists():
+        if target.is_symlink() or not target.is_file() or "PRODID:" + ics.PRODUCT not in target.read_text(encoding="utf-8", errors="replace"):
+            raise ConflictError("{} already exists and is not a calendar exported by Nexo; choose another name.".format(target))
+        target.unlink()
+    atomic_write_new(target.parent, target.name, text.encode("utf-8"))
+    return dict(result, path=str(target), next="Import the file in the phone's calendar. It is a copy: export it again after the plan changes.")
 
 
 def _as_date(value, label):
@@ -993,6 +1024,11 @@ def _history_refs(log, plan):
         for sess in version["sessions"]:
             refs.update(v for v in (sess.get("item"), sess.get("subject"), sess.get("exam")) if v)
     return refs
+
+
+# What a new entry cannot do without: an id that is not known and lacks this is a mistyped id.
+NEEDED = {"subject": ("name",), "item": ("subject", "title"), "class": ("subject", "day", "start", "end"),
+          "exam": ("subject", "date"), "event": ("title", "date"), "exception": ("from",)}
 
 
 def _apply_input(inputs, plan, log, op, result):
@@ -1055,6 +1091,11 @@ def _apply_input(inputs, plan, log, op, result):
         raise ValidationError("{} needs an \"id\".".format(action))
     index, entry = _find(inputs, collection, ident)
     if entry is None:
+        missing = [key for key in NEEDED[action] if fields.get(key) in (None, "")]
+        if missing:
+            known = ", ".join(e["id"] for e in inputs[collection][:12]) or "none yet"
+            raise ValidationError("No {0} {1!r} (known: {2}). To add a new {0}, give also: {3}.".format(
+                action, ident, known, ", ".join(missing)))
         inputs[collection].append(fields)
         result["created"] = ident
     else:
@@ -1120,6 +1161,9 @@ def _apply_log(inputs, plan, log, op, today, result):
         rec = {"session": None, "version": None, "item": item_id, "subject": items[item_id]["subject"],
                "type": items[item_id]["kind"], "status": "completed", "planned": None,
                "date": op.get("date") or today.isoformat()}
+        pace = scheduler.item_progress(inputs, log, {sid: s for sid, (_, s) in _all_sessions(plan).items()})[item_id]["pace"]
+        if pace != 1:
+            rec["pace"] = pace
     else:
         vid, sess = _session_lookup(plan, op.get("session"))
         records = _latest_records(log)
@@ -1134,6 +1178,8 @@ def _apply_log(inputs, plan, log, op, today, result):
         rec = {"session": sess["id"], "version": vid, "item": sess.get("item"), "subject": sess["subject"],
                "type": sess.get("type"), "status": status, "planned": sess["minutes"],
                "date": op.get("date") or sess["date"]}
+        if sess.get("pace"):
+            rec["pace"] = sess["pace"]
     for key in ("minutes", "remaining", "item_done", "understanding", "difficulty", "note", "topics", "exercises", "until"):
         if op.get(key) is not None:
             rec[key] = op[key]
@@ -1167,6 +1213,17 @@ def _check_record(rec, check, today, session_id):
             check.fail("until", "is only for deferred sessions")
     if status == "partial" and rec.get("minutes") is None and rec.get("remaining") is None:
         check.fail("partial", "say how long you studied (minutes) or how much is left (remaining)")
+    if rec.get("session") is None and status == "completed" and all(rec.get(key) is None for key in ("minutes", "remaining", "item_done")):
+        check.fail("study", "say how long you studied (minutes), how much is left (remaining) or that it is finished (item_done)")
+
+
+def _check_edit_day(version, day, today):
+    """A session placed where the active plan does not show it would disappear with its work."""
+    if day and day < today.isoformat():
+        raise ValidationError("{} is already past. If you studied then, record it (`nexo calendar log`, or the \"study\" action); "
+                              "otherwise give a date from today on.".format(day))
+    if day and day < version["from"]:
+        raise ValidationError("The active plan starts on {}: give a date from then on.".format(version["from"]))
 
 
 def _apply_edit(inputs, plan, log, op, today, result):
@@ -1196,6 +1253,7 @@ def _apply_edit(inputs, plan, log, op, today, result):
             check.fail("type", "must be one of " + ", ".join(SESSION_TYPES))
         if check.errors:
             raise ValidationError("; ".join(check.errors))
+        _check_edit_day(version, day, today)
         used = scheduler._ids_in_use(list(_all_sessions(plan)))
         base = item or subject
         number = used.get((base, "m"), 0) + 1
@@ -1220,6 +1278,9 @@ def _apply_edit(inputs, plan, log, op, today, result):
         raise ValidationError("Session {} is already recorded as {}; its history is kept as it is.".format(
             sess["id"], rec["status"]))
     previous = {k: sess.get(k) for k in ("date", "start", "end", "minutes", "locked")}
+    if action == "unlock" and sess.get("manual") and not sess.get("item"):
+        raise ValidationError("You added {} yourself and it is not the work of any content item, so no plan would place it: move it, or "
+                              "record it as cancelled.".format(sess["id"]))
     if action in ("lock", "unlock"):
         sess["locked"] = action == "lock"
     else:
@@ -1228,6 +1289,7 @@ def _apply_edit(inputs, plan, log, op, today, result):
         minutes = check.integer(op.get("minutes", sess["minutes"]), "minutes", 5, 720, nullable=False)
         if check.errors:
             raise ValidationError("; ".join(check.errors))
+        _check_edit_day(version, day, today)
         if start is None:
             start = _first_free(inputs, version, day, minutes, sess["id"])
             if start is None:
@@ -1280,6 +1342,7 @@ def _placement_warnings(inputs, version, sess):
 def _check_change_op(op):
     if not isinstance(op, dict) or op.get("action") not in CHANGE_ACTIONS:
         raise ValidationError("A change is a JSON object whose \"action\" is one of: " + ", ".join(CHANGE_ACTIONS))
+    records.check_references(op, ("id", "subject", "item", "session", "record", "kind", "exam"))
 
 
 def _apply(inputs, plan, log, op, today, result):
@@ -1287,6 +1350,10 @@ def _apply(inputs, plan, log, op, today, result):
     action = op["action"]
     if action in INPUT_ACTIONS:
         _apply_input(inputs, plan, log, op, result)
+        when = op.get({"exam": "date", "item": "due"}.get(action))
+        if type(when) is str and when < today.isoformat():
+            result["warnings"].append("{} {}: {} is already past, so nothing is planned for it. Check the date with the "
+                                      "user.".format(action, op.get("id"), when))
         normalized, errors = normalize_inputs(inputs)
         if errors:
             raise ValidationError("; ".join(errors[:10]))
@@ -1298,19 +1365,41 @@ def _apply(inputs, plan, log, op, today, result):
         _apply_edit(inputs, plan, log, op, today, result)
 
 
-def _write(ws, inputs, plan, log, today, operation="calendar"):
+def _agenda_note_state(ws):
+    """Why the Markdown agenda is no longer kept up to date, or None."""
+    path = checked_target(ws.root, ws.rel(AGENDA))
+    if path.exists() and not note_untouched(path):
+        return ("{} was edited by hand, so Nexo leaves it alone and it no longer follows the plan; delete or rename it to get "
+                "it back".format(ws.rel(AGENDA)))
+    return None
+
+
+def _differences(ws, inputs, plan, log):
+    """What a change does, in lines; sessions only when it edits the active plan, not when it makes a new version."""
+    before, after = _active(ws.plan), _active(plan)
+    lines = records.differences(ws.inputs, inputs) + records.differences(ws.log, log)
+    if before and after and before["id"] == after["id"]:
+        lines += records.differences({"session": before["sessions"]}, {"session": after["sessions"]}, skip=("why", "moves", "moved_from"))
+    return lines
+
+
+def _write(ws, inputs, plan, log, today, operation="calendar", summary=""):
+    try:  # what Nexo cannot read back would leave the calendar closed
+        normalize_plan(json.loads(json.dumps(plan)))
+        normalize_log(json.loads(json.dumps(log)))
+    except ValidationError as exc:
+        raise ValidationError("Nexo made a calendar that it could not open again, so nothing was written. This is a defect of Nexo: "
+                              "please report it. ({})".format(exc)) from exc
     changes, expected = {}, {}
     for name, data in ((INPUTS, inputs), (PLAN, plan), (LOG, log)):
-        payload = _dump(data)
+        payload = dump_json(data, MAX_FILE_BYTES)
         if payload != ws.raw.get(name):
             changes[ws.rel(name)] = payload
             expected[ws.rel(name)] = ws.states[name]
-    note = None
     agenda_rel = ws.rel(AGENDA)
-    agenda_state = _file_state(ws.root, agenda_rel)
-    if agenda_state["exists"] and not _untouched(checked_target(ws.root, agenda_rel)):
-        note = "{} was edited by hand, so Nexo left it alone; delete or rename it to get the agenda back".format(agenda_rel)
-    elif changes:
+    agenda_state = file_state(ws.root, agenda_rel)
+    note = _agenda_note_state(ws)
+    if note is None and changes:
         view = Workspace.__new__(Workspace)
         view.data = {INPUTS: inputs, PLAN: plan, LOG: log}
         text = render_agenda_note(view, today)
@@ -1318,19 +1407,9 @@ def _write(ws, inputs, plan, log, today, operation="calendar"):
         expected[agenda_rel] = agenda_state
     if not changes:
         return None, note
-    txn = apply_transaction(ws.root, changes, operation, validator=lambda: validate_vault(ws.root), expected=expected)
+    txn = apply_transaction(ws.root, changes, operation, validator=lambda: validate_vault(ws.root), expected=expected, summary=summary,
+                            derived=(agenda_rel,))
     return txn, note
-
-
-def _untouched(path):
-    try:
-        text = path.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError):
-        return False
-    match = _MARKER.search(text)
-    if not match:
-        return False
-    return hashlib.sha256(text[match.end() + 1:].encode("utf-8")).hexdigest() == match.group(1)
 
 
 def _start(ws, expected, today):
@@ -1342,19 +1421,27 @@ def _start(ws, expected, today):
     return json.loads(json.dumps(ws.inputs)), json.loads(json.dumps(ws.plan)), json.loads(json.dumps(ws.log))
 
 
+def _clock(today, now):
+    """Today and the minutes gone since midnight; a caller that sets the date sets the time too, or plans the whole day."""
+    if today is not None:
+        return today, now
+    current = datetime.now()
+    return current.date(), current.hour * 60 + current.minute
+
+
 def change(op, vault=None, yes=False, expected=None, today=None):
     """One change: inputs (subjects, items, classes, exams, events, availability, exceptions, settings, remove,
     archive), the log (log, study, amend, void) or the active plan (move, lock, unlock, add). Preview without yes."""
     return change_batch([op], vault, yes, expected, today, single=True)
 
 
-def change_batch(ops, vault=None, yes=False, expected=None, today=None, single=False):
+def change_batch(ops, vault=None, yes=False, expected=None, today=None, single=False, now=None):
     """Many changes in order, all or nothing (an imported syllabus, a semester's classes and exams)."""
     if not isinstance(ops, list) or not ops:
         raise ValidationError("Give a non-empty JSON list of changes.")
     if len(ops) > MAX_BATCH:
         raise ValidationError("At most {} changes at once; split the list.".format(MAX_BATCH))
-    today = today or date.today()
+    today, now = _clock(today, now)
     ws = Workspace(vault)
     with vault_lock(ws.root):
         inputs, plan, log = _start(ws, expected, today)
@@ -1382,11 +1469,14 @@ def change_batch(ops, vault=None, yes=False, expected=None, today=None, single=F
                 result.update(status="refused", next="Nothing was written. Fix the changes with errors and run the whole "
                                                      "list again.")
                 return result
+        result["difference"] = _differences(ws, inputs, plan, log)
+        summary = records.summary_of(result["difference"])
         reasons = None
         if inputs["settings"]["auto_replan"] and plan["active"] is not None:
-            proposal = _propose(ws, inputs, plan, log, today, today, "repair")
+            begin = max(today, date.fromisoformat(_active(plan)["from"]))
+            proposal = _propose(inputs, plan, log, begin, today, "repair", now)
             if proposal["feasible"] and (proposal["diff"]["moved"] or proposal["diff"]["added"] or proposal["diff"]["removed"]):
-                _accept(plan, proposal, today, "automatic revision after a change", inputs, False)
+                _accept(plan, proposal, today, "automatic revision after a change", inputs, log, False)
                 reasons = proposal["changes"]
                 result["replanned"] = {"version": plan["active"], "diff": proposal["diff"], "because": reasons}
             elif not proposal["feasible"]:
@@ -1396,7 +1486,7 @@ def change_batch(ops, vault=None, yes=False, expected=None, today=None, single=F
             result["status"] = "planned"
             result["next"] = "Review this with the user, then repeat with --yes."
             return result
-        result["transaction"], result["agenda"] = _write(ws, inputs, plan, log, today)
+        result["transaction"], result["agenda"] = _write(ws, inputs, plan, log, today, summary=summary)
         result["applied"], result["status"] = True, "applied"
         result["revision"] = _revision_of(inputs, plan, log)
     return result
@@ -1404,22 +1494,26 @@ def change_batch(ops, vault=None, yes=False, expected=None, today=None, single=F
 
 # ---------------------------------------------------------------- plans
 
-def _propose(ws, inputs, plan, log, start, today, mode):
+def _propose(inputs, plan, log, start, today, mode, now=None):
     version = _active(plan)
+    logged = set(_latest_records(log))
     previous = version["sessions"] if version else []
+    # what was studied today under an earlier version still takes its time
+    own = {s["id"] for s in previous}
+    previous = previous + [s for sid, (_, s) in _all_sessions(plan).items()
+                           if sid in logged and sid not in own and s["date"] >= start.isoformat()]
     if not version:
         mode = "full"  # nothing to repair: the first plan is built from scratch
     history_ids = list(_all_sessions(plan))
-    result = scheduler.build(inputs, log, start, previous, history_ids, mode, today)
+    result = scheduler.build(inputs, log, start, previous, history_ids, mode, today, now)
     result["mode"] = mode
     if mode == "repair" and not result["feasible"] and previous:
-        full = scheduler.build(inputs, log, start, previous, history_ids, "full", today)
+        full = scheduler.build(inputs, log, start, previous, history_ids, "full", today, now)
         missing = lambda r: sum(c.get("missing_minutes", 0) for c in r["conflicts"] if c["type"] != "suggestion")
         if missing(full) < missing(result):
             full["mode"] = "full"
             full["warnings"].insert(0, "Rebuilt the whole plan: keeping the current sessions would miss more work.")
             result = full
-    logged = set(_latest_records(log))
     result["diff"] = scheduler.diff(previous, result["sessions"], start, logged)
     result["changes"] = input_changes(version.get("snapshot") if version else None, _snapshot(inputs))
     for sess in result["sessions"]:
@@ -1429,23 +1523,27 @@ def _propose(ws, inputs, plan, log, start, today, mode):
     return result
 
 
-def _accept(plan, proposal, today, reason, inputs, accepted_conflicts):
+def _accept(plan, proposal, today, reason, inputs, log, accepted_conflicts):
     version = {"id": len(plan["versions"]) + 1, "created": today.isoformat(), "from": proposal["from"],
                "to": proposal["to"], "mode": proposal["mode"], "reason": reason, "because": proposal["changes"],
-               "inputs": _inputs_revision(inputs), "snapshot": _snapshot(inputs),
+               "inputs": _inputs_revision(inputs), "snapshot": _snapshot(inputs), "log": _log_state(log["records"]),
                "conflicts": [c for c in proposal["conflicts"]], "warnings": proposal["warnings"],
                "accepted_conflicts": bool(accepted_conflicts), "diff": {k: (v if isinstance(v, int) else len(v))
                                                                         for k, v in proposal["diff"].items()},
                "sessions": proposal["sessions"], "edits": []}
+    # The first plan stays whole. The revisions between it and the active one keep when each session was, but its reasons
+    # only once, in the latest version that lists it: with a revision a day, the file would grow without end.
+    listed = {s["id"] for s in version["sessions"]}
+    for older in plan["versions"][1:]:
+        older["sessions"] = [{k: v for k, v in s.items() if k in SESSION_CORE} if s["id"] in listed else s for s in older["sessions"]]
     plan["versions"].append(version)
     plan["active"] = version["id"]
     return version
 
 
-def plan(vault=None, yes=False, start=None, full=False, reason=None, allow_conflicts=False, expected=None, today=None):
+def plan(vault=None, yes=False, start=None, full=False, reason=None, allow_conflicts=False, expected=None, today=None, now=None):
     """Generate the study plan from `start` (default today) and preview it; with yes, accept it as a new version."""
-    today = today or date.today()
-    start = _as_date(start, "from") or today
+    today, now = _clock(today, now)
     ws = Workspace(vault)
     with vault_lock(ws.root):
         inputs, plan_data, log = _start(ws, expected, today)
@@ -1455,16 +1553,27 @@ def plan(vault=None, yes=False, start=None, full=False, reason=None, allow_confl
         if not any(inputs["availability"].values()) and not inputs["exceptions"]:
             raise ValidationError("No study availability yet: set it first (change action \"availability\").")
         version = _active(plan_data)
-        if version is not None and start < date.fromisoformat(version["from"]):
+        active_from = date.fromisoformat(version["from"]) if version else today
+        start = _as_date(start, "from") or max(today, active_from)
+        if version is not None and start < active_from:
             raise ValidationError("A revision cannot start before the active version ({}).".format(version["from"]))
-        proposal = _propose(ws, inputs, plan_data, log, start, today, "full" if full else "repair")
+        done = _latest_records(log)
+        between = [s for _, s in visible_sessions(plan_data, log) if today.isoformat() <= s["date"] < start.isoformat() and s["id"] not in done]
+        if between:
+            raise ValidationError("{} session{} of the active plan {} between today and {}, and a plan from then on would repeat that work. "
+                                  "Revise from today (without --from); to keep a session where it is, lock it; to keep days free, add an "
+                                  "exception.".format(len(between), *(("", "is") if len(between) == 1 else ("s", "are")), start.isoformat()))
+        proposal = _propose(inputs, plan_data, log, start, today, "full" if full else "repair", now)
         result = {"ok": True, "vault": str(ws.root), "applied": False, "from": proposal["from"], "to": proposal["to"],
                   "mode": proposal["mode"], "feasible": proposal["feasible"], "conflicts": proposal["conflicts"],
                   "warnings": proposal["warnings"], "summary": proposal["summary"], "diff": proposal["diff"],
-                  "because": proposal["changes"], "sessions": proposal["sessions"], "factors": proposal["factors"],
+                  "because": proposal["changes"], "sessions": proposal["sessions"],
+                  "subject_names": {s["id"]: s["name"] for s in ws.inputs["subjects"]}, "factors": proposal["factors"],
+                  "removed": [{k: s[k] for k in ("id", "subject", "title", "date", "start")} for s in (version or {}).get("sessions", ())
+                              if s["id"] in proposal["diff"]["removed"]],
                   "version": (version["id"] + 1) if version else 1, "revision": ws.revision()}
         unchanged = (version is not None and not proposal["diff"]["moved"] and not proposal["diff"]["added"]
-                     and not proposal["diff"]["removed"] and version.get("inputs") == _inputs_revision(inputs))
+                     and not proposal["diff"]["removed"] and not _replan_reasons(ws, today))
         if unchanged:
             result.update(status="unchanged", next="The active plan is already up to date.")
             return result
@@ -1478,9 +1587,11 @@ def plan(vault=None, yes=False, start=None, full=False, reason=None, allow_confl
             result.setdefault("status", "planned")
             result.setdefault("next", "Show the user this plan; accept it with --yes (same options).")
             return result
-        _accept(plan_data, proposal, today, reason or ("initial plan" if version is None else "revision"), inputs,
+        _accept(plan_data, proposal, today, reason or ("initial plan" if version is None else "revision"), inputs, log,
                 allow_conflicts and not proposal["feasible"])
-        result["transaction"], result["agenda"] = _write(ws, inputs, plan_data, log, today)
+        summary = "plan version {}: {} kept, {} moved, {} new, {} removed".format(
+            plan_data["active"], proposal["diff"]["kept"], *(len(proposal["diff"][k]) for k in ("moved", "added", "removed")))
+        result["transaction"], result["agenda"] = _write(ws, inputs, plan_data, log, today, summary=summary)
         result.update(applied=True, status="accepted", version=plan_data["active"],
                       revision=_revision_of(inputs, plan_data, log))
     return result
@@ -1491,7 +1602,7 @@ def history(vault=None):
     ws = Workspace(vault).load()
     versions = []
     for version in ws.plan["versions"]:
-        entry = {k: v for k, v in version.items() if k not in ("sessions", "snapshot")}
+        entry = {k: v for k, v in version.items() if k not in ("sessions", "snapshot", "log")}
         entry["sessions"] = len(version["sessions"])
         entry["minutes"] = sum(s["minutes"] for s in version["sessions"])
         versions.append(entry)
@@ -1528,11 +1639,10 @@ def sources(vault=None):
         else:
             subjects = []
             for sid, item in sorted((info.get("subjects") or {}).items()):
-                planning = ((info.get("progress") or {}).get("planning") or {}).get(sid) or {}
-                if item.get("state") == "in-progress" or planning.get("planning") == "planned":
+                if item.get("state") == "in-progress" or item.get("planning") == "planned":
                     name = next((s["name"] for s in info["plan"]["subjects"] if s["id"] == sid), sid)
                     subjects.append({"id": sid, "name": name, "state": item.get("state"),
-                                     "period": planning.get("period")})
+                                     "period": item.get("period")})
             result["degree"] = {"plan": info.get("active_plan"), "subjects": subjects}
     courses_root = "25-Courses"
     root = checked_target(ws.root, courses_root) if not ws.config.get("layout") == "custom" else None
@@ -1546,17 +1656,13 @@ def sources(vault=None):
 
 # ---------------------------------------------------------------- text
 
-def _subject_names(inputs):
-    return {s["id"]: s["name"] for s in inputs["subjects"]}
-
-
 def render_agenda_note(ws, today, days=14):
     first, last = today, today + timedelta(days=days - 1)
     items = entries(ws, first, last, today.isoformat())
     version = _active(ws.plan)
     lines = ["# Study agenda", "",
              "Generated by Nexo from this folder's data on {}. Plan version: {}. Edit your plan with your agent or "
-             "the calendar; this file is rewritten after each change.".format(
+             "the calendar, and tell your agent what you studied; this file is rewritten after each change.".format(
                  today.isoformat(), version["id"] if version else "none"), ""]
     exams = [e for e in scheduler.fixed_events(ws.inputs, today, today + timedelta(days=60)) if e["type"] in ("exam", "final")]
     if exams:
@@ -1574,15 +1680,14 @@ def render_agenda_note(ws, today, days=14):
         when = entry.get("start") or "--:--"
         if entry.get("end"):
             when += "–" + entry["end"]
-        mark = {"completed": "[x]", "partial": "[~]", "missed": "[!]", "cancelled": "[-]"}.get(entry.get("status"), "[ ]")
-        prefix = "- " if entry["fixed"] else "- {} ".format(mark)
-        lines.append("{}{} · {} · {}{}".format(prefix, when, entry.get("subject_name") or entry.get("subject") or "",
-                                              entry["title"], " ({})".format(entry["type"]) if entry["fixed"] else ""))
+        # no checkboxes: ticking one in Obsidian would edit this file, not record the session
+        state = entry["type"] if entry["fixed"] else entry.get("status")
+        lines.append("- {} · {} · {}{}".format(when, entry.get("subject_name") or entry.get("subject") or "", entry["title"],
+                                               "" if state == "planned" else " ({})".format(state)))
     if current is None:
         lines += ["Nothing planned in the next {} days.".format(days)]
     body = "\n".join(lines).rstrip() + "\n"
-    digest = hashlib.sha256(body.encode("utf-8")).hexdigest()
-    return "<!-- nexo:generated sha256={} -->\n{}".format(digest, body)
+    return generated_note(body)
 
 
 def render_status(result):
@@ -1601,6 +1706,20 @@ def render_status(result):
         for event in result["upcoming"][:8]:
             lines.append("  {}  {:<9} {} · {}".format(event["date"], event["type"], event.get("subject_name") or "",
                                                       event["title"]))
+    if result.get("overdue"):
+        names = {s["id"]: s["name"] for s in result["subjects"]}
+        lines.append("Overdue:")
+        lines += ["  {}  {} · {} ({} min left)".format(i["due"], names.get(i["subject"], i["subject"]), i["title"], i["remaining"])
+                  for i in result["overdue"][:8]]
+    if result.get("unrecorded"):
+        lines.append("What happened with:")
+        lines += ["  {} {}  {} ({} min, {})".format(s["date"], s["start"], s["title"], s["minutes"],
+                                                    "still open" if s["status"] == "in-progress" else "no record")
+                  for s in result["unrecorded"][-8:]]
+    missing = [c for c in (plan_info or {}).get("conflicts", ()) if c.get("type") != "suggestion"]
+    if missing:
+        lines.append("Does not fit in this plan{}:".format(" (you accepted it)" if plan_info.get("accepted_conflicts") else ""))
+        lines += ["  " + c["message"] for c in missing[:8]]
     lines.append("Today:")
     if not result["today_agenda"]:
         lines.append("  nothing planned")
@@ -1608,6 +1727,9 @@ def render_status(result):
         lines.append("  {}-{}  {:<10} {} · {}".format(entry.get("start") or "", entry.get("end") or "",
                                                        entry.get("status") or entry["type"], entry.get("subject_name") or "",
                                                        entry["title"]))
+    if result.get("agenda_note"):
+        lines.append("Note: " + result["agenda_note"])
+    lines += ["Suggestion: " + s["message"] for s in result.get("suggestions", ())]
     if result["replan"]["suggested"]:
         lines.append("Revision suggested: " + "; ".join(result["replan"]["reasons"]))
     if result.get("next"):
@@ -1628,6 +1750,20 @@ def render_agenda(result):
     return "\n".join(lines) if lines else "Nothing in {} .. {}.".format(result["from"], result["to"])
 
 
+def _render_changes(diff, sessions, names, removed=(), limit=10):
+    """The sessions that a revision moves, adds and removes, one per line."""
+    def title(sid):
+        sess = sessions.get(sid)
+        return "{} · {}".format(names.get(sess["subject"], sess["subject"]), sess["title"]) if sess else sid
+
+    changes = ["  moved    {}: {} → {}".format(title(m["id"]), m["from"], m["to"]) if m["from"] != m["to"] else
+               "  resized  {}: {} → {} min, {}".format(title(m["id"]), *m["minutes"], m["to"]) for m in diff["moved"]]
+    changes += ["  new      {}: {} {}".format(title(sid), sessions[sid]["date"], sessions[sid]["start"]) for sid in diff["added"]]
+    changes += ["  removed  {} · {}: {} {}".format(names.get(s["subject"], s["subject"]), s["title"], s["date"], s["start"]) for s in removed]
+    more = ["  ... {} more changes (use --json)".format(len(changes) - limit)] if len(changes) > limit else []
+    return ["Changes:"] + changes[:limit] + more + ["The whole plan:"] if changes else []
+
+
 def render_plan(result):
     lines = ["Plan {} from {} to {} ({}): {} sessions, {} min.".format(
         "version {}".format(result["version"]), result["from"], result["to"], result["mode"],
@@ -1644,12 +1780,18 @@ def render_plan(result):
     for warning in result["warnings"]:
         lines.append("Note: " + warning)
     current = None
+    names = result.get("subject_names") or {}
+    if diff["kept"]:
+        lines += _render_changes(diff, {s["id"]: s for s in result["sessions"]}, names, result.get("removed", ()))
     for sess in result["sessions"][:60]:
         if sess["date"] != current:
             current = sess["date"]
             lines.append(date.fromisoformat(current).strftime("%a ") + current)
-        lines.append("  {}-{}  {:<9} {}".format(sess["start"], sess["end"], sess["type"], sess["title"]))
+        lines.append("  {}-{}  {:<9} {} · {}".format(sess["start"], sess["end"], sess["type"],
+                                                     names.get(sess["subject"], sess["subject"]), sess["title"]))
     if len(result["sessions"]) > 60:
         lines.append("  ... {} more (use --json)".format(len(result["sessions"]) - 60))
+    if result.get("agenda"):
+        lines.append("Note: " + result["agenda"])
     lines.append("Status: {}. {}".format(result["status"], result.get("next", "")))
     return "\n".join(lines)
