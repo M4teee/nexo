@@ -1,6 +1,6 @@
 # {{name}}
 
-The private notebook of the project: what you know about this project and nobody else needs to: goals, plans, decisions, doubts. It stays in your vault. What users and contributors need is in the project's repository.
+The private notebook of the project: your goals, plans, decisions and doubts. It stays in your vault. What users and contributors need is in the project's repository.
 
 ## Where things are
 

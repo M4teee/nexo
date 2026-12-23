@@ -65,7 +65,7 @@ nexo project docs status --path ~/code/notes-api        # which notes are empty,
 
 It needs the project workspace (`nexo work init`). If the workspace does not know the repository, the first command registers it. The project is recognised by its Git repository, so it works from any worktree and does not depend on the name of a folder. For a project without a repository, use `--project <id>`. If you move the repository, tell the project where it is now (`nexo work change`, action `project.update`).
 
-Nexo refuses to create a notebook inside the project's own repository, because Git would publish it.
+Nexo refuses to create a notebook inside the project's own repository, because Git would publish it. If you keep your vault in Git too, its repository has to be private: Nexo does not check that.
 
 ## Who a document is for
 
