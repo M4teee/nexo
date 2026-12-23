@@ -23,7 +23,7 @@ An extension adds your own commands to Nexo for **one** vault: a search command,
 
 ## A minimal working example
 
-This file is tested as part of the [getting-started tutorial](../getting-started.md#8-add-your-own-commands-with-an-extension).
+This file is tested as part of the [vault tutorial](vault-tutorial.md#8-add-your-own-commands-with-an-extension).
 
 ```python
 # tools/nexo_ext.py, inside the vault

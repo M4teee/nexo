@@ -20,6 +20,7 @@ Usually you just ask your agent to update the vault (or to update Nexo, which ru
    | `add` | New product file. |
    | `keep_deleted` | You deleted this product file; it stays deleted. |
    | `release` | The product no longer ships this file; it stays in your vault and Nexo stops managing it. |
+   | `keep_settings` | A file where Obsidian keeps your own choices (which plugins and theme are on); an update never replaces it. |
 
    A conflict means you edited a file the product also changed (or a new product file's path is already taken).
 
@@ -40,20 +41,30 @@ Usually you just ask your agent to update the vault (or to update Nexo, which ru
 
    The `.nexo-new` copy is removed if you left it unmodified.
 
-4. To undo an update or a resolution while its files are still unchanged:
-
-   ```sh
-   nexo vault rollback Notes <transaction-id>
-   ```
+4. To undo an update or a resolution, [roll it back](#undo-a-change).
 
 If a file changes while Nexo plans or applies an update, the update stops with exit code 3 and nothing is overwritten; run it again.
 
 If a Nexo process is interrupted, the next Nexo command rolls the interrupted transaction back; `nexo vault recover Notes` does only that. Recovery exits with code 4 and changes nothing more when it cannot prove that a file is its own:
 
-- *"A concurrent replacement was preserved"*: another program replaced a file Nexo had just written. The previous version is back in place and the other program's version is in `.nexo/transactions/<id>/restore/<slot>/displaced`. Copy what you need from it, then delete `.nexo/transactions/<id>/`.
-- *"Prepared transaction requires manual inspection"*: Nexo stopped (for example, the machine crashed) after recording a transaction but before changing any vault file. Delete `.nexo/transactions/<id>/`.
+- *"A concurrent replacement was preserved"*: another program replaced a file Nexo had just written. The previous version is back in place and the other program's version is in `.nexo/transactions/<id>/restore/<slot>/displaced`. Copy what you need from it, then run `nexo vault recover Notes --accept-conflicts`: it closes the interrupted change and deletes nothing.
 
 Run `nexo vault audit Notes` afterwards.
+
+## Undo a change
+
+Updates, resolutions, rebuilt indexes and every change to the calendar, the degree, your projects or the discovery inbox can be undone while their files are as Nexo left them. Without an id, the command only lists them, newest first, with what each one changed (`exams mid date: 2027-04-02 → 2027-04-09`):
+
+```sh
+nexo vault rollback Notes                   # what can be undone
+nexo vault rollback Notes <transaction-id>  # undo one
+```
+
+Undo the newest change of a file first: an older one is refused (exit code 3) because its files changed since. Nexo keeps the copies of the ten newest updates and resolutions, and of the ten newest changes of the other kinds together; undoing one does not use up a place.
+
+One request can be more than one change: "I can't study tonight" records the exception and then accepts a new plan. To undo it whole, undo both, the newest first. `init`, `adopt`, `migrate` and `obsidian install` cannot be undone this way.
+
+## State format
 
 If a release changes Nexo's own state format, `nexo vault migrate Notes` shows the plan and `--apply` performs it.
 

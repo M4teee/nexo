@@ -10,7 +10,7 @@ The usual way to install is to ask an AI agent, which follows the [conversationa
 git clone https://github.com/M4teee/nexo.git
 cd nexo
 ./install.sh --check --vault ~/Documents/Nexo      # plan only: detects, checks prerequisites, writes nothing
-./install.sh --vault ~/Documents/Nexo               # install or upgrade everything; safe to rerun
+./install.sh --vault ~/Documents/Nexo               # install or upgrade everything; asks once; safe to rerun
 ```
 
 `install.sh` is a POSIX bootstrap: it finds Python 3.11 or newer (on `PATH`, `/opt/homebrew/bin`, `/usr/local/bin`) and runs `scripts/install.py` with it. It needs nothing else to start. If Python is missing it stops and prints the command to install it for the current OS; it never installs Python itself.
@@ -25,7 +25,7 @@ cd nexo
 | `--no-cli` | use this checkout's `src/` instead of installing the CLI (development and tests) |
 | `--reinstall` | reinstall the CLI even when the installed version matches |
 | `--open` | open the vault in Obsidian when the installation succeeds |
-| `--yes`, `-y` | do not ask for confirmation |
+| `--yes`, `-y` | do not ask for confirmation. In a terminal the installer asks once before its first change; without one (an agent, a script) it changes nothing unless `--yes` says that the user approved the plan |
 | `--json` | print one machine-readable report instead of the text report |
 | `--catalog` | list the package catalog and detected agents; writes nothing |
 | `--status` | show installed packages, skill integrity, agent links and verification problems; writes nothing |
@@ -50,7 +50,7 @@ Environment overrides (used by the tests): `NEXO_HOME` (default `~/.local/share/
 | Nexo CLI (`nexo`) | yes | 3 | `$NEXO_HOME/venv`, launcher `$NEXO_BIN_DIR/nexo` |
 | Vault: structure, `00-System` templates and indexes, `AGENTS.md`, `.nexo/` state | yes | 4–5 | the vault |
 | Nexo Navigator plugin | recommended (package `obsidian`) | 6 | `<vault>/.obsidian/plugins/nexo-navigator/` |
-| Nexo City plugin (the 3D city of the vault) | recommended (package `city`) | 6, checked in 8 | `<vault>/.obsidian/plugins/nexo-city/` |
+| Nexo City plugin (the 3D city of the vault) | optional (package `city`); in standard vaults its files come with the template, turned off | 6, checked in 8 | `<vault>/.obsidian/plugins/nexo-city/` |
 | Nexo CSS snippet (aesthetic) | recommended (package `obsidian`) | 7 | `<vault>/.obsidian/snippets/nexo.css` |
 | User configuration | yes | 9 | `$XDG_CONFIG_HOME/nexo/config.toml` (default `~/.config/nexo/`) |
 | Obsidian (the app) | recommended | 6 (detected; manual install) | system |
@@ -66,9 +66,9 @@ Every stage is idempotent: it inspects the current state first and only acts on 
 
 1. **Detect.** OS (`darwin`, `linux`), architecture, Python. Windows stops here with a clear message (see [platforms](#platforms)).
 2. **Prerequisites.** Python ≥ 3.11 (required); Git, Obsidian and a JavaScript runtime (optional; their absence is reported).
-3. **CLI.** Create or reuse the virtual environment in `$NEXO_HOME/venv` and `pip install` this checkout into it (pip may download `setuptools`, the only network access). Skipped when the installed `nexo --version` matches and the checkout's package sources are the ones installed (a SHA-256 recorded in `$NEXO_HOME/cli-source.sha256`), so an update that keeps the version still reinstalls. Write the launcher `$NEXO_BIN_DIR/nexo`, marked as managed by the installer; a symbolic link to `$NEXO_HOME/venv/bin/nexo` is accepted as it is, and any other existing launcher is never overwritten (`manual`). If the bin directory is not on `PATH`, the report says which line to add to the shell profile; the installer never edits shell files.
+3. **CLI.** Create or reuse the virtual environment in `$NEXO_HOME/venv` (one left half made by an interruption is created again) and `pip install` a clean copy of this checkout into it (pip may download `setuptools`, the only network access). Skipped when the installed `nexo --version` matches and the checkout's package sources are the ones installed (a SHA-256 recorded in `$NEXO_HOME/cli-source.sha256`), so an update that keeps the version still reinstalls. Write the launcher `$NEXO_BIN_DIR/nexo`, marked as managed by the installer; a symbolic link to `$NEXO_HOME/venv/bin/nexo` is accepted as it is, and any other existing launcher is never overwritten (`manual`). If the bin directory is not on `PATH`, the report says which line to add to the shell profile; the installer never edits shell files.
 4. **Vault.**
-   - path missing or empty → `nexo init` creates a standard vault;
+   - path missing or empty, or a creation that was interrupted → `nexo init` creates a standard vault;
    - path with `.nexo/config.toml` → existing Nexo vault: `nexo vault validate`, then `nexo vault update --apply` (files the user edited are never overwritten: the new version is left beside them as `<name>.nexo-new`, a conflict listed as a manual action);
    - any other non-empty folder → refused unless `--adopt` is given; with it, `nexo vault adopt` writes only `.nexo/`;
    - refused always: a file, `/`, the home directory itself, a symbolic-link vault root, a path inside the Nexo checkout.
@@ -77,7 +77,7 @@ Every stage is idempotent: it inspects the current state first and only acts on 
 7. **Aesthetic.** Skipped when the `obsidian` package is not selected. The `nexo.css` snippet is installed and listed in `appearance.json` (`enabledCssSnippets`), under the same rule as plugins. Themes are never changed.
 8. **City.** Skipped when the `city` (or `obsidian`) package is not selected. `city/tools/preview.py` takes a read-only snapshot of the vault and runs the real City engine on it, reporting islands and buildings. Without a JavaScript runtime the check is `skipped`: the city is still generated inside Obsidian.
 9. **Configuration.** Create the user configuration with `vault = "<path>"` if it does not exist. An existing file is never rewritten; if it names another vault, the report says so.
-10. **Validation.** `nexo --version`, `nexo doctor`, `nexo vault validate`, `nexo vault audit`, `nexo packages verify`, and (when `obsidian` is selected) plugin and snippet hashes against the package and enable state.
+10. **Validation.** `nexo --version`, `nexo doctor`, `nexo vault validate`, `nexo vault audit`, `nexo packages verify`, and (when `obsidian` is selected) plugin and snippet hashes against the package and enable state. A calendar, project or degree file that cannot be read is a manual action, not a failed installation.
 11. **State.** `$NEXO_HOME/install-state.json` (stages, versions, vault, `source`, `packages`), `$NEXO_HOME/packages.json` and `$NEXO_HOME/last-install-report.json`. They live outside the vault and the repository.
 12. **Report.** What was installed, what was configured, every manual action, and how to undo.
 
@@ -108,7 +108,7 @@ Manual actions do not make an installation incomplete, but they must be reported
 |---|---|
 | Any failure or interruption | fix the cause shown in the report, run the same command again |
 | `Recovery stopped` / lock held | `nexo vault recover <vault>`, then rerun |
-| Unwanted template update | `nexo vault rollback <vault> <transaction>` |
+| Unwanted template update or other change | `nexo vault rollback <vault>` (lists), then with the transaction |
 | Plugin update broke something | `./install.sh --vault <vault> --restore` |
 | Remove the plugins | `./install.sh --vault <vault> --uninstall` |
 | Remove the CLI | delete `$NEXO_HOME/venv` and the launcher; the vault keeps working as plain Markdown |

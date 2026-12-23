@@ -34,7 +34,9 @@ Worktrees read the profile from their own checkout, or from the main checkout if
    nexo project review-context ../contracts/parser.json --path ../wt-parser --json > review.json
    ```
 
-   `scope` reports every path changed since the base commit, whether committed, staged, unstaged, or untracked, and ignored files under forbidden paths. It flags paths outside the contract and changes that alter how Git behaves: `.gitignore`/`.gitattributes`/`.gitmodules` at any depth, Git config, `info/exclude`, hooks, symlinks leaving the repository, and embedded repositories. Exit code `1` means at least one violation.
+   Create the contract on a clean checkout: files left uncommitted before the work started would count as the worker's, and `nexo project contract` warns about them.
+
+   `scope` reports every path changed since the base commit, whether committed, staged, unstaged, or untracked, and ignored files under forbidden paths. A file that one commit changed and a later one restored counts too (`undone_paths`), because merging brings both commits. `src/*.py` allows files only, not a folder with such a name, and forbidden paths ignore letter case. It flags paths outside the contract and changes that alter how Git behaves: `.gitignore`/`.gitattributes`/`.gitmodules` at any depth, Git config, `info/exclude`, hooks, symlinks leaving the repository, and embedded repositories. Exit code `1` means at least one violation.
 
 5. Hand `review.json` to a reviewer, ideally another person or a model from a different provider, together with the `nexo-review` skill. Merge only after both checks pass.
 

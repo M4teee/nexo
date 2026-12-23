@@ -9,7 +9,7 @@ You talk to your agent; the agent runs Nexo. The feature has three parts:
 - the calendar page — month, week and agenda views, filters, completing and rescheduling sessions (drag and drop), the plan preview and the version history. It opens inside Obsidian (*Nexo: Study calendar*, with the [Obsidian package](obsidian.md)) or in your browser (`nexo calendar open`). It is the same page in both places, in Nexo City's visual language, and needs neither Nexo City nor the degree roadmap.
 
 <p align="center">
-  <img src="assets/calendar/week.png" alt="The study calendar's week view: classes as solid blocks, study sessions outlined in their subject's color, and the session panel open on a Calculus practical, with its deadline, why it is there and the done, partial, missed, cancel, defer, move, lock and explain actions" width="100%">
+  <img src="assets/calendar/week.png" alt="The study calendar's week view: classes as solid blocks, study sessions outlined in their subject's color, and the session panel open on an assignment, with its deadline, why it is there and the done, partial, missed, cancel, defer, move, lock and explain actions" width="100%">
 </p>
 
 ## Five different things
@@ -42,9 +42,9 @@ Everything else has defaults you can change later. Subjects that do not take par
 
 ## Configuration
 
-**Per subject** (`{"action": "subject", ...}`): `auto` (planned automatically; pause with `false`), `priority` 1–5, `difficulty` 1–5 (scales default estimates by 0.8–1.4), `weekly_minutes` (a weekly cap), `max_daily_minutes`, preferred `days` and time `windows`, `balance` (share of theory vs practice, 0–1), `session_minutes`, `target` (finish everything by), `color`, links to the degree roadmap (`degree_subject`) and to a course folder (`course_folder`), notes.
+**Per subject** (`{"action": "subject", ...}`): `auto` (planned automatically; pause with `false`), `priority` 1–5, `difficulty` 1–5 (scales default estimates by 0.8–1.4), `weekly_minutes` (a weekly cap), `max_daily_minutes`, preferred `days` and time `windows`, `balance` (share of theory vs practice, 0–1), `session_minutes`, `target` (when you would like to finish everything: a wish that gives way to the real deadlines), `color`, links to the degree roadmap (`degree_subject`) and to a course folder (`course_folder`), notes.
 
-**Content items** (`{"action": "item", ...}`): `kind` (`theory`, `reading`, `practice`, `exercises`, `assignment`, `project`, `custom`), `minutes` (estimate; empty uses the default for the kind), `due` (and `due_time`), `start` (not before, for content taught later), `after` (prerequisite items), `optional`, `order` (syllabus order), `unit`, `topics`, `source` (the note or document it comes from).
+**Content items** (`{"action": "item", ...}`): `kind` (`theory`, `reading`, `practice`, `exercises`, `assignment`, `project`, `custom`), `minutes` (estimate; empty uses the default for the kind), `due` (and `due_time`), `start` (not before, for content taught later), `after` (prerequisite items), `optional`, `order` (syllabus order: a preference, and the plan says when a repair leaves two items against it; `after` is the one that obliges), `unit`, `topics`, `source` (the note or document it comes from).
 
 **Exams** cover the items listed in `covers`, or the whole subject when it is omitted; an item's deadline is its due date or the first exam that covers it, minus `deadline_margin_days` (1 by default: the day before is for review).
 
@@ -56,12 +56,16 @@ Everything else has defaults you can change later. Subjects that do not take par
 
 The scheduler (`src/nexo/scheduler.py`) is plain, deterministic code: the same inputs and start date always give the same plan, and every session carries the reasons it was placed where it is (`nexo calendar explain`).
 
-1. **Free time.** Each day's availability minus classes, timed exams and blocking events, minus sessions that stay where they are; capped by the daily maximum.
-2. **Work.** Every pending item of a planned subject becomes work with its remaining minutes (estimate, adjusted by your measured pace for content not started yet, minus what the log credits), a deadline, a release date and prerequisites. Anything left is planned as at least one minimum-length session: there are no five-minute leftovers.
+1. **Free time.** Each day's availability minus classes, timed exams and blocking events, minus the hours of today that already passed and the sessions that stay where they are (with a break on both sides); capped by the daily maximum, which also counts study you recorded outside the plan. The time of a session you missed today is not offered again, and work you cancelled today is not offered again until tomorrow, unless it is due today.
+2. **Work.** Every pending item of a planned subject becomes work with its remaining minutes (estimate, adjusted by your [measured pace](#recording-and-adapting), minus what the log credits), a deadline, a release date and prerequisites. A prerequisite takes the deadline of what waits for it, and optional content that mandatory work needs is planned as mandatory. What an exam covers ends the day before it at the latest, and what is due at an hour (`due_time`) ends by then. Without `order`, theory comes before practice and the rest stays as you listed it. A small remainder extends the last session of the item, or becomes one session of the minimum length: there are no five-minute leftovers. A session you started counts as studied, so it is not planned twice. Content whose due date passed is reported, and if a later exam covers it, it is planned before that exam (not an assignment or a project: handing in late is your decision).
+
+   A subject's `target` is a wish. If the required work does not fit before it, the plan goes past it, as little as it can, and says so (*"its target … cannot be met"*); it never goes past a due date or an exam.
+
+   A session you lock or move stays where you put it, and it counts as work done only if it can be: one after the exam or the due date, or of content already finished, gets a warning and the work is planned as if it were not there, and so does one at the same time as another session. A locked session that comes before what it needs, or before its content starts (`start`), is also reported.
 3. **Pace.** Each day gets a budget: the smallest share of the capacity ahead that still meets every deadline (for each deadline, the work due by then over the time available until then), plus the buffer. Work is spread progressively instead of being packed at the start or left for the night before.
-4. **Choice.** The next session goes to the subject furthest behind the pace its own deadlines need, weighted by priority. Mandatory work due within two days comes before optional reviews. Inside a subject: nearest deadline, then what is already started, then the theory/practice balance, then syllabus order; prerequisites are respected. One sitting per item and day, preferred windows first, breaks and the consecutive-study limit enforced, weekly and per-subject caps respected unless a deadline is at risk.
-5. **Reviews and exam preparation** are optional work: they are planned when there is room and dropped first, with a note, when there is not.
-6. **Rescue and report.** Mandatory work still unplaced goes into spare time before its deadline. What still does not fit is a **conflict**: the item, its deadline and the missing minutes, plus alternatives — more study time per day (how much), pausing or lowering other subjects, lowering estimates or marking content optional, or asking whether a deadline can move. Mandatory work is never dropped silently, and a plan with conflicts is accepted only explicitly (`--allow-conflicts`), which is recorded with the version.
+4. **Choice.** The next session goes to the subject furthest behind the pace its own deadlines need, weighted by priority. Time that a nearer deadline still needs is not given to work due later. Mandatory work due within two days comes before optional reviews. No subject with content left waits more than a week for its turn, unless something else is urgent, and an item that one session a day would not finish in time gets a second one on the first days, instead of a heap at the end. Inside a subject: nearest deadline, then what is already started, then the theory/practice balance, then syllabus order; prerequisites are respected. One sitting per item and day, preferred windows first, breaks and the consecutive-study limit enforced, weekly and per-subject caps respected unless a deadline is at risk (the session says so). Caps count what you already studied, the sessions that stay and the new ones. Times are multiples of five minutes.
+5. **Reviews and exam preparation** are optional work (and no review comes after the final that covers its content): they are planned when there is room and are the first to go when there is not. Preparation comes before work without a deadline, also when an exam moves: what was planned in those days gives its place. What does not fit gets a warning, and the preview of a revision lists the ones it removes. A review is one session, shorter if that is all its last day allows.
+6. **Rescue and report.** Mandatory work still unplaced goes into spare time before its deadline; if some does not fit, Nexo tries tighter plans, each giving up more comfort than the one before: the nearest deadline first, then sessions as long as the free time allows, then moving the unlocked sessions of the previous plan, and last the safety margin before the deadline. It uses the first one that misses the least. What still does not fit is a **conflict**: the item, its deadline and the missing minutes, plus alternatives — more study time per day (how much), pausing or lowering other subjects, lowering estimates or marking content optional, or asking whether a deadline can move. A subject whose exams have all passed but still has content is mentioned, in case you forgot to close it, and so is what is left of a subject whose last exam is today. Mandatory work is never dropped silently, and a plan with conflicts is accepted only explicitly (`--allow-conflicts`), which is recorded with the version.
 
 ## Recording and adapting
 
@@ -69,22 +73,26 @@ Record what happened with one short sentence to your agent or one click in the c
 
 | Status | Meaning | Effect on the plan |
 |---|---|---|
-| `completed` | done (optionally with actual minutes, understanding, difficulty, notes; `item_done` closes the whole item) | credits the minutes |
+| `completed` | done (optionally with actual minutes, understanding, difficulty, notes; `item_done` closes the whole item) | credits the minutes that were planned; the actual minutes only measure your pace. If the content is not finished (`item_done: false`), what is left is planned again |
 | `partial` | part of it (`minutes` studied and/or `remaining` minutes) | credits what was done; the rest is planned again |
 | `missed` | did not happen | the work is planned again as a catch-up |
-| `cancelled` | called off (illness, an event) | the work is planned again |
+| `cancelled` | called off (illness, an event) | the work is planned again, from tomorrow on |
 | `deferred` | postponed, optionally `until` a date | the work comes back on or after that date |
-| `in-progress` | started | nothing yet |
+| `in-progress` | started | not planned again that day; if it stays open after it, `status` asks what happened and a revision plans the work again |
 
-Completed, partial and missed apply to today or the past; a recorded session is corrected with `amend` (the previous values are kept) or `void` (the record stays, marked void), never logged twice.
+Going over content again in a review does not count as new content, nor does what is left of a review reopen it. Records count in the order of their dates, so a day can be recorded late. Completed, partial and missed apply to today or the past; a recorded session is corrected with `amend` (the previous values are kept) or `void` (the record stays, marked void), never logged twice.
 
-**Revisions.** After a change (a record, a new or moved exam, an availability change), `nexo calendar status` says a revision is suggested and why. `nexo calendar plan` previews it in **repair** mode: every future session that is still valid stays exactly where it is; only the sessions that became invalid move (missed work, sessions after a new deadline, on a day you are no longer free, or before a prerequisite that now ends later), and new work fills the free time around them. The preview lists what is kept, moved, added and removed and why (for example "exam calc-mid moved from 2027-03-26 to 2027-04-02"). If keeping sessions would miss more work than rebuilding, the whole plan is rebuilt and the preview says so; `--full` rebuilds on request. Locked sessions (and sessions you added or moved, which are locked) never move. A session moved three times or more is flagged so you can split it, change its estimate or lock a time. With `auto_replan` on, revisions without conflicts are applied with the change that caused them.
+**Revisions.** After a change (missed or partial work, study outside the plan, a record of the past that was corrected, a new or moved exam, an availability change), `nexo calendar status` says a revision is suggested and why. `nexo calendar plan` previews it in **repair** mode: every future session that is still valid stays exactly where it is; only the sessions that became invalid move (missed work, sessions after a new deadline, on a day you are no longer free, or before a prerequisite that now ends later), and new work fills the free time around them. The preview lists what is kept, moved, added and removed and why (for example "exam calc-mid moved from 2027-03-26 to 2027-04-02"). Repeating the revision without new facts changes nothing (with [a rare exception](#limitations)). If keeping sessions would miss more work than rebuilding, the whole plan is rebuilt and the preview says so; `--full` rebuilds on request. A revision starts today (or when the active plan does, if that is later): `--from` a later day is refused while sessions of the active plan are pending until then, because their work would be planned twice. For the same reason, a session cannot be moved or added before today or before the active plan starts; record what you already studied instead. Locked sessions (and sessions you added or moved, which are locked) never move. A session moved three times or more is flagged so you can split it, change its estimate or lock a time. A session that a repair kept but that would now come before its prerequisite is moved after it. With `auto_replan` on, revisions without conflicts are applied with the change that caused them.
 
-**Measured pace.** When two or more completed sessions of a subject and kind record their actual minutes, their ratio to the planned minutes (clamped 0.5–2.0) scales the estimates of that subject's content of that kind that has not been started (`adapt_estimates`).
+**What needs attention.** `status` also lists the sessions of past days that have no record or were left in progress (`unrecorded`; the ones that a revision moved have a new day and are not listed: if you did study then, record them with that `date`), repeats the work that does not fit in a plan you accepted with conflicts until a revision solves it, and suggests what other parts of Nexo know and the calendar does not: subjects in progress in the degree roadmap and due dates in your projects (`suggestions`). It never adds them by itself.
+
+**Undo.** `nexo vault rollback <vault>` lists the changes that can still be undone, the calendar's among them, and `nexo vault rollback <vault> <id>` undoes one, if nothing changed those files since ([Managed updates](how-to/updates.md#undo-a-change)).
+
+**Measured pace.** When two or more completed sessions of a subject and kind record their actual minutes, their ratio to the planned minutes (clamped 0.5–2.0) scales the estimates of that subject's content of that kind that has not been started (`adapt_estimates`). Content already started keeps the pace of its first session until it is finished, so what you studied and what is left are measured alike.
 
 ## History and integrity
 
-- **Versions.** Each accepted plan is a new version in `Plan.json` with its date, start, reason, the input changes that caused it, its conflicts and warnings. Earlier versions are never rewritten; the calendar shows each version for the dates it was active, so the original plan and every revision stay visible, and `nexo calendar agenda --version N` (or *History* in the page) shows any version as it was planned. Manual moves, locks and added sessions change the active version in place and are listed in its `edits` with the previous values.
+- **Versions.** Each accepted plan is a new version in `Plan.json` with its date, start, reason, the input changes that caused it, its conflicts and warnings. When every session was stays in all of them; the reasons of each session stay in the first version and in the latest one that lists it, so that a revision a day does not make the file grow without end; the calendar shows each version for the dates it was active, so the original plan and every revision stay visible, and `nexo calendar agenda --version N` (or *History* in the page) shows any version as it was planned. Manual moves, locks and added sessions change the active version in place and are listed in its `edits` with the previous values.
 - **Log.** `Log.json` is append-only. Records point to the session (and the version it came from), item and subject.
 - **References.** Ids are unique across subjects, items, classes, exams, events and exceptions; every reference (an item's subject, `after`, an exam's `covers`) must exist; prerequisite cycles are refused. Anything the log or a plan version refers to can be archived but not removed.
 - **Writes.** Every change takes the vault lock and is one journaled transaction over the files as read (an optional `--expected` revision detects concurrent edits from the page, the agent or an editor). Files that do not validate are never rewritten. Batches are all or nothing.
@@ -110,61 +118,26 @@ The page holds no scheduling rules: it calls the same functions as the commands 
 | "Done", "I did half", "I missed yesterday", "postpone it to Monday" | `nexo calendar log <session> completed` / `partial --minutes 40` / `missed` / `deferred --until <date>` |
 | "The midterm moved to the 2nd", "new assignment due Friday", "no class on Wednesday" | `nexo calendar change` with `exam`, `item` or `class` (`cancelled`) |
 | "I can't study on Fridays any more", "holidays next week" | `change` with `availability` or `exception` |
+| "I can't study at all tonight" | `change` with an `exception` without windows for today: the next revision moves tonight's sessions |
+| "Undo that" | `nexo vault rollback <vault>` (lists), then with the id |
 | "Pause Physics", "Calculus first" | `change` with `subject` (`auto`, `priority`) |
+| "Put my plan on my phone" | `nexo calendar export --output plan.ics` |
 | "Move this to Saturday at 10", "keep this one fixed" | `nexo calendar move <session> --date ... --start 10:00`, `change` with `lock` |
 | "Why is Physics on Tuesday?" | `nexo calendar explain <session>` |
 | "Revise my plan" | `nexo calendar plan` (preview), then `--yes` |
 
-Agents preview every change and apply it only after you approve; they never record sessions you did not report, never amend or void history unless you ask, and never change classes, exams or deadlines to make a plan fit. All commands are in the [CLI reference](reference/cli.md#calendar).
+Agents preview every change and apply it only after you approve; they never record sessions you did not report, never amend or void history unless you ask, and never change classes, exams or deadlines to make a plan fit. All commands are in the [CLI reference](reference/cli.md#other-commands).
 
-## Example (synthetic)
+## See it working
 
-The fixture `tests/fixtures/calendar/example-semester.json`: four subjects (one not planned automatically), weekly classes, a Calculus midterm and two finals, two Programming assignments, a trip and a spring break, studied in the evenings and on weekends. The output below is real, from a run on Monday 1 and Tuesday 2 March 2027 (abridged with `...`):
+[Getting started](getting-started.md#3-a-plan-that-survives-a-bad-week) follows a semester in which a session is missed and an exam moves, with real output. `nexo demo FOLDER` creates that semester.
 
-```text
-$ nexo calendar batch example-semester.json --yes   # subjects, content, classes, exams, availability
-$ nexo calendar plan                                # Monday: preview
-Plan version 1 from 2027-03-01 to 2027-05-13 (full): 85 sessions, 3825 min.
-Compared with the active plan: 0 kept, 0 moved, 85 new, 0 removed.
-Mon 2027-03-01
-  18:00-19:00  theory    Unit 1
-Tue 2027-03-02
-  18:00-18:50  theory    Unit 1
-Wed 2027-03-03
-  18:00-19:00  theory    Unit 2
-...
-$ nexo calendar plan --yes                          # accepted as version 1
-$ nexo calendar log calc-u1@1 missed --yes          # Tuesday: "I didn't study yesterday"
-$ nexo calendar status
-...
-Today:
-  14:00-17:00  class      Programming II · Lecture
-  18:00-18:50  planned    Calculus I · Unit 1
-Revision suggested: 1 past session missed, partial or not recorded
-Next: Preview a revised plan with `nexo calendar plan` and accept it with --yes.
-$ nexo calendar plan
-Plan version 2 from 2027-03-02 to 2027-05-13 (repair): 84 sessions, 3795 min.
-Compared with the active plan: 72 kept, 11 moved, 1 new, 1 removed.
-Note: Calculus I: 30 min of review did not fit before 2027-03-15 and were left out.
-Tue 2027-03-02
-  18:00-18:50  theory    Unit 1
-Wed 2027-03-03
-  18:00-19:00  theory    Unit 1                     # calc-u1@3, catch-up for calc-u1@1
-Thu 2027-03-04
-  19:30-20:30  theory    Unit 2
-Fri 2027-03-05
-  17:00-17:50  theory    Unit 2
-  18:00-18:30  review    Review · Unit 1
-...
-$ nexo calendar plan --yes                          # version 2; version 1 and the record stay
-```
+## On your phone
 
-The missed hour comes back on Wednesday. Calculus keeps its daily budget, so its next sessions up to the midterm shift to make room (Unit 1 stays one sitting per day) and one optional review no longer fits, which the plan says instead of hiding it; the other subjects do not move.
-
-Build a full synthetic vault (four subjects, classes, exams, an accepted plan and two weeks of history, with dates moved to the current semester) with `PYTHONPATH=src python scripts/calendar_demo.py /tmp/calendar-demo --open`.
+`nexo calendar export --output plan.ics` writes the classes, exams, deadlines and planned sessions from today to the end of the plan (`--from`, `--to` or `--days` choose other dates) as an iCalendar file, which Google Calendar, Apple Calendar and Outlook import. Each entry keeps its identity, so most calendars update what you imported before instead of duplicating it. Import it into a calendar of its own: it is a copy, and that makes it easy to delete and replace.
 
 <p align="center">
-  <img src="assets/calendar/month.png" alt="The month view of the demo semester: classes, completed sessions with a check, a missed one with a cross, a trip, a midterm and the planned weeks ahead" width="100%">
+  <img src="assets/calendar/month.png" alt="The month view of the demo semester: classes, completed sessions with a check, moved ones with an arrow, a cancelled class with a cross, a trip, a midterm and the planned weeks ahead" width="100%">
 </p>
 
 ## Storage and migrations
@@ -177,7 +150,7 @@ Build a full synthetic vault (four subjects, classes, exams, an accepted plan an
 │                   #   snapshot, conflicts, warnings, accepted_conflicts, diff, sessions [...], edits [...]}]
 ├── Log.json        # schema 1: records [{id, session, version, item, subject, type, status, date, planned,
 │                   #   minutes, remaining, item_done, understanding, difficulty, note, amended, voided, recorded}]
-└── Agenda.md       # generated: the next 14 days (left alone once edited by hand)
+└── Agenda.md       # generated, to read: the next 14 days (left alone once edited by hand; `status` says so)
 ```
 
 Session ids are stable (`<item>@<n>`, reviews `<item>@r<n>`, exam preparation `<exam>@p<n>`, added sessions `<item or subject>@m<n>`); a session that moves keeps its id and counts its moves. Plain JSON keeps the data readable and writable with the standard library, diffable and backed up with the rest of the vault.
@@ -187,10 +160,12 @@ Each file carries `schema: 1`. A future schema will be migrated by Nexo on read 
 ## Limitations
 
 - Dates and times are local and have no time zone; recurring classes are weekly.
-- The scheduler is a transparent heuristic (pace- and deadline-driven), not an optimizer: it explains each choice and reports what does not fit, but a human might find a cleverer arrangement in a very tight week.
-- Review spacing is fixed per policy (1 and 7 days, or 2 days); there is no per-topic forgetting model.
+- The scheduler is a transparent heuristic (pace- and deadline-driven), not an optimizer. When almost every free minute before a deadline is needed, it can report a conflict although an arrangement exists: in 12,860 random, deliberately crowded terms, a separate search found an arrangement for 27 of its 2,322 conflicts (1 %; a better search might find more). The opposite is a bug: a plan without conflicts has time for all the required work before every deadline, hours included, and does not count on a locked session that comes too late.
+- Repeating a revision without new facts changes nothing, with rare exceptions in overloaded terms: in 3 of 749 simulated ones, with sessions missed and exams moved at random, a revision still moved sessions when repeated. Nexo repeats each revision by itself until nothing moves, but only a limited number of times.
+- The reasons of each session and the warnings are written in English; the page's own texts are in English or Spanish.
+- Review spacing is fixed per policy (1 and 7 days, or 2 days); there is no per-topic forgetting model. The bank of missed questions of `nexo-study` has its own dates: the calendar reserves time to review, the bank says which questions.
 - Extracting topics from syllabi and estimating workload is the agent's work and depends on the agent and the document; Nexo validates the structure, not whether it matches the document.
-- No sync with external calendars (iCal, Google Calendar).
+- `nexo calendar export` writes a copy; there is no live sync with other calendars, and changes made there do not come back.
 - The page runs in Obsidian on the desktop or in a local browser, not on mobile Obsidian.
 - The page records sessions but cannot amend or void a record yet; ask your agent (`nexo calendar change` with the `amend` or `void` action). In panes narrower than about 1000 px the filter panel covers the calendar instead of pushing it aside.
 
@@ -211,4 +186,4 @@ Each file carries `schema: 1`. A future schema will be migrated by Nexo on read 
 
 ## What is tested
 
-`tests/test_calendar.py` runs on synthetic data only: distribution across days, several subjects and exams, priorities, classes, availability and exceptions, daily limits, breaks, the consecutive-study limit, session lengths, theory/practice balance, default estimates, overload and deadline conflicts, prerequisites, preferred days and windows, determinism, measured pace, a large schedule (six subjects, 240 items) within seconds; versions and history, missed and partial sessions, item completion, locked and moved sessions, minimal disruption of unrelated subjects, exam postponement, availability changes, explicit acceptance of conflicts, automatic revisions; validation, duplicate and reference checks, archive-not-remove, append-only log with amendments and voids, stale revisions, corrupt files, an interrupted transaction, the generated agenda; the local server (static files, security headers, token, Host and Origin checks, a full round trip), the CLI, `nexo calendar api`, and the degree integration. The installer tests cover installing, reinstalling, removing and re-adding the package without touching the study history. The page's look and interaction are checked by hand on the demo vault.
+`tests/test_calendar.py` covers the rules above one by one, the log and its corrections, versions, conflicts, stale and interrupted writes, the local server and the commands. `tests/test_semesters.py` simulates whole terms of invented students who miss sessions, take longer, change their availability and move exams, and checks on every day that limits, breaks, prerequisites and free time hold, that nothing is dropped in silence, that a settled plan stays settled and that what is left of each item is what the test's own account of the records says. The look of the page is checked by hand on the demo vault.

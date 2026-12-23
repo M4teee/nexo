@@ -1,6 +1,6 @@
 # Features
 
-Every feature below is implemented in Nexo 0.1.0 and covered by the test suite unless its status says otherwise. The commands column names what runs underneath: usually your AI agent runs them for you when you ask in plain language (see [AI agents](guides/agents.md)), and you can also run them yourself.
+Every feature below is implemented in Nexo 0.2.0 and covered by the test suite unless its status says otherwise. The commands column names what runs underneath: usually your AI agent runs them for you when you ask in plain language (see [AI agents](guides/agents.md)), and you can also run them yourself.
 
 | Status | Meaning |
 |---|---|
@@ -25,13 +25,14 @@ Every feature below is implemented in Nexo 0.1.0 and covered by the test suite u
 
 | Feature | Status | Commands |
 |---|---|---|
+| Vault of an invented student (degree, history and a semester in progress) to try the pages | Available | `nexo demo FOLDER` |
 | Nexo Navigator plugin in the template, enabled on first open: a sidebar navigator built from Nexo City's interface components, in light and dark mode, adapting to any sidebar width | Available (desktop) | `nexo init` |
 | Focus mode: the navigator shows only one folder; focus card with path and depth, one-click switch between recent focuses, follows renames and moves, recovers when a missing folder returns | Available (desktop) | in Obsidian; [guide](obsidian.md) |
 | Optional CSS restyle of Obsidian's file explorer | Available, on by default | plugin setting |
-| Nexo City: a read-only 3D city generated from the vault, bilingual, customizable with a JSON profile | Available (desktop, WebGL) | `nexo init`; [guide](city.md) |
+| Nexo City: a read-only 3D city generated from the vault, bilingual, customizable with a JSON profile | Available (desktop, WebGL); optional, off in vaults made by the installer | package `city`; [guide](city.md) |
 | Nexo CSS snippet (`nexo.css`), enabled in the template | Available | `nexo init` |
 | Installing or updating both plugins and the snippet in an adopted vault | Available | `nexo obsidian install [--plugins IDS] [--no-snippet] [--no-enable]` |
-| Full installation from a clone (CLI, vault, packages, plugins, snippet), with backups, restore and uninstall | Available (macOS tested; Linux untested; Windows not supported) | `./install.sh` ([standard](install/standard.md)) |
+| Full installation from a clone (CLI, vault, packages, plugins, snippet), with backups, restore and uninstall | Available (macOS; Linux installed for real in CI, not on a desktop with Obsidian; Windows not supported) | `./install.sh` ([standard](install/standard.md)) |
 | ZIP of the navigator plugin for manual installation | Available | `scripts/build_obsidian_plugin.py --zip` |
 
 ### Ownership
@@ -54,7 +55,7 @@ Everything else is yours. Adopted vaults own nothing: their manifest is empty.
 |---|---|---|
 | Three-way template updates that never overwrite edits | Available | `nexo vault update [--apply]` |
 | Conflicts written beside your file as `<name>.nexo-new` | Available | `nexo vault resolve [--take-upstream]` |
-| Undo of updates and resolutions | Available (10 newest updates) | `nexo vault rollback` |
+| Undo of updates and of changes to the calendar, degree, projects, discovery and indexes | Available (10 newest updates, 10 newest changes of other kinds) | `nexo vault rollback` |
 | Locked, journaled transactions with before-images | Available | all multi-file vault writes |
 | Automatic rollback of interrupted transactions | Available | every mutating command; `nexo vault recover` |
 | Forward-only migrations of Nexo's state format | Available (schema 1 is current; older pre-release state is upgraded) | `nexo vault migrate [--apply]` |
@@ -141,7 +142,8 @@ See [Degree roadmap](degree.md).
 | Month, week and agenda views, filters, session panel, drag and drop, plan preview, version history | Available | In Obsidian: *Nexo: Study calendar* (package `obsidian`); in a browser: `nexo calendar open` |
 | Subjects from the degree roadmap and course folders as starting points | Available | `nexo calendar sources` |
 | Topic extraction from syllabi and workload estimates | Available (skill `nexo-calendar`); accuracy depends on the agent and the document | — |
-| Sync with external calendars (iCal, Google Calendar) | Not available | — |
+| Copy for the phone or another calendar (iCalendar file) | Available | `nexo calendar export` |
+| Live sync with other calendars | Not available | — |
 
 See [Study calendar](calendar.md).
 

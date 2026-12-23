@@ -60,11 +60,11 @@ Put the PNGs in `navigator/` and run `python3 docs/assets/src/optimize.py docs/a
 
 ## Degree screenshot
 
-`degree/graph.png` is a capture of the degree graph served by `nexo degree open` on the synthetic demo vault, never on a real student's data: build it with `PYTHONPATH=src python scripts/degree_demo.py /tmp/degree-demo`, run `PYTHONPATH=src python -m nexo degree open --vault /tmp/degree-demo --no-browser`, open the printed address at a 1440 × 900 viewport (1x), select *Operating Systems* and capture the page with any browser screenshot tool.
+`degree/graph.png` is a capture of the degree graph served by `nexo degree open` on the synthetic demo vault, never on a real student's data: build it with `nexo demo /tmp/nexo-demo`, run `nexo degree open --vault /tmp/nexo-demo --no-browser`, open the printed address at a 1440 × 900 viewport (1x), select *Operating Systems* and capture the page with any browser screenshot tool.
 
 ## Calendar screenshots
 
-`calendar/month.png` and `calendar/week.png` are captures of the study calendar served by `nexo calendar open` on the synthetic demo vault, never on real data: build it with `PYTHONPATH=src python scripts/calendar_demo.py /tmp/calendar-demo` (dates move to the current semester), run `PYTHONPATH=src python -m nexo calendar open --vault /tmp/calendar-demo --no-browser`, open the printed address at a 1440 × 900 viewport (1x), and capture the month view and the week view with today's first study session selected.
+`calendar/month.png` and `calendar/week.png` are captures of the study calendar served by `nexo calendar open` on the synthetic demo vault, never on real data: build it with `nexo demo /tmp/nexo-demo` (dates move to the current semester), run `nexo calendar open --vault /tmp/nexo-demo --no-browser`, open the printed address at a 1440 × 900 viewport (1x), and capture the month view and the week view with one of today's study sessions selected.
 
 ## Project workspace screenshots
 

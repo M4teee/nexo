@@ -20,24 +20,25 @@ All commands are noninteractive. Paths may be absolute or relative to the curren
 
 ## Synopsis
 
-The exact usage lines printed by `--help` in 0.1.0. Every command also accepts `-h`/`--help`, and every command except `nexo run` accepts `--json`.
+Written from the parser by `scripts/build_cli_reference.py`. Every command also accepts `-h`/`--help`, and every command except `nexo run` accepts `--json`.
 
 ```text
-nexo [-h] [--version] COMMAND ...
+nexo [--version] COMMAND ...
 
 nexo init PATH
+nexo demo FOLDER
+
+nexo vault audit [PATH]
+nexo vault validate [PATH]
+nexo vault index [PATH]
+nexo vault context [PATH]
+nexo vault recover [--accept-conflicts] [PATH]
 nexo vault adopt [--extension EXTENSION] PATH
-nexo vault audit PATH
 nexo vault note [--body BODY] [--source SOURCE] PATH {inbox,knowledge,reference} TITLE
-nexo vault index PATH
-nexo vault context PATH
 nexo vault update [--apply] PATH
 nexo vault resolve [--take-upstream] PATH FILE
-nexo vault rollback PATH TRANSACTION_ID
 nexo vault migrate [--apply] PATH
-nexo vault recover PATH
-
-nexo run [COMMAND [ARGS ...]]
+nexo vault rollback PATH [TRANSACTION_ID]
 
 nexo project init --name NAME [--path PATH]
 nexo project check [--path PATH]
@@ -46,91 +47,126 @@ nexo project contract --output OUTPUT --objective OBJECTIVE [--path PATH]
 nexo project scope [--path PATH] CONTRACT
 nexo project review-context [--path PATH] CONTRACT
 nexo project decision --title TITLE --context CONTEXT --decision DECISION [--path PATH]
-nexo project wrapup --task TASK --objective OBJECTIVE --completed TEXT --tests TEXT --results TEXT
-                    --decisions TEXT --open-issues TEXT --risks TEXT --lessons TEXT
-                    --integration-updates TEXT [--files PATH] --next-action NEXT_ACTION VAULT
+nexo project wrapup --task TASK --objective OBJECTIVE --completed TEXT ... --tests TEXT ... --results TEXT ...
+    --decisions TEXT ... --open-issues TEXT ... --risks TEXT ... --lessons TEXT ...
+    --integration-updates TEXT ... [--files PATH ...] --next-action NEXT_ACTION VAULT
 
 nexo agent install TARGET
+
 nexo obsidian install [--no-enable] [--plugins IDS] [--no-snippet] PATH
-nexo packages catalog|status|verify [--vault VAULT]
+
+nexo packages catalog [--vault VAULT]
+nexo packages status [--vault VAULT]
+nexo packages verify [--vault VAULT]
 nexo packages plan [--add IDS] [--remove IDS] [--agents IDS] [--vault VAULT]
-nexo packages add|remove IDS [--agents IDS] [--vault VAULT] --yes
-nexo packages apply [--add IDS] [--remove IDS] [--agents IDS] [--no-obsidian] [--vault VAULT] --yes
+nexo packages apply [--no-obsidian] [--add IDS] [--remove IDS] [--agents IDS] [--yes] [--vault VAULT]
+nexo packages add [--agents IDS] [--yes] [--vault VAULT] IDS
+nexo packages remove [--agents IDS] [--yes] [--vault VAULT] IDS
+
 nexo orchestrate profiles [--project PROJECT]
 nexo orchestrate show [--project PROJECT]
 nexo orchestrate runtimes [--probe] [--project PROJECT]
-nexo orchestrate enable [--agents IDS] [--project PROJECT] [--disable] [--yes]
-nexo orchestrate route [--risk {low,medium,high}] [--size {trivial,small,medium,large}]
-                       [--project PROJECT] [--probe] CATEGORY
+nexo orchestrate route [--risk {low,medium,high}] [--size {trivial,small,medium,large}] [--project PROJECT]
+    [--probe] CATEGORY
 nexo orchestrate set [--profile PROFILE] [--add-worker NAME] [--primary MODEL] [--primary-family FAMILY]
-                     [--orca-worktree {child,shared}]
-                     [--runtime {orca,claude-code,manual}] [--agent AGENT]
-                     [--model MODEL] [--effort EFFORT]
-                     [--tier {free,low,standard,strong}] [--categories IDS]
-                     [--family FAMILY] [--yes] [--project PROJECT]
+    [--orca-worktree {child,shared}] [--runtime {orca,claude-code,manual}] [--agent AGENT] [--model MODEL]
+    [--effort EFFORT] [--tier {free,low,standard,strong}] [--categories IDS] [--family FAMILY] [--yes]
+    [--project PROJECT]
+nexo orchestrate enable [--agents IDS] [--project PROJECT] [--disable] [--yes]
+
 nexo discover init [--folder FOLDER] [--yes] [--vault VAULT]
 nexo discover add [--title TITLE] [--note NOTE] [--vault VAULT] TEXT
 nexo discover status [--state STATE] [--vault VAULT]
 nexo discover lookup [--vault VAULT] TEXT
-nexo discover record [--title TITLE] [--resource TYPE] [--origin {inbox,agent,conversation}] [--vault VAULT] TARGET
-nexo discover mark --reason REASON [--recommendation ID] [--confidence {low,medium,high}] [--vault VAULT] TARGET STATE
+nexo discover record [--title TITLE] [--resource RESOURCE] [--origin {inbox,agent,conversation}]
+    [--vault VAULT] TARGET
+nexo discover mark --reason REASON [--recommendation RECOMMENDATION] [--confidence {low,medium,high}]
+    [--vault VAULT] TARGET STATE
 nexo discover plan [--project PROJECT] [--vault VAULT]
+
 nexo degree init [--folder FOLDER] [--yes] [--vault VAULT]
 nexo degree check FILE
-nexo degree convert TABLE --output FILE --id ID --degree NAME [--institution NAME] [--version V] [--duration YEARS]
+nexo degree convert --output OUTPUT --id ID --degree DEGREE [--institution INSTITUTION]
+    [--version PLAN_VERSION] [--duration DURATION] TABLE
 nexo degree import [--replace] [--yes] [--vault VAULT] FILE
 nexo degree confirm [--activate] [--yes] [--vault VAULT] PLAN
 nexo degree use [--map OLD=NEW ...] [--note NOTE] [--yes] [--vault VAULT] PLAN
-nexo degree status [--vault VAULT]
+nexo degree status [--term {1,2,3,4,5,6}] [--vault VAULT]
 nexo degree show [--vault VAULT] SUBJECT
-nexo degree record [--grade G] [--period P] [--date D] [--free] [--source S] [--note N] [--exception E] [--yes]
-                   [--vault VAULT] SUBJECT {course,final,equivalence} OUTCOME
-nexo degree amend --reason R [--outcome O] [--grade G] [--period P] [--date D] [--free {yes,no}] [--source S]
-                  [--note N] [--exception E] [--yes] [--vault VAULT] EVENT
-nexo degree void --reason R [--yes] [--vault VAULT] EVENT
-nexo degree schedule [--period P] [--note N] [--yes] [--vault VAULT] SUBJECT {planned,deferred,none}
-nexo degree condition [--date D] [--note N] [--yes] [--vault VAULT] CONDITION {met,unmet}
-nexo degree extra --name NAME [--credits N] [--counts] [--institution I] [--note N] [--yes] [--vault VAULT] ID
-nexo degree edit [--expected REV] [--yes] [--vault VAULT] OP_JSON
+nexo degree record [--grade GRADE] [--period PERIOD] [--date DATE] [--source SOURCE] [--note NOTE]
+    [--exception EXCEPTION] [--free] [--yes] [--vault VAULT] SUBJECT {course,final,equivalence} OUTCOME
+nexo degree amend [--outcome OUTCOME] --reason REASON [--grade GRADE] [--period PERIOD] [--date DATE]
+    [--source SOURCE] [--note NOTE] [--exception EXCEPTION] [--free {yes,no}] [--yes] [--vault VAULT] EVENT
+nexo degree void --reason REASON [--yes] [--vault VAULT] EVENT
+nexo degree schedule [--period PERIOD] [--note NOTE] [--yes] [--vault VAULT] SUBJECT {planned,deferred,none}
+nexo degree condition [--date DATE] [--note NOTE] [--yes] [--vault VAULT] CONDITION {met,unmet}
+nexo degree extra --name NAME [--credits CREDITS] [--counts] [--institution INSTITUTION] [--note NOTE] [--yes]
+    [--vault VAULT] ID
+nexo degree edit [--expected EXPECTED] [--yes] [--vault VAULT] OP
+nexo degree batch [--expected EXPECTED] [--yes] [--vault VAULT] FILE
+nexo degree api [--vault VAULT]
 nexo degree open [--port PORT] [--no-browser] [--vault VAULT]
-nexo degree batch [--expected REV] [--yes] [--vault VAULT] FILE|-   # many changes at once (a transcript)
-nexo degree api [--vault VAULT]            # one JSON request on stdin (the Obsidian plugin's interface)
+
 nexo calendar init [--folder FOLDER] [--yes] [--vault VAULT]
 nexo calendar status [--vault VAULT]
-nexo calendar agenda [--from DATE] [--to DATE | --days N] [--subject ID ...] [--type T ...] [--status S ...]
-                     [--search TEXT] [--auto-only] [--version N] [--vault VAULT]
-nexo calendar change [--expected REV] [--yes] [--vault VAULT] OP_JSON
-nexo calendar batch [--expected REV] [--yes] [--vault VAULT] FILE|-   # many changes at once, all or nothing
-nexo calendar plan [--from DATE] [--full] [--reason R] [--allow-conflicts] [--expected REV] [--yes] [--vault VAULT]
-nexo calendar log [--minutes M] [--remaining M] [--done] [--understanding 1-5] [--difficulty 1-5] [--until DATE]
-                  [--date DATE] [--note N] [--yes] [--vault VAULT] SESSION {completed,partial,missed,cancelled,deferred,in-progress}
-nexo calendar move --date DATE [--start HH:MM] [--minutes M] [--yes] [--vault VAULT] SESSION
+nexo calendar agenda [--from FIRST] [--to LAST] [--days DAYS] [--subject SUBJECT ...] [--type TYPES ...]
+    [--status STATUSES ...] [--search SEARCH] [--auto-only] [--version PLAN_VERSION] [--vault VAULT]
+nexo calendar export [--output OUTPUT] [--from FIRST] [--to LAST] [--days DAYS] [--vault VAULT]
+nexo calendar change [--expected EXPECTED] [--yes] [--vault VAULT] OP
+nexo calendar batch [--expected EXPECTED] [--yes] [--vault VAULT] FILE
+nexo calendar plan [--from FIRST] [--full] [--reason REASON] [--allow-conflicts] [--expected EXPECTED] [--yes]
+    [--vault VAULT]
+nexo calendar log [--minutes MINUTES] [--remaining REMAINING] [--done] [--understanding {1,2,3,4,5}]
+    [--difficulty {1,2,3,4,5}] [--until UNTIL] [--date DATE] [--note NOTE] [--yes] [--vault VAULT] SESSION
+    {completed,partial,missed,cancelled,deferred,in-progress}
+nexo calendar move --date DATE [--start START] [--minutes MINUTES] [--yes] [--vault VAULT] SESSION
 nexo calendar history [--vault VAULT]
 nexo calendar explain [--vault VAULT] SESSION
 nexo calendar sources [--vault VAULT]
+nexo calendar api [--vault VAULT]
 nexo calendar open [--port PORT] [--no-browser] [--vault VAULT]
-nexo calendar api [--vault VAULT]          # one JSON request on stdin (the Obsidian plugin's interface)
+
 nexo work init [--folder FOLDER] [--yes] [--vault VAULT]
-nexo work status|templates|roles [--vault VAULT]
-nexo work show|board|plan|kickoff|context|activity --project ID [--vault VAULT]
-nexo work coverage --project ID [--milestone M-N]
-nexo work lanes --project ID [--run W-N] [--probe]
-nexo work get|trace|impact ID --project ID [--vault VAULT]
-nexo work tasks --project ID [--status S] [--ready] [--sort KEY] [--group KEY] ...
-nexo work change [--expected REV] [--yes] --project ID OP_JSON
-nexo work batch [--expected REV] [--yes] [--project ID] FILE|-
-nexo work prompt P-N --project ID [--version V] [--diff N] [--check]
-nexo work handoff S-N --project ID
-nexo work inspect PATH
-nexo work recommend [--type T] [--size S] [--risk R] [--kind TEMPLATE] [--flag F ...]
-nexo work assign W-N --project ID [--stage S] [--task T] [--role R] [--lane LANE] [--probe] [--yes]
-nexo work evidence run --project ID --task T [--kind K] [--run W] [--cwd DIR] [--timeout S] [--yes] -- COMMAND...
-nexo work evidence scope --project ID --task T --contract FILE [--path CHECKOUT] [--yes]
+nexo work status [--vault VAULT]
+nexo work show [--project PROJECT] [--vault VAULT]
+nexo work get [--project PROJECT] [--vault VAULT] ID
+nexo work tasks [--status STATUS] [--priority PRIORITY] [--role ROLE] [--assignee ASSIGNEE]
+    [--milestone MILESTONE] [--label LABEL] [--verification VERIFICATION] [--run RUN] [--search SEARCH]
+    [--due-before DUE_BEFORE] [--ready] [--archived] [--sort SORT] [--group GROUP] [--limit LIMIT]
+    [--project PROJECT] [--vault VAULT]
+nexo work board [--project PROJECT] [--vault VAULT]
+nexo work plan [--run RUN] [--project PROJECT] [--vault VAULT]
+nexo work kickoff [--project PROJECT] [--vault VAULT]
+nexo work coverage [--milestone MILESTONE] [--project PROJECT] [--vault VAULT]
+nexo work lanes [--run RUN] [--probe] [--project PROJECT] [--vault VAULT]
+nexo work trace [--project PROJECT] [--vault VAULT] ID
+nexo work impact [--project PROJECT] [--vault VAULT] ID
+nexo work context [--include-private] [--project PROJECT] [--vault VAULT]
+nexo work activity [--limit LIMIT] [--target TARGET] [--project PROJECT] [--vault VAULT]
+nexo work change [--expected EXPECTED] [--project PROJECT] [--yes] [--vault VAULT] OP
+nexo work batch [--expected EXPECTED] [--project PROJECT] [--yes] [--vault VAULT] FILE
+nexo work prompt [--version PROMPT_VERSION] [--diff N] [--check] [--project PROJECT] [--vault VAULT] ID
+nexo work handoff [--project PROJECT] [--vault VAULT] SESSION
+nexo work inspect [--vault VAULT] PATH
+nexo work templates [--show TEMPLATE_ID] [--version TEMPLATE_VERSION] [--diff TEMPLATE_DIFF] [--vault VAULT]
+nexo work roles [--vault VAULT]
+nexo work recommend [--type PROJECT_TYPE] [--size {small,medium,large}] [--risk {low,medium,high}]
+    [--kind KIND] [--flag FLAGS ...] [--vault VAULT]
+nexo work assign [--stage STAGE] [--task TASK] [--lane LANE] [--role ROLE] [--probe] [--project PROJECT]
+    [--yes] [--vault VAULT] RUN
+nexo work evidence run [--kind KIND] [--name NAME] [--task TASKS ...] [--artifact ARTIFACTS ...]
+    [--run RUN_ID] [--stage STAGE] [--cwd CWD] [--timeout TIMEOUT] [--project PROJECT] [--yes] [--vault VAULT]
+    -- COMMAND
+nexo work evidence scope --task TASK --contract CONTRACT [--path PATH] [--project PROJECT] [--yes]
+    [--vault VAULT]
+nexo work api [--vault VAULT]
 nexo work open [--port PORT] [--no-browser] [--vault VAULT]
-nexo work api [--vault VAULT]              # one JSON request on stdin (the Obsidian plugin's interface)
-nexo vault validate PATH
+
+nexo run COMMAND [ARGS...]
 nexo doctor [--vault VAULT]
+
 nexo privacy scan [--denylist DENYLIST] PATH
+
 nexo template archive [--force] OUTPUT
 nexo template extract ARCHIVE DESTINATION
 ```
@@ -144,15 +180,15 @@ In `wrapup`, every option except `--task`, `--objective` and `--next-action` is 
 | `nexo init PATH` | Create a vault in a new or empty directory. Re-running on a vault validates it and changes nothing. Refuses a non-empty directory. |
 | `nexo vault adopt PATH [--extension FILE]` | Manage an existing directory with its own layout: write `.nexo/config.toml` (`layout = "custom"`, optional vault-relative `extension`) and an empty manifest, nothing else. Re-running with the same options changes nothing; different options or a standard vault exit 3. |
 | `nexo vault validate PATH` | Read-only check of Nexo's own state (config, manifest, base hashes); prints the layout and versions. Exit 0 when valid. The installer uses it. |
-| `nexo vault audit PATH` | Read-only report. Errors: broken Nexo state, unfinished transactions, missing required folders, symlinked notes. Warnings: edited or deleted product files, stale indexes, unresolved `.nexo-new` files. |
+| `nexo vault audit PATH` | Read-only report. Errors: broken Nexo state, unfinished transactions, missing required folders, symlinked notes, and data files of the calendar, the projects or the degree that cannot be read (`user_data`). Warnings: discovery records with a problem, edited or deleted product files, stale indexes, unresolved `.nexo-new` files. |
 | `nexo vault note PATH KIND TITLE [--body TEXT] [--source TEXT]` | Create `10-Inbox/`, `30-Knowledge/`, or `40-References/<slug>.md` (`KIND` is `inbox`, `knowledge`, or `reference`). References require `--source`. Never overwrites. |
 | `nexo vault index PATH` | Rebuild `00-System/Indexes/Knowledge.md` and `References.md` from notes in `30-Knowledge/` and `40-References/` (recursively; `README.md` and dot-files skipped). |
 | `nexo vault context PATH` | Print a bounded Markdown context pack (vault `AGENTS.md`, `Home.md`, system README, indexes). |
-| `nexo vault update PATH [--apply]` | Plan a product update; with `--apply`, run it as one transaction. Result lists `actions` (`add`, `replace`, `merge_managed_block`, `regenerate`, `keep_deleted`, `release`) and `conflicts` (each with a `.nexo-new` artifact). |
+| `nexo vault update PATH [--apply]` | Plan a product update; with `--apply`, run it as one transaction. Result lists `actions` (`add`, `replace`, `merge_managed_block`, `regenerate`, `keep_deleted`, `keep_settings`, `release`) and `conflicts` (each with a `.nexo-new` artifact). |
 | `nexo vault resolve PATH FILE [--take-upstream]` | Mark a conflicted file as resolved, keeping the local file (default) or replacing it with the product version. Removes `FILE.nexo-new` only if it is unmodified. |
-| `nexo vault rollback PATH TRANSACTION_ID` | Revert an `update` or `resolve` transaction if none of its files changed since. Only the 10 newest updates keep the data needed to revert them. |
+| `nexo vault rollback PATH [TRANSACTION_ID]` | Undo a finished change (`update`, `resolve`, `index`, `discover`, `degree`, `calendar` or `work`) if none of its files changed since; without an id, list what can be undone (read-only). The 10 newest updates and resolutions keep the data needed, and so do the 10 newest changes of the other kinds. |
 | `nexo vault migrate PATH [--apply]` | Plan or apply a forward-only migration of Nexo's state schema. |
-| `nexo vault recover PATH` | Roll back an interrupted transaction (also done automatically by every mutating command). See [Managed updates](../how-to/updates.md) when it exits with 4. |
+| `nexo vault recover [PATH] [--accept-conflicts]` | Roll back an interrupted transaction (also done automatically by every mutating command). See [Managed updates](../how-to/updates.md) when it exits with 4; `--accept-conflicts` closes that change once you copied what you need, deleting nothing. |
 
 Adopted (`layout = "custom"`) vaults skip the folder and index checks of `audit`; `note` and `index` exit 2 on them, and `update` only moves the recorded product version.
 
@@ -172,7 +208,7 @@ Project commands take `--path DIR` (default: the current directory) to select th
 |---|---|
 | `nexo project init --name NAME` | Create `.nexo-project.toml` in the checkout. |
 | `nexo project check` | Validate the profile and report `git status` of the active checkout. |
-| `nexo project context [--base REV]` | Print the profile name (or the directory name without a profile), `AGENTS.md`, `README.md`, and, with `--base`, a diff summary since `REV`. |
+| `nexo project context [--base REV]` | Print the profile name (or the directory name without a profile), `AGENTS.md`, `README.md`, and, with `--base`, a diff summary since `REV`. Git makes it with the repository's own configuration, filters included: check a checkout you do not trust with `scope` first. |
 | `nexo project contract --objective TEXT --output FILE` | Create a contract for the current `HEAD` with empty rules (nothing allowed). `FILE` must not exist and should be outside the checkout. |
 | `nexo project scope CONTRACT` | Check the checkout against the contract. Exit code 1 when `violations` is not empty. |
 | `nexo project review-context CONTRACT` | Contract, scope result, and context pack in one object for a reviewer. |
@@ -196,11 +232,11 @@ Project commands take `--path DIR` (default: the current directory) to select th
   "allowed_metadata": [],
   "check_ignored_paths": [],
   "allowed_git_metadata": [],
-  "git_metadata_hashes": {"common_config": "…", "worktree_config": null, "info_exclude": "…", "hooks": "…"}
+  "git_metadata_hashes": {"common_config": "…", "worktree_config": null, "info_exclude": "…", "hooks": "…", "info_attributes": null}
 }
 ```
 
-Path rules: `src` matches `src` and everything below it; `src/` matches only paths below `src`; `*` and `?` match within one path segment; `**` matches any number of segments; other characters, including `[`, are literal. Violation reasons: `outside_allowed_paths`, `forbidden_path`, `shared_file_without_exclusive_ownership`, `git_metadata_change_not_declared` (a `.gitignore`, `.gitattributes`, or `.gitmodules` not listed in `allowed_metadata`), `git_metadata_changed_from_contract` (Git config, `info/exclude`, or hooks; waived per key by `allowed_git_metadata`), `symlink_outside_repository` (in the working tree, the index, or `HEAD`), `git_object_replacement` (`refs/replace/` or `info/grafts` present), `embedded_repository`, `contract_inside_worktree`, `unsafe_path`. Edits hidden with `--skip-worktree` or `--assume-unchanged`, and `.gitignore` files that ignore themselves, are still reported. `schema_version` must be `1`.
+Path rules: `src` matches `src` and everything below it; `src/` matches only paths below `src`; `*` and `?` match within one path segment; `**` matches any number of segments; other characters, including `[`, are literal. Violation reasons: `outside_allowed_paths`, `forbidden_path`, `shared_file_without_exclusive_ownership`, `git_metadata_change_not_declared` (a `.gitignore`, `.gitattributes`, or `.gitmodules` not listed in `allowed_metadata`), `git_metadata_changed_from_contract` (Git config, `info/exclude`, `info/attributes` or hooks; waived per key by `allowed_git_metadata`), `git_config_inside_worktree` (the configuration includes a file of the checkout, which the worker can edit), `symlink_outside_repository` (in the working tree, the index, or `HEAD`), `git_object_replacement` (`refs/replace/` or `info/grafts` present), `embedded_repository`, `submodule_commit_not_here`, `git_object_is_not_its_name`, `index_does_not_match_its_files`, `commit_graph_does_not_match`, `unfinished_operation` (a merge, rebase or similar that is half done), `contract_inside_worktree`, `unsafe_path`. Paths that a commit after the base touched and a later commit undid count too, because merging brings both commits; the report lists them in `undone_paths` (squash the commits to remove them). Edits hidden with `--skip-worktree` or `--assume-unchanged`, and `.gitignore` files that ignore themselves, are still reported. When the Git configuration is not the one the contract recorded, nothing else is compared, because that configuration decides what a comparison shows: the report carries `not_compared` with the reason. `schema_version` must be `1`.
 
 ## Other commands
 
@@ -272,9 +308,9 @@ The degree plan, academic history and degree graph, explained in [Degree roadmap
 | `nexo degree import FILE [--replace]` | Store a valid draft as `Plans/<id>.json` with status `draft`. An existing draft needs `--replace`; a confirmed plan is never replaced (exit 3). Invalid drafts are refused (exit 1). |
 | `nexo degree confirm PLAN [--activate]` | Mark a draft as confirmed (immutable afterwards) and lists its open review items; it becomes the active plan when none is active. Exit 2 when another plan is active and `--activate` is given: use `use`. |
 | `nexo degree use PLAN [--map OLD=NEW ...]` | Make a confirmed plan the active one. With a previous active plan, preview the subject mapping (`given`, `same id`, `same name`, `no equivalent`), subjects with history and no equivalent, and subjects merged into one; apply records the migration. Events are never rewritten. |
-| `nexo degree status` | Plans, the active plan and its content, the progress file, every subject's `state`, `academic` dimensions, `enroll` and `final` availability with what is missing, `planning`, `unlocks` and `remaining`, a `summary` (progress, credits, years, groups, conditions, `enroll_open`, `final_open`, `in_progress`, `complete`), planning conflicts and other `warnings`, history outside the plan, and the data `revision`. Without `--json`, a short summary. Writes nothing. |
+| `nexo degree status` | Plans, the active plan and its content, the progress file, every subject's `state`, `academic` dimensions, `enroll` and `final` availability with what is missing, `planning`, `unlocks` and `remaining`, a `summary` (progress, credits, years, groups, conditions, `enroll_open` (with `--term`, only what begins in that term), `final_open`, `in_progress`, `complete`), planning conflicts and other `warnings`, history outside the plan, and the data `revision`. Without `--json`, a short summary. Writes nothing. |
 | `nexo degree show SUBJECT` | One subject: its plan entry, status, requirements and what is missing in words, and its history. |
-| `nexo degree record SUBJECT KIND OUTCOME` | Add an event. Kinds and outcomes: `course` (`in-progress`, `passed`, `promoted`, `failed`, `withdrawn`), `final` (`passed`, `failed`, `absent`; `--free` for a free exam), `equivalence` (`passed`, `course`; `--source`). Inconsistencies come back as `errors` with `status: refused` and exit 1 unless `--exception` explains them; `warnings` never block. |
+| `nexo degree record SUBJECT KIND OUTCOME` | Add an event. Kinds and outcomes: `course` (`in-progress`, `passed`, `promoted`, `failed`, `withdrawn`, `expired`), `final` (`passed`, `failed`, `absent`; `--free` for a free exam), `equivalence` (`passed`, `course`; `--source`). Inconsistencies come back as `errors` with `status: refused` and exit 1 unless `--exception` explains them; `warnings` never block. |
 | `nexo degree amend EVENT --reason R ...` | Change an event's outcome, grade, period, date, free flag, source or note; the previous values and the reason are kept in its `revisions`. Same checks as `record`. |
 | `nexo degree void EVENT --reason R` | Mark an event as a mistake. It stays in the file and the summary. |
 | `nexo degree schedule SUBJECT {planned,deferred,none} [--period P]` | Personal planning; `--period ""` clears the period. A passed subject cannot be planned. |
@@ -286,7 +322,7 @@ The degree plan, academic history and degree graph, explained in [Degree roadmap
 
 ### nexo calendar
 
-The [study calendar](../calendar.md). `init` creates the calendar folder (`25-Courses/Calendar` on standard vaults, `--folder` on adopted ones) and records it as `calendar` in `.nexo/config.toml`. `change` applies one change given as JSON and `batch` a list of them, all or nothing: inputs (`subject`, `item`, `class`, `exam`, `event`, `availability`, `exception`, `settings`, `remove`, `archive`), the study log (`log`, `study`, `amend`, `void`) and the active plan (`move`, `lock`, `unlock`, `add`); the fields are in [the change reference](../../src/nexo/data/skills/nexo-calendar/references/changes.md). `plan` previews the study plan from `--from` (default today), keeping still-valid sessions of the active version unless `--full`, and accepts it as a new version with `--yes`; a plan where required work does not fit is accepted only with `--allow-conflicts`. `log` and `move` are shortcuts for the `log` and `move` changes. `status`, `agenda`, `history`, `explain` and `sources` are read-only; `agenda` filters by subject, type (`classes`, `exams`, `finals`, `deadlines`, `study`, `theory`, `practice`, `reviews`, `events`) and status (`completed`, `pending`, `missed`, `partial`, `rescheduled`), and `--version N` shows a plan version as it was planned. Every write previews without `--yes`; `--expected` refuses the write when the calendar changed since that revision was read (exit code 3). `open` serves the calendar page on `127.0.0.1` until Ctrl-C; `api` answers one request of that page read from stdin (Nexo Navigator's *Study calendar* tab).
+The [study calendar](../calendar.md). `init` creates the calendar folder (`25-Courses/Calendar` on standard vaults, `--folder` on adopted ones) and records it as `calendar` in `.nexo/config.toml`. `change` applies one change given as JSON and `batch` a list of them, all or nothing: inputs (`subject`, `item`, `class`, `exam`, `event`, `availability`, `exception`, `settings`, `remove`, `archive`), the study log (`log`, `study`, `amend`, `void`) and the active plan (`move`, `lock`, `unlock`, `add`); the fields are in [the change reference](../../src/nexo/data/skills/nexo-calendar/references/changes.md). `plan` previews the study plan from `--from` (default today), keeping still-valid sessions of the active version unless `--full`, and accepts it as a new version with `--yes`; a plan where required work does not fit is accepted only with `--allow-conflicts`. `log` and `move` are shortcuts for the `log` and `move` changes. `export` writes classes, exams, deadlines and planned sessions as an iCalendar file (`--output FILE`, which must not exist unless `export` wrote it; without it, on stdout), from today to the end of the plan unless `--from`, `--to` or `--days` say otherwise. `status`, `agenda`, `history`, `explain` and `sources` are read-only; `agenda` filters by subject, type (`classes`, `exams`, `finals`, `deadlines`, `study`, `theory`, `practice`, `reviews`, `events`) and status (`completed`, `pending`, `missed`, `partial`, `rescheduled`), and `--version N` shows a plan version as it was planned. Every write previews without `--yes`; `--expected` refuses the write when the calendar changed since that revision was read (exit code 3). `open` serves the calendar page on `127.0.0.1` until Ctrl-C; `api` answers one request of that page read from stdin (Nexo Navigator's *Study calendar* tab).
 
 ### nexo work
 
@@ -300,7 +336,7 @@ The [project workspace](../work.md). `init` creates the workspace folder (`20-Pr
 
 ## Output examples
 
-Real output from Nexo 0.1.0; ids, dates and paths differ on every machine. The [getting-started tutorial](../getting-started.md) shows these commands in context.
+Real output from Nexo 0.2.0; ids, dates and paths differ on every machine. The [vault tutorial](../guides/vault-tutorial.md) shows these commands in context.
 
 `nexo init Notes`
 
@@ -329,7 +365,7 @@ Real output from Nexo 0.1.0; ids, dates and paths differ on every machine. The [
 `nexo vault update Notes --apply` on an older vault with one edited file (exit code 1)
 
 ```json
-{"actions": [{"action": "regenerate", "path": "00-System/Indexes/Knowledge.md"}, {"action": "regenerate", "path": "00-System/Indexes/References.md"}, {"action": "replace", "path": "Home.md"}], "conflicts": [{"artifact": "00-System/README.md.nexo-new", "path": "00-System/README.md", "reason": "local_edits"}], "current_version": "0.0.9", "dry_run": false, "ok": false, "target_version": "0.1.0", "transaction": "a7c3224ce8aa44fb95e24cb106957875", "version_changed": true}
+{"actions": [{"action": "regenerate", "path": "00-System/Indexes/Knowledge.md"}, {"action": "regenerate", "path": "00-System/Indexes/References.md"}, {"action": "replace", "path": "Home.md"}], "conflicts": [{"artifact": "00-System/README.md.nexo-new", "path": "00-System/README.md", "reason": "local_edits"}], "current_version": "0.0.9", "dry_run": false, "ok": false, "target_version": "0.2.0", "transaction": "a7c3224ce8aa44fb95e24cb106957875", "version_changed": true}
 ```
 
 `nexo vault resolve Notes 00-System/README.md`
@@ -377,7 +413,7 @@ Real output from Nexo 0.1.0; ids, dates and paths differ on every machine. The [
 `nexo project scope ../contracts/greeting.json` with no violations
 
 ```json
-{"active_worktree": "/…/demo", "base_revision": "fa19c1efcc56742c627655ebd9f6ad13861442fa", "changed_paths": ["src/app.py"], "ignored_paths": [], "ok": true, "repository": "/…/demo/.git", "violations": []}
+{"active_worktree": "/…/demo", "base_revision": "fa19c1efcc56742c627655ebd9f6ad13861442fa", "changed_paths": ["src/app.py"], "ignored_paths": [], "ok": true, "repository": "/…/demo/.git", "undone_paths": [], "violations": []}
 ```
 
 `nexo privacy scan leak --denylist deny.txt` (exit code 1)

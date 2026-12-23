@@ -23,7 +23,7 @@ Recovery never overwrites a file another program changed in the meantime. When i
 
 ### Rollback
 
-`update` and `resolve` transactions can be undone while none of their files changed since:
+A finished change can be undone while none of its files changed since. `nexo vault rollback Notes` lists the changes, and with an id it undoes one:
 
 ```console
 $ nexo vault rollback Notes a7c3224ce8aa44fb95e24cb106957875
@@ -35,8 +35,9 @@ $ nexo vault rollback Notes a7c3224ce8aa44fb95e24cb106957875
 ```
 
 - Undo the newest transaction first: if a later resolution touched the same file, rolling back the update exits with 3 (*"File changed after the transaction; refusing rollback"*).
-- Only the 10 most recent updates keep the data needed to revert them.
-- Only `update` and `resolve` transactions can be rolled back with this command; `init`, `adopt`, `index`, `migrate`, `obsidian install`, `discover`, `degree`, `calendar` and `work` changes cannot (exit code 3); academic records are corrected with `nexo degree amend` or `void`, study records with the calendar's `amend` or `void` instead, which keep the previous values. Indexes can always be rebuilt with `nexo vault index`.
+- Nexo keeps the data for the 10 newest updates and resolutions, and for the 10 newest changes of the other kinds together.
+- It covers `update`, `resolve`, `index`, `discover`, `degree`, `calendar` and `work` changes; `init`, `adopt`, `migrate` and `obsidian install` are refused (exit code 3).
+- Undoing removes the change as if it had not happened. To correct a wrong academic or study record and keep the previous values, use `nexo degree amend` or `void`, or the calendar's `amend` or `void`.
 
 The transaction id is printed by the command that created it. Journals live in `.nexo/transactions/<id>/journal.json`.
 

@@ -35,20 +35,20 @@ Stages that already succeeded verify their state and pass; the installer picks u
 
 ## Vault transaction recovery (`nexo vault recover`)
 
-Multi-file vault operations (`init`, `adopt`, `index`, `update`, `resolve`, `migrate`, `rollback`, `obsidian install`, `discover init`, `discover add`, `discover mark`) run as locked, journaled transactions. If a command crashed or was killed mid-write:
+Every command that writes to the vault (`init`, `update`, `degree`, `calendar`, `work`, `discover`, `obsidian install`…) does it as a locked, journaled transaction. If a command crashed or was killed mid-write:
 
 ```sh
 nexo vault recover ~/Documents/Nexo
 ```
 
 - Ordinary interrupted transactions roll back automatically to their pre-transaction state.
-- If `recover` stops with exit code 4 (for example, another program modified a file Nexo had just written), it preserves both copies and prints the exact path inside `.nexo/transactions/<id>/`. Inspect it, copy what you need, remove that transaction folder, and run `nexo vault audit ~/Documents/Nexo`.
+- If `recover` stops with exit code 4 (for example, another program modified a file Nexo had just written), it preserves both copies and prints the exact path inside `.nexo/transactions/<id>/`. Inspect it, copy what you need, run `nexo vault recover ~/Documents/Nexo --accept-conflicts`, and then `nexo vault audit ~/Documents/Nexo`.
 
 See [Troubleshooting: Recovery stopped](../troubleshooting.md#recovery-stopped-exit-code-4).
 
 ## Rolling back a template update (`nexo vault rollback`)
 
-Nexo retains before-images for the ten most recent committed `update` and `resolve` transactions. To undo an unwanted update:
+Nexo keeps the previous files of the ten newest updates and resolutions. To undo an unwanted update (without an id, the command lists what can be undone):
 
 ```sh
 nexo vault rollback ~/Documents/Nexo <transaction-id>
@@ -76,26 +76,18 @@ Before replacing or removing plugins, `community-plugins.json`, or `appearance.j
 
 Reload Obsidian after restoring. `--uninstall` backs up the plugin folders first, removes them, and takes them out of `community-plugins.json` and `appearance.json` (when Obsidian is closed). It never touches your notes or other plugins.
 
-## Removing the CLI
+## Uninstall everything
 
-To remove the `nexo` CLI completely:
+Quit Obsidian, and run this from the clone. It removes the plugins, the skills, the command, its state and its configuration; your vault stays as it is:
 
 ```sh
-rm -rf "${NEXO_HOME:-$HOME/.local/share/nexo}/venv"
+NEXO_HOME="${NEXO_HOME:-$HOME/.local/share/nexo}"
+./install.sh --vault ~/Documents/Nexo --uninstall            # plugins and snippet; repeat for each vault
+nexo orchestrate enable --disable --yes                      # the block in your agents' instructions, if you enabled it
+find ~/.claude/skills "${CODEX_HOME:-$HOME/.codex}/skills" -type l -lname "$NEXO_HOME/skills/*" -exec rm {} +
+rm -rf "$NEXO_HOME"                                          # on Linux, this includes the plugin backups
 rm -f "${NEXO_BIN_DIR:-$HOME/.local/bin}/nexo"
+rm -rf "${XDG_CONFIG_HOME:-$HOME/.config}/nexo"              # which vault you use, and your orchestration profile
 ```
 
-Optionally remove the installer state and user configuration as well:
-
-```sh
-rm -f "${NEXO_HOME:-$HOME/.local/share/nexo}/install-state.json" \
-      "${NEXO_HOME:-$HOME/.local/share/nexo}/last-install-report.json" \
-      "${NEXO_HOME:-$HOME/.local/share/nexo}/packages.json" \
-      "${NEXO_HOME:-$HOME/.local/share/nexo}/cli-source.sha256"
-rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/nexo/config.toml" \
-      "${XDG_CONFIG_HOME:-$HOME/.config}/nexo/orchestration.toml"
-```
-
-Installed skills live in `$NEXO_HOME/skills/` and are linked into your agents' skills folders (`~/.claude/skills`, `$CODEX_HOME/skills`); to remove them too, delete the links that point into `$NEXO_HOME/skills/` and then that folder.
-
-Removing the CLI does not touch any vault. Every vault remains a plain folder of Markdown files; delete `<vault>/.nexo/` if you no longer plan to manage it with Nexo.
+A vault is a plain folder of Markdown and JSON files and needs nothing from Nexo to be read. Delete `<vault>/.nexo/` if you do not plan to manage it with Nexo again: it holds the state and the last undo copies, not your notes.

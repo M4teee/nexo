@@ -1,24 +1,30 @@
 # Roadmap and status
 
-## Current status: 0.1.0 alpha
+## Current status: 0.2.0 alpha
 
-Everything listed as *Available* in [Features](features.md) is implemented and covered by the test suite (Linux and macOS, Python 3.11 to 3.13 in CI configuration). The CLI and the vault format may still change before 1.0; changes will be listed in the [changelog](../CHANGELOG.md), and vault state changes will come with a `nexo vault migrate` step.
+Everything listed as *Available* in [Features](features.md) is implemented and covered by the test suite, which CI runs on Linux and macOS with Python 3.11 to 3.15. The package is installed from a clone: it is not on PyPI. Each version is a [GitHub release](https://github.com/M4teee/nexo/releases).
 
-What 0.1.0 does **not** have yet:
+Nexo is for students who keep their degree in Obsidian and work with an AI agent. A proposal that does not help that person goes in an optional package, in a vault extension, or nowhere.
 
-- a published package (it is installed from a clone);
-- a GitHub release with the template ZIP.
+## What stays compatible before 1.0
 
-The repository is public, and CI runs the test suite on GitHub for every push to `main` and every pull request.
+- **Your data.** Any 0.x version reads the vaults, plans, calendars and projects written by an earlier one. When a format has to change, the version that changes it converts the data (`nexo vault migrate` for the vault's state), and the changelog says so.
+- **Commands and JSON output.** They can change in a minor version (0.2 to 0.3), never in a patch version. Changes that break a script are listed under *Changed* or *Removed* in the [changelog](../CHANGELOG.md).
+- **Support.** Fixes go to the latest version only. One person maintains Nexo in their free time: expect an answer in days, not hours, and no guarantee. If the project stops, your data stays readable without it: Markdown notes and JSON files in your vault.
 
-## Next steps
+## What must be true for 1.0
 
-These are release tasks, not new features:
+1. A complete term of use by students other than the author, with their problems fixed.
+2. The full installation, the pages and both plugins checked by hand in Obsidian on macOS and on a Linux desktop.
+3. Published on PyPI and as a GitHub release, with an upgrade tested from the previous published version.
+4. No change to data formats or commands for one minor version.
 
-1. Create the first GitHub release with the wheel, the source distribution and `nexo-vault-template.zip` ([release steps](../CONTRIBUTING.md#releasing)).
-2. Publish `nexo-kit` on PyPI.
+## Next
 
-No date is promised for any of them.
+1. A trial term with the first students, and the fixes it asks for.
+2. Publish `nexo-kit` on PyPI ([release steps](../CONTRIBUTING.md#releasing)).
+
+No date is promised for either.
 
 ## Deliberately outside the core
 

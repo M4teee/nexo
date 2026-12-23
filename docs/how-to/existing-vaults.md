@@ -57,7 +57,7 @@ nexo vault adopt /data/Notes --extension System/nexo/extension.py
 ```toml
 # .nexo/config.toml
 schema_version = 1
-product_version = "0.1.0"
+product_version = "0.2.0"
 layout = "custom"
 extension = "System/nexo/extension.py"
 ```

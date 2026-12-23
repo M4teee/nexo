@@ -9,13 +9,17 @@ Nexo uses only the Python standard library at runtime (Python 3.11+) and require
 . .venv/bin/activate
 ```
 
-`./install.sh --dev` creates `.venv`, installs Nexo in editable mode (`pip install -e .`), builds both Obsidian plugins, runs the test suite and the privacy scan. Rerunning it is safe.
+`./install.sh --dev` creates `.venv`, installs Nexo in editable mode (`pip install -e .`), builds both Obsidian plugins, and runs the test suite, the privacy scan and the whitespace check. Rerunning it is safe.
 
 ## Test suite
 
 ```sh
-PYTHONPATH=src python3 -m unittest discover -s tests
+python3 scripts/run_tests.py                # split over your processor's cores; prints only failures
+python3 scripts/run_tests.py test_degree    # one module
+PYTHONPATH=src python3 -m unittest discover -s tests   # the same tests in one process, several times slower
 ```
+
+One test installs Nexo for real (virtual environment and `pip`, in a temporary home) and needs the network, so it runs only with `NEXO_SLOW_TESTS=1`; CI runs it on Linux and macOS.
 
 The Python suite requires Git and runs exclusively against temporary synthetic vaults and repositories. It includes:
 
@@ -23,8 +27,11 @@ The Python suite requires Git and runs exclusively against temporary synthetic v
 - `tests/test_obsidian_plugin.py` — checks the committed Nexo Navigator bundle, version sync, and runs `obsidian-plugin/tests/focus.test.js` via `jsc` or `node`;
 - `tests/test_city.py` — checks the committed Nexo City bundle, manifest version, privacy rules, demo vault, snapshot/preview tools, and runs `city/tests/*.test.mjs` via `jsc` or `node`;
 - `tests/test_work.py` — the project workspace on synthetic data (`tests/fixtures/work/`): task and artifact state machines, dependencies and plans, workflow templates, gates, loops and approvals, prompt composition, gaps, redaction and freshness, sessions, delegation through an injected router, captured and reported evidence, transactions, the local page's API and the CLI.
-- `tests/test_calendar.py` — the study calendar on synthetic data (`tests/fixtures/calendar/`): the scheduler's constraints and choices, conflicts, versions and adaptive revisions, the study log, validation, the local server, the CLI and `nexo calendar api`.
-- `tests/test_degree.py` — the degree roadmap on synthetic plans (`tests/fixtures/degree/`): plan validation, history, unlocks, migrations, the plan editor, batches, the local server and `nexo degree api`.
+- `tests/test_calendar.py` — the study calendar on synthetic data (`src/nexo/data/demo/`): the scheduler's constraints and choices, conflicts, versions and adaptive revisions, the study log, validation, the local server, the CLI and `nexo calendar api`.
+- `tests/test_pages.py` — the behaviour of the degree, calendar and project pages: their real scripts against the real API of a synthetic vault, in `jsc` or `node` with a small DOM (`tests/fixtures/pages/`). How they look is still checked by eye.
+- `tests/test_records.py`, `tests/test_code_health.py` — shared record helpers, crash recovery with a killed process, evidence and code state; dead imports and copied functions.
+- `tests/test_degree_rules.py`, `tests/test_scheduler_rules.py` — the pure rules alone, in a second: limits in tables, and the degree evaluation against a second, naive implementation on random histories.
+- `tests/test_degree.py` — the degree roadmap on synthetic plans (`src/nexo/data/demo/`): plan validation, history, unlocks, migrations, the plan editor, batches, the local server and `nexo degree api`.
 
 ### Running JavaScript tests directly
 
@@ -112,7 +119,8 @@ git diff --check "$(git hash-object -t tree /dev/null)"   # every tracked file, 
 
 [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs on every push to `main` and every pull request:
 
-1. **Test matrix** (`ubuntu-latest` and `macos-latest`, Python 3.11, 3.12, and 3.13): full unit test suite, `nexo privacy scan .`, and `git diff --check`.
-2. **Package job** (`ubuntu-latest`, Python 3.11): builds sdist and wheel (`python -m build`), verifies `tests/` is not inside the wheel, installs the wheel into a fresh venv and runs the sdist test suite against it, runs CLI smoke tests (`doctor`, `init`, `vault audit`, `template archive`, `template extract`), and runs `nexo privacy scan dist`.
+1. **Test matrix** (`ubuntu-latest` and `macos-latest`, Python 3.11 to 3.15): full unit test suite, `nexo privacy scan .`, and the whitespace check.
+2. **Install job** (`ubuntu-latest` and `macos-latest`): a real `./install.sh` run in a temporary home, with its virtual environment, `pip` and launcher.
+3. **Package job** (`ubuntu-latest`, Python 3.11): builds sdist and wheel (`python -m build`), verifies `tests/` is not inside the wheel, installs the wheel into a fresh venv and runs the sdist test suite against it, runs CLI smoke tests (`doctor`, `init`, `vault audit`, `template archive`, `template extract`), and runs `nexo privacy scan dist`.
 
 See [CONTRIBUTING.md](../CONTRIBUTING.md) for contribution guidelines and release steps.

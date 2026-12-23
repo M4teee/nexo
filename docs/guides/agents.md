@@ -64,7 +64,7 @@ nexo vault context Notes                    # vault AGENTS.md, Home.md, system R
 nexo project context --base main            # project AGENTS.md, README.md, and changes since main
 ```
 
-Each file in a pack is capped at 32 KiB. For a web chat, paste the pack; for an agent with shell access, tell it to run the command itself.
+Each file in a pack is capped at 32 KiB, and what looks like a credential is redacted. The files of a repository are quoted as data; those of your vault are not, because its `AGENTS.md` is meant to be followed. For a web chat, paste the pack; for an agent with shell access, tell it to run the command itself.
 
 ## Parallel work with task contracts
 
@@ -100,9 +100,39 @@ Decisions go to `docs/decisions/` in the project; wrap-ups go to `90-Archive/Tas
 
 ## What scope checks catch
 
-`scope` compares the checkout with the contract's base commit and collects changes from commits, the index, the working tree and untracked files, plus files hidden with `--skip-worktree` or `--assume-unchanged` and ignored files under forbidden paths. It also flags `.gitignore`, `.gitattributes` and `.gitmodules` changes not declared in `allowed_metadata`, changed Git configuration, `info/exclude` or hooks, symlinks leaving the repository, replace refs and grafts, and embedded repositories.
+`scope` is a check on an agent that may go out of bounds: a stray edit, a file it should not have touched, a configuration it changed. **It is not a wall against somebody who attacks Git**: see [a worker you do not trust](#a-worker-you-do-not-trust).
+
+`scope` compares the checkout with the contract's base commit and collects changes from commits, the index, the working tree and untracked files, edits hidden with index flags or a forged index, and ignored files under forbidden paths. It also flags `.gitignore`, `.gitattributes` and `.gitmodules` changes not declared in `allowed_metadata`, symlinks leaving the repository, replace refs and grafts, and embedded repositories, bare ones included. A merge or rebase that is not finished is a violation (`unfinished_operation`). It looks inside submodules the same way: the contract's rules apply to the files in them (`vendor/lib/x.py`), those of the commits that the repository records for them included, and a commit that is not on this computer is a violation (`submodule_commit_not_here`). A folder it cannot read, or a damaged repository, is an error, never a pass. `--path` must be the root of the worker's checkout.
+
+It compares from a temporary Git folder of its own, with none of the repository's hooks, filters or monitors, so nothing the worker wrote runs during the check. Filters in your global Git configuration (Git LFS as it is normally installed) still apply. One configured only in the repository, such as `nbstripout --install`, does not: what it would clean counts as a change.
+
+It looks at the repository itself, the content of the Git objects it is about to compare, the Git configuration and the files it names, `info/exclude`, `info/attributes`, `shallow` and hooks, links among them included, and those of its submodules, **first**. A repository that the base did not have counts here too. If they are not the ones the contract recorded, it stops there and says so, without comparing files: that configuration decides what a comparison shows, and can name programs that Git runs. Look at what changed, restore it or declare it in `allowed_git_metadata`, and check again. Two caches of Git that can say something else than the commits stop it too: an index whose folders do not match its files (`index_does_not_match_its_files`; `git read-tree HEAD` writes a new one) and a commit graph (`commit_graph_does_not_match`; `git commit-graph write --reachable` does). What a branch follows (`git push -u`, `git worktree add` with a remote branch) does not count when it is a remote that was already configured. A new remote, `git config` and `git submodule update --init` do: run them before you create the contract. Git fetches nothing while it compares, so a partial clone that lacks the base is an error.
+
+What it does not see:
+
+- **A shared `.git` prepared for later.** Forged objects in commits older than the base, two copies of one object, a half-done merge or another configuration planted in *another* worktree, `rr-cache`, or a branch set to follow a different one, which `git pull` would then bring.
+- **What the attributes of the base undo.** With `ident` or `text` in `.gitattributes`, Git takes a file as unchanged when only the text of `$Id$` or its line ends differ. That cannot reach a commit, but it is on the disk.
+- **Other branches and stashes.** Worktrees share them: a worker can move a branch or leave work in a stash. Merge the `commit` that the report names, not whatever the branch says later.
+- **Ignored files.** What a `.gitignore` of the base already ignored is not listed, unless a forbidden path or `check_ignored_paths` names it.
+- **A folder called `.git` that is not a repository.** Git does not list what is in it, and it cannot reach a commit.
+- **Your own global ignore file.** An untracked file that your `core.excludesFile` ignores is not listed, as in `git status`. It cannot reach a commit unnoticed, but it is there.
+- **Your own global filters.** A `clean` filter in your personal Git configuration, applied by your global attributes file, can make an edit look unchanged before it is committed. Nobody but you should be able to write there; a worker with access to your home folder can.
+- **What the code does.** A change inside the allowed paths can still be wrong or hostile. Read the diff before you merge, and before you run its build or its tests.
 
 It inspects one checkout at the moment it runs. Run it again right before merging.
+
+### A worker you do not trust
+
+Worktrees share one `.git`, the worker can write in it, and there is always one more file there that your next command obeys. Bring its commit into a clean clone, look at the changes there, and merge and push from that clone, not from the shared repository:
+
+```bash
+git clone --no-local <your repository> review
+cd review
+git fetch <worker checkout> <commit>
+git diff --stat <base_revision> <commit>
+```
+
+`--no-local` matters: without it Git copies the objects as they are; with it, Git works out the name of each one again and refuses a forged one. Take the base from your contract. Better still, clone from the server, if the base is there.
 
 ## Agents and the vault
 

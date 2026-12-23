@@ -8,6 +8,7 @@ This page records what is supported, what is tested, and where Nexo stops by des
 |---|---|---|
 | **macOS** (Apple silicon and Intel) | Supported, tested | Primary development platform; includes built-in JavaScriptCore (`jsc`) for City pre-checks and JS tests |
 | **Linux** | Supported by design | Same POSIX code paths; CI runs the test suite and wheel smoke tests on Ubuntu (`ubuntu-latest`). The full `./install.sh` workflow has not been run end-to-end on a physical Linux desktop with Obsidian. Without `node`, stage 8 (City pre-check) is `skipped`, while Nexo City still runs inside Obsidian |
+| **exFAT, FAT32 and some network drives** | Not supported | They have no hard links, which undoing an interrupted change needs. Nexo refuses before it writes; keep the vault on the computer's own disk |
 | **Windows** | Not supported | Crash-safe vault transactions rely on POSIX file operations (`flock`, descriptor-relative operations, `O_NOFOLLOW`, hard links). `./install.sh` stops at stage 1 with a clear message |
 
 On Windows, the Nexo CLI and `./install.sh` do not run. If you only want Nexo Navigator in Obsidian on Windows, you can install it manually from its ZIP archive (see [Obsidian plugin: manual installation](obsidian.md#manual-installation-zip)).

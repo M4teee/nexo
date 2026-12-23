@@ -47,7 +47,7 @@ At any width nothing scrolls sideways or overlaps: names end in an ellipsis (hov
 
 ## Install
 
-Nexo Navigator is installed together with the CLI, [Nexo City](city.md), and the Nexo CSS snippet by the canonical installer (`./install.sh`; see the [installation standard](install/standard.md)):
+Nexo Navigator is installed together with the CLI and the Nexo CSS snippet by the canonical installer (`./install.sh`; see the [installation standard](install/standard.md)):
 
 | Your situation | How |
 |---|---|
@@ -67,7 +67,7 @@ cd nexo
 ./install.sh --vault ~/Documents/MyVault --adopt
 ```
 
-When you pass a new or empty path (without `--adopt`), `./install.sh` creates a standard Nexo vault that already includes Nexo Navigator, Nexo City, and `nexo.css`. On an existing vault with `--adopt`, it:
+When you pass a new or empty path (without `--adopt`), `./install.sh` creates a standard Nexo vault that already includes Nexo Navigator and `nexo.css`, both on, and Nexo City, off unless you chose the `city` package. On an existing vault with `--adopt`, it:
 
 1. checks prerequisites and validates the vault path (refusing symlinks and invalid `community-plugins.json`);
 2. backs up any previous plugin folders, `community-plugins.json`, and `appearance.json` outside the vault (see [backups](#update-back-up-uninstall));

@@ -1,6 +1,6 @@
 # Nexo — instructions for AI agents
 
-Nexo is a provider-independent CLI, an Obsidian vault template, two Obsidian plugins (Nexo Navigator and Nexo City, the 3D city of a vault) and a CSS snippet. This file is the entry point for any coding agent (Claude Code, Codex, Gemini, OpenCode, Cursor…). It has two parts: **installing Nexo for a user**, and **contributing to this repository**.
+Nexo runs a student's degree from an Obsidian vault, together with their AI agent: a provider-independent CLI, agent skills, a vault template and two Obsidian plugins (Nexo Navigator and the optional Nexo City). This file is the entry point for any coding agent (Claude Code, Codex, Gemini, OpenCode, Cursor…). It has two parts: **installing Nexo for a user**, and **contributing to this repository**.
 
 ## Part 1 · Installing Nexo for a user
 
@@ -21,8 +21,8 @@ Product principle: end users talk to an AI agent, and the agent runs Nexo for th
 Keep user vaults outside this repository. Never copy personal notes, credentials, private machine paths, real vault structures or academic materials into product artifacts; use synthetic fixtures (`city/tools/demo_vault.py`, temporary directories).
 
 - Development environment: `./install.sh --dev` (or `python -m pip install -e .`).
-- Plugins: after editing `obsidian-plugin/` run `python scripts/build_obsidian_plugin.py`; after editing `city/` run `python scripts/build_city_plugin.py`. Both bundles are committed and tests fail when they are stale. Visual changes: `obsidian-plugin/tests/*.html` (see `CONTRIBUTING.md`).
-- Verify: `PYTHONPATH=src python -m unittest discover -s tests && PYTHONPATH=src python -m nexo privacy scan .`
+- Plugins: after editing `obsidian-plugin/` run `python scripts/build_obsidian_plugin.py`; after editing `city/` run `python scripts/build_city_plugin.py`. After changing a command run `python scripts/build_cli_reference.py`. The bundles and the reference are committed and tests fail when they are stale. Visual changes: `obsidian-plugin/tests/*.html` (see `CONTRIBUTING.md`).
+- Verify: `python3 scripts/run_tests.py && PYTHONPATH=src python3 -m nexo privacy scan . && git diff --check` (Python 3.11+)
 
 Before editing: read `docs/architecture.md`; if `.agents/local/` exists (maintainer notes, not versioned), read its `estado.md` and `decisiones.md`. Follow `CONTRIBUTING.md`: standard library only at runtime, Python 3.11+. Preserve unrelated changes. Do not commit, publish or install globally unless asked.
 

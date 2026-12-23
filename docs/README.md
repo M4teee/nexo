@@ -13,35 +13,49 @@ Nexo is meant to be used through your AI agent: you say what you want, and the a
 
 | Document | For |
 |---|---|
-| [Installing with an AI agent](install/agents.md) | The recommended path: let your agent install and configure Nexo for you |
-| [Conversational setup protocol](install/protocol.md) | How the agent agrees on packages and settings with you before changing anything |
-| [Installation](installation.md) | Quick install overview and links to every install path |
-| [Installation standard](install/standard.md) | Canonical specification: stages, flags, components, safety, completion criteria |
-| [Packages](packages.md) | Package catalog, starter selection, optional tools and prerequisites |
-| [Skills](skills.md) | Catalog of all Nexo skills, how skills are installed, contributing a skill |
-| [Fresh install](install/fresh-install.md) | Step-by-step setup on macOS or Linux and first look in Obsidian |
-| [Existing vault](install/existing-vault.md) | Adopting an existing Obsidian vault (`--adopt`) or upgrading a standard vault |
-| [Upgrade and recovery](install/upgrade-and-recovery.md) | Rerunning `./install.sh`, resuming, `recover`, `rollback`, backups, uninstall |
-| [Getting started](getting-started.md) | A tested, step-by-step tutorial from vault creation to recovery |
+| [Getting started](getting-started.md) | Half an hour: an invented semester that reacts to a missed evening, then your own degree |
+| [Installation](installation.md) | Install Nexo with your agent or by yourself, for a new or an existing vault |
 | [Features](features.md) | Everything Nexo does, with its status |
 
-## Obsidian & guides
+## Your degree and your study
 
 | Document | For |
 |---|---|
-| [Obsidian plugin: Nexo Navigator](obsidian.md) | Sidebar navigator, focus mode, settings, installation, compatibility |
-| [Nexo City](city.md) | 3D city plugin shipped in the vault template: mapping, customization, preview, privacy |
-| [Existing vaults](how-to/existing-vaults.md) | Working with custom-layout adopted vaults |
+| [Degree roadmap](degree.md) | Import and review the plan, load your transcript, prerequisites, finals, your own path, the degree graph |
+| [Study calendar](calendar.md) | Classes and exams, the study plan, recording sessions, revisions, export to your phone |
+| [Project workspace](work.md) | Course assignments and other projects: requirements, tasks, prompts, workflows, evidence |
+| [Skills](skills.md) | What you can ask your agent for: notes from lectures, study sessions, research, and the rest |
+| [Discovery and research](discovery.md) | Links and tools to evaluate later, with recommendations and decisions |
+
+## Obsidian and the vault
+
+| Document | For |
+|---|---|
+| [Nexo Navigator](obsidian.md) | The sidebar, focus mode, settings, compatibility |
+| [Nexo City](city.md) | The vault as a 3D city: mapping, customization, privacy |
+| [Vault and agent tasks, step by step](guides/vault-tutorial.md) | The structure of the vault, updates, a task contract, an extension, a recovery drill |
+| [Existing vaults](how-to/existing-vaults.md) | Vaults with their own layout |
 | [Managed updates](how-to/updates.md) | Updating a vault, resolving `.nexo-new` conflicts, rolling back, recovery messages |
-| [Projects and task contracts](how-to/projects.md) | Profiles, contracts, and scope checks for parallel work |
-| [AI agents](guides/agents.md) | Instructions, skills, context packs, the contract-review-wrap-up workflow |
-| [AI orchestration](orchestration.md) | Primary-model orchestration, profiles (Economy, Balanced, Quality First), workers, runtimes, Orca integration |
-| [Discovery and research](discovery.md) | Discovery inbox, research records, recommendations and decisions, proactive discovery |
-| [Project workspace](work.md) | Projects, tasks and plans, specifications and decisions, the Prompt Studio, AI workflows with gates and approvals, evidence, the workspace page |
-| [Study calendar](calendar.md) | Academic calendar, automatic study plan, recording sessions, adaptive revisions and history, the calendar page |
-| [Degree roadmap](degree.md) | Degree plan import and review, academic history, prerequisites, personal roadmap, curriculum versions, the degree graph |
-| [Extensions](guides/extensions.md) | Writing personal commands for `nexo run`, with a working example |
 | [Backup and recovery](guides/backup-and-recovery.md) | What Nexo protects, what you should add, restoring |
+
+## Working with coding agents
+
+| Document | For |
+|---|---|
+| [AI agents](guides/agents.md) | Instructions, skills, context packs, what a scope check catches |
+| [Projects and task contracts](how-to/projects.md) | Profiles, contracts and scope checks for parallel work |
+| [AI orchestration](orchestration.md) | When to delegate to cheaper models, and how their work is checked |
+| [Extensions](guides/extensions.md) | Your own commands for `nexo run`, with a working example |
+
+## Installation in detail
+
+| Document | For |
+|---|---|
+| [With an AI agent](install/agents.md) · [setup protocol](install/protocol.md) | The recommended path, and how the agent agrees on each choice with you |
+| [New vault](install/fresh-install.md) · [existing vault](install/existing-vault.md) | Each path, step by step |
+| [Upgrade, undo and uninstall](install/upgrade-and-recovery.md) | Rerunning the installer, backups, recovery |
+| [Packages](packages.md) | What each package adds, and its optional tools |
+| [Installation standard](install/standard.md) | The specification: stages, options, safety, completion criteria |
 
 ## Reference
 

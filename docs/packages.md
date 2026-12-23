@@ -6,24 +6,26 @@ To add or remove a package, ask your agent ("add the academic package", "what do
 
 ## Starter (recommended) configuration
 
-Running `./install.sh --vault ~/Documents/Nexo` on a new setup (or passing `--packages recommended`) installs the four recommended packages:
+Running `./install.sh --vault ~/Documents/Nexo` on a new setup (or passing `--packages recommended`) installs the starter set, for a student:
 
 - **`core`** (required, cannot be removed)
-- **`knowledge`** (personal knowledge management skills)
-- **`obsidian`** (Nexo Navigator plugin and Nexo CSS snippet)
-- **`city`** (Nexo City 3D vault plugin; requires `obsidian`)
+- **`knowledge`** (capture, research and session skills)
+- **`academic`** (courses, class notes, study sessions)
+- **`degree`** (the degree roadmap)
+- **`calendar`** (the study calendar)
+- **`obsidian`** (Nexo Navigator, with the pages in tabs, and the Nexo CSS snippet)
 
-Optional packages (`discovery`, `academic`, `degree`, `calendar`, `development`, `work`, and `orchestration`) can be added during initial setup or at any time later:
+The others (`discovery`, `development`, `work`, `orchestration` and `city`) can be added during setup or at any time later. If you do not study, pass only what you want, for example `--packages knowledge,obsidian`:
 
 ```sh
 # During installation from a clone
-./install.sh --check --vault ~/Documents/Nexo --packages recommended,academic
-./install.sh --vault ~/Documents/Nexo --packages recommended,academic
+./install.sh --check --vault ~/Documents/Nexo --packages recommended,work
+./install.sh --vault ~/Documents/Nexo --packages recommended,work
 
 # After installation
-nexo packages plan --add academic --json
-nexo packages add academic --yes
-nexo packages remove academic --yes
+nexo packages plan --add work --json
+nexo packages add work --yes
+nexo packages remove work --yes
 ```
 
 Dependencies listed under `requires` are resolved automatically (for example, selecting `academic` includes `knowledge` and `core`; selecting `city` includes `obsidian` and `core`).
@@ -56,19 +58,19 @@ A [discovery inbox](discovery.md) where you paste links and ideas without sortin
 
 ### Academic (`category = "academic"`)
 
-#### `academic` — Academic workflows *(optional)*
+#### `academic` — Academic workflows *(recommended)*
 Courses, class notes from slides, PDFs and transcripts of recorded lectures, study sessions that start from memory, graded attempts, mock exams, and a bank of missed questions with spaced review, for students of any discipline. Includes two standard-library programs: a text extractor (`extract.py`: PPTX, DOCX, PDF, SRT, VTT, plain text) and the question bank (`review.py`).
 - **Requires:** `knowledge` (and transitively `core`)
 - **Components:** `nexo-course`, `nexo-process-class`, `nexo-study` (skills)
 - **Prerequisites:** `pdftotext` (optional — extracts text from PDFs via poppler; PPTX and DOCX need nothing)
 
-#### `degree` — Degree roadmap *(optional)*
+#### `degree` — Degree roadmap *(recommended)*
 The [degree roadmap](degree.md): import your official degree plan (PDF, web page, spreadsheet or by hand), review every subject, year and prerequisite with your agent before it is confirmed, fill your history from your transcript if you are already studying, record course results, promotions, finals, grades, failed attempts and equivalencies, plan your own path, move to new curriculum versions without losing history, and explore and edit it all in an interactive graph — in Obsidian (*Nexo: Degree plan*, with the `obsidian` package) or in your browser (`nexo degree open`, no Obsidian needed): build or correct the plan, record grades and plan periods without a terminal. The installer creates the degree folder (`25-Courses/Degree/` on standard vaults; `--degree-folder` on adopted ones). Offered to students together with `academic`, but independent of it.
 - **Requires:** `core`
 - **Components:** `nexo-degree` (skill, with references for importing the plan, its format, and the transcript)
 - **Prerequisites:** `pdftotext` (optional — reads plans published as PDF when the agent cannot read PDFs itself)
 
-#### `calendar` — Study calendar *(optional)*
+#### `calendar` — Study calendar *(recommended)*
 The [study calendar](calendar.md): classes, exams, finals and deadlines in one calendar, and a daily study plan made by Nexo's deterministic scheduler from each subject's content (theory units, practical work, assignments), your availability and your deadlines; it adapts when sessions are missed, take longer or exams move, keeping every plan version and every record. Month, week and agenda views with filters and drag-and-drop rescheduling in Obsidian (*Nexo: Study calendar*, with the `obsidian` package) or in your browser (`nexo calendar open`). The installer creates the calendar folder (`25-Courses/Calendar/` on standard vaults; `--calendar-folder` on adopted ones). Independent of `degree` and `academic`; uses the degree roadmap's subjects when it is there. Removing it keeps the calendar folder and its history.
 - **Requires:** `core`
 - **Components:** `nexo-calendar` (skill, with `references/changes.md`)
@@ -106,8 +108,8 @@ The [project workspace](work.md): projects with or without a repository, tasks w
 
 ### City (`category = "city"`)
 
-#### `city` — Nexo City *(recommended)*
-[Nexo City](city.md), the read-only 3D city generated from your vault's folders, notes, links, and agent skills. Desktop only (WebGL).
+#### `city` — Nexo City *(optional)*
+[Nexo City](city.md), the read-only 3D city generated from your vault's folders, notes, links, and agent skills. Desktop only (WebGL). Standard vaults include the plugin turned off; the package turns it on.
 - **Requires:** `obsidian` (and transitively `core`)
 - **Components:** `nexo-city` (obsidian-plugin)
 - **Prerequisites:** none beyond `obsidian` (optional `jsc` on macOS or `node` for the CLI preview check outside Obsidian)

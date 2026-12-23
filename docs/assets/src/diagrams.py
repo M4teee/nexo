@@ -13,11 +13,11 @@ W = 1200
 
 MARK = (
     '<svg viewBox="0 0 24 24" class="mk"><g fill="#eeeeee">'
-    '<rect x="10" y="1" width="4" height="4" transform="rotate(45 12 3)"/><rect x="5" y="6" width="4" height="4" transform="rotate(45 7 8)"/>'
-    '<rect x="15" y="6" width="4" height="4" transform="rotate(45 17 8)"/><rect x="0" y="11" width="4" height="4" transform="rotate(45 2 13)"/>'
-    '<rect x="10" y="11" width="4" height="4" transform="rotate(45 12 13)"/><rect x="20" y="11" width="4" height="4" transform="rotate(45 22 13)"/>'
-    '<rect x="5" y="16" width="4" height="4" transform="rotate(45 7 18)"/><rect x="15" y="16" width="4" height="4" transform="rotate(45 17 18)"/>'
-    '<rect x="10" y="21" width="3" height="3" transform="rotate(45 11.5 22.5)"/></g></svg>'
+    '<rect x="10.2" y="1.2" width="3.6" height="3.6" transform="rotate(45 12 3)"/><rect x="5.7" y="5.7" width="3.6" height="3.6" transform="rotate(45 7.5 7.5)"/>'
+    '<rect x="14.7" y="5.7" width="3.6" height="3.6" transform="rotate(45 16.5 7.5)"/><rect x="1.2" y="10.2" width="3.6" height="3.6" transform="rotate(45 3 12)"/>'
+    '<rect x="10.2" y="10.2" width="3.6" height="3.6" transform="rotate(45 12 12)"/><rect x="19.2" y="10.2" width="3.6" height="3.6" transform="rotate(45 21 12)"/>'
+    '<rect x="5.7" y="14.7" width="3.6" height="3.6" transform="rotate(45 7.5 16.5)"/><rect x="14.7" y="14.7" width="3.6" height="3.6" transform="rotate(45 16.5 16.5)"/>'
+    '<rect x="10.2" y="19.2" width="3.6" height="3.6" transform="rotate(45 12 21)"/></g></svg>'
 )
 
 STYLE = """
@@ -134,13 +134,13 @@ class Diagram:
 
 def ecosystem():
     d = Diagram("ecosystem", "01", "How Nexo fits together", 840, "local · no network")
-    for i, (key, title, sub) in enumerate([("you", "You", "terminal or scripts"),
-                                           ("agents", "AI agents", "any provider, read AGENTS.md"),
+    for i, (key, title, sub) in enumerate([("you", "You", "talk to your agent · use the pages"),
+                                           ("agents", "AI agents", "run nexo for you · any provider"),
                                            ("ci", "Automation", "CI jobs · --json · exit codes")]):
         d.box(key, 80 + i * 360, 112, 320, 78, title, sub, "actor")
     d.box("cli", 80, 262, 1040, 110, "<code>nexo</code> command-line tool",
-          "init · vault · project · agent · obsidian · run · doctor · privacy · template\n"
-          "Python standard library only · deterministic · one JSON object per command with --json", "core", "core · nexo-kit 0.1.0")
+          "degree · calendar · vault · project · work · orchestrate · agent · obsidian · doctor · privacy\n"
+          "Python standard library only · deterministic · one JSON object per command with --json", "core", "core · nexo-kit 0.2.0")
     d.box("vault", 80, 450, 330, 156, "Obsidian vault",
           "your notes, owned by you\n.nexo/ config · manifest · base\nlock · transaction journals\nAGENTS.md · Home.md · indexes",
           "", "data")
@@ -150,9 +150,9 @@ def ecosystem():
           "one .py file in an adopted vault\nyour personal commands\nloaded only for the vault named\nin your user configuration",
           "opt", "<b>optional</b> · nexo run")
     d.box("obs", 80, 668, 685, 122, "Obsidian · Nexo Navigator plugin",
-          "ships in the vault template: sidebar navigator with focus mode;\nreads the same files and never writes notes", "", "plugin · nexo obsidian install")
+          "the degree, calendar and project pages in tabs, through the CLI;\na sidebar navigator with focus mode, which never writes notes", "", "plugin · nexo obsidian install")
     d.box("city", 790, 668, 330, 122, "Nexo City",
-          "separate 3D plugin;\nnot part of nexo-kit", "ext", "<b>companion</b>")
+          "the vault as a 3D city;\noff until you add its package", "opt", "<b>optional</b> · plugin")
     for key in ("you", "agents", "ci"):
         d.edge(key, "b", "cli", "t", at_b={"you": 160 / 1040, "agents": 520 / 1040, "ci": 880 / 1040}[key])
     d.edge("cli", "b", "vault", "t", "transactions", at_a=165 / 1040)
@@ -163,27 +163,27 @@ def ecosystem():
 
 
 def modules():
-    d = Diagram("modules", "02", "Package structure", 730, "src/nexo/")
+    d = Diagram("modules", "02", "Package structure", 790, "src/nexo/")
     d.box("cli", 80, 110, 1040, 100, "<code>cli.py</code> · <code>errors.py</code>",
           "argument parsing · output (JSON or text) · exit codes 0 ok · 1 findings · 2 invalid · 3 conflict · 4 recovery", "core", "interface")
-    cols = [("Vault", "vault.py\nnotes.py\nindexes.py\ncontext.py\naudit.py"),
-            ("Updates", "updates.py\nmigrations.py"),
-            ("Projects", "projects.py\ncontracts.py\npersistence.py"),
-            ("Integrations", "agents.py\n+ skills\nobsidian.py\n+ plugin"),
-            ("Privacy", "privacy.py\narchives.py"),
-            ("Extensions", "extensions.py\nnexo run")]
+    cols = [("Study", "degree\nacademic_calendar\nscheduler\n*_app\nlocalapp\ndemo"),
+            ("Vault", "vault\nnotes\nindexes\ncontext\naudit\ndiscovery"),
+            ("Projects", "projects\ncontracts\nwork\nlanes\nworkflows\nkickoff\nprompts"),
+            ("Agents", "agents\norchestration\npackages\n+ skills"),
+            ("Upkeep", "updates\nmigrations\nobsidian\npersistence"),
+            ("Safety", "privacy\narchives\nextensions")]
     for i, (title, sub) in enumerate(cols):
-        d.box("c%d" % i, 80 + i * 178, 262, 154, 170, title, sub, "warn" if title == "Extensions" else "")
-    d.group(64, 240, 1072, 210, "commands")
-    d.boxes["grp"] = (64, 240, 1072, 210)
-    d.box("tx", 80, 520, 340, 110, "<code>transaction.py</code>",
+        d.box("c%d" % i, 80 + i * 177.2, 262, 154, 236, title, sub, "")
+    d.group(64, 240, 1072, 276, "commands")
+    d.boxes["grp"] = (64, 240, 1072, 276)
+    d.box("tx", 80, 570, 340, 110, "<code>transaction.py</code>",
           "vault lock · journal · before-images\nrecovery · rollback · exclusive create", "core", "foundation")
-    d.box("mf", 440, 520, 330, 110, "<code>manifest.py</code> · <code>config.py</code>",
+    d.box("mf", 440, 570, 330, 110, "<code>manifest.py</code> · <code>config.py</code>",
           "ownership records · hashes\nTOML schema validation", "", "foundation")
-    d.box("paths", 790, 520, 330, 110, "<code>paths.py</code>",
-          "relative-path validation\nsymlink-free containment", "", "foundation")
-    d.raw('<div class="el" style="left:600px;top:680px;letter-spacing:.12em">package data: vault template (with the Obsidian plugin) · agent skills · project AGENTS.md</div>')
-    d.edge("cli", "b", "grp", "t", "dispatch")
+    d.box("paths", 790, 570, 330, 110, "<code>paths.py</code> · <code>records.py</code>",
+          "symlink-free containment\nvalidated JSON records", "", "foundation")
+    d.raw('<div class="el" style="left:600px;top:735px;letter-spacing:.12em">package data: vault template with both plugins · agent skills · local pages · demo data</div>')
+    d.edge("cli", "b", "grp", "t")
     d.edge("grp", "b", "mf", "t", "", at_b=160 / 330)
     return d
 

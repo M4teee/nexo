@@ -104,20 +104,21 @@ There are conflicts. For each `<file>.nexo-new`, merge what you want into your f
 
 The vault was updated by a newer Nexo. Install that version (or newer) again.
 
-### `Only a committed update can be rolled back.` / `File changed after the transaction; refusing rollback: …`
+### `Only a finished change that was not undone already can be rolled back` / `File changed after the transaction; refusing rollback: …`
 
-Rollback works only for `update` and `resolve` transactions whose files are unchanged. Roll back the newest transaction first. If you edited the files since, restore from Git or a backup instead.
+Rollback works while the files of the change are as Nexo left them. `nexo vault rollback <vault>` lists what can be undone: undo the newest change of a file first. The list names the files that changed since. If you edited them, restore from Git or a backup instead. Notes that Nexo writes for you to read (`Agenda.md`, the degree roadmap, a project's overview) do not count: if you edited one, it stays as you left it and the change is undone.
 
 ### `Transaction … is no longer revertible: its before-images were pruned`
 
-Only the 10 most recent updates can be rolled back. Use Git or a backup.
+Nexo keeps the copies of the 10 newest updates and of the 10 newest changes of other kinds. Use Git or a backup.
 
 ### Recovery stopped (exit code 4)
 
 Nexo found an interrupted transaction it could not undo without risking someone else's data:
 
-- *"A concurrent replacement was preserved"*: another program replaced a file Nexo had just written. Your previous version is back in place; the other program's version is in `.nexo/transactions/<id>/restore/<slot>/displaced`. Copy what you need, then delete `.nexo/transactions/<id>/`.
-- *"Prepared transaction requires manual inspection"*: Nexo stopped after recording a transaction and before touching any vault file. Delete `.nexo/transactions/<id>/`.
+- *"A concurrent replacement was preserved"*: another program (or you) changed a file Nexo had just written. The version from before the interrupted change is back in place, and the message names the file with the other version. Copy what you need from it, then run `nexo vault recover <vault> --accept-conflicts`: it closes the interrupted change and deletes nothing.
+
+- *"Recovery stopped for preserved journals"* or *"… before-image for …"*: the record or a copy of an interrupted change is damaged, so Nexo cannot tell what to put back and changes nothing. The copies of the files from before the change are in `.nexo/transactions/<id>/backup/`; compare them with the ones in the vault, or with your own backup, and keep the right version of each. Then move that `<id>` folder out of the vault (do not delete it until you are sure) and Nexo works again.
 
 Run `nexo vault audit` afterwards.
 
@@ -136,6 +137,10 @@ Project commands need a Git checkout. Run them inside one or pass `--path`.
 ### `Existing skill differs; refusing to overwrite: …`
 
 `nexo agent install` found a skill file that you or an older Nexo changed. Compare it with the packaged version, remove or rename your copy if you want the new one, and run the command again.
+
+### `internal error (…); please report it`
+
+A defect in Nexo. Nothing is half written: changes to the vault are transactions. Run the same command with `NEXO_DEBUG=1` in front to see the trace, remove private text from it, and open an issue.
 
 ### The privacy scan reports a false positive
 
@@ -165,16 +170,16 @@ Yes, every vault command takes a path. Only `nexo run` is tied to one vault: the
 No. Use Obsidian, `grep`/`rg`, or an extension command.
 
 **Does Nexo back up my vault?**
-No. It protects against interrupted writes and lets you undo updates. See [Backup and recovery](guides/backup-and-recovery.md).
+No. It protects against interrupted writes and lets you undo its latest changes. See [Backup and recovery](guides/backup-and-recovery.md).
 
 **Is the 3D city part of Nexo?**
-Yes. [Nexo City](city.md) (`nexo-city`) is now shipped in the vault template alongside [Nexo Navigator](obsidian.md) (`nexo-navigator`) and the Nexo CSS snippet, and `./install.sh` installs and verifies it automatically. It is desktop only and read-only.
+Yes. [Nexo City](city.md) (`nexo-city`) is an optional package: its files come with the vault template, and `./install.sh` turns it on only if you choose it (`--packages city`). It is desktop only and read-only.
 
 **The plugins or snippet do not appear in Obsidian.**
-Obsidian starts new vaults in restricted mode: open *Settings › Community plugins*, turn restricted mode off (or choose *Trust author and enable plugins* when asked), and check that **Nexo Navigator** and **Nexo City** are enabled. Check *Settings › Appearance › CSS snippets* for **nexo**. If they are missing, run `./install.sh --vault <path>` (add `--adopt` for an existing non-Nexo vault) or `nexo obsidian install <vault>` and reload Obsidian.
+Obsidian starts new vaults in restricted mode: open *Settings › Community plugins*, turn restricted mode off (or choose *Trust author and enable plugins* when asked), and check that **Nexo Navigator** is enabled (and **Nexo City**, if you chose it). Check *Settings › Appearance › CSS snippets* for **nexo**. If they are missing, run `./install.sh --vault <path>` (add `--adopt` for an existing non-Nexo vault) or `nexo obsidian install <vault>` and reload Obsidian.
 
 **`./install.sh` says Obsidian is running and did not enable the plugins.**
-A running Obsidian keeps `community-plugins.json` and `appearance.json` in memory and rewrites them on disk, so the installer leaves them untouched and lists enabling as a manual action. Either enable **Nexo Navigator**, **Nexo City**, and **nexo** in Obsidian's settings, or quit Obsidian and rerun `./install.sh`.
+A running Obsidian keeps `community-plugins.json` and `appearance.json` in memory and rewrites them on disk, so the installer leaves them untouched and lists enabling as a manual action. Either enable what the message names in Obsidian's settings (the **nexo** snippet is under *Appearance*), or quit Obsidian and rerun `./install.sh`.
 
 **A plugin looks wrong after an update, or I want the previous version back.**
 Reload Obsidian first (Command palette › *Reload app without saving*). To go back, run `./install.sh --vault <path> --restore`: it puts back the plugin folders saved before the last change, after backing up the current ones. `./install.sh --vault <path> --list-backups` shows what is available. See [Upgrade and recovery](install/upgrade-and-recovery.md).

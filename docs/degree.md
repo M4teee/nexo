@@ -74,12 +74,12 @@ Supported sources, and how they are read:
 |---|---|
 | PDF (official plan, resolution, syllabus booklet) | the agent extracts the text (`pdftotext -layout`, optional, or its own PDF reading) and writes the draft |
 | Web page | the agent fetches it and writes the draft |
-| Spreadsheet (CSV, TSV; Excel or Sheets exported as CSV) | `nexo degree convert table.csv --output draft.json --id ... --degree ...` builds the draft deterministically |
+| Spreadsheet (CSV, TSV; Excel or Sheets exported as CSV) | `nexo degree convert table.csv --output draft.json --id ... --degree ...` builds the draft deterministically. Columns: `id` and `name`, and optionally `code`, `year`, `term` (a number, or `annual` for a subject that lasts the whole year), `credits`, `hours`, `kind`, `group`, `promotion`, `final_exam`, `free_exam`, `notes`, and the prerequisites as subject ids in `enroll_course`, `enroll_passed`, `final_course` and `final_passed`. Any other column is reported and left as a review item |
 | Markdown or text | the agent reads it and writes the draft |
 | A plan already in `Plans/` | adopt it (confirm it) or correct it (a draft can be replaced with `--replace`; a confirmed plan becomes a new version) |
 | Nothing | the agent builds the plan with you, subject by subject |
 
-Rules the agent follows: official sources first; the original document is kept in `Sources/`; nothing missing is invented — unknown values stay `null` and are listed in the plan's `review` as `missing`, interpretations as `assumption`, contradictions as `ambiguity`; rules that cannot be expressed (course approval expiry, attempt limits) are kept as text in `rules`. The format is in the [plan format reference](../src/nexo/data/skills/nexo-degree/references/plan-format.md).
+Rules the agent follows: official sources first; the original document is kept in `Sources/`; nothing missing is invented — unknown values stay `null` and are listed in the plan's `review` as `missing`, interpretations as `assumption`, contradictions as `ambiguity`; the time a course approval lasts goes in `course_valid_months`, and rules that cannot be expressed (attempt limits) are kept as text in `rules`. The format is in the [plan format reference](../src/nexo/data/skills/nexo-degree/references/plan-format.md).
 
 ## Prerequisite semantics
 
@@ -98,7 +98,7 @@ Each expression combines:
 | `{"any": [...]}` | at least one item |
 | `{"credits": 120}` | the credits of your passed subjects (and of counted subjects outside the plan) reach 120 |
 | `{"count": 3, "level": "passed", "from": [...]}` | 3 of the listed subjects (without `from`: 3 of the plan's other subjects; the subject itself never counts) |
-| `{"year": 2, "level": "passed"}` | every mandatory subject of official year 2 |
+| `{"year": 2, "level": "passed"}` | every mandatory subject of official year 2 (except the subject that has the requirement) |
 | `{"condition": "english"}` | you marked the plan condition (language test, internship, thesis defense) as met |
 
 No university's rules are built in: whether a prerequisite needs the course or the final, whether a subject can be promoted (`promotion`), whether it has a final at all (`final_exam`) or can be taken as a free exam (`free_exam`) all come from the plan, and unknown is a value of its own.
@@ -111,7 +111,7 @@ History is a list of events; status is computed from all of them, so a later suc
 
 | Event | Outcomes |
 |---|---|
-| `course` attempt | `in-progress`, `passed` (course approved, final pending), `promoted` (subject passed without a final), `failed`, `withdrawn` (counted as an attempt, not as a failure) |
+| `course` attempt | `in-progress`, `passed` (course approved, final pending), `promoted` (subject passed without a final), `failed`, `withdrawn` (counted as an attempt, not as a failure), `expired` (the approval ended before you passed the final: the course must be taken again) |
 | `final` exam | `passed`, `failed`, `absent`; optionally a free exam (`--free`) |
 | `equivalence` | `passed` (subject credited) or `course` (only the course credited); with where it comes from |
 
@@ -130,9 +130,13 @@ Computed per subject:
 | what remains | the steps left to pass it |
 | unlocks | subjects whose enrollment or final requirements name it |
 
-**Consistency checks.** Nexo refuses, unless you give an explicit exception, a final for a promoted subject, a final for a subject without a final, a final without an approved course (unless it is a free exam), a promotion the plan forbids, a second passed final, a new course attempt for a passed subject, and a second course in progress. An exception is recorded with your explanation (`--exception "..."`), so legitimate cases — an old regime, a registrar's decision, an old record — are never blocked. Missing prerequisites in the recorded history, a missing grade or a future date are warnings only: history is often recorded out of order or incomplete.
+`nexo degree status --term 1` lists only what can be enrolled in that term of the year: subjects of the term, annual ones (they begin in term 1) and those whose plan gives no term. Without `--term`, each open subject shows its own.
 
-**Corrections.** `amend` changes an event's outcome, grade, date, period, note, free flag or source and keeps the previous values with the date and reason; `void` marks an event as a mistake (it stays in the file and the summary, struck through). Nothing is deleted. An amended event is checked against the history recorded before it, so correcting an old grade is not refused because of what came later; changing an outcome warns about the later events of the same subject. An exception already on the event keeps covering it; a new exception replaces it and the previous one is kept in the revisions. An attempt in progress stays open until a later course outcome for the same subject closes it.
+`nexo degree status` also gives two averages over the grades you recorded, one with the grades that passed each subject and one that counts failed finals too, to compare with your transcript. Institutions compute averages in different ways: if neither matches, trust the transcript.
+
+**Consistency checks.** Nexo refuses, unless you give an explicit exception, a final for a promoted subject, a final for a subject without a final, a final without an approved course (unless it is a free exam), a promotion the plan forbids, a second passed final, a new course attempt for a passed subject, and a second course in progress. An exception is recorded with your explanation (`--exception "..."`), so legitimate cases — an old regime, a registrar's decision, an old record — are never blocked. A failed course after an approved one is refused with a hint, because it usually means that the approval expired. Missing prerequisites in the recorded history, a missing grade, a final passed with no more than another one was failed with, or a future date are warnings only: history is often recorded out of order or incomplete.
+
+**Corrections.** `amend` changes an event's outcome, grade, date, period, note, free flag or source and keeps the previous values with the date and reason; `void` marks an event as a mistake (it stays in the file and the summary, struck through). Nothing is deleted. An amended event is checked against the history recorded before it, so correcting an old grade is not refused because of what came later; changing an outcome warns about the later events of the same subject. An exception already on the event keeps covering it; a new exception replaces it and the previous one is kept in the revisions. Events are read in the order they happened. When one has a date and another only a period, the year decides between them, and the order in which you recorded them when the year is the same. An attempt in progress stays open until a later course outcome for the same subject closes it.
 
 ## Personal roadmap
 
@@ -149,7 +153,7 @@ nexo degree use example-engineering-2026 --map MAT1=MATH-101 --map OLD9= --json 
 nexo degree use example-engineering-2026 --map MAT1=MATH-101 --map OLD9= --yes
 ```
 
-Subjects are mapped by explicit `--map OLD=NEW` (from the official equivalence table), then by the same id, then by the same name; `OLD=` means no equivalent. The preview lists every mapping and the subjects with history that would have no equivalent. Applying it changes the active plan and records the migration; **events are not rewritten** — each keeps the plan and subject it was recorded under, and status follows the recorded maps. History with no equivalent stays visible as *outside the plan*. Your planning moves along the map; planning for subjects with no equivalent (or whose equivalent already has planning) is kept in the migration record instead. Old plans stay in `Plans/`.
+Subjects are mapped by explicit `--map OLD=NEW` (from the official equivalence table), then by the same id, then by the same name; `OLD=` means no equivalent. Two old subjects may lead to the same new one, and the preview says so; one old subject that became two is mapped to one of them and the other is recorded as an equivalence. The preview lists every mapping and the subjects with history that would have no equivalent. Applying it changes the active plan and records the migration; **events are not rewritten** — each keeps the plan and subject it was recorded under, and status follows the recorded maps. History with no equivalent stays visible as *outside the plan*. Your planning moves along the map; planning for subjects with no equivalent (or whose equivalent already has planning) is kept in the migration record instead. Old plans stay in `Plans/`.
 
 ## The graph
 
@@ -174,7 +178,7 @@ The page is built from Nexo City's parts: a rail on the left (the progress panel
 - **Connect subjects**: drag the ◆ on the right edge of a subject onto the subject that needs it, then choose whether it is needed to enroll or to take the final, and whether the course approved or the subject passed is required. The detail panel lists each requirement with × to remove it and a picker to add one.
 - **Apply**: edits go to a draft (`Plans/<id>-r2.json`, …) while the graph shows how your history would look under it; the plan you follow and your history do not change. *Apply changes* (*Confirm plan* the first time) confirms the draft and makes it the plan you follow, moving your history to it exactly like a curriculum change: records of a deleted subject stay in your history, outside the plan. *Discard changes* sets the draft back to the plan you follow; *Done* leaves the draft for later.
 
-Requirements with options or counts (`any`, `count`, credits, whole years, conditions), group minimums, plan conditions and rules are shown but changed through your agent. Agents use the same operations with `nexo degree edit '<json>'`.
+Requirements with options or counts (`any`, `count`, credits, whole years, conditions), group minimums, plan conditions and rules are shown but changed through your agent. Agents use the same operations with `nexo degree edit '<json>'`. A whole change can be undone with `nexo vault rollback` while nothing changed the files since ([Managed updates](how-to/updates.md#undo-a-change)); a wrong record is better corrected with `amend` or `void`, which keep the previous values.
 
 The page loads nothing from the internet. In Obsidian it talks only to the `nexo` command, through the Nexo Navigator plugin; in the browser, its API accepts only requests with the random token from the printed address, from the loopback address, as JSON; a change made elsewhere since the page last read your data is refused ("reload and try again") instead of being overwritten.
 
@@ -203,7 +207,8 @@ Plans and progress are plain JSON and the summary is Markdown, inside your vault
 
 ## Limitations
 
-- Rules that depend on time or counts of attempts (course approval expiring, a maximum number of final attempts, prerequisites that change by term) are kept as text in `rules`, not enforced.
+- **Course approvals that expire.** With `course_valid_months` in the plan, Nexo warns when an approval may have ended; it does not end it, because extensions and calendars vary. You record `expired` when it happens.
+- Other rules that depend on time or attempts (a maximum number of final attempts, prerequisites that change by term) are text in `rules`. `nexo degree status` lists them, so the answer to "what can I take?" never hides them.
 - One degree per degree folder. Two degrees at once need two folders (a second vault, or set the other one up with `--folder` in another vault).
 - Free exams are supported per subject; plan-wide policies about them are text.
 - Checking that a plan was extracted correctly from a PDF is the agent's work with you; Nexo can only check that it is consistent.
@@ -213,11 +218,13 @@ Plans and progress are plain JSON and the summary is Markdown, inside your vault
 
 ## What is tested
 
-Deterministic tests (`tests/test_degree.py`, `tests/test_install_script.py`) use synthetic plans only: plan validation (unknown references, duplicates, self-references, enrollment and final cycles, cross-level dependencies that are not cycles, impossible requirements, `any`, `count`, `year`, deep nesting), table conversion, import, replacement and confirmation, immutability of confirmed plans, every history scenario (course then final, promotion, failed course and retake, several failed finals then a pass, absent, free exam, equivalence, partial records, exceptions, amendments and voids), unlock logic for enrollment and finals separately, credits and conditions, planning conflicts and natural period order, plan migration with renamed, merged-by-name and unmapped subjects and chained migrations, the generated summary and its protection, a 240-subject plan, entry courses (year 0) ordered before year 1 and unlocking it, the local server's token, host and origin checks and its change round trip with stale-revision detection, `nexo degree api` (the Obsidian plugin's interface: state, page, editor and changes), loading a transcript at once (preview, each change checked against the previous ones, all or nothing, stale revisions refused), promotion recorded without a warning when the plan does not say, setting a rule on every subject, the plan editor (creating a plan from nothing, adding, editing and deleting subjects, linking and unlinking requirements, discarding, applying with the history moved and kept, stale edits refused), the CLI end to end, and installation, reinstallation, removal and adopted vaults. The graph's layout, readability, filters, recording, the editor (drag to connect included), light theme and narrow screens were checked visually on the synthetic demo (`scripts/degree_demo.py`); they have no automated visual test. The Obsidian tab (opening it, the entry-courses column, the editor) was checked by hand in Obsidian 1.15; the plugin bundle is tested for its build and for running nothing but `nexo degree api`.
+`tests/test_degree.py` covers, on invented plans, validation, cycles and unreachable subjects, table conversion, versions and moving history between them, every kind of record with its corrections, enrollment and finals, credits and conditions, loading a transcript at once, the editor, the local server and the commands; `tests/test_install_script.py` covers installing and removing the package. The graph's look and drag actions are checked by hand on the demo vault, and the Obsidian tab was checked in Obsidian 1.15.
 
 ## For developers
 
-- `src/nexo/degree.py`: plan normalization and validation (requirement trees, references, reachability fixpoint and cycle search on the course/passed level graph), progress normalization, `Evaluation` (status from events, requirement checking with what is missing), planning conflicts, recording rules (`check_event`), the commands (`init`, `check_file`, `convert`, `import_plan`, `confirm`, `use`, `status`, `show`, `change`), the plan editor (`edit_plan`, `editable_draft`, `draft_preview`) and the summary renderer.
+- `src/nexo/degree_plan.py` (pure): plan normalization and validation (requirement trees, references, reachability fixpoint and cycle search on the course/passed level graph), and plans from tables.
+- `src/nexo/degree_record.py` (pure): progress normalization, `Evaluation` (status from events, requirement checking with what is missing), planning conflicts and recording rules (`check_event`).
+- `src/nexo/degree.py`: the commands that read and write the vault (`init`, `check_file`, `convert`, `import_plan`, `confirm`, `use`, `status`, `show`, `change`) and the summary renderer; `src/nexo/degree_editor.py`: the plan editor (`edit_plan`).
 - `src/nexo/degree_app.py`: the standard-library HTTP server; `src/nexo/data/degree-app/` the page (`index.html`, `app.js`, `app.css`, no build step). The page holds no academic rules: it renders `status` (with the draft preview) and sends changes to `change` (`/api/change`) and `edit_plan` (`/api/plan`).
 - `scripts/degree_demo.py <new folder> [--open]` builds a synthetic vault with a plan and a realistic history for visual checks.
-- `tests/fixtures/degree/example-systems-2024.json` is a synthetic 38-subject plan.
+- `src/nexo/data/demo/degree.json` is a synthetic 38-subject plan.

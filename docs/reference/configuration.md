@@ -18,7 +18,7 @@ Environment variables:
 | `NEXO_HOME` | CLI, installer | Where Nexo keeps its managed CLI, installed skills and package state (default `~/.local/share/nexo`). |
 | `NEXO_DATA_DIR` | CLI | Replaces the packaged data folder (catalog, skills, template); for development and tests. |
 | `CODEX_HOME` | CLI | Codex's home, for linking skills (default `~/.codex`). |
-| `ORCA_CLI_COMMAND` | CLI | The Orca executable that `nexo orchestrate --probe` asks. |
+| `ORCA_CLI_COMMAND` | CLI | The Orca executable that `nexo orchestrate runtimes --probe` asks. |
 | `NEXO_BIN_DIR`, `NEXO_BACKUP_DIR`, `NEXO_OBSIDIAN_CONFIG`, `NEXO_OBSIDIAN_RUNNING` | installer | Launcher folder, backup folder, Obsidian's own configuration, and a test override for "Obsidian is running"; see the [installation standard](../install/standard.md). |
 
 ## Vault configuration
@@ -27,7 +27,7 @@ Environment variables:
 
 ```toml
 schema_version = 1
-product_version = "0.1.0"
+product_version = "0.2.0"
 layout = "custom"                 # optional; "standard" when absent
 extension = "tools/nexo_ext.py"   # optional; only with layout = "custom"
 discovery = "60-Discovery"        # optional; written by `nexo discover init`
