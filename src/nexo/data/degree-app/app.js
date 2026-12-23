@@ -14,7 +14,7 @@
       "s-available": "Available", "s-locked": "Locked", "s-failed": "To retake", planned: "Planned",
       finalOpen: "Final open", connections: "Connections", allLinks: "Show every connection", progress: "Progress",
       subjects: "subjects", credits: "Credits", passedOf: "passed of", conditions: "Conditions", groups: "Groups",
-      enrollReq: "Enrollment requirement", finalReq: "Final-exam requirement", year: "YEAR", noYear: "NO OFFICIAL YEAR", entry: "ENTRY COURSES", entryOpt: "Entry (before year 1)", term: "TERM", status: "Status", course: "Course",
+      enrollReq: "Enrollment requirement", finalReq: "Final-exam requirement", year: "YEAR", noYear: "NO OFFICIAL YEAR", entry: "ENTRY COURSES", entryOpt: "Entry (before year 1)", term: "TERM", annual: "Annual", status: "Status", course: "Course",
       final: "Final", grade: "Grade", attempts: "Attempts", enroll: "Enroll", plan: "Plan", officialYear: "Official year",
       requirements: "Requirements", toEnroll: "To enroll", toFinal: "To take the final", none: "None", remaining: "What remains",
       unlocks: "Unlocks", historyT: "History", noHistory: "No records yet.", note: "Note", actions: "Record",
@@ -33,10 +33,10 @@
       error: "Could not load", hintPan: "drag to move", hintZoom: "ctrl + wheel to zoom", hintKeys: "/ search · esc clear",
       graphTip: "Select a subject to see its prerequisite chain and what it unlocks.", how: "Passed by",
       "how-final": "final exam", "how-promotion": "promotion", "how-equivalence": "equivalence", "how-course": "course (no final)",
-      "c-none": "not taken", "c-in-progress": "in progress", "c-passed": "approved", "c-promoted": "promoted", "c-failed": "failed",
+      "c-none": "not taken", "c-in-progress": "in progress", "c-passed": "approved", "c-promoted": "promoted", "c-failed": "failed", "c-expired": "approval lost",
       "c-equivalence": "equivalence", "c-not-taken": "not taken (free exam)",
       "f-pending": "pending", "f-passed": "passed", "f-failed": "failed", "f-not-required": "not required",
-      "o-in-progress": "in progress", "o-passed": "passed", "o-promoted": "promoted", "o-failed": "failed", "o-withdrawn": "withdrawn",
+      "o-in-progress": "in progress", "o-passed": "passed", "o-promoted": "promoted", "o-failed": "failed", "o-withdrawn": "withdrawn", "o-expired": "approval lost",
       "o-absent": "absent", "o-course": "course only",
       "k-course": "Course", "k-final": "Final", "k-equivalence": "Equivalence", subject: "Subject", kind: "Kind",
       complete: "Degree complete", inProgressN: "in progress", availableN: "can enroll", finalN: "finals open",
@@ -54,7 +54,7 @@
       applyText: "The plan is confirmed and becomes the one you follow; your history moves to it and nothing is erased. Later changes are made the same way.",
       cannotApply: "Fix these first:", removeTitle: "Delete subject", removeText: "It is removed from this draft together with the requirements that name it.",
       discardText: "The draft goes back to the plan you follow.", draftBroken: "This draft has errors the editor cannot fix; ask your agent to correct it.",
-      planData: "Plan data", editData: "Edit", requiredBy: "Required by", close: "Close",
+      planData: "Plan data", editData: "Edit", requiredBy: "Required by", close: "Close", detail: "Details",
       quickRecord: "double-click to record", subjectsN: "subjects", reviewItems: "TO REVIEW AGAINST THE SOURCE",
       "rv-ambiguity": "Ambiguity", "rv-missing": "Missing", "rv-assumption": "Assumption", "rv-note": "Note", sourceL: "Source", rules: "Rules",
       sections: "Sections", "one-passed": "Passed", "one-course-approved": "Final pending", "one-in-progress": "In progress",
@@ -68,7 +68,7 @@
       "s-available": "Disponibles", "s-locked": "Bloqueadas", "s-failed": "A recursar", planned: "Planificadas",
       finalOpen: "Final habilitado", connections: "Conexiones", allLinks: "Mostrar todas las conexiones", progress: "Progreso",
       subjects: "materias", credits: "Créditos", passedOf: "aprobadas de", conditions: "Condiciones", groups: "Grupos",
-      enrollReq: "Correlativa para cursar", finalReq: "Correlativa para rendir", year: "AÑO", noYear: "SIN AÑO OFICIAL", entry: "INGRESO", entryOpt: "Ingreso (antes del año 1)", term: "CUATRIMESTRE", status: "Estado", course: "Cursada",
+      enrollReq: "Correlativa para cursar", finalReq: "Correlativa para rendir", year: "AÑO", noYear: "SIN AÑO OFICIAL", entry: "INGRESO", entryOpt: "Ingreso (antes del año 1)", term: "CUATRIMESTRE", annual: "Anual", status: "Estado", course: "Cursada",
       final: "Final", grade: "Nota", attempts: "Intentos", enroll: "Cursar", plan: "Plan", officialYear: "Año oficial",
       requirements: "Correlativas", toEnroll: "Para cursar", toFinal: "Para rendir el final", none: "Ninguna", remaining: "Qué falta",
       unlocks: "Habilita", historyT: "Historial", noHistory: "Sin registros todavía.", note: "Nota", actions: "Registrar",
@@ -87,10 +87,10 @@
       error: "No se pudo cargar", hintPan: "arrastrá para mover", hintZoom: "ctrl + rueda para zoom", hintKeys: "/ buscar · esc limpiar",
       graphTip: "Elegí una materia para ver su cadena de correlativas y qué habilita.", how: "Aprobada por",
       "how-final": "examen final", "how-promotion": "promoción", "how-equivalence": "equivalencia", "how-course": "cursada (sin final)",
-      "c-none": "no cursada", "c-in-progress": "cursando", "c-passed": "aprobada", "c-promoted": "promocionada", "c-failed": "desaprobada",
+      "c-none": "no cursada", "c-in-progress": "cursando", "c-passed": "aprobada", "c-promoted": "promocionada", "c-failed": "desaprobada", "c-expired": "regularidad perdida",
       "c-equivalence": "equivalencia", "c-not-taken": "no cursada (libre)",
       "f-pending": "pendiente", "f-passed": "aprobado", "f-failed": "desaprobado", "f-not-required": "no corresponde",
-      "o-in-progress": "cursando", "o-passed": "aprobado", "o-promoted": "promocionada", "o-failed": "desaprobado", "o-withdrawn": "abandonada",
+      "o-in-progress": "cursando", "o-passed": "aprobado", "o-promoted": "promocionada", "o-failed": "desaprobado", "o-withdrawn": "abandonada", "o-expired": "regularidad perdida",
       "o-absent": "ausente", "o-course": "solo cursada",
       "k-course": "Cursada", "k-final": "Final", "k-equivalence": "Equivalencia", subject: "Materia", kind: "Tipo",
       complete: "Carrera completa", inProgressN: "cursando", availableN: "para cursar", finalN: "finales habilitados",
@@ -108,7 +108,7 @@
       applyText: "El plan se confirma y pasa a ser el que seguís; tu historial pasa a él y no se borra nada. Los cambios posteriores se hacen igual.",
       cannotApply: "Primero corregí esto:", removeTitle: "Eliminar materia", removeText: "Se quita de este borrador junto con las correlativas que la nombran.",
       discardText: "El borrador vuelve a ser igual al plan que seguís.", draftBroken: "Este borrador tiene errores que el editor no puede corregir; pedile a tu agente que lo arregle.",
-      planData: "Datos del plan", editData: "Editar", requiredBy: "La piden", close: "Cerrar",
+      planData: "Datos del plan", editData: "Editar", requiredBy: "La piden", close: "Cerrar", detail: "Detalle",
       quickRecord: "doble clic para registrar", subjectsN: "materias", reviewItems: "PARA REVISAR CONTRA LA FUENTE",
       "rv-ambiguity": "Ambigüedad", "rv-missing": "Falta", "rv-assumption": "Supuesto", "rv-note": "Nota", sourceL: "Fuente", rules: "Reglas",
       sections: "Secciones", "one-passed": "Aprobada", "one-course-approved": "Final pendiente", "one-in-progress": "Cursando",
@@ -117,53 +117,20 @@
       transcriptT: "¿Ya estás cursando?", transcriptText: "Pasale a tu agente tu analítico (el PDF del sistema de tu facultad) y pedile \"completá mi historial con mi analítico\": lee cada nota y fecha, te muestra la lista y la registra cuando la aprobás.",
     },
   };
-  // Inside Obsidian the Nexo plugin hosts this page: it answers the API through the nexo command line instead of a
-  // local server, and passes Obsidian's language and theme. In a browser there is no host.
-  const HOST = window.NEXO_HOST || null;
-  const LANG = ((HOST && HOST.lang) || navigator.language || "en").toLowerCase().startsWith("es") ? "es" : "en";
-  const t = (key, vars) => {
-    let s = (STR[LANG][key] ?? STR.en[key] ?? key);
-    for (const [k, v] of Object.entries(vars || {})) s = s.replace("{" + k + "}", v);
-    return s;
-  };
-  document.documentElement.lang = LANG;
+  const { HOST, t, h, s, shape, mark, showDialog, say, localDate, fold, store, session, toggleTheme, api } = nexoPage("degree", STR);
   // official year: 0 holds the entry courses (shown first), null the subjects without an official year (shown last)
   const yearOrder = (y) => (y == null ? 99 : y);
   const yearOf = (x) => (x.year == null ? null : x.year);
   const yearLabel = (y) => (y == null ? t("noYear") : y === 0 ? t("entry") : `${t("year")} ${y}`);
 
-  // ---------------------------------------------------------------- dom helpers
-  const NS = "http://www.w3.org/2000/svg";
-  function h(tag, attrs, ...kids) {
-    const el = document.createElement(tag);
-    for (const [k, v] of Object.entries(attrs || {})) {
-      if (v == null || v === false) continue;
-      if (k === "class") el.className = v;
-      else if (k === "style") el.style.cssText = v;   // CSSOM, allowed by the page's style-src 'self' policy
-      else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
-      else if (k === "dataset") Object.assign(el.dataset, v);
-      else if (v === true) el.setAttribute(k, "");
-      else el.setAttribute(k, v);
-    }
-    for (const kid of kids.flat(Infinity)) if (kid != null && kid !== false) el.append(kid instanceof Node ? kid : String(kid));
-    return el;
-  }
-  function s(tag, attrs) {
-    const el = document.createElementNS(NS, tag);
-    for (const [k, v] of Object.entries(attrs || {})) if (v != null) { if (k === "style") el.style.cssText = v; else el.setAttribute(k, v); }
-    return el;
-  }
+  // ---------------------------------------------------------------- icons
   const ICONS = {
     plus: "M12 5v14M5 12h14", minus: "M5 12h14", fit: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5",
     x: "M6 6l12 12M18 6L6 18", sun: "M12 4V2M12 22v-2M4 12H2M22 12h-2M5.6 5.6L4.2 4.2M19.8 19.8l-1.4-1.4M5.6 18.4l-1.4 1.4M19.8 4.2l-1.4 1.4M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8",
     reload: "M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7", search: "M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14M20 20l-4-4",
     menu: "M4 7h16M4 12h16M4 17h16", edit: "M4 20h4L19 9l-4-4L4 16zM14 6l4 4", check: "M5 12l5 5L20 7", lock: "M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z",
   };
-  function icon(name) {
-    const svg = s("svg", { viewBox: "0 0 24 24", class: "i", "aria-hidden": "true" });
-    svg.append(s("path", { d: ICONS[name] }));
-    return svg;
-  }
+  const icon = (name) => shape(24, ICONS[name]);
   // City's rail icons (20 × 20) and top-bar icons (14 × 14)
   const RAIL = {
     panel: "M3.5 16.5h13M6 13.5V10M10 13.5V5.5M14 13.5V8",
@@ -171,55 +138,27 @@
     edit: "M4 16h3.5L16 7.5 12.5 4 4 12.5zM11 5.5l3.5 3.5",
     theme: "M10 2.5v1.5M10 16v1.5M2.5 10H4M16 10h1.5M4.7 4.7l1 1M14.3 14.3l1 1M4.7 15.3l1-1M14.3 5.7l1-1M10 6.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7",
   };
-  function railIcon(name) {
-    const svg = s("svg", { viewBox: "0 0 20 20", "aria-hidden": "true" });
-    svg.append(s("path", { d: RAIL[name] }));
-    return svg;
-  }
+  const railIcon = (name) => shape(20, RAIL[name]);
   const META = {
     pin: "M7 13s4.5-4.2 4.5-7.3a4.5 4.5 0 0 0-9 0C2.5 8.8 7 13 7 13zM7 4.3a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3",
     reload: "M12 7a5 5 0 1 1-1.5-3.6M12 2v3h-3", check: "M7 1.5a5.5 5.5 0 1 0 0 11a5.5 5.5 0 1 0 0-11M4.5 7l1.8 1.8L9.7 5.4",
     minus: "M2 5h6", menu: "M2 3.5h10M2 7h10M2 10.5h10", fit: "M1 5V1h4M9 1h4v4M13 9v4H9M5 13H1V9",
     links: "M1 10c3-5 9-5 12 0M1 6c3-3 9-3 12 0",
   };
-  function metaIcon(name) {
-    const svg = s("svg", { viewBox: name === "minus" ? "0 0 10 10" : "0 0 14 14", "aria-hidden": "true" });
-    svg.append(s("path", { d: META[name], "stroke-dasharray": name === "links" ? "2 2" : null }));
-    return svg;
-  }
-  const MARK = [[10, 1, 4, 12, 3], [5, 6, 4, 7, 8], [15, 6, 4, 17, 8], [0, 11, 4, 2, 13], [10, 11, 4, 12, 13], [20, 11, 4, 22, 13], [5, 16, 4, 7, 18], [15, 16, 4, 17, 18], [10, 21, 3, 11.5, 22.5]];
-  function mark() {
-    const svg = s("svg", { viewBox: "0 0 24 24", class: "mark", "aria-hidden": "true" });
-    for (const [x, y, w, cx, cy] of MARK) svg.append(s("rect", { x, y, width: w, height: w, transform: `rotate(45 ${cx} ${cy})` }));
-    return svg;
-  }
+  const metaIcon = (name) => shape(name === "minus" ? 10 : 14, META[name], name === "links" ? { "stroke-dasharray": "2 2" } : {});
   const naturalKey = (text) => String(text || "").split(/(\d+)/).filter(Boolean).map((p) => (/^\d+$/.test(p) ? p.padStart(8, "0") : p.toLowerCase())).join("");
   const byNatural = (a, b) => (naturalKey(a) < naturalKey(b) ? -1 : naturalKey(a) > naturalKey(b) ? 1 : 0);
-  const fold = (text) => String(text || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-
+  /* A table row that opens something works with the keyboard too */
+  const rowAction = (run) => ({ tabindex: "0", onclick: run, onkeydown: (ev) => {
+    if (ev.target === ev.currentTarget && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); run(); } } });
   // ---------------------------------------------------------------- state
-  const token = (() => {
-    const m = /token=([^&]+)/.exec(location.hash);
-    if (m) { sessionStorage.setItem("nexo-degree-token", m[1]); history.replaceState(null, "", location.pathname); }
-    return sessionStorage.getItem("nexo-degree-token") || "";
-  })();
   const st = {
-    data: null, view: localStorage.getItem("nexo-degree-view") || "graph", filter: "all", query: "", selected: null, hover: null,
-    showAll: localStorage.getItem("nexo-degree-all") === "1", zoom: 1, panX: 40, panY: 30, fitted: false, extraPeriods: [],
-    edit: sessionStorage.getItem("nexo-degree-edit") === "1", real: null,
-    side: window.innerWidth > 860 && localStorage.getItem("nexo-degree-side") !== "0",
+    data: null, view: store.get("nexo-degree-view") || "graph", filter: "all", query: "", selected: null, hover: null,
+    showAll: store.get("nexo-degree-all") === "1", zoom: 1, panX: 40, panY: 30, fitted: false, extraPeriods: [],
+    edit: session.get("nexo-degree-edit") === "1", real: null,
+    side: window.innerWidth > 860 && store.get("nexo-degree-side") !== "0",
   };
-  function setEdit(on) { st.edit = on; sessionStorage.setItem("nexo-degree-edit", on ? "1" : "0"); }
-  const theme = (HOST && HOST.theme) || localStorage.getItem("nexo-degree-theme") || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
-  document.documentElement.dataset.theme = theme;
-
-  async function api(path, body) {
-    if (HOST) return HOST.api(path, body || null);
-    const opts = { headers: { "X-Nexo-Token": token } };
-    if (body) Object.assign(opts, { method: "POST", body: JSON.stringify(body), headers: { "X-Nexo-Token": token, "Content-Type": "application/json" } });
-    const res = await fetch(path, opts);
-    return res.json();
-  }
+  function setEdit(on) { st.edit = on; session.set("nexo-degree-edit", on ? "1" : "0"); }
   async function load(keepView) {
     try {
       const data = await api("/api/state");
@@ -309,11 +248,10 @@
       h("div", { class: "meta" },
         h("span", { class: "loc", title: `${plan.degree} · ${plan.institution}` }, metaIcon("pin"), h("span", null, `${plan.degree} · ${plan.version || plan.id}`)),
         refresh,
-        h("span", { title: t("progress") }, metaIcon("check"), h("span", null, `${s0.mandatory_passed}/${s0.mandatory}`)),
-        h("button", { class: "actualizar menu", title: t("menu"), "aria-label": t("menu"), onclick: () => toggleSide() }, metaIcon("menu"))));
+        h("span", { title: t("progress") }, metaIcon("check"), h("span", null, `${s0.mandatory_passed}/${s0.mandatory}`))));
     els.stage = h("main", { class: "stage" });
     els.side = h("aside", { class: "side", hidden: !st.side });
-    els.pin = h("section", { class: "pin brk", hidden: true, "aria-live": "polite" });
+    els.pin = h("section", { class: "pin brk", hidden: true, "aria-label": t("detail") });
     app.append(els.stage, rail, top, st.edit ? editBar() : filterBar(), els.side, els.pin);
   }
   function filterBar() {
@@ -335,7 +273,7 @@
   }
   function toggleSide(force) {
     st.side = force ?? !st.side;
-    if (!narrow()) localStorage.setItem("nexo-degree-side", st.side ? "1" : "0");
+    if (!narrow()) store.set("nexo-degree-side", st.side ? "1" : "0");
     render();
   }
   function welcome() {
@@ -364,11 +302,7 @@
     }
     setEdit(true); load(true);
   }
-  function toggleTheme() {
-    const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
-    document.documentElement.dataset.theme = next; localStorage.setItem("nexo-degree-theme", next);
-  }
-  function setView(v) { st.view = v; localStorage.setItem("nexo-degree-view", v); render(true); }
+  function setView(v) { st.view = v; store.set("nexo-degree-view", v); render(true); }
 
   function render() {
     document.getElementById("loading").hidden = true;
@@ -446,7 +380,7 @@
     else renderHistory(stage);
   }
   // ---- graph
-  const NODE_W = 212, NODE_H = 82, COL_GAP = 116, ROW_GAP = 14, HEAD = 46, TERM_GAP = 24;
+  const NODE_W = 228, NODE_H = 92, COL_GAP = 116, ROW_GAP = 14, HEAD = 46, TERM_GAP = 24;
   let layout = null;
   function computeLayout() {
     const subj = subjectsOf();
@@ -464,7 +398,7 @@
     }
     const sortCol = (c, ref) => {
       const key = (x) => { const ns = ref(x.id).filter((r) => colOf[r] !== colOf[x.id]); return ns.length ? ns.reduce((a, r) => a + order[r], 0) / ns.length : order[x.id]; };
-      const keyed = c.map((x) => [x, x.term || 0, key(x)]);
+      const keyed = c.map((x) => [x, termOrder(x), key(x)]);
       keyed.sort((a, b) => a[1] - b[1] || a[2] - b[2]);
       keyed.forEach(([x], i) => { order[x.id] = i; c[i] = x; });
     };
@@ -487,6 +421,9 @@
     });
     return { pos, heads, terms, width: cols.length * (NODE_W + COL_GAP) - COL_GAP, height };
   }
+  // an annual subject comes before those of each term
+  const termOrder = (x) => (x.term === "annual" ? 0.5 : x.term || 0);
+  const termLabel = (term) => (term === "annual" ? t("annual") : `${t("term")} ${term}`);
   function renderGraph(stage) {
     layout = computeLayout();
     const view = h("div", { class: "view graph", tabindex: "0", "aria-label": t("graph") });
@@ -498,7 +435,7 @@
       const ticks = h("span", { class: "ticks" }, hd.ids.map((id) => h("i", { class: status(id).state === "passed" ? "" : "off" })));
       board.append(h("div", { class: "colhead", style: `left:${hd.x}px;width:${NODE_W}px` }, h("b", null, yearLabel(hd.year)), ticks, `${passed}/${hd.ids.length}`));
     }
-    for (const tm of layout.terms) if (tm.term) board.append(h("div", { class: "termlbl", style: `left:${tm.x}px;top:${tm.y}px` }, `${t("term")} ${tm.term}`));
+    for (const tm of layout.terms) if (tm.term) board.append(h("div", { class: "termlbl", style: `left:${tm.x}px;top:${tm.y}px` }, termLabel(tm.term)));
     if (st.edit) for (const hd of layout.heads) board.append(h("button", { class: "ghost", style: `left:${hd.x}px;top:${hd.bottom}px`, onclick: () => subjectForm(null, hd.year) }, icon("plus"), t("addSubject")));
     for (const sub of subjectsOf()) board.append(nodeEl(sub, layout.pos[sub.id]));
     view.append(board);
@@ -507,7 +444,7 @@
         h("button", { title: t("zoomOut"), "aria-label": t("zoomOut"), onclick: () => zoomBy(1 / 1.2) }, "−")),
       h("button", { title: t("fit"), "aria-label": t("fit"), onclick: () => fit() }, metaIcon("fit")),
       h("button", { title: t("allLinks"), "aria-label": t("allLinks"), "aria-pressed": String(st.showAll), onclick: (e) => {
-        st.showAll = !st.showAll; localStorage.setItem("nexo-degree-all", st.showAll ? "1" : "0"); e.currentTarget.setAttribute("aria-pressed", String(st.showAll)); drawEdges(); } }, metaIcon("links"))));
+        st.showAll = !st.showAll; store.set("nexo-degree-all", st.showAll ? "1" : "0"); e.currentTarget.setAttribute("aria-pressed", String(st.showAll)); drawEdges(); } }, metaIcon("links"))));
     view.append(h("p", { class: "sample" }, [t("hintPan"), t("hintZoom"), st.edit ? t("dragLink") : t("quickRecord"), t("hintKeys")].join(" · ")));
     stage.append(view);
     els.view = view; els.board = board; els.svg = svg;
@@ -518,8 +455,9 @@
   }
   // a subject's state, on the subject itself: the only place the app uses colour
   function stateChip(stt) {
-    return h("span", { class: `chip s-${stt.state}` }, h("span", { class: "dot" }), stt.final.open && stt.state === "course-approved" ? t("finalOpen") : t("one-" + stt.state));
+    return h("span", { class: `chip s-${stt.state}` }, h("span", { class: "dot" }), stateText(stt));
   }
+  function stateText(stt) { return stt.final.open && stt.state === "course-approved" ? t("finalOpen") : t("one-" + stt.state); }
   function nodeEl(sub, p) {
     const stt = status(sub.id);
     const conflict = (D().warnings || []).some((w) => w.startsWith(sub.id + " is planned"));
@@ -528,7 +466,7 @@
     const grade = stt.academic.grade != null ? `${t("grade")} ${stt.academic.grade}` : null;
     const attempts = stt.academic.attempts.final_failed + stt.academic.attempts.course_failed;
     const el = h("button", { class: `node brk s-${stt.state}${matches(sub.id) ? "" : " out"}`, style: `left:${p.x}px;top:${p.y}px`, dataset: { id: sub.id },
-      "aria-label": `${sub.name}: ${t("s-" + stt.state)}`,
+      "aria-label": `${sub.name}: ${stateText(stt)}`,
       onclick: (e) => { e.stopPropagation(); select(st.selected === sub.id ? null : sub.id); },
       ondblclick: (e) => { e.stopPropagation(); if (st.edit) return subjectForm(sub); if (stt.state !== "passed") recordForm(sub, stt.academic.course_approved && sub.final_exam !== false && !stt.academic.in_progress ? "final" : "course"); },
       onmouseenter: () => { st.hover = sub.id; if (!st.selected) { highlight(); drawEdges(); } },
@@ -625,7 +563,7 @@
     if (!els.view || !layout) return;
     const a = freeArea();
     const all = Math.min(a.w / layout.width, a.h / layout.height);
-    st.zoom = readable ? Math.max(0.7, Math.min(1, a.h / layout.height, Math.max(all, 0.7))) : Math.max(0.2, Math.min(1.1, all));
+    st.zoom = readable ? Math.max(0.9, Math.min(1, a.h / layout.height)) : Math.max(0.2, Math.min(1.1, all));
     st.panX = a.left + Math.max(0, (a.w - layout.width * st.zoom) / 2); st.panY = a.top;
     applyTransform();
   }
@@ -683,7 +621,7 @@
           const stt = status(x.id), a = stt.academic;
           const enroll = a.course_approved || stt.state === "in-progress" ? h("span", { class: "muted" }, "—") : stt.enroll.ok ? h("span", { class: "ok" }, t("open")) : h("span", { class: "muted" }, t("locked"));
           const fin = !stt.final.needed ? h("span", { class: "muted" }, a.final === "passed" ? t("f-passed") : "—") : stt.final.ok ? h("span", { class: "amber" }, t("open")) : h("span", { class: "muted" }, t("locked"));
-          return h("tr", { class: st.selected === x.id ? "sel" : "", onclick: () => select(x.id) },
+          return h("tr", { class: st.selected === x.id ? "sel" : "", ...rowAction(() => select(x.id)) },
             h("td", { class: "muted" }, x.code || x.id), h("td", { class: "nm" }, x.name), h("td", { class: "muted" }, x.credits ?? "—"), h("td", null, stateChip(stt)),
             h("td", null, enroll), h("td", null, fin), h("td", null, a.grade ?? "—"),
             h("td", { class: a.attempts.course_failed + a.attempts.final_failed ? "bad" : "muted" }, `${a.attempts.course}/${a.attempts.final}`),
@@ -759,7 +697,7 @@
       .sort((a, b) => byNatural(b.date || b.period || "", a.date || a.period || "") || (a.id < b.id ? 1 : -1));
     wrap.append(h("table", { class: "tbl brk" },
       h("thead", null, h("tr", null, [t("date"), t("subject"), t("kind"), t("outcome"), t("grade"), t("note"), ""].map((c) => h("th", null, c)))),
-      h("tbody", null, evs.length ? evs.map((e) => h("tr", { class: e.void ? "void" : "", onclick: () => byId()[e.subject] && select(e.subject) },
+      h("tbody", null, evs.length ? evs.map((e) => h("tr", { class: e.void ? "void" : "", ...rowAction(() => byId()[e.subject] && select(e.subject)) },
         h("td", { class: "muted" }, e.date || e.period || "—"), h("td", { class: "nm" }, `${names[e.subject] || e.subject}`),
         h("td", null, t("k-" + e.kind)), h("td", { class: outcomeClass(e) }, t("o-" + e.outcome)), h("td", null, e.grade ?? "—"),
         h("td", { class: "muted" }, [e.free ? t("freeExam") : null, e.exception ? `${t("excepted")}: ${e.exception}` : null, e.revisions && e.revisions.length ? t("revised") : null, e.void ? `${t("voided")}: ${e.void.reason}` : null, e.note].filter(Boolean).join(" · ")),
@@ -769,11 +707,12 @@
     if (D().outside && D().outside.length) wrap.append(h("div", { class: "yearhd", style: "margin-top:26px" }, t("outside"), h("span", null, t("outsideNote"))));
     stage.append(wrap);
   }
-  const outcomeClass = (e) => (["passed", "promoted", "course"].includes(e.outcome) ? "ok" : ["failed", "withdrawn"].includes(e.outcome) ? "bad" : e.outcome === "in-progress" ? "" : "muted");
+  const outcomeClass = (e) => (["passed", "promoted", "course"].includes(e.outcome) ? "ok" : ["failed", "withdrawn", "expired"].includes(e.outcome) ? "bad" : e.outcome === "in-progress" ? "" : "muted");
 
   // ---------------------------------------------------------------- detail
   function select(id, center) {
     st.selected = id;
+    if (id && byId()[id]) say(`${t("detail")}: ${byId()[id].name}`);
     if (narrow() && st.side && id) { st.side = false; els.side.hidden = true; app.classList.remove("side-open"); }
     renderDetail();
     if (st.view === "graph") { highlight(); drawEdges(); if (center && id) centerOn(id); }
@@ -819,10 +758,10 @@
     app.classList.toggle("pin-open", !!st.selected);
     if (!st.selected) return;
     const x = byId()[st.selected], stt = status(x.id), a = stt.academic;
-    const meta = [x.code && x.code !== x.id ? x.code : x.id, yearLabel(yearOf(x)).toLowerCase(), x.term ? `${t("term").toLowerCase()} ${x.term}` : null, x.credits != null ? `${x.credits} ${t("creditsReq")}` : null, x.hours != null ? `${x.hours} h` : null, x.kind !== "mandatory" ? t("kd-" + x.kind).toLowerCase() : null].filter(Boolean).join(" · ");
+    const meta = [x.code && x.code !== x.id ? x.code : x.id, yearLabel(yearOf(x)).toLowerCase(), x.term ? termLabel(x.term).toLowerCase() : null, x.credits != null ? `${x.credits} ${t("creditsReq")}` : null, x.hours != null ? `${x.hours} h` : null, x.kind !== "mandatory" ? t("kd-" + x.kind).toLowerCase() : null].filter(Boolean).join(" · ");
     const body = h("div", { class: "pin-body" },
       h("div", { class: "rows" },
-        h("div", null, h("span", { class: "k" }, t("course")), h("span", { class: "v" + (a.course === "failed" ? " bad" : ["passed", "promoted", "equivalence"].includes(a.course) ? " ok" : "") }, t("c-" + a.course))),
+        h("div", null, h("span", { class: "k" }, t("course")), h("span", { class: "v" + (["failed", "expired"].includes(a.course) ? " bad" : ["passed", "promoted", "equivalence"].includes(a.course) ? " ok" : "") }, t("c-" + a.course))),
         h("div", null, h("span", { class: "k" }, t("final")), h("span", { class: "v" + (a.final === "passed" ? " ok" : a.final === "failed" ? " bad" : stt.final.open ? " amber" : "") }, t("f-" + a.final) + (stt.final.needed && !stt.final.ok ? ` · ${t("locked")}` : ""))),
         a.how ? h("div", null, h("span", { class: "k" }, t("how")), h("span", { class: "v ok" }, t("how-" + a.how))) : null,
         h("div", null, h("span", { class: "k" }, t("grade")), h("span", { class: "v" }, a.grade ?? "—")),
@@ -871,7 +810,7 @@
       return;
     }
     const x = byId()[st.selected];
-    const meta = [x.code || x.id, yearLabel(yearOf(x)).toLowerCase(), x.term ? `${t("term").toLowerCase()} ${x.term}` : null, x.credits != null ? `${x.credits} ${t("creditsReq")}` : null, t("kd-" + x.kind).toLowerCase()].filter(Boolean).join(" · ");
+    const meta = [x.code || x.id, yearLabel(yearOf(x)).toLowerCase(), x.term ? termLabel(x.term).toLowerCase() : null, x.credits != null ? `${x.credits} ${t("creditsReq")}` : null, t("kd-" + x.kind).toLowerCase()].filter(Boolean).join(" · ");
     const body = h("div", { class: "pin-body" },
       h("div", { class: "ruta", style: "margin-top:8px" }, meta),
       h("div", { class: "acciones" }, h("button", { class: "act primary", onclick: () => subjectForm(x) }, icon("edit"), t("editSubject")),
@@ -931,7 +870,7 @@
   function openForm(title, sub, fields, build, opts = {}) {
     const endpoint = opts.endpoint || "/api/change";
     const expected = () => (endpoint === "/api/plan" ? (D().editing ? D().editing.revision : undefined) : D().revision);
-    const msgs = h("div", { class: "msgs" });
+    const msgs = h("div", { class: "msgs", role: "alert" });
     const exception = h("textarea", { name: "exception" });
     const excField = field(t("exception"), exception); excField.hidden = true;
     let stage = 0; // 0 = check, 1 = warnings shown, 2 = errors shown (needs exception)
@@ -967,11 +906,10 @@
       h("div", { class: "acciones" }, h("button", { class: "act", type: "button", onclick: () => dialog.close() }, t("cancel")), saveBtn));
     form.addEventListener("input", () => { if (stage === 1) { stage = 0; saveBtn.textContent = t("save"); msgs.replaceChildren(); } });
     function showMsgs(list) { msgs.replaceChildren(...list.map((m) => h("div", { class: "msg " + (m.err ? "err" : "warn") }, m.err || m.warn))); }
-    dialog.replaceChildren(form);
-    dialog.showModal();
+    showDialog(dialog, form);
     const first = form.querySelector("select, input, textarea"); if (first) first.focus();
   }
-  const today = () => new Date().toISOString().slice(0, 10);
+  const today = localDate;
   function select_(name, options, value) { return h("select", { name }, options.map(([v, l]) => h("option", { value: v, selected: v === value ? true : null }, l))); }
   function periodsKnown() {
     const p = new Set(); for (const e of D().progress.events) if (e.period) p.add(e.period);
@@ -979,7 +917,7 @@
     return h("datalist", { id: "periods" }, [...p].sort(byNatural).map((v) => h("option", { value: v })));
   }
   function outcomeOptions(kind) {
-    return { course: ["in-progress", "passed", "promoted", "failed", "withdrawn"], final: ["passed", "failed", "absent"], equivalence: ["passed", "course"] }[kind].map((o) => [o, t("o-" + o)]);
+    return { course: ["in-progress", "passed", "promoted", "failed", "withdrawn", "expired"], final: ["passed", "failed", "absent"], equivalence: ["passed", "course"] }[kind].map((o) => [o, t("o-" + o)]);
   }
   function recordForm(x, kind) {
     const stt = status(x.id);
@@ -1055,7 +993,7 @@
       h("div", { class: "two" }, field(t("code"), h("input", { name: "code", value: x.code || (isNew ? "" : x.id), disabled: isNew ? null : true, autocomplete: "off" })),
         field(t("year"), select_("year", [["", t("noYear")], ["0", t("entryOpt")], ...Array.from({ length: maxYear }, (_, i) => [String(i + 1), String(i + 1)])], x.year != null ? String(x.year) : ""))),
       field(t("name"), h("input", { name: "name", value: x.name || "", required: true, autocomplete: "off" })),
-      h("div", { class: "two" }, field(t("term"), select_("term", [["", "—"], ...Array.from({ length: plan.terms_per_year || 2 }, (_, i) => [String(i + 1), String(i + 1)])], x.term ? String(x.term) : "")),
+      h("div", { class: "two" }, field(t("term"), select_("term", [["", "—"], ...Array.from({ length: plan.terms_per_year || 2 }, (_, i) => [String(i + 1), String(i + 1)]), ["annual", t("annual")]], x.term ? String(x.term) : "")),
         field(t("credits"), h("input", { name: "credits", inputmode: "decimal", value: x.credits ?? "" }))),
       h("div", { class: "two" }, field(t("kindL"), select_("kind", ["mandatory", "elective", "optional"].map((k) => [k, t("kd-" + k)]), x.kind)),
         field(t("group"), h("input", { name: "group", list: "groups", value: x.group || "", autocomplete: "off" }))),
@@ -1063,7 +1001,7 @@
       h("div", { class: "three" }, field(t("finalExamL"), tri("final_exam", x.final_exam)), field(t("promotionL"), tri("promotion", x.promotion)), field(t("freeExamL"), tri("free_exam", x.free_exam))),
       field(t("notesL"), h("textarea", { name: "notes" }, x.notes || ""))];
     openForm(isNew ? t("addSubject") : t("editSubject"), isNew ? (year != null ? yearLabel(year) : null) : x.id, fields, (f) => {
-      const subject = { name: f.name.value.trim(), year: f.year.value ? +f.year.value : null, term: f.term.value ? +f.term.value : null,
+      const subject = { name: f.name.value.trim(), year: f.year.value ? +f.year.value : null, term: f.term.value === "annual" ? "annual" : f.term.value ? +f.term.value : null,
         credits: numOf(f.credits.value), kind: f.kind.value, group: f.group.value.trim() || null, final_exam: flagOf(f.final_exam.value),
         promotion: flagOf(f.promotion.value), free_exam: flagOf(f.free_exam.value), notes: f.notes.value.trim() };
       if (!subject.name) return null;
@@ -1108,10 +1046,9 @@
     const dr = D().editing, issues = dr.issues || [];
     const title = D().active_plan ? t("applyTitle") : t("confirmTitle");
     if (issues.length) {
-      dialog.replaceChildren(h("div", { class: "form brk" }, h("h2", null, title), h("p", { class: "ftext" }, t("cannotApply")),
+      return showDialog(dialog, h("div", { class: "form brk" }, h("h2", null, title), h("p", { class: "ftext" }, t("cannotApply")),
         h("div", { class: "msgs" }, issues.map((m) => h("div", { class: "msg err" }, m))),
         h("div", { class: "acciones" }, h("button", { class: "act", onclick: () => dialog.close() }, t("close")))));
-      return dialog.showModal();
     }
     openForm(title, `${dr.plan.degree} · ${dr.plan.version || dr.plan.id}`, [], () => ({ action: "apply", plan: dr.plan.id }),
       { endpoint: "/api/plan", text: t("applyText"), saveLabel: D().active_plan ? t("apply") : t("confirmPlan"), after: () => { setEdit(false); st.selected = null; } });

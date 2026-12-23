@@ -1,6 +1,6 @@
 """Degree plan, academic history, prerequisites and the local degree app (`nexo degree`).
 
-Deterministic tests with synthetic curricula only (tests/fixtures/degree and plans built here). Whether an agent
+Deterministic tests with synthetic curricula only (src/nexo/data/demo and plans built here). Whether an agent
 extracts a real plan correctly from a PDF, and how the graph looks, are outside what a unit test can show: the
 graph is checked visually (see docs/degree.md, "What is tested").
 """
@@ -20,6 +20,7 @@ from datetime import date
 from pathlib import Path
 
 from nexo import degree as d
+from nexo import degree_editor, degree_plan, degree_record
 from nexo import degree_app
 from nexo.config import validate_vault_config
 from nexo.errors import ConflictError, ValidationError
@@ -27,7 +28,7 @@ from nexo.vault import adopt_vault, initialize_vault, validate_vault
 
 REPO = Path(__file__).resolve().parents[1]
 SRC = str(REPO / "src")
-FIXTURE = REPO / "tests" / "fixtures" / "degree" / "example-systems-2024.json"
+FIXTURE = REPO / "src" / "nexo" / "data" / "demo" / "degree.json"
 
 
 def subj(sid, year=1, enroll=None, final=None, **extra):
@@ -117,18 +118,18 @@ class VaultCase(Env):
 
 class PlanValidationTests(unittest.TestCase):
     def check(self, subjects, **extra):
-        return d.normalize_plan(plan_doc(subjects, **extra))
+        return degree_plan.normalize_plan(plan_doc(subjects, **extra))
 
     def test_valid_plan_and_summary(self):
         plan, errors, warnings = self.check(BASIC, conditions=[{"id": "lang", "text": "Language test"}])
         self.assertEqual(errors, [])
-        summary = d.plan_summary(plan)
+        summary = degree_plan.plan_summary(plan)
         self.assertEqual(summary["subjects"], 6)
         self.assertEqual(summary["years"], {"1": 2, "2": 2, "3": 2})
         self.assertEqual(summary["requirements"], 7)
 
     def test_fixture_is_valid(self):
-        plan, errors, _ = d.normalize_plan(json.loads(FIXTURE.read_text()))
+        plan, errors, _ = degree_plan.normalize_plan(json.loads(FIXTURE.read_text()))
         self.assertEqual(errors, [])
         self.assertEqual(len(plan["subjects"]), 38)
 
@@ -177,7 +178,7 @@ class PlanValidationTests(unittest.TestCase):
         self.assertFalse(any("subject C" in e for e in errors))
 
     def test_suspicious_but_valid_plans_warn(self):
-        plan, errors, warnings = d.normalize_plan({"schema": 1, "id": "w", "degree": "X", "subjects": [
+        plan, errors, warnings = degree_plan.normalize_plan({"schema": 1, "id": "w", "degree": "X", "subjects": [
             subj("A", 1, enroll=[passed("B")]), subj("B", 2), subj("C", 1, final_exam=False, promotion=True)]})
         self.assertEqual(errors, [])
         text = " ".join(warnings)
@@ -188,17 +189,17 @@ class PlanValidationTests(unittest.TestCase):
 
     def test_requirement_shapes(self):
         errors = []
-        self.assertEqual(d.normalize_requirement([passed("A")], "x", errors), passed("A"))
-        self.assertEqual(d.normalize_requirement({"all": [course("A"), course("B")]}, "x", errors),
+        self.assertEqual(degree_plan.normalize_requirement([passed("A")], "x", errors), passed("A"))
+        self.assertEqual(degree_plan.normalize_requirement({"all": [course("A"), course("B")]}, "x", errors),
                          {"all": [course("A"), course("B")]})
-        self.assertIsNone(d.normalize_requirement([], "x", errors))
+        self.assertIsNone(degree_plan.normalize_requirement([], "x", errors))
         self.assertEqual(errors, [])
-        d.normalize_requirement({"subject": "A", "level": "final"}, "x", errors)
-        d.normalize_requirement({"weird": 1}, "x", errors)
+        degree_plan.normalize_requirement({"subject": "A", "level": "final"}, "x", errors)
+        degree_plan.normalize_requirement({"weird": 1}, "x", errors)
         deep = passed("A")
         for _ in range(20):
             deep = {"all": [deep, course("B")]}
-        d.normalize_requirement(deep, "x", errors)
+        degree_plan.normalize_requirement(deep, "x", errors)
         self.assertEqual(len(set(errors)), 3)
 
     def test_count_and_year_requirements(self):
@@ -212,8 +213,8 @@ class PlanValidationTests(unittest.TestCase):
                 "M1;Calculus I;1;1;8;no;;;\n"
                 "M2;Calculus II;1;2;8,5;;M1;;M1\n"
                 "P1;Physics;2;1;6;sí;M1 M2;;M1\n")
-        doc = d.plan_from_table(text, {"id": "tbl", "degree": "Table degree"})
-        plan, errors, _ = d.normalize_plan(doc)
+        doc = degree_plan.plan_from_table(text, {"id": "tbl", "degree": "Table degree"})
+        plan, errors, _ = degree_plan.normalize_plan(doc)
         self.assertEqual(errors, [])
         by = {s["id"]: s for s in plan["subjects"]}
         self.assertEqual(by["M2"]["credits"], 8.5)
@@ -222,7 +223,37 @@ class PlanValidationTests(unittest.TestCase):
         self.assertEqual(by["P1"]["requires"]["enroll"], {"all": [course("M1"), course("M2")]})
         self.assertEqual(by["M2"]["requires"]["final"], passed("M1"))
         with self.assertRaises(ValidationError):
-            d.plan_from_table("name;year\nX;1\n", {"id": "t", "degree": "x"})
+            degree_plan.plan_from_table("name;year\nX;1\n", {"id": "t", "degree": "x"})
+
+    def test_the_separator_of_a_table_is_recognized(self):
+        rows = [["id", "name", "enroll_course"], ["A", "Logic, sets; and more", ""], ["B", "Algebra", "A"]]
+        for mark in (",", ";", "\t"):
+            text = "\n".join(mark.join('"{}"'.format(cell) for cell in row) for row in rows)
+            text = text.replace("Logic, sets; and more", "Logic")
+            plan, errors, _ = degree_plan.normalize_plan(degree_plan.plan_from_table(text, {"id": "t", "degree": "x"}))
+            self.assertEqual((errors, [s["name"] for s in plan["subjects"]]), ([], ["Logic", "Algebra"]), repr(mark))
+
+    def test_text_of_what_is_missing(self):
+        plan, _, _ = degree_plan.normalize_plan(plan_doc([subj("A"), subj("B")]))
+        say = lambda level: degree_record.describe_missing([{"type": "subject", "id": "A", "level": level}], plan)  # noqa: E731
+        self.assertIn("course approved", str(say("course")))
+        self.assertNotIn("course approved", str(say("passed")))
+
+    def test_a_term_is_an_integer_from_1_to_6(self):
+        for term in (0, 7, 1.5, "1", True):
+            _, errors, _ = degree_plan.normalize_plan(plan_doc([subj("A", term=term)]))
+            self.assertTrue(errors, term)
+        for term in (None, 1, 6):
+            self.assertEqual(degree_plan.normalize_plan(plan_doc([subj("A", term=term)]))[1], [], term)
+
+    def test_a_table_never_loses_a_column_in_silence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            table, out = Path(tmp) / "t.csv", Path(tmp) / "plan.json"
+            table.write_text("id,name,year,prerequisites\nA,A,1,\nB,B,2,A\n", encoding="utf-8")
+            result = d.convert(table, out, {"id": "t", "degree": "x"})
+            self.assertIn("prerequisites", " ".join(result["warnings"]))
+            self.assertEqual(result["review"][0]["kind"], "missing")
+            self.assertIn("prerequisites", json.loads(out.read_text())["review"][0]["text"])
 
 
 class ImportTests(Env):
@@ -266,6 +297,15 @@ class ImportTests(Env):
         result = d.init(self.root, yes=True)
         self.assertIn(d.DEFAULT_FOLDER + "/README.md", result["keep"])
         self.assertEqual((self.root / d.DEFAULT_FOLDER / "README.md").read_text(), "my readme")
+
+    def test_the_next_step_follows_the_plan(self):
+        root = self.tmp / "vault"
+        initialize_vault(root)
+        d.init(root, yes=True)
+        self.assertIn("nexo degree import", d.status(root)["next"])
+        d.import_plan(self.write_plan(plan_doc(BASIC, conditions=[{"id": "lang", "text": "Language test"}])), root, yes=True)
+        self.assertIn("nexo degree confirm test-plan", d.status(root)["next"])
+        self.assertEqual(d.confirm("test-plan", root, yes=True)["plan"]["status"], "confirmed")
 
     def test_import_preview_draft_confirm_and_immutability(self):
         d.init(self.root, yes=True)
@@ -316,6 +356,65 @@ class ImportTests(Env):
 # ---------------------------------------------------------------- academic history and status
 
 class HistoryTests(VaultCase):
+    def test_a_slip_in_a_record_is_pointed_out(self):
+        with self.assertRaisesRegex(ValidationError, "did you mean A"):
+            self.rec("a", "course", "passed")
+        self.rec("A", "course", "passed", grade=7)
+        self.assertIn("far from the others", " ".join(self.rec("B", "course", "passed", grade=77)["warnings"]))
+        self.assertIn("check it", " ".join(self.rec("A", "final", "passed", grade=0)["warnings"]))
+        self.assertNotIn("check it", " ".join(self.rec("B", "final", "passed", grade=9)["warnings"]))
+
+    def test_a_lost_course_approval_has_to_be_earned_again(self):
+        self.assertEqual(self.rec("A", "course", "expired")["status"], "refused", "nothing to lose yet")
+        self.rec("A", "course", "passed", grade=6, period="2022-1")
+        self.rec("B", "course", "passed", grade=6, period="2022-1")
+        self.rec("A", "final", "failed", grade=2, date="2022-08-01")
+        self.assertTrue(self.subject("C")["enroll"]["ok"])
+        refused = self.rec("A", "course", "failed", period="2024-1")
+        self.assertEqual(refused["status"], "refused")
+        self.assertIn("course expired", refused["errors"][0])
+        self.assertTrue(self.rec("A", "course", "expired", date="2024-12-01")["applied"])
+        s = self.subject("A")
+        self.assertEqual((s["state"], s["academic"]["course"], s["academic"]["final"]), ("failed", "expired", "pending"))
+        self.assertEqual((s["final"]["open"], s["enroll"]["open"], self.subject("C")["enroll"]["ok"]), (False, True, False))
+        self.assertEqual(s["academic"]["attempts"], {"course": 1, "course_failed": 0, "final": 1, "final_failed": 1})
+        self.rec("A", "course", "in-progress", period="2025-1")
+        self.assertEqual(self.subject("A")["state"], "in-progress")
+        self.assertEqual(self.rec("A", "course", "expired", period="2025-1")["status"], "refused")
+        attempt = json.loads(self.progress_bytes())["events"][-1]["id"]
+        d.change({"action": "amend", "event": attempt, "outcome": "passed", "grade": 8, "reason": "finished"}, self.root, yes=True)
+        self.assertEqual((self.subject("A")["state"], self.subject("C")["enroll"]["ok"]), ("course-approved", True))
+
+    def test_losing_a_course_does_not_undo_a_passed_subject(self):
+        self.rec("A", "course", "promoted", grade=9, period="2022-1")
+        self.assertEqual(self.rec("A", "course", "expired")["status"], "refused")
+        plan, errors, _ = degree_plan.normalize_plan(plan_doc(BASIC, conditions=[{"id": "lang", "text": "Language test"}]))
+        events = [dict(id="e{}".format(n), subject="B", plan="test-plan", kind=k, outcome=o, period=p)
+                  for n, (k, o, p) in enumerate((("course", "passed", "2020-1"), ("final", "passed", "2020-2"), ("course", "expired", "2023-1")))]
+        info = degree_record.Evaluation(plan, dict(degree_record.empty_progress(), active_plan="test-plan", events=events)).info["B"]
+        self.assertEqual((errors, info["passed"], info["course_approved"]), ([], True, True))
+
+    def test_an_approval_that_may_have_ended_is_mentioned_with_the_answer(self):
+        plan, errors, _ = degree_plan.normalize_plan(plan_doc(BASIC, course_valid_months=30, rules=["Four attempts at each final."],
+                                                    conditions=[{"id": "lang", "text": "Language test"}]))
+        self.assertEqual(errors, [])
+        progress = dict(degree_record.empty_progress(), active_plan="test-plan",
+                        events=[dict(id="e1", subject="B", plan="test-plan", kind="course", outcome="passed", period="2020-1", date="2020-07-10")])
+        said = lambda day: [w for w in degree_record.evaluate(plan, progress, day)["warnings"] if w.startswith("B:")]  # noqa: E731
+        self.assertEqual(said(date(2023, 1, 31)), [])
+        self.assertIn("ended on 2023-01-31", said(date(2023, 2, 1))[0])
+        self.assertEqual(degree_plan.normalize_plan(plan_doc(BASIC, course_valid_months=0, conditions=[{"id": "lang", "text": "Language test"}]))[1][0][:19], "course_valid_months")
+        result = dict(degree_record.evaluate(plan, progress), plan=plan, folder="x", set_up=True)
+        self.assertIn("Rules of the plan that Nexo does not check:\n  - Four attempts", d.render_status(result))
+
+    def test_averages_to_compare_with_the_transcript(self):
+        self.assertEqual(self.state()["summary"]["average"], {"passed": None, "with_failed_finals": None, "graded": 0})
+        self.rec("A", "course", "promoted", grade=9)
+        self.rec("B", "course", "passed", grade=6)
+        self.rec("B", "final", "failed", grade=2)
+        self.rec("B", "final", "passed", grade=7)
+        self.assertEqual(self.state()["summary"]["average"], {"passed": 8, "with_failed_finals": 6, "graded": 2})
+
     def test_course_passed_then_final_passed(self):
         self.assertEqual(self.subject("B")["state"], "available")
         self.rec("B", "course", "passed", grade=6, period="2025-1")
@@ -532,6 +631,22 @@ class UnlockTests(VaultCase):
         self.assertIn("C", summary["enroll_open"])
         self.assertFalse(summary["complete"])
 
+    def test_a_preview_says_what_it_means(self):
+        event = {"action": "record", "subject": "A", "kind": "course", "outcome": "promoted", "free": False}
+        planned = d.change(event, self.root)
+        self.assertTrue(planned["effects"][0].startswith("A ") and planned["effects"][0].endswith(": available → passed"), planned["effects"])
+        self.assertTrue(any(line.startswith("D ") and line.endswith("locked → available") for line in planned["effects"]), planned["effects"])
+        self.assertIn("Preview: nothing written", d.render_change(planned))
+        self.assertEqual(d.change_batch([event], self.root)["effects"], planned["effects"])
+
+    def test_the_summary_of_a_term_has_only_what_begins_in_it(self):
+        whole, plan = self.state()["summary"]["enroll_open"], {s["id"]: s["term"] for s in d.status(self.root)["plan"]["subjects"]}
+        for term in (1, 2):
+            result = d.status(self.root, term=term)
+            self.assertEqual(result["term"], term)
+            self.assertEqual(result["summary"]["enroll_open"], [sid for sid in whole if plan[sid] in (None, term) or (plan[sid] == "annual" and term == 1)])
+            self.assertIn("Can enroll in term {}".format(term), d.render_status(result))
+
 
 class CompletionTests(VaultCase):
     plan = plan_doc([subj("A"), subj("B", 2, enroll=[passed("A")]),
@@ -552,6 +667,29 @@ class CompletionTests(VaultCase):
         d.change({"action": "condition", "condition": "thesis", "met": True}, self.root, yes=True)
         self.assertTrue(self.state()["summary"]["complete"])
 
+    def test_a_group_can_ask_for_credits(self):
+        self.new = plan_doc([subj("X1", None, kind="elective", group="el", credits=3),
+                             subj("X2", None, kind="elective", group="el", credits=4)],
+                            pid="credits", groups=[{"id": "el", "name": "Electives", "min_credits": 7}])
+        d.import_plan(self.write_plan(self.new), self.root, yes=True)
+        d.confirm("credits", self.root, yes=True)
+        d.use("credits", self.root, maps={}, yes=True)
+        self.rec("X1", "course", "promoted")
+        group = self.state()["summary"]["groups"][0]
+        self.assertEqual((group["credits"], group["ok"]), (3, False))
+        self.rec("X2", "course", "promoted")
+        group = self.state()["summary"]["groups"][0]
+        self.assertEqual((group["credits"], group["ok"]), (7, True))
+
+    def test_only_an_extra_subject_that_counts_adds_credits(self):
+        for sid, counts in (("EX1", True), ("EX2", False)):
+            d.change({"action": "extra", "id": sid, "name": "Extra " + sid, "credits": 5, "counts": counts,
+                      "institution": "Other University"}, self.root, yes=True)
+            self.rec(sid, "final", "passed", grade=8)
+        status = self.state()
+        self.assertEqual(status["summary"]["credits"], 5)
+        self.assertEqual({o["subject"] for o in status["outside"]}, {"EX1", "EX2"})
+
     def test_subjects_outside_the_plan(self):
         d.change({"action": "extra", "id": "EXCH1", "name": "Exchange course", "credits": 4, "counts": True,
                   "institution": "Other University"}, self.root, yes=True)
@@ -564,6 +702,19 @@ class CompletionTests(VaultCase):
 
 
 # ---------------------------------------------------------------- personal roadmap
+
+class NumberTests(unittest.TestCase):
+    def test_grades_and_credits_are_real_numbers(self):
+        for value in (float("nan"), float("inf"), -1, "-999", "1e999"):
+            errors = []
+            degree_plan.clean_grade(value, errors)
+            self.assertTrue(errors, value)
+        self.assertEqual((degree_plan.clean_grade("7,5", []), degree_plan.clean_grade("8", []), degree_plan.clean_grade("Passed", [])), (7.5, 8, "Passed"))
+        for value in (float("nan"), float("inf"), -1):
+            errors = []
+            self.assertIsNone(degree_plan.clean_number(value, "credits", errors))
+            self.assertTrue(errors, value)
+
 
 class RoadmapTests(VaultCase):
     def test_planning_is_separate_from_the_official_plan(self):
@@ -603,7 +754,7 @@ class RoadmapTests(VaultCase):
             d.change({"action": "schedule", "subject": "A", "planning": "planned"}, self.root, yes=True)
 
     def test_natural_period_order(self):
-        self.assertEqual(sorted(["2026-10", "2026-2", "2025-1"], key=d.natural_key), ["2025-1", "2026-2", "2026-10"])
+        self.assertEqual(sorted(["2026-10", "2026-2", "2025-1"], key=degree_plan.natural_key), ["2025-1", "2026-2", "2026-10"])
 
 
 # ---------------------------------------------------------------- curriculum versions
@@ -653,6 +804,22 @@ class VersionTests(VaultCase):
         status = self.state()
         self.assertEqual(status["outside"][0]["subject"], "E")
         self.assertTrue(any("no equivalent in plan test-plan-2026" in w for w in status["warnings"]))
+
+    def test_joining_subjects_with_only_one_passed_is_a_question_for_the_user(self):
+        self.rec("A", "course", "promoted", grade=8)
+        self.new_plan([subj("AB")])
+        preview = d.use("test-plan-2026", self.root, maps={"A": "AB", "B": "AB"})
+        self.assertIn("AB joins A, B, and only A is passed", preview["merge_warnings"][0])
+        self.rec("B", "course", "passed")
+        self.rec("B", "final", "passed", grade=5)
+        self.assertNotIn("merge_warnings", d.use("test-plan-2026", self.root, maps={"A": "AB", "B": "AB"}))
+
+    def test_a_subject_cannot_be_mapped_twice(self):
+        self.new_plan([subj("OS"), subj("NET")])
+        done = subprocess.run([sys.executable, "-m", "nexo", "degree", "use", "test-plan-2026", "--map", "A=OS", "--map", "A=NET",
+                               "--vault", str(self.root)], env=dict(os.environ, PYTHONPATH=SRC), capture_output=True, text=True)
+        self.assertEqual(done.returncode, 2, done.stdout)
+        self.assertIn("equivalence passed", done.stderr)
 
     def test_chained_migrations_and_events_recorded_later(self):
         self.rec("A", "course", "promoted")
@@ -707,12 +874,12 @@ class EntryYearTests(VaultCase):
                      subj("LANG", None)])
 
     def test_entry_year_is_valid_and_ordered_first(self):
-        _, errors, warnings = d.normalize_plan(self.plan)
+        _, errors, warnings = degree_plan.normalize_plan(self.plan)
         self.assertEqual(errors, [])
         self.assertFalse([w for w in warnings if "ING" in w and "year" in w])
-        self.assertEqual(list(d.plan_summary(d.normalize_plan(self.plan)[0])["years"]), ["0", "1", "2", "none"])
+        self.assertEqual(list(degree_plan.plan_summary(degree_plan.normalize_plan(self.plan)[0])["years"]), ["0", "1", "2", "none"])
         self.assertEqual(list(self.state()["summary"]["years"]), ["0", "1", "2", "none"])
-        self.assertIn("year must be an integer from 0", d.normalize_plan(plan_doc([subj("X", -1)]))[1][0])
+        self.assertIn("year must be an integer from 0", degree_plan.normalize_plan(plan_doc([subj("X", -1)]))[1][0])
 
     def test_entry_courses_unlock_year_one_and_lead_the_report(self):
         self.assertEqual(self.subject("A")["state"], "locked")
@@ -724,7 +891,7 @@ class EntryYearTests(VaultCase):
         self.assertEqual(headings[:4], ["## Entry courses", "## Year 1", "## Year 2", "## Without an official year"])
 
     def test_entry_subject_requiring_a_later_year_is_flagged(self):
-        _, _, warnings = d.normalize_plan(plan_doc([subj("ING", 0, enroll=[passed("A")]), subj("A", 1)]))
+        _, _, warnings = degree_plan.normalize_plan(plan_doc([subj("ING", 0, enroll=[passed("A")]), subj("A", 1)]))
         self.assertTrue(any("ING" in w and "later year" in w for w in warnings))
 
 
@@ -737,20 +904,20 @@ class PromotionAndBatchTests(VaultCase):
         self.assertEqual((result["status"], result["warnings"]), ("applied", []))
 
     def test_every_sets_a_rule_on_all_subjects_of_a_draft(self):
-        pid = d.edit_plan({"action": "revise"}, self.root, yes=True)["plan"]
-        preview = d.edit_plan({"action": "every", "plan": pid, "promotion": True}, self.root)
+        pid = degree_editor.edit_plan({"action": "revise"}, self.root, yes=True)["plan"]
+        preview = degree_editor.edit_plan({"action": "every", "plan": pid, "promotion": True}, self.root)
         self.assertEqual((preview["status"], preview["changed"]), ("planned", 5))   # A already could be promoted
-        d.edit_plan({"action": "every", "plan": pid, "promotion": True}, self.root, yes=True)
+        degree_editor.edit_plan({"action": "every", "plan": pid, "promotion": True}, self.root, yes=True)
         draft = d.status(self.root, draft=True)["draft"]["plan"]
         self.assertTrue(all(x["promotion"] for x in draft["subjects"]))
-        only = d.edit_plan({"action": "every", "plan": pid, "free_exam": False, "subjects": ["A", "B"]}, self.root, yes=True)
+        only = degree_editor.edit_plan({"action": "every", "plan": pid, "free_exam": False, "subjects": ["A", "B"]}, self.root, yes=True)
         self.assertEqual(only["changed"], 2)
         with self.assertRaises(d.ValidationError):
-            d.edit_plan({"action": "every", "plan": pid}, self.root)
+            degree_editor.edit_plan({"action": "every", "plan": pid}, self.root)
         with self.assertRaises(d.ValidationError):
-            d.edit_plan({"action": "every", "plan": pid, "promotion": "yes"}, self.root)
+            degree_editor.edit_plan({"action": "every", "plan": pid, "promotion": "yes"}, self.root)
         with self.assertRaises(d.ValidationError):
-            d.edit_plan({"action": "every", "plan": pid, "promotion": True, "subjects": ["Z"]}, self.root)
+            degree_editor.edit_plan({"action": "every", "plan": pid, "promotion": True, "subjects": ["Z"]}, self.root)
 
     def transcript(self):
         return [
@@ -803,17 +970,17 @@ class LargePlanTests(Env):
                 enroll = [course("Y{}S{:02d}".format(year - 1, (i + k) % 40)) for k in range(3)] if year > 1 else None
                 final = [passed("Y{}S{:02d}".format(year - 1, i))] if year > 1 else None
                 subjects.append(subj(sid, year, enroll=enroll, final=final))
-        start = time.perf_counter()
-        plan, errors, _ = d.normalize_plan(plan_doc(subjects, pid="large"))
+        start = time.process_time()
+        plan, errors, _ = degree_plan.normalize_plan(plan_doc(subjects, pid="large"))
         self.assertEqual(errors, [])
-        progress = d.empty_progress()
+        progress = degree_record.empty_progress()
         progress["events"] = [{"id": "e{}".format(i), "subject": s["id"], "plan": "large", "kind": "course",
                                "outcome": "promoted", "grade": 8, "period": None, "date": None, "free": False,
                                "source": "", "note": "", "exception": "", "revisions": []}
                               for i, s in enumerate(subjects[:80])]
-        result = d.evaluate(plan, progress)
+        result = degree_record.evaluate(plan, progress)
         self.assertEqual(result["summary"]["mandatory_passed"], 80)
-        self.assertLess(time.perf_counter() - start, 5)
+        self.assertLess(time.process_time() - start, 5)
 
 
 # ---------------------------------------------------------------- local app
@@ -916,17 +1083,17 @@ class AppTests(VaultCase):
 
 class CountRequirementTests(unittest.TestCase):
     def test_pool_is_non_empty_deduplicated_and_never_the_subject_itself(self):
-        _, errors, _ = d.normalize_plan(plan_doc([subj("A"), subj("B", enroll={"count": 1, "from": []})]))
+        _, errors, _ = degree_plan.normalize_plan(plan_doc([subj("A"), subj("B", enroll={"count": 1, "from": []})]))
         self.assertTrue(any("count requirement" in e for e in errors))
-        plan, errors, _ = d.normalize_plan(plan_doc([subj("A"), subj("B", enroll={"count": 1, "from": ["A", "A"]})]))
+        plan, errors, _ = degree_plan.normalize_plan(plan_doc([subj("A"), subj("B", enroll={"count": 1, "from": ["A", "A"]})]))
         self.assertEqual(plan["subjects"][1]["requires"]["enroll"]["from"], ["A"])
         # B's final needs one other course approved: B's own course does not count
-        plan, errors, _ = d.normalize_plan(plan_doc([subj("A", enroll=[passed("B")]),
+        plan, errors, _ = degree_plan.normalize_plan(plan_doc([subj("A", enroll=[passed("B")]),
                                                      subj("B", final={"count": 1, "level": "course"})]))
         self.assertTrue(any(e.startswith("prerequisite cycle") and "B (pass)" in e for e in errors), errors)
 
     def test_satisfied_any_branch_is_not_reported_as_a_cycle(self):
-        plan, errors, _ = d.normalize_plan(plan_doc([
+        plan, errors, _ = degree_plan.normalize_plan(plan_doc([
             subj("D"), subj("A", enroll={"any": [course("D"), passed("B")]}, final=[{"credits": 100}]),
             subj("B", enroll=[passed("A")])]))
         self.assertFalse(any("cycle" in e for e in errors), errors)
@@ -941,6 +1108,13 @@ class CountEvaluationTests(VaultCase):
         self.assertFalse(self.subject("B")["final"]["open"])
         self.rec("C", "course", "passed")
         self.assertTrue(self.subject("B")["final"]["open"])
+
+    def test_unlinking_a_subject_from_a_count_keeps_the_others(self):
+        req = {"count": 2, "from": ["A", "C"], "level": "course"}
+        self.assertEqual(degree_editor._strip_ref(req, "A", None), {"count": 1, "from": ["C"], "level": "course"})
+        self.assertEqual(degree_editor._strip_ref(req, "A", "passed"), req, "another level is another requirement")
+        self.assertEqual(degree_editor._strip_ref(req, "B", None), req)
+        self.assertIsNone(degree_editor._strip_ref(dict(req, **{"from": ["A"]}), "A", None))
 
 
 class NoFinalTests(VaultCase):
@@ -1055,7 +1229,7 @@ class EditorFromScratchTests(Env):
         d.init(self.root, yes=True)
 
     def edit(self, op, yes=True, expected=None):
-        return d.edit_plan(op, self.root, yes=yes, expected=expected)
+        return degree_editor.edit_plan(op, self.root, yes=yes, expected=expected)
 
     def test_create_add_link_and_apply(self):
         created = self.edit({"action": "create", "degree": "Licenciatura en Pruebas", "institution": "Example U",
@@ -1100,7 +1274,7 @@ class EditorFromScratchTests(Env):
 
 class EditorRevisionTests(VaultCase):
     def edit(self, op, yes=True):
-        return d.edit_plan(op, self.root, yes=yes)
+        return degree_editor.edit_plan(op, self.root, yes=yes)
 
     def test_revise_edit_and_apply_keeps_the_history(self):
         self.rec("A", "course", "promoted", grade=9)

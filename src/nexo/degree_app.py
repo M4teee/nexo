@@ -2,11 +2,11 @@
 
 The page in ``data/degree-app/`` is served by the shared local server (``localapp.py``: loopback only, a pairing
 token, Host and Origin checks, size-limited JSON bodies, a strict Content Security Policy). Its API runs the same
-functions the command line uses (``degree.status``, ``degree.change`` and ``degree.edit_plan``), so every write is a
+functions the command line uses (``degree.status``, ``degree.change`` and ``degree_editor.edit_plan``), so every write is a
 journaled vault transaction with the same validation. It is independent of Obsidian and of Nexo City.
 """
 
-from . import degree, localapp
+from . import degree, degree_editor, localapp
 from .errors import ValidationError
 
 MAX_BODY = localapp.MAX_BODY
@@ -19,7 +19,7 @@ def dispatch(vault, path, body=None):
     if path in ("/api/change", "/api/plan"):
         if not isinstance(body, dict) or not isinstance(body.get("op"), dict):
             raise ValidationError("Expected {\"op\": {...}}.")
-        run = degree.change if path == "/api/change" else degree.edit_plan
+        run = degree.change if path == "/api/change" else degree_editor.edit_plan
         return run(body["op"], vault, body.get("yes") is True, body.get("expected"))
     raise ValidationError("Unknown request: {}".format(path))
 
