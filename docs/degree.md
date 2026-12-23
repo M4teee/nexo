@@ -220,11 +220,4 @@ Plans and progress are plain JSON and the summary is Markdown, inside your vault
 
 `tests/test_degree.py` covers, on invented plans, validation, cycles and unreachable subjects, table conversion, versions and moving history between them, every kind of record with its corrections, enrollment and finals, credits and conditions, loading a transcript at once, the editor, the local server and the commands; `tests/test_install_script.py` covers installing and removing the package. The graph's look and drag actions are checked by hand on the demo vault, and the Obsidian tab was checked in Obsidian 1.15.
 
-## For developers
-
-- `src/nexo/degree_plan.py` (pure): plan normalization and validation (requirement trees, references, reachability fixpoint and cycle search on the course/passed level graph), and plans from tables.
-- `src/nexo/degree_record.py` (pure): progress normalization, `Evaluation` (status from events, requirement checking with what is missing), planning conflicts and recording rules (`check_event`).
-- `src/nexo/degree.py`: the commands that read and write the vault (`init`, `check_file`, `convert`, `import_plan`, `confirm`, `use`, `status`, `show`, `change`) and the summary renderer; `src/nexo/degree_editor.py`: the plan editor (`edit_plan`).
-- `src/nexo/degree_app.py`: the standard-library HTTP server; `src/nexo/data/degree-app/` the page (`index.html`, `app.js`, `app.css`, no build step). The page holds no academic rules: it renders `status` (with the draft preview) and sends changes to `change` (`/api/change`) and `edit_plan` (`/api/plan`).
-- `scripts/degree_demo.py <new folder> [--open]` builds a synthetic vault with a plan and a realistic history for visual checks.
-- `src/nexo/data/demo/degree.json` is a synthetic 38-subject plan.
+[Architecture](architecture.md#degree) explains how it is built.

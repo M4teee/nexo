@@ -64,21 +64,4 @@ In stage 4, the installer runs `nexo vault validate` followed by `nexo vault upd
 
 ### Handling `.nexo-new` conflicts
 
-Nexo tracks every file it installed in `.nexo/manifest.json` and compares your copy against the base template and the new template:
-
-- **Unedited managed files** are updated in place.
-- **`AGENTS.md`** merges only the block between `<!-- nexo:begin managed -->` and `<!-- nexo:end managed -->`, preserving your own sections outside it.
-- **Managed files you edited** are never overwritten. Nexo writes the new template version next to your file as `<name>.nexo-new` and lists it as a manual action in the report.
-
-To resolve each conflict:
-
-1. Compare `<file>` with `<file>.nexo-new` and merge any changes you want to keep into `<file>`.
-2. Tell Nexo the conflict is resolved (this removes the `.nexo-new` copy and records the new base):
-
-   ```sh
-   nexo vault resolve ~/Documents/Nexo <relative-path>
-   ```
-
-   Or pass `--take-upstream` to replace your copy with `<file>.nexo-new`.
-
-Do not simply delete `.nexo-new` files without running `nexo vault resolve`, or Nexo's manifest will stay out of sync. For rolling back an update or handling edge cases, see [Managed updates](../how-to/updates.md) and [Upgrade and recovery](upgrade-and-recovery.md).
+A file that you edited is never overwritten: Nexo leaves its new version beside it as `<name>.nexo-new`, and the report lists it. Ask your agent to compare both, or merge what you want and run `nexo vault resolve ~/Documents/Nexo <relative-path>` (`--take-upstream` keeps Nexo's version). Do not delete the `.nexo-new` file by hand. For rolling back an update or handling edge cases, see [Managed updates](../how-to/updates.md) and [Upgrade and recovery](upgrade-and-recovery.md).

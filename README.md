@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <b>0.2.0 alpha</b> · MIT · Python 3.11+ · macOS and Linux · no runtime dependencies · no network calls
+  <b>Alpha</b> · MIT · Python 3.11+ · macOS and Linux · no runtime dependencies · no network calls
 </p>
 
 <p align="center">

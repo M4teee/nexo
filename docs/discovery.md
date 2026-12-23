@@ -4,10 +4,7 @@ Save anything that looks useful — a repository, an article, a tool, a skill, a
 
 **The inbox is a collection of possibilities, not an approved backlog. Research is the filter; you make the decisions; nothing is installed or run without your explicit approval.**
 
-You never need a terminal for this: you talk to your agent, and the agent runs Nexo for you. The feature has two parts:
-
-- the `nexo-discover` skill (package `discovery`): the method your agent follows to capture, research, challenge, recommend and record your decisions;
-- the `nexo discover` commands (part of the core CLI), which the agent runs: they set up the folder, append to the inbox, parse it, detect duplicates, create research records and keep their states consistent. They never fetch a URL, call a model or run anything. The commands in this guide show what the agent does; you can run them yourself, but you do not have to.
+You talk to your agent, which follows the `nexo-discover` skill and runs the `nexo discover` commands shown here. The commands keep the inbox, the records and their states; they never fetch a link, call a model or run anything.
 
 ## Five different things
 
@@ -25,12 +22,7 @@ Tell your agent, for example:
 
 > Install Nexo's discovery package and set up my discovery inbox.
 
-The agent previews the change, asks for your approval, and then:
-
-- installs the package (`nexo packages add discovery --yes`, or the installer with `--packages discovery`);
-- creates the discovery folder (`nexo discover init --json` to preview, then `--yes`). On a standard vault it is `60-Discovery/`; on an adopted vault the agent asks you where it should live (`--folder`). The installer does this step too when the package is selected (`--discovery-folder` for adopted vaults).
-
-The folder is recorded as `discovery` in the vault's `.nexo/config.toml`, so every command finds it. Existing files in that folder are kept; only what is missing is added. Every `nexo discover` command takes `--vault <path>`; without it, it uses the vault named in your [user configuration](reference/configuration.md#user-configuration).
+The agent shows the change, and after you approve it installs the package (`nexo packages add discovery --yes`) and creates the folder (`nexo discover init`, preview first, then `--yes`). On a standard vault the folder is `60-Discovery/`; on an adopted vault it asks you where (`--folder`). Files that exist are kept. Every command takes `--vault <path>`; without it, it uses the vault of your [user configuration](reference/configuration.md#user-configuration).
 
 What `init` creates:
 
@@ -72,7 +64,7 @@ nexo discover add "a dashboard of overdue tasks"           # an idea
 nexo discover add "$(pbpaste)"                              # macOS clipboard; on Linux: "$(wl-paste)" or "$(xclip -o)"
 ```
 
-`add` is append-only: it appends to the file's bytes as they are and never re-encodes what you wrote. It refuses a file that is not valid UTF-8, an inbox that ends inside an unclosed HTML comment or code block (the new entry would be hidden), and text containing `<!--` or `-->`. A link that is already in the inbox or already has a record is reported (`"added": false` with where it is) instead of being added twice. Duplicate detection compares links after removing `www.`/`m.`, tracking parameters (`utm_*`, `fbclid`, `si`…), fragments and trailing slashes, and it treats `youtu.be/ID` as `youtube.com/watch?v=ID` and GitHub, GitLab and Codeberg paths case-insensitively (dropping `.git`). Your original link is always kept as written.
+`add` only appends; it never rewrites what you wrote. A link that is already in the inbox or has a record is reported (`"added": false`) instead of added twice, also when it differs in `www.`, tracking parameters, fragments or the `youtu.be` form. Your link is kept as written.
 
 Ask "what's in my discovery inbox?" and the agent answers from `nexo discover status --json`: what is pending, what awaits your decision, and which lines could not be read.
 
@@ -186,19 +178,9 @@ Proactive discovery is off by default, and the agent never runs it on a schedule
 
 An invalid value is reported by `status` (with `--json`: `"ok": false` and exit code 1) and the default is used instead. Lists may be written inline (`[a, b]`) or as Obsidian writes them (one `- item` per line).
 
-## Orchestration
+## Who does the research
 
-Research uses Nexo's existing [orchestration](orchestration.md) policy; there is no separate research agent system. `nexo discover plan` splits each candidate into subtasks and asks `nexo orchestrate route` who should do each one under your active profile:
-
-| Subtask | Category | Risk | Size | When |
-|---|---|---|---|---|
-| `screen` — what it is, maintenance, claims | `explore` | low | small (`quick`) or medium | always |
-| `alternatives` — overlap and alternatives | `explore` | low | small (medium when `deep`) | `standard`, `deep` |
-| `risk-review` — dependencies, permissions, install scripts, license, supply chain; read only | `review` | high | small (medium when `deep`) | code hosts and package registries |
-| `verify-claims` — independent check of the main claims | `review` | medium | medium | `deep` |
-| `recommend` — integrate, refute, write the record | `verification` | medium (high for code) | small | always, primary model |
-
-So under **Economy** cheap workers screen and look for alternatives; under **Balanced** workers take the medium screening while the primary keeps small tasks; under **Quality First** stronger workers screen and the final verification is `thorough`. Without configured workers everything stays with the primary model. Workers get one candidate each, your criteria and a [bounded brief](../src/nexo/data/skills/nexo-discover/references/worker-brief.md) — never the whole inbox or your vault — and they only read and report. The primary model checks decisive claims, resolves conflicts, writes records and recommends; only you decide. Change the profile with `nexo orchestrate set --profile <id>`.
+`nexo discover plan` splits each candidate into parts (screening, alternatives, a risk review for code, an independent check of the claims when `depth` is `deep`) and asks your [orchestration](orchestration.md) policy who should do each one. Without workers, your agent does everything. Workers receive one candidate, your criteria and a [bounded brief](../src/nexo/data/skills/nexo-discover/references/worker-brief.md), never the whole inbox or your vault; they read and report. The recommendation is always written by the primary model, and the decision is yours.
 
 ## Security and privacy
 
@@ -206,10 +188,6 @@ So under **Economy** cheap workers screen and look for alternatives; under **Bal
 - **No execution.** The CLI never fetches, downloads or runs anything (a test checks that the module imports no network or process code). The skill forbids installing, running or downloading-and-opening researched resources; it reads code as text. Acceptance does not authorize installation.
 - **No leaks.** Agents search with generic terms and never send vault content, project names or paths to external services. Links containing credentials are refused by `add` and hidden in reports; private and local addresses are refused.
 - **Local data.** The inbox, settings and records are files in your vault; nothing is uploaded. Writes go through Nexo's vault lock and journaled transactions, refuse to overwrite a file that changed meanwhile, and never delete inbox lines or records.
-
-## Agent compatibility
-
-The skill is installed for agents with a verified skills folder (Claude Code, Codex). Any agent that can run shell commands (Gemini CLI, OpenCode, Cursor…) can follow the same workflow by reading the skill file or this guide; research needs web search or fetch tools in that agent. Delegation works with Orca workers, Claude Code subagents or workers you start by hand.
 
 ## Example session
 
@@ -233,21 +211,15 @@ agent:  nexo discover mark … (four times, with your reasons)
 
 ## What is tested
 
-The deterministic parts are covered by `tests/test_discovery.py` with synthetic links: parsing (minimal and rich entries, ignored prose, invalid and malformed links), duplicate detection and normalization, setup on standard and adopted vaults, append-only capture, record creation and detection, every state transition and its rules, history and reconsideration, settings parsing and validation, the research plan and its orchestration routes under each profile, preservation of user edits, the absence of network or process code, and that this guide names every command, state and recommendation. Whether an agent researches well — the quality of its evidence and judgement — cannot be tested deterministically: it depends on the model, its tools and network access.
+`tests/test_discovery.py` covers, on synthetic links, the parsing, duplicates, records, states, settings and research plan, and that the module has no network or process code. How well an agent researches cannot be tested this way: it depends on the model and its web access.
 
 ## Troubleshooting
 
 | Message | Cause and fix |
 |---|---|
 | `The discovery inbox is not set up in this vault` | Run `nexo discover init` (preview), then with `--yes`. |
-| `This vault keeps its own layout: choose a folder with --folder` | Adopted vaults have no default folder; pass `--folder <vault-relative path>`. |
-| `Discovery is already set up in <folder>` | `init` does not move the folder. Move it yourself and edit `discovery` in `.nexo/config.toml`. |
 | `Pass --vault, or name your vault in the user configuration` | No `--vault` and no `~/.config/nexo/config.toml`; see [configuration](reference/configuration.md#user-configuration). |
-| `Not a usable link: …` | `add` refuses links it cannot research (scheme, host, credentials). Paste it by hand if you want to keep it as text. |
 | `Cannot go from X to Y; allowed: …` | See [States](#states). A rejected candidate must be reopened (`researching`) before a new decision. |
 | `A record already exists` | The candidate was researched before; open the record, or reopen it with `mark … researching --reason`. |
-| `File changed after planning; refusing to write` | The file was edited (for example in Obsidian) while Nexo was writing. Run the command again. |
-| `… is not valid UTF-8; Nexo will not rewrite it` | Save the file as UTF-8 in your editor, then retry. |
 | `… ends inside an unclosed HTML comment or code block` | Close the `<!--` comment or the code fence in the inbox; otherwise new entries would be invisible. |
-| `… changed while it was being updated` | Another command or editor changed the record at the same time; run the command again. |
 | `status` lists `unknown status` | A record's `status` property was edited to an unknown value; set it back to one of the states. |

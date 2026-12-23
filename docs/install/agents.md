@@ -36,32 +36,11 @@ Per [`AGENTS.md`](../../AGENTS.md) and [the installation standard](standard.md):
 2. **Approval before adopting an existing folder.** When `./install.sh --check --vault <path>` reports a non-empty folder that is not yet a Nexo vault, the installer refuses it. The agent must ask whether you want to adopt it (`--adopt`, which keeps all existing notes and structure) or pick a new path.
 3. **Permission before installing system software.** If a prerequisite such as Python 3.11+ is missing, the agent must ask before running any package-manager install command. **Obsidian** is never downloaded by the installer or an agent — you always download it yourself from <https://obsidian.md>.
 
-## What the agent must do and report
+## What to expect
 
-The standard sequence the agent follows:
+The agent looks at your system, shows you the packages and the plan, installs after you approve, and finishes with the installer's report: what was installed, what was configured, the vault path and every manual action, word for word. It may say that Nexo is installed only if no stage failed.
 
-1. Inspect the environment (`uname -s`, `command -v nexo`, `~/.config/nexo/config.toml`) without reading your vault's notes.
-2. Present the packages (`./install.sh --catalog`), ask what you need a few questions at a time, run `./install.sh --check --vault <path> --packages <ids>` and show you the plan.
-3. After your approval, run `./install.sh --vault <path> --packages <ids> --yes` (adding `--adopt` only after your approval).
-4. If a stage fails, fix the reported cause and rerun the same command (or use only the documented recovery commands: `nexo vault recover`, `nexo vault rollback`, `./install.sh --restore`).
-5. Present the complete report:
-   - what was installed;
-   - what was configured;
-   - the vault path;
-   - **every manual action, word for word** (for example, adding `~/.local/bin` to `PATH`, enabling plugins while Obsidian was open, or reviewing `.nexo-new` conflicts).
-
-The agent may say Nexo is "installed" only when no stage in the report has status `failed`.
-
-## Safety rules the agent must obey
-
-During installation, `AGENTS.md` forbids the agent from:
-
-- deleting, moving, renaming, or editing your notes or attachments;
-- overwriting an existing vault or configuration file;
-- touching other Obsidian plugins, themes, or their settings;
-- running destructive shortcuts (`--force`-style flags, `rm -rf`, `git reset --hard`, `git clean`);
-- reading secrets (`.env*`, `~/.ssh`, keychains, tokens) or printing private note contents;
-- deleting `.nexo-new` conflict files (those are for you to review and resolve).
+[`AGENTS.md`](../../AGENTS.md) forbids it to delete, move or edit your notes, to overwrite a vault or a configuration, to touch other plugins, to read secrets, and to use shortcuts such as `rm -rf` or `git reset --hard`.
 
 ## Skills and later changes
 

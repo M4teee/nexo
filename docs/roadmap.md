@@ -2,7 +2,7 @@
 
 ## Current status: 0.2.0 alpha
 
-Everything listed as *Available* in [Features](features.md) is implemented and covered by the test suite, which CI runs on Linux and macOS with Python 3.11 to 3.15. The package is installed from a clone: it is not on PyPI. Each version is a [GitHub release](https://github.com/M4teee/nexo/releases).
+Everything in [Features](features.md) is implemented and covered by the test suite, which CI runs on Linux and macOS with Python 3.11 to 3.15. The package is installed from a clone: it is not on PyPI. Each version is a [GitHub release](https://github.com/M4teee/nexo/releases).
 
 Nexo is for students who keep their degree in Obsidian and work with an AI agent. A proposal that does not help that person goes in an optional package, in a vault extension, or nowhere.
 

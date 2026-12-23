@@ -25,7 +25,7 @@ git diff --check "$(git hash-object -t tree /dev/null)"   # every tracked file, 
 
 Both plugins are built from source into the vault template using only the Python standard library; the test suite fails if either committed bundle is out of date ([Development and testing](docs/development.md)):
 
-- **Nexo Navigator** (`obsidian-plugin/`, [guide](docs/obsidian.md#development)):
+- **Nexo Navigator** (`obsidian-plugin/`, [guide](docs/development.md#browser-previews-and-visual-tests)):
   ```sh
   python3 scripts/build_obsidian_plugin.py          # write the bundle
   python3 scripts/build_obsidian_plugin.py --check  # verify it matches the sources
@@ -65,7 +65,7 @@ A package that keeps data in a folder of the vault, like `calendar`, also needs:
 1. an `init` command that previews without `--yes`, creates the folder in one transaction and records it under a key of `.nexo/config.toml`, and every other write through `nexo.transaction` with an operation name of its own;
 2. a row in `FOLDER_FEATURES` (`scripts/install.py`) and the installer's `--<feature>-folder` option;
 3. the operation in `updates.UNDOABLE`, if its changes can be undone;
-4. its commands in `cli.py`, with `--json`, and the regenerated reference; its folder and key in [Configuration](docs/reference/configuration.md) and in the [setup protocol](docs/install/protocol.md);
+4. its commands in `cli_parsers.py` and `cli.py`, with `--json`, and the regenerated reference; its folder and key in [Configuration](docs/reference/configuration.md) and in the [setup protocol](docs/install/protocol.md);
 5. a synthetic example in `nexo demo`, if it has something to show.
 
 ## Documentation
