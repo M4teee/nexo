@@ -15,7 +15,7 @@ from pathlib import Path
 from unittest import mock
 
 from nexo import academic_calendar as cal
-from nexo import degree, demo
+from nexo import calendar_views, degree, demo
 from nexo.audit import audit_vault
 from nexo.cli import main
 
@@ -76,10 +76,10 @@ class DemoTests(unittest.TestCase):
                 running = {sid for sid, s in degree.status(vault)["subjects"].items()
                            if s["state"] == "in-progress"}
                 self.assertEqual({"CS303", "CS304", "IND301"}, running)
-                board = cal.status(vault, today=day)
+                board = calendar_views.status(vault, today=day)
                 self.assertLessEqual(running, {s["degree_subject"] for s in board["subjects"]})
                 self.assertEqual([], board["replan"]["reasons"])
-                sessions = [e for e in cal.agenda(vault, first=day - timedelta(days=14), last=day + timedelta(days=14),
+                sessions = [e for e in calendar_views.agenda(vault, first=day - timedelta(days=14), last=day + timedelta(days=14),
                                                   today=day)["entries"] if e.get("item")]
                 self.assertTrue(any(e["date"] >= day.isoformat() for e in sessions), "nothing left to study")
                 self.assertTrue(any(e["status"] == "completed" for e in sessions), "nothing studied yet")

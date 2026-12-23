@@ -14,7 +14,7 @@ LONG = {("transaction.py", "apply_transaction"): 123,
         ("workflows.py", "transition"): 127,
         ("orchestration.py", "route"): 124,
         ("packages.py", "plan"): 120,
-        ("cli.py", "_work_parser"): 110}
+        ("cli_parsers.py", "_work_parser"): 110}
 
 
 class CodeHealthTests(unittest.TestCase):
@@ -72,7 +72,7 @@ class CodeHealthTests(unittest.TestCase):
                 order.append(module)
         for module in needs:
             visit(module)
-        for module in ("degree_plan", "degree_record", "scheduler", "ics", "kickoff", "lanes", "workflows"):
+        for module in ("degree_plan", "degree_record", "study_time", "study_load", "timetable", "scheduler", "ics", "kickoff", "lanes", "workflows"):
             self.assertFalse(needs[module] & {"vault", "transaction", "paths", "config", "projects"}, module)
             system = {a.name for n in ast.walk(self.trees[module + ".py"]) if isinstance(n, ast.Import) for a in n.names}
             self.assertFalse(system & {"os", "subprocess", "shutil", "socket"}, module)

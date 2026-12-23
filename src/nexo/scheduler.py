@@ -1,7 +1,8 @@
 """Deterministic study scheduler: academic content, constraints and history in, dated study sessions out.
 
-This module is pure: no files, no clock, no network. ``academic_calendar.py`` validates the inputs, reads the vault
-and writes the result; this module only computes. The same inputs and the same start date always give the same plan.
+This module is pure: no files, no clock, no network. ``calendar_model.py`` validates the inputs and
+``academic_calendar.py`` writes the result; this module only computes, on ``study_time`` (free time), ``study_load``
+(work left) and ``timetable`` (placing a session). The same inputs and the same start date always give the same plan.
 
 The algorithm, in the order it runs (``build``):
 
@@ -34,394 +35,16 @@ import math
 from datetime import date, timedelta
 from typing import NamedTuple
 
-DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
-PRACTICE = ("practice", "exercises", "assignment", "project")
-THEORY = ("theory", "reading")
-ITEM_KINDS = THEORY + PRACTICE + ("custom",)
-REVIEWED = THEORY  # kinds that get spaced reviews
-DIFFICULTY_FACTOR = {1: 0.8, 2: 0.9, 3: 1.0, 4: 1.2, 5: 1.4}
+from .study_load import ITEM_KINDS, THEORY, Task, deadline_of, exam_limit, limit_of, studied_minutes
+from .study_time import (
+    DAY_END, STEP, blocked_intervals, ceil_step, daily_limit, day_windows, floor_step, subtract, to_hhmm, to_minutes,
+    weekday)
+from .timetable import Day, Timetable
+
 MAX_HORIZON_DAYS = 400
-STEP = 5  # session lengths are multiples of five minutes
 MAX_IDLE_DAYS = 7  # a subject with content left does not go longer than this without study, if nothing is urgent
 MAX_SETTLING = 12  # rounds of repair after which a plan that still moves is accepted as it is
-
-DEFAULT_SETTINGS = {
-    "session_minutes": 60, "min_session_minutes": 30, "max_session_minutes": 120,
-    "break_minutes": 10, "max_consecutive_minutes": 120, "long_break_minutes": 30,
-    "max_daily_minutes": 240, "max_subject_minutes_per_day": 180,
-    "buffer": 0.15, "horizon_days": 56, "deadline_margin_days": 1,
-    "exam_prep_days": 3, "exam_prep_ratio": 0.2, "review": "spaced",
-    "class_buffer_minutes": 0, "adapt_estimates": True, "auto_replan": False,
-    "default_minutes": {"theory": 90, "reading": 60, "practice": 90, "exercises": 60, "assignment": 180,
-                        "project": 360, "custom": 60},
-}
 KEPT = "Kept where it was: still valid in this revision."
-REVIEW_POLICIES = {"none": (), "light": (2,), "spaced": (1, 7)}
-
-
-# ---------------------------------------------------------------- time helpers
-
-DAY_END = 24 * 60
-
-
-def to_minutes(text):
-    hours, _, mins = text.partition(":")
-    return int(hours) * 60 + int(mins)
-
-
-def to_hhmm(value):
-    return "{:02d}:{:02d}".format(value // 60, value % 60)
-
-
-def weekday(day):
-    return DAYS[day.weekday()]
-
-
-def subtract(intervals, start, end):
-    """Intervals [s, e) minus [start, end)."""
-    out = []
-    for s, e in intervals:
-        if end <= s or start >= e:
-            out.append((s, e))
-            continue
-        if s < start:
-            out.append((s, start))
-        if end < e:
-            out.append((end, e))
-    return out
-
-
-def _merge(intervals):
-    out = []
-    for s, e in sorted(intervals):
-        if out and s <= out[-1][1]:
-            out[-1] = (out[-1][0], max(out[-1][1], e))
-        elif e > s:
-            out.append((s, e))
-    return out
-
-
-def _floor(value):
-    return int(value) // STEP * STEP
-
-
-def _ceil(value):
-    return int(math.ceil(value / STEP)) * STEP
-
-
-# ---------------------------------------------------------------- fixed events
-
-def class_occurs(cls, day):
-    iso = day.isoformat()
-    if cls["day"] != weekday(day):
-        return False
-    if cls.get("from") and iso < cls["from"]:
-        return False
-    if cls.get("until") and iso > cls["until"]:
-        return False
-    return iso not in (cls.get("cancelled") or ())
-
-
-def fixed_events(inputs, first, last):
-    """Classes, exams, deadlines and personal events between two dates (inclusive), as calendar entries."""
-    subjects = {s["id"]: s for s in inputs["subjects"]}
-    out = []
-    day = first
-    while day <= last:
-        iso = day.isoformat()
-        for cls in inputs["classes"]:
-            if class_occurs(cls, day):
-                out.append({"id": "{}@{}".format(cls["id"], iso), "source": cls["id"], "type": "class",
-                            "subject": cls["subject"], "title": cls.get("title") or "Class", "date": iso,
-                            "start": cls["start"], "end": cls["end"], "location": cls.get("location") or "",
-                            "fixed": True})
-            elif (cls["day"] == weekday(day) and iso in (cls.get("cancelled") or ())):
-                out.append({"id": "{}@{}".format(cls["id"], iso), "source": cls["id"], "type": "class",
-                            "subject": cls["subject"], "title": cls.get("title") or "Class", "date": iso,
-                            "start": cls["start"], "end": cls["end"], "status": "cancelled", "fixed": True})
-        day += timedelta(days=1)
-    lo, hi = first.isoformat(), last.isoformat()
-    for exam in inputs["exams"]:
-        if lo <= exam["date"] <= hi:
-            out.append({"id": exam["id"], "source": exam["id"], "type": "final" if exam["kind"] == "final" else "exam",
-                        "kind": exam["kind"], "subject": exam["subject"], "title": exam.get("title") or exam["kind"],
-                        "date": exam["date"], "start": exam.get("start"), "end": exam.get("end"),
-                        "covers": exam.get("covers"), "fixed": True})
-    for item in inputs["items"]:
-        if item.get("due") and lo <= item["due"] <= hi and not item.get("archived"):
-            out.append({"id": item["id"] + "@due", "source": item["id"], "type": "deadline", "kind": item["kind"],
-                        "subject": item["subject"], "title": item["title"], "date": item["due"],
-                        "start": item.get("due_time"), "end": None, "fixed": True})
-    for event in inputs["events"]:
-        if lo <= event["date"] <= hi:
-            out.append({"id": event["id"], "source": event["id"], "type": event["kind"], "subject": event.get("subject"),
-                        "title": event["title"], "date": event["date"], "start": event.get("start"),
-                        "end": event.get("end"), "fixed": True})
-    for entry in out:
-        entry["subject_name"] = subjects.get(entry.get("subject"), {}).get("name")
-    out.sort(key=lambda e: (e["date"], e.get("start") or "", e["id"]))
-    return out
-
-
-def day_windows(inputs, day):
-    """Availability windows of a day (minutes), before fixed events: the weekday's, or a covering exception's."""
-    iso = day.isoformat()
-    windows = inputs["availability"].get(weekday(day)) or []
-    for exc in inputs["exceptions"]:
-        if exc["from"] <= iso <= exc["to"]:
-            windows = exc["windows"]  # the last matching exception wins
-    return _merge([(to_minutes(a), to_minutes(b)) for a, b in windows])
-
-
-def blocked_intervals(inputs, day):
-    """Times of a day taken by classes (with buffer), timed exams and blocking events."""
-    iso = day.isoformat()
-    buffer = inputs["settings"]["class_buffer_minutes"]
-    out = []
-    for cls in inputs["classes"]:
-        if class_occurs(cls, day):
-            extra = cls["buffer_minutes"] if cls.get("buffer_minutes") is not None else buffer
-            out.append((to_minutes(cls["start"]) - extra, to_minutes(cls["end"]) + extra))
-    for exam in inputs["exams"]:
-        if exam["date"] == iso and exam.get("start"):
-            end = to_minutes(exam["end"]) if exam.get("end") else to_minutes(exam["start"]) + 120
-            out.append((to_minutes(exam["start"]) - buffer, end + buffer))
-    for event in inputs["events"]:
-        if event["date"] == iso and event.get("start") and event.get("blocks", True):
-            end = to_minutes(event["end"]) if event.get("end") else to_minutes(event["start"]) + 60
-            out.append((to_minutes(event["start"]), end))
-    return out
-
-
-def daily_limit(settings, day):
-    limit = settings["max_daily_minutes"]
-    if isinstance(limit, dict):
-        return limit.get(weekday(day), DEFAULT_SETTINGS["max_daily_minutes"])
-    return limit
-
-
-# ---------------------------------------------------------------- progress and estimates
-
-def pace_factors(log, sessions_by_id, inputs):
-    """Measured pace per (subject, activity kind): actual over planned minutes of completed sessions.
-
-    Needs two sessions with an actual duration; clamped to 0.5-2.0 so one bad day does not distort the plan."""
-    sums = {}
-    for rec in log["records"]:
-        if rec.get("voided") or rec.get("status") != "completed" or not rec.get("minutes"):
-            continue
-        planned = rec.get("planned") or (sessions_by_id.get(rec.get("session")) or {}).get("minutes")
-        if not planned:
-            continue
-        key = (rec.get("subject"), rec.get("type"))
-        total = sums.setdefault(key, [0, 0, 0])
-        total[0] += rec["minutes"]
-        total[1] += planned
-        total[2] += 1
-    factors = {}
-    for key, (actual, planned, count) in sums.items():
-        if count >= 2 and planned:
-            factors[key] = (round(min(2.0, max(0.5, actual / planned)), 2), count)
-    return factors
-
-
-def item_estimate(item, subject, settings, factors, started=None):
-    """(effective minutes, how it was obtained, the pace in it). Content already started keeps the pace of its first session:
-    the minutes studied and the ones left are then of the same kind."""
-    if item.get("minutes"):
-        base, source = item["minutes"], "given"
-    else:
-        default = settings["default_minutes"].get(item["kind"], 60)
-        base = default * DIFFICULTY_FACTOR.get(subject.get("difficulty") or 3, 1.0)
-        source = "default"
-    if started is not None:
-        return _ceil(base * started), source if started == 1 else "{} x{} (the pace when it was started)".format(source, started), started
-    factor = factors.get((item["subject"], item["kind"])) if settings["adapt_estimates"] else None
-    if factor:
-        return _ceil(base * factor[0]), "{} x{} (measured over {} sessions)".format(source, factor[0], factor[1]), factor[0]
-    return _ceil(base), source, 1
-
-
-def _studied(rec, sessions_by_id):
-    """Minutes that a record credits: the ones it states, or the planned ones (half of them when it was partial)."""
-    if rec.get("voided") or rec.get("status") not in ("completed", "partial"):
-        return 0
-    if rec.get("minutes") is not None:
-        return rec["minutes"]
-    planned = rec.get("planned") or (sessions_by_id.get(rec.get("session")) or {}).get("minutes") or 0
-    return planned if rec["status"] == "completed" else planned // 2
-
-
-def _credited(rec, sessions_by_id):
-    """Minutes of an item's estimate that a record takes off: a completed session did what was planned for it, however long it
-    took (the time it took measures the pace); a partial one, and study without a plan, what they say."""
-    planned = rec.get("planned") or (sessions_by_id.get(rec.get("session")) or {}).get("minutes")
-    studied = _studied(rec, sessions_by_id)
-    if not planned or not studied or rec["status"] != "completed":
-        return studied
-    return min(planned, studied) if rec.get("item_done") is False else planned
-
-
-def item_progress(inputs, log, sessions_by_id, factors=None):
-    """For every item: estimate, credited minutes, remaining minutes, done flag, last study date."""
-    factors = pace_factors(log, sessions_by_id, inputs) if factors is None else factors
-    subjects = {s["id"]: s for s in inputs["subjects"]}
-    out = {}
-    for item in inputs["items"]:
-        out[item["id"]] = {"estimate": 0, "estimate_source": "", "pace": None, "credited": 0, "remaining": 0, "done": False,
-                           "unfinished": False, "reported": None, "last": None, "sessions": 0, "done_date": None}
-    for rec in sorted(log["records"], key=lambda r: r.get("date") or ""):  # as it happened: a day can be recorded late
-        if rec.get("voided"):
-            continue
-        state = out.get(rec.get("item"))
-        if state is None:
-            continue
-        if rec.get("status") not in ("completed", "partial"):
-            continue  # nothing was studied, also when the record said something else before it was corrected
-        if rec.get("type") != "review":  # going over it again is not new content
-            minutes = _credited(rec, sessions_by_id)
-            state["credited"] += minutes
-            if minutes and state["pace"] is None:
-                state["pace"] = rec.get("pace") or 1
-            state["unfinished"] = rec.get("item_done") is False
-            state["sessions"] += 1
-            state["last"] = max(state["last"] or "", rec["date"])
-            if state["reported"] is not None:
-                state["reported"] = max(0, state["reported"] - minutes)
-        elif rec.get("item_done") is False:
-            state["unfinished"] = True
-        if rec.get("remaining") is not None and rec.get("type") != "review":
-            state["reported"] = rec["remaining"]
-        if rec.get("item_done") is True:
-            state["done"], state["done_date"] = True, rec["date"]
-        elif rec.get("item_done") is False:
-            state["done"], state["done_date"] = False, None
-    for item in inputs["items"]:
-        state = out[item["id"]]
-        state["estimate"], state["estimate_source"], state["pace"] = item_estimate(
-            item, subjects.get(item["subject"], {}), inputs["settings"], factors, state["pace"])
-        if state["done"]:
-            state["remaining"] = 0
-        else:
-            left = state["estimate"] - state["credited"] if state["reported"] is None else state["reported"]
-            state["remaining"] = max(0, _ceil(left))
-            if state["unfinished"] and not state["remaining"]:  # nothing should be left and the student says there is more
-                state["remaining"] = inputs["settings"]["min_session_minutes"]
-            if state["remaining"] == 0 and state["credited"]:
-                state["done_date"] = state["last"]
-        del state["reported"], state["unfinished"]
-    return out
-
-
-# ---------------------------------------------------------------- tasks
-
-class Task:
-    __slots__ = ("key", "item", "subject", "type", "title", "remaining", "deadline", "hard", "optional", "release",
-                 "after", "order", "exam", "deadline_why", "catch_up", "placed", "spawned", "seq", "cutoff", "limit")
-
-    def __init__(self, **values):
-        for name in self.__slots__:
-            setattr(self, name, values.get(name))
-        self.placed = self.placed or 0
-        self.after = self.after or ()
-        self.cutoff = DAY_END if self.cutoff is None else self.cutoff  # the minute of the deadline day when it is due
-
-    @property
-    def due(self):
-        return self.deadline, self.cutoff
-
-
-def _exam_deadlines(inputs):
-    """item id -> earliest exam that covers it (exam dict); an exam without `covers` covers its whole subject."""
-    out = {}
-    for exam in sorted(inputs["exams"], key=lambda e: (e["date"], e["id"])):
-        covered = exam.get("covers")
-        ids = covered if covered else [i["id"] for i in inputs["items"] if i["subject"] == exam["subject"]]
-        for item_id in ids:
-            out.setdefault(item_id, []).append(exam)
-    return out
-
-
-def _deadline(item, subject, exams_of, settings, start, first=None, margin=True, last=None):
-    """(deadline date or None, hard?, why) for an item's own work, on or after start; ``first`` is the first day when it
-    can be studied, and ``last`` the last one before it is due, when that is not the due date itself.
-
-    The margin before a due date or an exam shrinks when there is no longer time for it: what is due today is planned
-    today, not given up."""
-    margin = timedelta(days=settings["deadline_margin_days"] if margin else 0)
-
-    def with_margin(day, last):
-        return min(last, max(day - margin, first or start)) if last >= start else last
-    options = []
-    if item.get("due"):
-        due = date.fromisoformat(item["due"])
-        options.append((with_margin(due, last or due), True, "due {}".format(" ".join(filter(None, (item["due"], item.get("due_time")))))))
-    for exam in exams_of.get(item["id"], ()):
-        day = date.fromisoformat(exam["date"])
-        if day > start:
-            options.append((with_margin(day, day - timedelta(days=1)), True, "before {} on {}".format(exam.get("title") or exam["kind"], exam["date"])))
-            break
-    target = subject.get("target")
-    if target and date.fromisoformat(target) < start:
-        target = None  # already past: it cannot be met, so only the hard limits count (the plan warns about it)
-    said = "subject target {}".format(target)
-    if target and subject.get("asked_target", target) != target:
-        said = "soon after the subject target {}, which cannot be met".format(subject["asked_target"])
-    if target:
-        options.append((date.fromisoformat(target), False, said))
-    if not options:
-        return None, False, None
-    hard = [o for o in options if o[1]]
-    chosen = min(hard or options, key=lambda o: o[0])
-    if hard and target:
-        soft = date.fromisoformat(target)
-        if soft < chosen[0]:
-            return soft, True, "{} (hard limit {})".format(said, chosen[0])
-    return chosen
-
-
-def _limit(item, exams_of, start):
-    """(date, minute, why) of the moment after which study of the item no longer helps: when it is due or when the next
-    exam that covers it begins, whichever comes first, without any margin. None without either."""
-    limits = []
-    if item.get("due"):
-        limits.append((date.fromisoformat(item["due"]), to_minutes(item["due_time"]) if item.get("due_time") else DAY_END,
-                       "it is due on {}".format(" ".join(filter(None, (item["due"], item.get("due_time")))))))
-    for exam in exams_of.get(item["id"], ()):
-        if exam["date"] > start.isoformat():
-            limits.append(_exam_limit(exam))
-            break
-    return min(limits, default=None)
-
-
-def _exam_limit(exam):
-    return (date.fromisoformat(exam["date"]), to_minutes(exam["start"]) if exam.get("start") else 0,
-            "{} is on {}".format(exam.get("title") or exam["kind"], " ".join(filter(None, (exam["date"], exam.get("start"))))))
-
-
-# ---------------------------------------------------------------- the engine
-
-class Day:
-    __slots__ = ("date", "free", "cap", "used", "placed", "items", "kept")
-
-    def __init__(self, day, free, cap):
-        self.date, self.free, self.cap, self.used = day, free, cap, 0
-        self.placed, self.items = [], set()
-        self.kept = 0  # minutes of sessions that stay where they are (kept, locked or logged)
-
-
-def _ids_in_use(history_sessions):
-    used = {}
-    for sid in history_sessions:
-        base, sep, suffix = sid.rpartition("@")
-        if not sep:
-            continue
-        letters = "".join(ch for ch in suffix if not ch.isdigit())
-        digits = "".join(ch for ch in suffix if ch.isdigit())
-        if digits:
-            key = (base, letters)
-            used[key] = max(used.get(key, 0), int(digits))
-    return used
 
 
 def build(inputs, log, start, previous=None, history_ids=(), mode="repair", today=None, now=None):
@@ -584,43 +207,10 @@ class Tight(NamedTuple):
     best_fit: bool = False            # among work due the same day, first what uses the free time best
 
 
-class _Planner:
+class _Planner(Timetable):
     """One attempt at a plan. ``build`` runs the phases in order; each one reads what the earlier ones left:
     tasks for the work still needed, days with their free time, sessions that stay, optional work (reviews and exam
     preparation), the daily loop, a rescue for mandatory work without a place, and the report of what does not fit."""
-
-    def __init__(self, inputs, log, start, previous, history_ids, mode, today, now, excluded, tight=None):
-        self.inputs, self.log, self.start, self.mode, self.today, self.excluded = inputs, log, start, mode, today, excluded
-        self.now, self.tight = now, tight
-        self.previous = list(previous or [])
-        self.settings = self.inputs["settings"]
-        self.subjects = {s["id"]: s for s in self.inputs["subjects"]}
-        self.auto = {sid for sid, s in self.subjects.items() if s.get("auto") and not s.get("archived")}
-        self.items = {i["id"]: i for i in self.inputs["items"] if not i.get("archived")}
-        self.prev_by_id = {s["id"]: s for s in self.previous}
-        self.factors = pace_factors(self.log, self.prev_by_id, self.inputs)
-        self.progress = item_progress(self.inputs, self.log, self.prev_by_id, self.factors)
-        self.logged = {}
-        for rec in self.log["records"]:
-            if rec.get("session") and not rec.get("voided"):
-                self.logged[rec["session"]] = rec
-        self.warnings, self.conflicts = [], []
-        self.exams_of = _exam_deadlines(self.inputs)
-        self.iso_start = self.start.isoformat()
-        # what the phases build
-        self.tasks, self.by_item, self.sessions, self.end = [], {}, [], start
-        self.days, self.day_list, self.day_index = {}, [], {}
-        self.stay, self.prep_kept, self.reusable, self.planned_ids = {}, {}, {}, set()
-        self.idle = set()  # locked sessions that are too late to help, or of finished work: nothing waits for them
-        self.item_ends = {}  # item: [(date, minute its session ends)], from the start date on
-        self.subject_minutes, self.mix = {}, {}  # minutes per (subject, day) and per (subject, ISO week)
-        # items whose work is done: None when done before the start (or outside automatic planning), else a date
-        self.finished = {iid: None for iid, st in self.progress.items() if st["remaining"] <= 0}
-        for item in self.items.values():
-            if item["subject"] not in self.auto and item["id"] not in self.finished:
-                self.finished[item["id"]] = None  # prerequisites nobody plans do not block
-        self.used_ids = _ids_in_use(list(history_ids) + list(self.prev_by_id))
-        self.weight = {sid: 1 + ((s.get("priority") or 3) - 3) * 0.15 for sid, s in self.subjects.items()}
 
     def build(self):
         """The plan, and the ids of kept sessions that turned out to be out of order."""
@@ -735,7 +325,7 @@ class _Planner:
         due = date.fromisoformat(item["due"])
         free = subtract(day_windows(self.inputs, due), to_minutes(item["due_time"]), DAY_END)
         if self.now is not None and due == self.start == self.today:
-            free = subtract(free, 0, _ceil(self.now))
+            free = subtract(free, 0, ceil_step(self.now))
         for blocked in blocked_intervals(self.inputs, due):
             free = subtract(free, *blocked)
         return due if any(e - s >= self.settings["min_session_minutes"] for s, e in free) else due - timedelta(days=1)
@@ -749,7 +339,7 @@ class _Planner:
                        for rec in self.logged.values())
         first = self.start + timedelta(days=1 if given_up else 0)  # "I can't tonight" is not an invitation to try later tonight
         possible = max(first, date.fromisoformat(item["start"])) if item.get("start") else first
-        deadline, hard, why = _deadline(item, self.subjects[item["subject"]], self.exams_of, self.settings, self.start, possible,
+        deadline, hard, why = deadline_of(item, self.subjects[item["subject"]], self.exams_of, self.settings, self.start, possible,
                                         margin=not (self.tight and item["id"] in self.tight.no_margin), last=self.last_day(item))
         if deadline is not None and deadline < self.start:
             if hard:
@@ -760,9 +350,9 @@ class _Planner:
                                                   + item["due_time"] if item.get("due") == self.iso_start and item.get("due_time")
                                                   else "its deadline ({}) has passed".format(deadline.isoformat()), state["remaining"])})
                 item = dict(item, due=None, due_time=None)
-                if item["kind"] in ("assignment", "project") or not _limit(item, self.exams_of, self.start):
+                if item["kind"] in ("assignment", "project") or not limit_of(item, self.exams_of, self.start):
                     return None  # to hand in late or not is the user's decision; what a later exam asks is still studied
-                deadline, hard, why = _deadline(item, self.subjects[item["subject"]], self.exams_of, self.settings, self.start, possible)
+                deadline, hard, why = deadline_of(item, self.subjects[item["subject"]], self.exams_of, self.settings, self.start, possible)
             else:
                 deadline, hard, why = None, False, None
         missed = [s for s in self.previous if s.get("item") == item["id"] and s["date"] < self.iso_start
@@ -775,12 +365,12 @@ class _Planner:
             if rec.get("item") == item["id"] and rec["status"] == "deferred" and rec.get("until"):
                 release = max(release, date.fromisoformat(rec["until"]))
         # what is left is planned as at least one minimum-length session: no five-minute crumbs
-        remaining = max(_ceil(state["remaining"]), min(self.settings["min_session_minutes"], state["estimate"]))
+        remaining = max(ceil_step(state["remaining"]), min(self.settings["min_session_minutes"], state["estimate"]))
         task = Task(key=item["id"], item=item["id"], subject=item["subject"], type=item["kind"], title=item["title"],
                     remaining=remaining, deadline=deadline, hard=hard, optional=bool(item.get("optional")),
                     release=release, after=tuple(a for a in item.get("after") or () if a in self.items),
                     order=item.get("order") if item.get("order") is not None else 10**6, deadline_why=why,
-                    limit=_limit(item, self.exams_of, self.start),
+                    limit=limit_of(item, self.exams_of, self.start),
                     catch_up=missed[-1]["id"] if missed else None, seq=len(self.tasks),
                     cutoff=to_minutes(item["due_time"]) if item.get("due_time") and deadline is not None
                     and item.get("due") == deadline.isoformat() else None)
@@ -806,7 +396,7 @@ class _Planner:
         """Study already recorded counts for the subject's caps (keep_sessions adds the planned sessions from today on)."""
         for rec in self.log["records"]:
             planned = self.prev_by_id.get(rec.get("session"))
-            minutes = _studied(rec, self.prev_by_id)
+            minutes = studied_minutes(rec, self.prev_by_id)
             if minutes and not (planned and planned["date"] >= self.iso_start and not self.studied_another_day(rec, planned)):
                 when = date.fromisoformat(rec["date"])
                 self.count(when, rec.get("subject"), minutes)
@@ -854,7 +444,7 @@ class _Planner:
                 self.finished[task.item] = self.finish_day(task.item)
         if self.now is not None and self.start == self.today:
             first = self.day_list[0]
-            first.free = subtract(first.free, 0, _ceil(self.now))
+            first.free = subtract(first.free, 0, ceil_step(self.now))
 
     def credit(self, task, day, end, minutes):
         """A session of the task that stays on ``day`` until ``end``."""
@@ -862,9 +452,6 @@ class _Planner:
         task.placed += 1
         day.items.add(task.key)
         self.item_ends.setdefault(task.item, []).append((day.date, end))
-
-    def finish_day(self, item_id):
-        return max(self.item_ends[item_id])[0]
 
     def absorb_leftover(self, task):
         """Less than a session is left after the ones that stay (it took a bit longer than planned): the last one is
@@ -901,9 +488,9 @@ class _Planner:
         """The user put it there: it stays, even over a class (with a warning). After the moment it was for, it does not
         count as work done in time."""
         exam = next((x for x in self.inputs["exams"] if x["id"] == sess.get("exam")), None) if sess.get("type") == "exam-prep" else None
-        limit = task.limit if task is not None else _exam_limit(exam) if exam else None
+        limit = task.limit if task is not None else exam_limit(exam) if exam else None
         if sess.get("type") == "review" and sess.get("item") in self.items:
-            limit = _limit(self.items[sess["item"]], self.exams_of, self.start)
+            limit = limit_of(self.items[sess["item"]], self.exams_of, self.start)
             limit = limit if limit and limit[0] >= self.start else None
         if day is not None and any(not (e <= ps or s >= pe) for ps, pe in day.placed):
             limit = (day.date, -1, "another session is at the same time")
@@ -1005,40 +592,6 @@ class _Planner:
             if task.type not in ("review", "exam-prep") and task.remaining <= 0 and self.finished.get(task.item):
                 self.spawn_reviews(task.item, self.finished[task.item])
 
-    def spawn_reviews(self, item_id, finish_day):
-        """Add the spaced reviews of an item that is finished on ``finish_day``."""
-        item, policy = self.items[item_id], REVIEW_POLICIES.get(self.settings["review"], ())
-        if item["kind"] not in REVIEWED or not policy:
-            return
-        minutes = max(self.settings["min_session_minutes"], min(60, _ceil(self.progress[item_id]["estimate"] * 0.25)))
-        for n, offset in enumerate(policy, 1):
-            rid = "{}@r{}".format(item_id, n)
-            if rid in self.logged or rid in self.planned_ids:
-                continue
-            release = max(self.start, finish_day + timedelta(days=offset))
-            if finish_day + timedelta(days=offset) < self.start - timedelta(days=3):
-                continue  # long overdue: a review that late is not a spaced review any more
-            deadline = release + timedelta(days=3)
-            exam = next((x for x in self.exams_of.get(item_id, ()) if date.fromisoformat(x["date"]) > release), None)
-            if exam is not None:
-                deadline = min(deadline, date.fromisoformat(exam["date"]) - timedelta(days=1))
-            elif self.after_the_final(item_id, finish_day, release):
-                continue
-            if deadline < release or release > self.end:
-                continue
-            self.planned_ids.add(rid)
-            self.tasks.append(Task(key=rid, item=item_id, subject=item["subject"], type="review",
-                                   title="Review · " + item["title"], remaining=minutes, deadline=min(deadline, self.end),
-                                   hard=False, optional=True, release=release, order=-1,
-                                   deadline_why="spaced review {} day{} after finishing it".format(offset, "s" if offset > 1 else ""),
-                                   seq=len(self.tasks)))
-
-    def after_the_final(self, item_id, finish_day, day):
-        """Whether what was finished on ``finish_day`` has had its final by ``day`` and no other exam is left."""
-        exams = [(date.fromisoformat(x["date"]), x["kind"]) for x in self.exams_of.get(item_id, ())]
-        finish_day = date.fromisoformat(str(finish_day))
-        return any(kind == "final" and finish_day <= when <= day for when, kind in exams) and all(when <= day for when, _ in exams)
-
     def add_exam_preparation(self):
         """Time to prepare each exam, in proportion to what it covers and in the days before it."""
         if self.settings["exam_prep_ratio"] > 0:
@@ -1047,10 +600,10 @@ class _Planner:
                 if exam["subject"] not in self.auto or day <= self.start or day > self.end + timedelta(days=1):
                     continue
                 covered = exam.get("covers") or [i for i in self.items if self.items[i]["subject"] == exam["subject"]]
-                minutes = _ceil(sum(self.progress[i]["estimate"] for i in covered if i in self.progress) * self.settings["exam_prep_ratio"])
+                minutes = ceil_step(sum(self.progress[i]["estimate"] for i in covered if i in self.progress) * self.settings["exam_prep_ratio"])
                 done = sum(r.get("minutes") or r.get("planned") or 0 for r in self.logged.values()
                            if (r.get("session") or "").startswith(exam["id"] + "@p") and r["status"] in ("completed", "partial"))
-                minutes = _ceil(max(0, minutes - done - self.prep_kept.get(exam["id"], 0)))
+                minutes = ceil_step(max(0, minutes - done - self.prep_kept.get(exam["id"], 0)))
                 if minutes < self.settings["min_session_minutes"]:
                     if minutes and not done and exam["id"] not in self.prep_kept:
                         self.warnings.append("No preparation time for {} ({}): it covers too little for a session of {} min; add "
@@ -1073,7 +626,7 @@ class _Planner:
         overloaded = mandatory_level > 1
         # the budget covers the whole day's study: sessions that stay where they are already use part of it
         total = capacity + day.kept
-        budget = total if overloaded or level > 1 else min(total, _ceil(level * (1 + self.settings["buffer"]) * total))
+        budget = total if overloaded or level > 1 else min(total, ceil_step(level * (1 + self.settings["buffer"]) * total))
         if any(self.ready(t, day) for t in self.tasks):
             budget = max(budget, min(total, self.settings["session_minutes"]))
         spent, guard = day.kept, 0
@@ -1139,7 +692,7 @@ class _Planner:
         least, rest = self.settings["min_session_minutes"], self.settings["long_break_minutes"]
         for s, e in subtract(subtract(day.free, 0, self.not_before(task, day)), self.not_after(task, day), DAY_END):
             for begin in [s] + sorted(pe + rest for _, pe in day.placed if s < pe + rest < e):
-                room = _floor(min(e - begin, day.cap - day.used))
+                room = floor_step(min(e - begin, day.cap - day.used))
                 length = self.trim(min(room, longest, task.remaining), task.remaining)
                 while length > 0 and not self.chain_ok(day, begin, length):
                     length = self.trim(length - STEP, task.remaining)
@@ -1169,7 +722,7 @@ class _Planner:
         others = [free for key, free in spare if key < own]
         if others and self.tight:
             return 0
-        return max(0, _floor(min(others) - self.settings["break_minutes"])) if others else math.inf
+        return max(0, floor_step(min(others) - self.settings["break_minutes"])) if others else math.inf
 
     def candidates(self, n, day, prefix, capacity, overloaded, spare):
         """What could be studied now, best first: (rank, the subject's tasks in order, share of the time they need)."""
@@ -1242,7 +795,7 @@ class _Planner:
                     break
                 while self.ready(task, day) and self.free_minutes(day) >= min(task.remaining, self.settings["min_session_minutes"]):
                     length = self.trim(min(task.remaining, self.settings["max_session_minutes"], self.settings["max_consecutive_minutes"],
-                                           _floor(self.free_minutes(day)), self.cap_room(day, task.subject, task.hard)), task.remaining)
+                                           floor_step(self.free_minutes(day)), self.cap_room(day, task.subject, task.hard)), task.remaining)
                     if length <= 0 or not self.place(task, day, length, ["Placed in spare time so that it is done by {} ({}).".format(
                             task.deadline.isoformat(), task.deadline_why)], rescue=True):
                         break
@@ -1346,210 +899,6 @@ class _Planner:
                 if t.subject == task.subject and t.order < task.order and (t.type in THEORY) == (task.type in THEORY)
                 and t.deadline <= task.deadline and t.release.isoformat() <= when[:10]]
 
-    # ---------------------------------------------------------------- time and places
-
-    def new_id(self, base, letters=""):
-        self.used_ids[(base, letters)] = self.used_ids.get((base, letters), 0) + 1
-        return "{}@{}{}".format(base, letters, self.used_ids[(base, letters)])
-
-    def occupy(self, day, s, e, subject, minutes, kept=False):
-        """Take [s, e) of a day, with a break on both sides."""
-        brk = self.settings["break_minutes"]
-        day.free = subtract(day.free, s - brk, e + brk)
-        day.used += minutes
-        if kept:
-            day.kept += minutes
-        self.count(day.date, subject, minutes)
-        day.placed.append((s, e))
-        day.placed.sort()
-
-    def count(self, when, subject, minutes):
-        for key in ((subject, when), (subject, when.isocalendar()[:2])):
-            self.subject_minutes[key] = self.subject_minutes.get(key, 0) + minutes
-
-    def cap_room(self, day, sid, at_risk=False):
-        """Minutes that the daily and weekly caps of a subject still allow; a deadline at risk goes over them."""
-        if at_risk:
-            return math.inf
-        subject = self.subjects.get(sid, {})
-        room = ((subject.get("max_daily_minutes") or self.settings["max_subject_minutes_per_day"])
-                - self.subject_minutes.get((sid, day.date), 0))
-        if subject.get("weekly_minutes"):
-            room = min(room, subject["weekly_minutes"] - self.subject_minutes.get((sid, day.date.isocalendar()[:2]), 0))
-        return max(0, _floor(room))
-
-    def chain_ok(self, day, begin, length):
-        """Whether [begin, begin + length) keeps every run of study (breaks shorter than the long break do not end a
-        run) within the maximum consecutive minutes."""
-        rest, total = self.settings["long_break_minutes"], length
-        edge = begin
-        for ps, pe in reversed([p for p in day.placed if p[1] <= begin]):
-            if edge - pe >= rest:
-                break
-            total, edge = total + pe - ps, ps
-        edge = begin + length
-        for ps, pe in [p for p in day.placed if p[0] >= begin + length]:
-            if ps - edge >= rest:
-                break
-            total, edge = total + pe - ps, pe
-        return total <= self.settings["max_consecutive_minutes"]
-
-    def fits(self, day, sess):
-        s, e = to_minutes(sess["start"]), to_minutes(sess["end"])
-        return any(fs <= s and e <= fe for fs, fe in day.free) and day.used + sess["minutes"] <= day.cap
-
-    def free_minutes(self, day):
-        return max(0, min(sum(e - s for s, e in day.free), day.cap - day.used))
-
-    def pace(self, n):
-        """Capacity ahead from day n and the share of it that meets every deadline (all work; mandatory only)."""
-        prefix, total = [], 0
-        for d in self.day_list[n:]:
-            total += self.free_minutes(d)
-            prefix.append(total)
-        levels = []
-        for mandatory in (False, True):
-            levels.append(self._level([t for t in self.tasks if not (mandatory and t.optional)], n, prefix))
-        return prefix, levels[0], levels[1]
-
-    def _level(self, group, n, prefix):
-        demand = {}
-        for task in group:
-            if task.remaining <= 0:
-                continue
-            key = self.day_index.get(task.deadline)
-            if key is not None and key >= n:
-                demand[key] = demand.get(key, 0) + task.remaining
-        worst, acc = 0.0, 0
-        for key in sorted(demand):
-            acc += demand[key]
-            available = prefix[key - n]
-            worst = max(worst, math.inf if available <= 0 else acc / available)
-        return worst
-
-    def ready(self, task, day):
-        if task.remaining <= 0 or task.release > day.date or task.deadline < day.date:
-            return False
-        for prerequisite in task.after:
-            if prerequisite not in self.finished:
-                return False
-            when = self.finished[prerequisite]
-            if when is not None and when > day.date:
-                return False
-        if task.type == "review" and task.item in self.by_item and self.by_item[task.item].remaining > 0:
-            return False
-        return True
-
-    def not_before(self, task, day):
-        """The minute of ``day`` when what this task waits for ends there: its prerequisites."""
-        return max((end for item_id in task.after for when, end in self.item_ends.get(item_id, ()) if when == day.date), default=0)
-
-    def not_after(self, task, day):
-        """The minute of ``day`` by which the task has to be finished: the hour it is due, on its last day."""
-        return task.cutoff if day.date == task.deadline else DAY_END
-
-    def slot_for(self, day, subject, length, not_before=0, not_after=DAY_END):
-        """(start, room) of the best free interval: the subject's preferred windows first, then the earliest; never
-        extending a run of study beyond the maximum consecutive minutes."""
-        prefs = [(to_minutes(a), to_minutes(b)) for a, b in (self.subjects[subject].get("windows") or [])]
-        least = min(length, self.settings["min_session_minutes"])
-        best = None
-        for s, e in subtract(subtract(day.free, 0, not_before), not_after, DAY_END):
-            if e - s < least:
-                continue
-            overlap = [ps for ps, pe in prefs if not (e <= ps or s >= pe)]
-            first = max(s, min(max(overlap), e - min(length, e - s))) if overlap else s
-            starts = [first] + sorted({pe + self.settings["long_break_minutes"] for _, pe in day.placed
-                                       if first < pe + self.settings["long_break_minutes"] < e})
-            for begin in starts:
-                room = e - begin
-                if room < least or not self.chain_ok(day, begin, min(length, room)):
-                    continue
-                rank = (0 if overlap and begin < max(pe for _, pe in prefs) else 1, 0 if room >= length else 1, begin)
-                if best is None or rank < best[0]:
-                    best = (rank, begin, room)
-                break
-        return (best[1], best[2]) if best else (None, 0)
-
-    def place(self, task, day, length, why, rescue=False):
-        begin, room = self.slot_for(day, task.subject, length, self.not_before(task, day), self.not_after(task, day))
-        if begin is None:
-            return False
-        length = self.trim(min(length, _floor(room), _floor(max(0, day.cap - day.used))), task.remaining)
-        if length <= 0 or (task.type == "review" and length < task.remaining and day.date < task.deadline):
-            return False  # a review is one session: a short one only when there is no other day for it
-        self.put(task, day, begin, length, why, rescue)
-        return True
-
-    def put(self, task, day, begin, length, why, rescue=False):
-        """Write down a session of the task that starts at ``begin``."""
-        if task.type == "review":
-            sid = task.key
-        elif self.reusable.get(task.key):
-            sid = self.reusable[task.key].pop(0)
-        elif task.type == "exam-prep":
-            sid = self.new_id(task.exam, "p")
-        else:
-            sid = self.new_id(task.item)
-        entry = {"id": sid, "item": task.item, "subject": task.subject, "type": task.type, "title": task.title,
-                 "date": day.date.isoformat(), "start": to_hhmm(begin), "end": to_hhmm(begin + length),
-                 "minutes": length, "deadline": task.deadline.isoformat(), "hard": bool(task.hard),
-                 "optional": bool(task.optional), "locked": False, "exam": task.exam, "why": why}
-        if task.catch_up:
-            entry["catch_up"] = task.catch_up
-        if rescue:
-            entry["rescue"] = True
-        if length > self.cap_room(day, task.subject):
-            entry["over_cap"] = True
-            why.append("Goes over the time limit of this subject because the deadline is at risk.")
-        self.occupy(day, begin, begin + length, task.subject, length)
-        day.items.add(task.key)
-        self.sessions.append(entry)
-        task.remaining = 0 if task.type == "review" else task.remaining - length
-        task.placed += 1
-        side = "theory" if task.type in THEORY else "practice" if task.type in PRACTICE else None
-        if side:
-            self.mix.setdefault(task.subject, {"theory": 0, "practice": 0})[side] += length
-        if task.type not in ("review", "exam-prep"):
-            self.item_ends.setdefault(task.item, []).append((day.date, begin + length))
-            if task.remaining <= 0:
-                self.finished[task.item] = self.finish_day(task.item)
-                self.spawn_reviews(task.item, self.finished[task.item])
-
-    def trim(self, length, remaining):
-        """A length that never leaves less than a minimum session of the item behind (0 when impossible)."""
-        least = self.settings["min_session_minutes"]
-        if length >= remaining:
-            return remaining
-        if remaining - length >= least:
-            return length if length >= least else 0
-        shorter = remaining - least
-        return shorter if shorter >= least and shorter <= length else 0
-
-    def sitting(self, sid):
-        """The preferred length of a session of the subject."""
-        return min(self.subjects[sid].get("session_minutes") or self.settings["session_minutes"],
-                   self.settings["max_session_minutes"], self.settings["max_consecutive_minutes"])
-
-    def length_for(self, task, budget_left, room=math.inf):
-        target = self.sitting(task.subject)
-        least = self.settings["min_session_minutes"]
-        if task.remaining <= min(self.settings["max_session_minutes"], self.settings["max_consecutive_minutes"]) \
-                and task.remaining - target < least \
-                and task.remaining <= min(budget_left + least, room):
-            return task.remaining  # finish it in one sitting rather than leave a crumb
-        length = min(task.remaining, target, room, _floor(budget_left) if budget_left >= least else 0)
-        return self.trim(length, task.remaining) if length > 0 else 0
-
-    def balance_rank(self, task):
-        balance = self.subjects[task.subject].get("balance")
-        if balance is None or task.type not in THEORY + PRACTICE:
-            return 0
-        done = self.mix.get(task.subject, {"theory": 0, "practice": 0})
-        total = done["theory"] + done["practice"]
-        wants_theory = (done["theory"] / total if total else balance) <= balance
-        return 0 if (task.type in THEORY) == wants_theory else 1
-
 
 def _overload_report(conflicts, subjects, day_list):
     """Alternatives for the user when mandatory work does not fit."""
@@ -1564,7 +913,7 @@ def _overload_report(conflicts, subjects, day_list):
     others = sorted((s for s in subjects.values() if s.get("auto") and s["id"] not in short and not s.get("archived")),
                     key=lambda s: (s.get("priority") or 3, s["id"]))
     options = ["Add about {} min of study time per available day until {} (availability or daily maximum).".format(
-        _ceil(missing / days_with_time), latest)]
+        ceil_step(missing / days_with_time), latest)]
     if others:
         options.append("Pause or lower the priority of {} so the nearest deadlines get their time.".format(
             ", ".join(s["name"] for s in others[:3])))

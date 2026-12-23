@@ -13,7 +13,7 @@ import unittest
 from datetime import date
 from pathlib import Path
 
-from nexo import academic_calendar, calendar_app, degree, degree_app, work, work_app, work_model
+from nexo import academic_calendar, calendar_app, calendar_model, degree, degree_app, work, work_app, work_model
 from nexo.errors import NexoError
 
 REPO = Path(__file__).resolve().parents[1]
@@ -145,7 +145,7 @@ class CalendarPageTests(PageCase):
         """)
 
     def test_marking_a_session_as_done_reaches_the_log(self):
-        before = len(academic_calendar.Workspace(self.vault).load().log["records"])
+        before = len(calendar_model.Workspace(self.vault).load().log["records"])
         requests = self.run_page(calendar_app, self.vault, """
             await click('AGENDA');
             await click($$('button, [tabindex]').find((b) => /planned/i.test(b.getAttribute('aria-label') || b.textContent)));
@@ -156,7 +156,7 @@ class CalendarPageTests(PageCase):
             await click($$('.pin button').find((b) => /complete|done/i.test(b.textContent)));
         """)
         self.assertTrue(any(r.get("yes") for r in requests), requests)
-        records = academic_calendar.Workspace(self.vault).load().log["records"]
+        records = calendar_model.Workspace(self.vault).load().log["records"]
         self.assertEqual((len(records), records[-1]["status"]), (before + 1, "completed"))
 
 

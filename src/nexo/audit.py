@@ -48,7 +48,7 @@ def _data_files(root, config):
     """Findings of the calendar, the projects, the degree and the discovery inbox, each one read by its own code.
 
     ``user_data`` tells the installer that the vault itself is well: the user has a file to look at."""
-    from . import academic_calendar, degree, discovery, work_model
+    from . import calendar_model, degree, discovery, work_model
 
     def attempt(relative, read):
         try:
@@ -73,7 +73,7 @@ def _data_files(root, config):
             yield _finding("warning", item["path"], item["problem"])
 
     if config.get("calendar"):
-        yield from attempt(config["calendar"], lambda: academic_calendar.Workspace(root).load() and ())
+        yield from attempt(config["calendar"], lambda: calendar_model.Workspace(root).load() and ())
     if config.get("degree"):
         yield from attempt(config["degree"], read_degree)
     if config.get("work"):

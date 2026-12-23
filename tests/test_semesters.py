@@ -10,11 +10,11 @@ from collections import Counter, defaultdict
 from datetime import date, timedelta
 
 from nexo import academic_calendar as cal
-from nexo import scheduler
+from nexo import calendar_model, scheduler, study_load, study_time
 
 MONDAY = date(2027, 3, 1)
-STUDY = scheduler.ITEM_KINDS
-minutes = scheduler.to_minutes
+STUDY = study_load.ITEM_KINDS
+minutes = study_time.to_minutes
 
 
 def a_term(rng):
@@ -46,7 +46,7 @@ def a_term(rng):
         raw["exams"] += [{"id": sid + "mid", "subject": sid, "date": day(35, 50), "start": "18:00", "end": "20:00",
                           "covers": [sid + "u0", sid + "u1", sid + "u2"]},
                          {"id": sid + "fin", "subject": sid, "kind": "final", "date": day(85, 110)}]
-        raw["classes"].append({"id": sid + "c", "subject": sid, "day": rng.choice(scheduler.DAYS[:5]), "start": "19:00", "end": "20:00"})
+        raw["classes"].append({"id": sid + "c", "subject": sid, "day": rng.choice(study_time.DAYS[:5]), "start": "19:00", "end": "20:00"})
     return raw
 
 
@@ -59,7 +59,7 @@ class Student:
         self.active, self.every, self.broken = [], {}, Counter()
 
     def inputs(self):
-        inputs, errors = cal.normalize_inputs(self.raw)
+        inputs, errors = calendar_model.normalize_inputs(self.raw)
         assert not errors, errors
         return inputs
 
@@ -115,7 +115,7 @@ class Student:
             by_week[week] += sess["minutes"]
             if sess.get("over_cap"):
                 over.add(week)
-        estimates = {i["id"]: scheduler.item_progress(inputs, self.log, self.every)[i["id"]]["estimate"] for i in inputs["items"]}
+        estimates = {i["id"]: study_load.item_progress(inputs, self.log, self.every)[i["id"]]["estimate"] for i in inputs["items"]}
         for when, sessions in by_day.items():
             sessions.sort(key=lambda s: s["start"])
             done = sum(s["minutes"] for s in sessions if s["id"] in logged or s["id"] in locked)  # before the limit was lowered, maybe
@@ -123,8 +123,8 @@ class Student:
             self.count("no overlaps", all(minutes(b["start"]) >= minutes(a["end"]) for a, b in zip(sessions, sessions[1:])))
             self.count("breaks", all(minutes(b["start"]) - minutes(a["end"]) >= inputs["settings"]["break_minutes"]
                                      for a, b in zip(sessions, sessions[1:])))
-            blocked = scheduler.blocked_intervals(inputs, date.fromisoformat(when))
-            windows = scheduler.day_windows(inputs, date.fromisoformat(when))
+            blocked = study_time.blocked_intervals(inputs, date.fromisoformat(when))
+            windows = study_time.day_windows(inputs, date.fromisoformat(when))
             for s in result["sessions"]:
                 if s["date"] == when and s["id"] not in locked:
                     start, end = minutes(s["start"]), minutes(s["end"])
@@ -148,7 +148,7 @@ class Student:
         due = {i["id"]: (i["due"], i["due_time"] or "24:00") for i in inputs["items"] if i["due"]}
         for s in result["sessions"]:
             if s["type"] in STUDY and s["item"] in due and s["id"] not in locked:
-                self.count("on time", (s["date"], s["end"]) <= due[s["item"]] or due[s["item"]] < (iso, scheduler.to_hhmm(now))
+                self.count("on time", (s["date"], s["end"]) <= due[s["item"]] or due[s["item"]] < (iso, study_time.to_hhmm(now))
                            or any(c["type"] == "past-deadline" and c["item"] == s["item"] for c in result["conflicts"]))
         finals = {x["subject"]: x["date"] for x in inputs["exams"] if x["kind"] == "final"}
         for s in result["sessions"]:
@@ -209,9 +209,9 @@ class Student:
             begin = rng.randrange(10 * 60, 20 * 60, 5)
             end = begin + sess["minutes"]
             others = [(minutes(s["start"]) - 10, minutes(s["end"]) + 10) for s in self.active if s["date"] == when.isoformat() and s is not sess]
-            if any(begin < e and end > b for b, e in others + scheduler.blocked_intervals(inputs, when)):
+            if any(begin < e and end > b for b, e in others + study_time.blocked_intervals(inputs, when)):
                 return
-            sess.update(date=when.isoformat(), start=scheduler.to_hhmm(begin), end=scheduler.to_hhmm(end))
+            sess.update(date=when.isoformat(), start=study_time.to_hhmm(begin), end=study_time.to_hhmm(end))
         sess["locked"] = True
 
     def live(self, days=100):

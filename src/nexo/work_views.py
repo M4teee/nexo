@@ -10,10 +10,12 @@ from . import prompts
 from . import workflows as wf
 from .errors import ConflictError, ValidationError
 from .records import generated_note
+from .work_library import all_roles, all_templates, resolve_template
 from .work_model import (
     ARTIFACT_KINDS, OPEN_STATES, PRIORITIES, TASK_PHASE, TASK_STATES, TASK_TRANSITIONS, Workspace, accepted,
     by_ident, criteria_of, current, dependency_status, empty_library, find_item, verification)
-from .work_ops import all_roles, all_templates, kickoff_state, milestone_progress, resolve_template, version_of
+from .work_plan import kickoff_state, milestone_progress
+from .work_runs import version_of
 
 
 # ---------------------------------------------------------------- reads

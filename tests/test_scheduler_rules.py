@@ -8,10 +8,11 @@ import unittest
 from datetime import date, timedelta
 
 from nexo import academic_calendar as cal
+from nexo import calendar_model, study_load, study_time
 from nexo import scheduler as sch
 
 MON = date(2027, 3, 1)
-OPEN = {d: [["08:00", "22:00"]] for d in sch.DAYS}
+OPEN = {d: [["08:00", "22:00"]] for d in study_time.DAYS}
 NO_EXTRAS = {"review": "none", "exam_prep_ratio": 0}
 
 
@@ -23,7 +24,7 @@ def inputs(items=(), subjects=None, availability=None, exams=(), classes=(), eve
     raw = {"subjects": subjects or [{"id": s, "name": s} for s in sorted({i["subject"] for i in items} | {"A"})],
            "items": list(items), "exams": list(exams), "classes": list(classes), "events": list(events),
            "exceptions": list(exceptions), "availability": availability or OPEN, "settings": {**NO_EXTRAS, **settings}}
-    data, errors = cal.normalize_inputs(raw)
+    data, errors = calendar_model.normalize_inputs(raw)
     assert not errors, errors
     return data
 
@@ -37,12 +38,12 @@ def build(data, previous=None, records=(), start=MON, mode="repair", now=None):
                      [r["session"] for r in records if r.get("session")], mode, start, now)
 
 
-def places(result, kinds=sch.ITEM_KINDS):
+def places(result, kinds=study_load.ITEM_KINDS):
     return [(s["item"], s["date"], s["start"], s["end"]) for s in result["sessions"] if s["type"] in kinds]
 
 
 def session(iid, when, start, end, subject="A", **extra):
-    minutes = sch.to_minutes(end) - sch.to_minutes(start)
+    minutes = study_time.to_minutes(end) - study_time.to_minutes(start)
     return dict({"id": iid + "@1", "item": iid, "subject": subject, "type": "theory", "title": iid, "date": when, "start": start, "end": end,
                  "minutes": minutes, "locked": False, "why": []}, **extra)
 
@@ -58,15 +59,15 @@ class TimeTests(unittest.TestCase):
     def test_taking_time_out_of_a_window(self):
         for start, end, left in ((0, 10, [(10, 20)]), (20, 30, [(10, 20)]), (12, 15, [(10, 12), (15, 20)]), (10, 15, [(15, 20)]),
                                  (15, 20, [(10, 15)]), (5, 25, []), (10, 20, []), (19, 30, [(10, 19)])):
-            self.assertEqual(sch.subtract([(10, 20)], start, end), left)
-        self.assertEqual(sch._merge([(5, 8), (1, 3), (3, 4), (6, 7), (9, 9)]), [(1, 4), (5, 8)])
+            self.assertEqual(study_time.subtract([(10, 20)], start, end), left)
+        self.assertEqual(study_time._merge([(5, 8), (1, 3), (3, 4), (6, 7), (9, 9)]), [(1, 4), (5, 8)])
 
     def test_when_a_class_happens(self):
         cls = {"id": "c", "subject": "A", "day": "mon", "start": "10:00", "end": "12:00", "from": day(7), "until": day(21), "cancelled": [day(14)],
                "title": "Lecture", "location": "Room 1"}
         data = inputs(classes=[cls])
-        self.assertEqual([n for n in range(30) if sch.class_occurs(data["classes"][0], MON + timedelta(days=n))], [7, 21])
-        found = sch.fixed_events(data, MON, MON + timedelta(days=29))
+        self.assertEqual([n for n in range(30) if study_time.class_occurs(data["classes"][0], MON + timedelta(days=n))], [7, 21])
+        found = study_time.fixed_events(data, MON, MON + timedelta(days=29))
         self.assertEqual([(e["date"], e.get("status")) for e in found], [(day(7), None), (day(14), "cancelled"), (day(21), None)])
         self.assertEqual({k: found[0][k] for k in ("id", "type", "title", "start", "end", "location", "subject_name")},
                          {"id": "c@" + day(7), "type": "class", "title": "Lecture", "start": "10:00", "end": "12:00", "location": "Room 1",
@@ -77,14 +78,14 @@ class TimeTests(unittest.TestCase):
                       exams=[{"id": "x", "subject": "A", "date": day(1), "start": "09:00"}, {"id": "f", "subject": "A", "kind": "final", "date": day(4)},
                              {"id": "late", "subject": "A", "date": day(5)}],
                       events=[{"id": "e", "title": "Trip", "date": day(1)}, {"id": "old", "title": "Before", "date": day(0)}])
-        found = sch.fixed_events(data, MON + timedelta(days=1), MON + timedelta(days=4))
+        found = study_time.fixed_events(data, MON + timedelta(days=1), MON + timedelta(days=4))
         self.assertEqual([(e["id"], e["type"], e["date"]) for e in found],
                          [("e", "personal", day(1)), ("x", "exam", day(1)), ("a@due", "deadline", day(3)), ("f", "final", day(4))])
 
     def test_the_hours_of_a_day(self):
         data = inputs(availability={"mon": [["10:00", "12:00"], ["12:00", "13:00"]]},
                       exceptions=[{"id": "1", "from": day(7), "to": day(8), "windows": [["09:00", "10:00"]]}, {"id": "2", "from": day(8), "to": day(9), "windows": []}])
-        hours = lambda n: sch.day_windows(data, MON + timedelta(days=n))  # noqa: E731
+        hours = lambda n: study_time.day_windows(data, MON + timedelta(days=n))  # noqa: E731
         self.assertEqual([hours(n) for n in (0, 1, 7, 8, 9, 14)], [[(600, 780)], [], [(540, 600)], [], [], [(600, 780)]])
 
     def test_what_takes_time(self):
@@ -95,12 +96,12 @@ class TimeTests(unittest.TestCase):
                              {"id": "z", "subject": "A", "date": day(1)}],
                       events=[{"id": "e", "title": "Trip", "date": day(2), "start": "09:00"}, {"id": "f", "title": "Gym", "date": day(2), "start": "18:00", "end": "20:00"},
                               {"id": "g", "title": "Maybe", "date": day(2), "start": "12:00", "blocks": False}, {"id": "h", "title": "Birthday", "date": day(2)}])
-        taken = [sch.blocked_intervals(data, MON + timedelta(days=n)) for n in range(4)]
+        taken = [study_time.blocked_intervals(data, MON + timedelta(days=n)) for n in range(4)]
         self.assertEqual(taken, [[(585, 735), (840, 900)], [(525, 675), (1065, 1155)], [(540, 600), (1080, 1200)], []])
 
     def test_the_limit_of_a_day(self):
-        self.assertEqual(sch.daily_limit({"max_daily_minutes": 90}, MON), 90)
-        self.assertEqual([sch.daily_limit({"max_daily_minutes": {"mon": 30}}, MON + timedelta(days=n)) for n in (0, 1)], [30, 240])
+        self.assertEqual(study_time.daily_limit({"max_daily_minutes": 90}, MON), 90)
+        self.assertEqual([study_time.daily_limit({"max_daily_minutes": {"mon": 30}}, MON + timedelta(days=n)) for n in (0, 1)], [30, 240])
 
 
 class EstimateTests(unittest.TestCase):
@@ -109,10 +110,10 @@ class EstimateTests(unittest.TestCase):
 
     def progress(self, *records, sessions=None, **extra):
         data = inputs([item("a", 100, **extra), item("b", 60)])
-        return sch.item_progress(data, {"records": list(records)}, sessions or {})
+        return study_load.item_progress(data, {"records": list(records)}, sessions or {})
 
     def test_the_measured_pace(self):
-        factor = lambda *records, **sessions: sch.pace_factors({"records": list(records)}, sessions, None)  # noqa: E731
+        factor = lambda *records, **sessions: study_load.pace_factors({"records": list(records)}, sessions, None)  # noqa: E731
         slow = self.record()
         self.assertEqual(factor(slow), {})
         self.assertEqual(factor(slow, slow), {("A", "theory"): (1.5, 2)})
@@ -125,14 +126,14 @@ class EstimateTests(unittest.TestCase):
         self.assertEqual(factor(slow, planned_then, **{"a@1": {"minutes": 30}}), {("A", "theory"): (2.0, 2)})
 
     def test_how_an_estimate_is_obtained(self):
-        settings = dict(sch.DEFAULT_SETTINGS)
+        settings = dict(study_time.DEFAULT_SETTINGS)
         given, open_ = item("a", 62), item("a", None)
         factors = {("A", "theory"): (1.5, 4)}
         for it, sub, setting, expected in ((given, {}, True, (95, "given x1.5 (measured over 4 sessions)")), (given, {}, False, (65, "given")),
                                            (open_, {}, False, (90, "default")), (open_, {"difficulty": 1}, False, (75, "default")),
                                            (open_, {"difficulty": 5}, False, (130, "default")), (dict(open_, kind="project"), {}, True, (360, "default"))):
-            self.assertEqual(sch.item_estimate(it, sub, dict(settings, adapt_estimates=setting), factors)[:2], expected)
-        self.assertEqual(sch.item_estimate(given, {}, settings, factors, 2), (125, "given x2 (the pace when it was started)", 2))
+            self.assertEqual(study_load.item_estimate(it, sub, dict(settings, adapt_estimates=setting), factors)[:2], expected)
+        self.assertEqual(study_load.item_estimate(given, {}, settings, factors, 2), (125, "given x2 (the pace when it was started)", 2))
 
     def test_what_a_record_credits(self):
         for change, credited in (({}, 60), (dict(minutes=20), 60), (dict(planned=None), 90), (dict(status="partial"), 90), (dict(minutes=None), 60), (dict(minutes=None, status="partial"), 30),
@@ -177,7 +178,7 @@ class EstimateTests(unittest.TestCase):
 class DeadlineTests(unittest.TestCase):
     def deadline(self, start=0, subject=None, exams=(), margin=1, **extra):
         data = inputs([item("a", **extra)], exams=[{"id": "x{}".format(n), "subject": "A", "date": day(n), "title": "Exam {}".format(n)} for n in exams])
-        when, hard, why = sch._deadline(data["items"][0], subject or {}, sch._exam_deadlines(data), {"deadline_margin_days": margin}, MON + timedelta(days=start))
+        when, hard, why = study_load.deadline_of(data["items"][0], subject or {}, study_load.exam_deadlines(data), {"deadline_margin_days": margin}, MON + timedelta(days=start))
         return (when - MON).days if when else None, hard, why
 
     def test_the_nearest_limit_with_its_margin(self):
@@ -195,7 +196,7 @@ class DeadlineTests(unittest.TestCase):
     def test_an_exam_covers_what_it_names_or_the_whole_subject(self):
         data = inputs([item("a"), item("b"), item("c", subject="B")], exams=[
             {"id": "all", "subject": "A", "date": day(9)}, {"id": "one", "subject": "A", "date": day(5), "covers": ["b"]}])
-        self.assertEqual({k: [e["id"] for e in v] for k, v in sch._exam_deadlines(data).items()}, {"a": ["all"], "b": ["one", "all"]})
+        self.assertEqual({k: [e["id"] for e in v] for k, v in study_load.exam_deadlines(data).items()}, {"a": ["all"], "b": ["one", "all"]})
 
 
 class PieceTests(unittest.TestCase):
@@ -274,7 +275,7 @@ class PieceTests(unittest.TestCase):
 
     def test_the_share_of_time_that_the_deadlines_need(self):
         p = planner(inputs([item("a", 60, due=day(1)), item("b", 120, due=day(3)), item("o", 60, due=day(1), optional=True)],
-                           availability={d: [["10:00", "12:00"]] for d in sch.DAYS}))
+                           availability={d: [["10:00", "12:00"]] for d in study_time.DAYS}))
         prefix, level, mandatory = p.pace(0)       # a and o are for day 0, b for day 2; 120 minutes a day
         self.assertEqual((prefix[:3], level, mandatory), ([120, 240, 360], 1.0, 0.5))
         self.assertEqual(p.pace(1)[1:], (0.5, 0.5))
@@ -289,7 +290,7 @@ class PlanTests(unittest.TestCase):
 
     def test_the_order_and_the_hours_of_two_days(self):
         data = inputs([item("a", 60, order=1, due=day(2)), item("b", 60, order=2, due=day(2), after=["a"])],
-                      availability={d: [["18:00", "20:00"]] for d in sch.DAYS})
+                      availability={d: [["18:00", "20:00"]] for d in study_time.DAYS})
         self.assertEqual(places(build(data)), [("a", day(0), "18:00", "19:00"), ("b", day(1), "18:00", "19:00")])
         one_day = inputs([item("a", 60, due=day(1)), item("b", 50, due=day(1), after=["a"])], availability={"mon": [["18:00", "20:00"]]})
         self.assertEqual(places(build(one_day)), [("a", day(0), "18:00", "19:00"), ("b", day(0), "19:10", "20:00")])
@@ -418,7 +419,7 @@ class DueTests(unittest.TestCase):
         self.assertIn(("release-after-deadline", "a"), [(c["type"], c.get("item")) for c in build(data)["conflicts"]])
 
     def test_a_review_is_one_session(self):
-        data = inputs([item("a", 240, order=1), item("b", 300, order=2)], availability={d: [["18:00", "18:45"], ["20:00", "20:40"]] for d in sch.DAYS}, review="spaced")
+        data = inputs([item("a", 240, order=1), item("b", 300, order=2)], availability={d: [["18:00", "18:45"], ["20:00", "20:40"]] for d in study_time.DAYS}, review="spaced")
         result = build(data, mode="full")
         ids = [s["id"] for s in result["sessions"]]
         self.assertTrue(any("@r" in i for i in ids))
@@ -428,7 +429,7 @@ class DueTests(unittest.TestCase):
 class KeepTests(unittest.TestCase):
     """What a revision does with the sessions of the plan before it."""
 
-    HOURS = {d: [["18:00", "21:00"]] for d in sch.DAYS}
+    HOURS = {d: [["18:00", "21:00"]] for d in study_time.DAYS}
 
     def test_missed_content_is_not_left_behind_what_follows_it(self):
         items = [item("u{}".format(n), 60, order=n, due=day(40)) for n in range(1, 5)]
@@ -470,9 +471,9 @@ class KeepTests(unittest.TestCase):
         def grown(old_end="19:00", **extra):
             data = {**dict(availability=self.HOURS), **extra}
             others = data.pop("others", [])
-            minutes = sch.to_minutes(old_end) - 1080 + 10
+            minutes = study_time.to_minutes(old_end) - 1080 + 10
             result = build(inputs([item("a", minutes)] + [item("b", 30, kind="practice")] * bool(others), **data), [session("a", day(1), "18:00", old_end)] + others)
-            return ("a", day(1), "18:00", sch.to_hhmm(1080 + minutes)) in places(result)
+            return ("a", day(1), "18:00", study_time.to_hhmm(1080 + minutes)) in places(result)
         after = lambda start, end: [session("b", day(1), start, end, locked=True, type="practice")]  # noqa: E731
         cls = lambda start: [{"id": "c", "subject": "A", "day": "tue", "start": start, "end": "20:30"}]  # noqa: E731
         for name, extra, expected in (
@@ -594,7 +595,7 @@ class LockedTests(unittest.TestCase):
 
 class TargetTests(unittest.TestCase):
     """A target is a wish: it never leaves out work that has time before its real deadline."""
-    HOUR = {d: [["18:00", "19:00"]] for d in sch.DAYS}
+    HOUR = {d: [["18:00", "19:00"]] for d in study_time.DAYS}
 
     def plan(self, target, minutes=600, **rest):
         return build(inputs([item("a", minutes)], [{"id": "A", "name": "Algebra", "target": target}], self.HOUR, **rest))
@@ -667,7 +668,7 @@ class HistoryTests(unittest.TestCase):
         data = inputs([item("a", minutes)], **settings)
         log = {"records": [dict({"id": str(n), "item": "a", "subject": "A", "type": "theory", "status": "completed", "minutes": None, "planned": 60},
                                 **r) for n, r in enumerate(records)]}
-        return sch.item_progress(data, log, {s["id"]: s for s in sessions})["a"]["remaining"]
+        return study_load.item_progress(data, log, {s["id"]: s for s in sessions})["a"]["remaining"]
 
     def test_content_in_progress_keeps_the_pace_it_was_planned_with(self):
         measured = [{"id": "m%d" % n, "session": "z@%d" % n, "item": "z", "subject": "A", "type": "theory", "status": "completed",
@@ -699,7 +700,7 @@ class HistoryTests(unittest.TestCase):
         self.assertEqual({c["type"]: c["missing_minutes"] for c in result["conflicts"]}, {"past-deadline": 300, "deadline": 270, "suggestion": 300})
 
     def test_exam_preparation_goes_before_work_without_a_deadline(self):
-        hours = {d: [["18:00", "20:00"]] for d in sch.DAYS}
+        hours = {d: [["18:00", "20:00"]] for d in study_time.DAYS}
         items = [item("a", 300), item("b", 900, "B")]
         done = [{"id": "r", "item": "a", "subject": "A", "type": "theory", "status": "completed", "item_done": True, "date": day(-1)}]
         data = inputs(items, exams=[{"id": "x", "subject": "A", "date": day(8)}], availability=hours, exam_prep_ratio=.6, exam_prep_days=2)
@@ -826,12 +827,12 @@ class OptionalWorkTests(unittest.TestCase):
 class EdgeTests(unittest.TestCase):
     """Limits of the rules above, where one more or one less changes the answer."""
 
-    HOUR = {d: [["18:00", "19:00"]] for d in sch.DAYS}
+    HOUR = {d: [["18:00", "19:00"]] for d in study_time.DAYS}
 
     def test_what_has_no_title_shows_its_kind(self):
         data = inputs([item("a", 300, kind="practice")], exams=[{"id": "x", "subject": "A", "kind": "final", "date": day(5)}],
                       classes=[{"id": "c", "subject": "A", "day": "mon", "start": "10:00", "end": "11:00", "cancelled": [day(0)]}], exam_prep_ratio=0.2)
-        self.assertEqual([e["title"] for e in sch.fixed_events(data, MON, MON + timedelta(days=5))], ["Class", "Final"])
+        self.assertEqual([e["title"] for e in study_time.fixed_events(data, MON, MON + timedelta(days=5))], ["Class", "Final"])
         prep = next(s for s in build(data)["sessions"] if s["type"] == "exam-prep")
         self.assertEqual((prep["title"], prep["why"][0].split("(")[1]), ("Prepare · Final", "preparation for Final on {}).".format(day(5))))
         small = build(inputs([item("a", 60, kind="practice")], exams=[{"id": "x", "subject": "A", "kind": "final", "date": day(5)}], exam_prep_ratio=0.2))
@@ -841,7 +842,7 @@ class EdgeTests(unittest.TestCase):
         record = {"session": "a@1", "item": "a", "subject": "A", "type": "theory", "date": day(-1), "planned": None, "minutes": None}
         for status, credited in (("completed", 60), ("partial", 30), ("missed", 0)):
             for sessions, expected in (({"a@1": session("a", day(-1), "18:00", "19:00")}, credited), ({}, 0)):
-                state = sch.item_progress(inputs([item("a", 100)]), {"records": [dict(record, status=status)]}, sessions)["a"]
+                state = study_load.item_progress(inputs([item("a", 100)]), {"records": [dict(record, status=status)]}, sessions)["a"]
                 self.assertEqual(state["credited"], expected, (status, bool(sessions)))
         voided = dict(record, status="completed", minutes=60, voided=True)
         self.assertEqual(build(inputs([item("a", 100, due=day(3))], availability=self.HOUR, max_daily_minutes=60), records=[dict(voided, date=day(0))])["sessions"][0]["date"], day(0))
@@ -944,7 +945,7 @@ class EdgeTests(unittest.TestCase):
 class ChoiceTests(unittest.TestCase):
     """Which subject comes first, and when the usual limits give way."""
 
-    ONE_HOUR = {d: [["18:00", "19:00"]] for d in sch.DAYS}
+    ONE_HOUR = {d: [["18:00", "19:00"]] for d in study_time.DAYS}
 
     def first(self, *items, subjects=None, n=1, **extra):
         return [p[0] for p in places(build(inputs(items, subjects, **{"availability": self.ONE_HOUR, **extra})))][:n]
@@ -964,7 +965,7 @@ class ChoiceTests(unittest.TestCase):
     def test_no_subject_waits_weeks_for_its_turn(self):
         subjects = [{"id": s, "name": s, "priority": n} for s, n in (("A", 5), ("B", 4), ("C", 2), ("D", 1))]
         items = [item("{}{}".format(s["id"], n), 90, subject=s["id"], order=n, due=day(when)) for s, when in zip(subjects, (40, 45, 70, 80)) for n in range(6)]
-        result = build(inputs(items, subjects, availability={d: [["18:00", "21:00"]] for d in sch.DAYS}))
+        result = build(inputs(items, subjects, availability={d: [["18:00", "21:00"]] for d in study_time.DAYS}))
         self.assertTrue(result["feasible"])
         for s in subjects:
             days = sorted({(date.fromisoformat(x["date"]) - MON).days for x in result["sessions"] if x["subject"] == s["id"]})
@@ -997,7 +998,7 @@ class ChoiceTests(unittest.TestCase):
             self.assertEqual(places(build(data, records=studied))[0][0], expected, (minutes, when))
 
     def test_one_sitting_a_day_unless_there_is_no_time(self):
-        hours = {d: [["08:00", "20:00"]] for d in sch.DAYS}
+        hours = {d: [["08:00", "20:00"]] for d in study_time.DAYS}
         calm = places(build(inputs([item("a", 180, due=day(10))], availability=hours)))
         self.assertEqual(len({p[1] for p in calm}), 3)
         urgent = places(build(inputs([item("a", 220, due=day(1))], availability=hours)))
@@ -1005,7 +1006,7 @@ class ChoiceTests(unittest.TestCase):
                          "a long break after two hours")
 
     def test_work_due_later_never_takes_the_time_of_work_due_sooner(self):
-        hours = {d: [["08:00", "20:00"]] for d in sch.DAYS}
+        hours = {d: [["08:00", "20:00"]] for d in study_time.DAYS}
         for minutes in range(150, 245, 10):             # due tomorrow, with 240 minutes today
             for others in range(1, 4):
                 later = [item("b{}".format(n), 60, subject="B{}".format(n), due=day(10)) for n in range(others)]
@@ -1016,7 +1017,7 @@ class ChoiceTests(unittest.TestCase):
     def test_adding_later_work_does_not_break_a_plan_that_worked(self):
         for seed in range(400, 480):
             rng = random.Random(seed)
-            hours = {d: [["17:00", "{}:{}".format(rng.randint(19, 22), rng.choice(["00", "30"]))]] for d in sch.DAYS if rng.random() < .85}
+            hours = {d: [["17:00", "{}:{}".format(rng.randint(19, 22), rng.choice(["00", "30"]))]] for d in study_time.DAYS if rng.random() < .85}
             work = lambda name, subjects, n, **extra: [item("{}{}".format(name, k), rng.choice([30, 45, 60, 90, 120, 150]),  # noqa: E731
                                                             subject=rng.choice(subjects), **{x: y() for x, y in extra.items()}) for k in range(n)]
             last = rng.randint(2, 9)
@@ -1036,7 +1037,7 @@ class ChoiceTests(unittest.TestCase):
         self.assertIn("Goes over the time limit", " ".join(build(inputs([item("a", 120, due=day(2))], subjects, availability=self.ONE_HOUR))["sessions"][1]["why"]))
 
     def test_the_reasons_of_a_session(self):
-        data = inputs([item("a", 60, due=day(4))], [{"id": "A", "name": "Algebra"}], availability={d: [["18:00", "20:00"]] for d in sch.DAYS}, buffer=0.15)
+        data = inputs([item("a", 60, due=day(4))], [{"id": "A", "name": "Algebra"}], availability={d: [["18:00", "20:00"]] for d in study_time.DAYS}, buffer=0.15)
         why = build(data)["sessions"][0]["why"]       # 60 of the 480 minutes until day 3
         self.assertEqual(why, ["Algebra needs 12% of your free time until {} (due {}).".format(day(3), day(4)),
                                "Day budget 60 of 120 free min (pace 12% + 15% buffer)."])
@@ -1048,7 +1049,7 @@ class ChoiceTests(unittest.TestCase):
 class FeasibilityTests(unittest.TestCase):
     """"It does not fit" has to be true: an exhaustive search, written apart from the scheduler, looks for a legal plan."""
 
-    EVENINGS = staticmethod(lambda start, end: {d: [[start, end]] for d in sch.DAYS})
+    EVENINGS = staticmethod(lambda start, end: {d: [[start, end]] for d in study_time.DAYS})
 
     @staticmethod
     def legal_plan_exists(work, days, longest=120, least=30, pause=10, rest=30):
@@ -1091,7 +1092,7 @@ class FeasibilityTests(unittest.TestCase):
             if free and rng.random() < 0.2:
                 free.insert(0, (540, rng.choice((600, 630))))
             days.append(free)
-            hours[sch.weekday(MON + timedelta(days=n))] = [[sch.to_hhmm(s), sch.to_hhmm(e)] for s, e in free]
+            hours[study_time.weekday(MON + timedelta(days=n))] = [[study_time.to_hhmm(s), study_time.to_hhmm(e)] for s, e in free]
         for k in range(rng.randint(1, 3)):
             minutes, due = rng.choice((30, 45, 60, 90, 120, 150, 180, 240)), rng.randint(1, last)
             first = (k - 1,) if k and rng.random() < 0.3 else ()
@@ -1115,8 +1116,8 @@ class FeasibilityTests(unittest.TestCase):
     def test_ninety_minutes_fit_in_ninety_minutes(self):
         for minutes in (75, 90, 105, 120):
             with self.subTest(minutes):
-                result = build(inputs([item("a", minutes, due=day(1))], availability=self.EVENINGS("18:00", sch.to_hhmm(1080 + minutes))))
-                self.assertEqual((result["conflicts"], places(result)), ([], [("a", day(0), "18:00", sch.to_hhmm(1080 + minutes))]))
+                result = build(inputs([item("a", minutes, due=day(1))], availability=self.EVENINGS("18:00", study_time.to_hhmm(1080 + minutes))))
+                self.assertEqual((result["conflicts"], places(result)), ([], [("a", day(0), "18:00", study_time.to_hhmm(1080 + minutes))]))
 
     def test_an_assignment_that_fills_every_evening(self):
         result = build(inputs([item("a", 180, due=day(2))], availability=self.EVENINGS("18:00", "19:30")))
@@ -1163,7 +1164,7 @@ class FeasibilityTests(unittest.TestCase):
                 per_day = {}
                 for _, when, start, end in places(build(inputs([item("p", minutes, kind="project", due=day(due))],
                                                                availability=self.EVENINGS("16:00", "21:00")))):
-                    per_day[when] = per_day.get(when, 0) + sch.to_minutes(end) - sch.to_minutes(start)
+                    per_day[when] = per_day.get(when, 0) + study_time.to_minutes(end) - study_time.to_minutes(start)
                 self.assertEqual(sum(per_day.values()), minutes)
                 self.assertLessEqual(max(per_day.values()), 1.6 * max(60, minutes / due), per_day)
 

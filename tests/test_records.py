@@ -234,6 +234,7 @@ class WrongTypeTests(unittest.TestCase):
 
     def test_calendar(self):
         from nexo import academic_calendar as cal
+        from nexo import calendar_model
         self.check({"subjects": [{"id": "A", "name": "A", "days": ["mon"], "windows": [["10:00", "12:00"]], "balance": 0.5, "color": "#aabbcc"}],
                     "items": [{"id": "i", "subject": "A", "kind": "theory", "title": "t", "minutes": 60, "due": "2027-04-01", "after": [], "topics": ["t"]}],
                     "exams": [{"id": "e", "subject": "A", "date": "2027-04-10", "start": "10:00", "covers": ["i"]}],
@@ -241,9 +242,9 @@ class WrongTypeTests(unittest.TestCase):
                     "events": [{"id": "v", "date": "2027-03-05", "title": "t", "subject": "A"}],
                     "exceptions": [{"id": "x", "from": "2027-03-10", "to": "2027-03-12", "windows": []}],
                     "availability": {"mon": [["08:00", "12:00"]]}, "settings": {"review": "spaced", "default_minutes": {"theory": 60}}},
-                   cal.normalize_inputs)
+                   calendar_model.normalize_inputs)
         self.check({"schema_version": 1, "records": [{"id": "r1", "session": "a@1", "item": "i", "subject": "A", "date": "2027-03-01",
-                                                      "status": "completed", "minutes": 60}]}, cal.normalize_log)
+                                                      "status": "completed", "minutes": 60}]}, calendar_model.normalize_log)
 
 
 if __name__ == "__main__":

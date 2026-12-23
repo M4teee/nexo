@@ -31,10 +31,13 @@ from .projects import code_state
 from .records import dump_json, note_untouched
 from .transaction import apply_transaction, file_state, recover_unfinished, vault_lock
 from .vault import CONFIG_PATH, config_bytes, validate_vault
+from .work_library import all_roles
 from .work_model import (
     ACTIVITY, DEFAULT_FOLDER, LIBRARY, MAX_BATCH, MAX_FILE_BYTES, PROJECT, README, README_TEXT, RUNS, Workspace,
     empty_library, find_item, integrity, now_text)
-from .work_ops import ACTIONS, AGREE, Ctx, HANDLERS, LIBRARY_ACTIONS, REFERENCES, all_roles, evidence_add
+from .work_ops import ACTIONS, Ctx, HANDLERS, LIBRARY_ACTIONS, REFERENCES
+from .work_plan import AGREE
+from .work_runs import evidence_add
 from .work_views import lane_layout, render_overview
 
 OVERVIEW = "Project.md"

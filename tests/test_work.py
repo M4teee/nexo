@@ -19,7 +19,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from nexo import prompts, work, work_app, work_model, work_ops, work_views
+from nexo import prompts, work, work_app, work_model, work_ops, work_runs, work_views
 from nexo import kickoff, lanes, workflows as wf
 from nexo.errors import ConflictError, ValidationError
 from nexo.vault import adopt_vault, initialize_vault, validate_vault
@@ -866,12 +866,12 @@ class RoleAndAssignmentTests(Base):
                                          "status": status, "tasks": [task], "source": "captured",
                                          "exit_code": 0 if status == "passed" else 1})
         scope("T-1", "passed")
-        work_ops._accept_guard(ctx, None, item)
+        work_runs._accept_guard(ctx, None, item)
         scope("T-2", "failed")
         with self.assertRaisesRegex(ValidationError, "task T-2"):
-            work_ops._accept_guard(ctx, None, item)
+            work_runs._accept_guard(ctx, None, item)
         scope("T-2", "passed")
-        work_ops._accept_guard(ctx, None, item)
+        work_runs._accept_guard(ctx, None, item)
 
 
 class PromptTests(Base):

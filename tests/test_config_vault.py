@@ -9,7 +9,7 @@ import warnings
 from pathlib import Path
 from unittest.mock import patch
 
-from nexo import academic_calendar, demo, work
+from nexo import academic_calendar, calendar_model, demo, work
 from nexo.audit import audit_vault
 from nexo.config import validate_vault_config
 from nexo.errors import ConflictError, ValidationError
@@ -157,7 +157,7 @@ class VaultTests(unittest.TestCase):
         academic_calendar.change({"action": "exception", "id": "x", "from": "2027-01-01", "to": "2027-01-01", "windows": []}, vault, yes=True)
         path.write_text("{", encoding="utf-8")
         with self.assertRaises(ValidationError) as caught:
-            academic_calendar.Workspace(vault).load()
+            calendar_model.Workspace(vault).load()
         copy = re.search(r"is in (\.nexo/transactions/\w+/backup/\S+Inputs\.json)", str(caught.exception))
         self.assertEqual((vault / copy.group(1)).read_bytes(), before, "the newest one, not any")
         path.chmod(0)

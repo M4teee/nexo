@@ -14,6 +14,7 @@ Requests
 """
 
 from . import academic_calendar as cal
+from . import calendar_model, calendar_views
 from . import localapp
 from .errors import ValidationError
 
@@ -27,17 +28,17 @@ def _op(body):
 
 
 def state(vault, today=None):
-    result = cal.status(vault, today)
+    result = calendar_views.status(vault, today)
     if not result.get("set_up"):
         return result
-    ws = cal.Workspace(vault).load()
+    ws = calendar_model.Workspace(vault).load()
     inputs = ws.inputs
     summary = {row["id"]: row for row in result["subjects"]}
     # full subject rows (what the page edits) with the progress the overview computed
     result["subjects"] = [dict(row, **{k: summary[row["id"]][k] for k in ("items", "done", "minutes", "remaining")})
                           for row in inputs["subjects"]]
     result.update({key: inputs[key] for key in ("items", "classes", "exams", "events", "exceptions")})
-    result["history"] = cal.history(vault)["versions"]
+    result["history"] = calendar_views.history(vault)["versions"]
     return result
 
 
@@ -50,7 +51,7 @@ def dispatch(vault, path, body=None, today=None):
         version = op.get("version")
         if version is not None and type(version) is not int:
             raise ValidationError("\"version\" must be a number.")
-        return cal.agenda(vault, op.get("from"), op.get("to"), today=today, version=version)
+        return calendar_views.agenda(vault, op.get("from"), op.get("to"), today=today, version=version)
     if path == "/api/change":
         return cal.change(op, vault, body.get("yes") is True, body.get("expected"), today)
     if path == "/api/plan":
@@ -60,7 +61,7 @@ def dispatch(vault, path, body=None, today=None):
         return cal.plan(vault, body.get("yes") is True, op.get("from"), op.get("full") is True, op.get("reason"),
                         op.get("allow_conflicts") is True, body.get("expected"), today)
     if path == "/api/explain":
-        return cal.explain(op.get("session"), vault, today)
+        return calendar_views.explain(op.get("session"), vault, today)
     raise ValidationError("Unknown request: {}".format(path))
 
 
@@ -70,7 +71,7 @@ APP = localapp.App("calendar", "calendar-app", "Study calendar", dispatch, ("/ap
 
 def api(request, vault=None):
     """`nexo calendar api`: one request from the Obsidian plugin."""
-    return APP.api(request, cal.Workspace(vault).root)
+    return APP.api(request, calendar_model.Workspace(vault).root)
 
 
 def page():
@@ -79,7 +80,7 @@ def page():
 
 def make_server(vault=None, port=0):
     """A ready server for the vault's calendar (checked first, so a missing setup fails before listening)."""
-    ws = cal.Workspace(vault)
+    ws = calendar_model.Workspace(vault)
     return localapp.AppServer(APP, ws.root, port)
 
 
