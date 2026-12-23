@@ -2,6 +2,29 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
+## 0.4.0 - unreleased
+
+Each project now has two sets of documents, kept apart: the public ones in its repository, and yours in your vault.
+
+### Added
+
+- **A private notebook for each project**, in your vault: what it is, status, roadmap, architecture, decisions, research, ideas, risks, history and references, always with the same names. A new project gets it when it is created; for the others, `nexo project docs init`. Nexo never replaces a note, and finds the folder if you move it. [Guide](docs/project-documentation.md)
+- **`nexo project docs check`** says who each Markdown file of a repository is for and what should not be published: a private note, a link to a vault, a file that nobody declared. It never reads the vault, so it can run in CI (`--strict`).
+- **`nexo project docs migrate`** takes private documents from a repository to the notebook: an exact copy, and the original deleted only if you ask and Git has it.
+- **`nexo-docs`**, a skill in the package `work`, so that your agent decides where something is written, or whether to write it.
+- `[docs] public` in `.nexo-project.toml`: the documents written for the public.
+- `nexo privacy scan` reports Markdown files marked `audience: private`.
+
+### Changed
+
+- **`nexo project decision` writes in the private notebook.** For the previous result, a file in `docs/decisions/` of the repository, add `--public`.
+- `nexo project init` also registers the project in the workspace and creates its notebook, if your vault has a workspace. `--no-notebook` leaves the vault alone.
+- Prompts, worker briefs and the skills that close, resume and investigate follow the same rule: plans, status and reports do not go to the repository.
+
+### Fixed
+
+- The guide for existing vaults has the folder of the backups on Windows, and the configuration reference says how many changes can be undone.
+
 ## 0.3.0 - 2026-12-23
 
 Nexo runs on Windows. On macOS and Linux nothing changes in what it does or in your files.

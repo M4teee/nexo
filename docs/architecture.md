@@ -37,6 +37,7 @@ Nexo touches these kinds of location:
 | `notes.py`, `indexes.py`, `context.py`, `audit.py` | Notes, generated indexes, context packs, audit |
 | `updates.py`, `migrations.py` | Template updates, conflict resolution, state migrations |
 | `projects.py`, `checkouts.py`, `contracts.py` | Git discovery and project profiles; what changed in a checkout and its submodules, compared from a Git folder made by Nexo; task contracts and scope checks |
+| `notebook.py`, `project_docs.py` | The private notebook of a project: its notes, where it is, what is missing in it; the audience of the documents of a repository, the check, and the move of private ones to the notebook |
 | `persistence.py`, `agents.py` | Wrap-ups, decision records, agent instructions |
 | `packages.py` | Package catalog, dependency resolution, skill installation and agent links (`nexo packages`) |
 | `discovery.py` | Discovery inbox parsing, link normalization, research records and their states, research plans (`nexo discover`) |
@@ -208,6 +209,18 @@ On Windows a file that another program has open cannot be moved: Nexo tries for 
 `nexo vault rollback` undoes a committed change whose files are still as it left them (the notes that Nexo writes from the data, marked `derived` in the journal, are left alone if the user edited them), for the operations in `updates.UNDOABLE`; creating or adopting a vault, migrating its state and installing plugins are left out, because undoing them is not returning to a state Nexo can work with. The ten newest updates and resolutions keep their before-images, and so do the ten newest finished journals of the other operations; older ones are pruned. `prepared`, `applying`, unreadable, and unknown journals are never pruned.
 
 New single files (notes, wrap-ups) are published in the same exclusive way under the vault lock and need no journal.
+
+## Public and private documents
+
+A project has two sets of [documents](project-documentation.md): the public ones in its repository and the private ones in its notebook, a folder of the vault.
+
+- **The place decides.** What is in the vault is private, without marks to maintain. In a repository a file is public when its properties, the project's list or a well-known name say so; if nothing does, it is reported. A third class, for "internal" documents, was rejected: everything that is not public goes to the same place, so the class would change nothing.
+- **The check never reads the vault.** It runs in CI and on other people's machines, where there is no vault, and what it prints there is public. So it can only judge what is in the repository. The notes of a notebook carry `audience: private` for this reason: a copy that ends in a repository gives itself away, to this check and to the privacy scanner.
+- **Names raise a warning, never an error.** A name or a phrase is a clue. Only a declaration, or a link to a vault, is an error; a project that wants more uses `--strict`, as Nexo's own CI does.
+- **One identity.** The notebook belongs to a project of the workspace, which knows its repository by the Git directory that all the worktrees share. `Project.json` records the folder, and the `project` property of the notebook's `README.md` finds it again if the user moves it.
+- **Nexo writes a note once.** The notes are the user's from then on: they are not in the vault manifest, and only `nexo project decision` edits one, to add an entry. They are created in the transaction that creates the project.
+- **Tasks are not in the notebook.** They have states and evidence in the workspace, and a second list would contradict it.
+- **Migration copies first.** The copy is byte for byte and is read back; an original is deleted only if the last commit has the same content. Nexo does not rewrite Git history.
 
 ## Projects and scope checks
 

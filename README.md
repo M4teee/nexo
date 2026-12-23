@@ -76,6 +76,7 @@ The starter set installs the first group; the rest are [packages](docs/packages.
 | **[Vault](docs/guides/vault-tutorial.md)** | A clean Obsidian template, indexes, health checks, and skills to capture, research and close work | starter |
 | **[Navigator](docs/obsidian.md)** | An Obsidian sidebar with a focus mode, and the pages above in tabs | starter |
 | **[Project workspace](docs/work.md)** | Assignments and other projects: requirements, tasks, prompts, workflows, checks that Nexo ran | add |
+| **[Public and private documents](docs/project-documentation.md)** | The repository keeps the documentation for others; your plans, decisions and status stay in a notebook in your vault | add |
 | **[Repository tasks](docs/how-to/projects.md)** | For any Git project: which paths a worker may touch, checked before you merge | add |
 | **[Orchestration](docs/orchestration.md)** · **[Discovery inbox](docs/discovery.md)** | When to delegate to cheaper models; links to evaluate later | add |
 | **[Nexo City](docs/city.md)** | Your vault as a 3D city. Read-only, and just for the pleasure of it | add |

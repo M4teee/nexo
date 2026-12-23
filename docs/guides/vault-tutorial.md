@@ -69,7 +69,7 @@ $ ls -A Notes
 | `AGENTS.md` | Instructions for AI agents. The block between `<!-- nexo:begin managed -->` and `<!-- nexo:end managed -->` belongs to Nexo; add your own conventions below it |
 | `00-System/` | Conventions (`README.md`), `Templates/Note.md`, and the generated `Indexes/` |
 | `10-Inbox/` | Quick captures to organize later |
-| `20-Projects/` | Notes about active work; repositories stay outside the vault |
+| `20-Projects/` | A [private notebook](../project-documentation.md) for each project, and the workspace with its tasks; repositories stay outside the vault |
 | `30-Knowledge/` | Your own synthesized, reusable notes |
 | `40-References/` | One note per external source, always with a `source` |
 | `50-Resources/`, `90-Archive/` | Supporting material and finished work |

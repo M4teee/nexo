@@ -52,6 +52,7 @@ Before modifying an existing plugin folder, `community-plugins.json`, or `appear
 
 - **macOS:** `~/Library/Application Support/Nexo/obsidian-plugin-backups/`
 - **Linux:** `$XDG_DATA_HOME/nexo/obsidian-plugin-backups/` (default `~/.local/share/nexo/obsidian-plugin-backups/`)
+- **Windows:** `%USERPROFILE%\.local\share\nexo\obsidian-plugin-backups\`
 
 Backups never sit inside your vault, so they do not enter your sync or Git history.
 

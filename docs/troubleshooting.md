@@ -105,6 +105,14 @@ Another program (Obsidian, a sync client, an editor) changed a file while Nexo w
 
 `vault note`, `project decision` and `project wrapup` never overwrite. Choose another title, or edit the existing file.
 
+### `nexo project docs check` reports a file that is fine
+
+Nothing declares that it is public. Add its path, or its folder, to `[docs] public` in `.nexo-project.toml`. For a name such as `roadmap.md` a folder is not enough: name the file ([why](project-documentation.md#who-a-document-is-for)).
+
+### `nexo privacy scan` reports `private_document`
+
+A Markdown file with `audience: private`, the mark of the notes of a private notebook, is among what Git would publish. Take it back to the vault. If it was written for the public, remove that property.
+
 ### `Reference notes require --source for traceability.`
 
 Add `--source "https://…"` or a citation.
@@ -204,4 +212,4 @@ When run interactively without `--vault`, the installer asks for a path. With `-
 In a vault created by `nexo init` the plugin is a managed template file: `nexo vault update` installs and updates it. The message appears when a plugin file there was edited or removed from `community-plugins.json`; resolve it like any update conflict ([Managed updates](how-to/updates.md)).
 
 **Does `nexo project` change my repository?**
-Only when you ask it to create a file: a profile (`init`), a decision record, or agent instructions. It never writes locks or journals into a repository, and the repository works without Nexo.
+Only when you ask it to: it creates a profile (`init`), a public decision record (`decision --public`) or agent instructions, and `docs migrate --remove` deletes the files you name after copying them to your vault. It never writes locks or journals into a repository, and the repository works without Nexo.

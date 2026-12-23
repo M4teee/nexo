@@ -11,6 +11,7 @@ Nexo is provider-independent. It never calls an AI service; instead it gives any
 | "Save this link for later" / "research my discovery inbox" | `nexo discover add`; the `nexo-discover` skill ([Discovery](../discovery.md)) |
 | "I have to build an app for this course" / "split this into branches" | the `nexo-work` skill: `nexo work kickoff`, `coverage`, `lanes`, `assign --lane` ([Course projects](../work.md#course-projects)) |
 | "Set up a project for this repo" / "let's discuss this feature" / "generate the implementation prompt" / "what's blocked?" / "is this verified?" | the `nexo-work` skill: `nexo work init`, `batch`, `change`, `plan`, `prompt`, `handoff`, `evidence run`, `open` ([Project workspace](../work.md)) |
+| "Where should I write this?" / "record this decision" / "move my plans out of the repository" | the `nexo-docs` skill: `nexo project docs init`, `status`, `check`, `migrate`, `nexo project decision` ([Public and private documents](../project-documentation.md)) |
 | "Set up my study calendar" / "what do I study today?" / "I missed yesterday's session" / "my exam moved" | the `nexo-calendar` skill: `nexo calendar init`, `batch`, `plan`, `agenda`, `log`, `change`, `open` ([Study calendar](../calendar.md)) |
 | "Import my degree plan" / "I passed the final" / "what can I enroll in?" / "open my degree graph" | the `nexo-degree` skill: `nexo degree check`, `import`, `confirm`, `record`, `status`, `open` ([Degree roadmap](../degree.md)) |
 | "Set up this repository for agents" | `nexo agent install .` |
@@ -83,8 +84,10 @@ Each file in a pack is capped at 32 KiB, and what looks like a credential is red
 ```console
 $ nexo project decision --title "Keep the CLI dependency-free" --context "The demo must run anywhere." --decision "Use only the standard library."
 {
-  "active_root": "/…/demo",
-  "path": "docs/decisions/2026-12-17-keep-the-cli-dependency-free.md"
+  "audience": "private",
+  "path": "20-Projects/demo/DECISIONS.md",
+  "project": "demo",
+  "transaction": "bdafe5298a904a6e8fc3929180d295df"
 }
 $ nexo project wrapup Notes --task "Greeting option" --objective "Add a greeting option" \
     --completed "app.py prints the given name" --tests "python -m unittest" --results "All tests pass" \
@@ -96,7 +99,9 @@ $ nexo project wrapup Notes --task "Greeting option" --objective "Add a greeting
 }
 ```
 
-Decisions go to `docs/decisions/` in the project; wrap-ups go to `90-Archive/Task Wrap-ups/` in the vault. Neither overwrites an existing file.
+Decisions go to the project's private notebook, in the vault; with `--public`, to `docs/decisions/` in the repository. Wrap-ups go to `90-Archive/Task Wrap-ups/` in the vault. None of them overwrites what exists.
+
+Prompts, context packs of a workspace and worker briefs carry the same rule: a worker writes the documentation for users and contributors, and reports the rest instead of leaving it in a file of the repository.
 
 ## What scope checks catch
 

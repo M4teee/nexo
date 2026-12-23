@@ -100,12 +100,16 @@ Optional. `.nexo-project.toml` gives a repository a display name for context pac
 ```toml
 schema_version = 1
 name = "demo"
+
+[docs]                                    # optional
+public = ["docs/", "docs/roadmap.md"]
 ```
 
 | Key | Type | Required | Meaning |
 |---|---|---|---|
 | `schema_version` | integer | yes | Must be `1`. |
 | `name` | string | yes | Non-empty, single line, at most 200 characters. |
+| `docs.public` | list of strings | no | Markdown files written for the public, with the path rules of [task contracts](cli.md#contract-format): `docs/` is the folder and all it contains. `nexo project docs check` reports the rest. A file or folder with a name such as `roadmap` or `ideas` needs a rule that names it ([why](../project-documentation.md#who-a-document-is-for)). |
 
 A linked worktree without its own profile uses the one in the main checkout. The file must be a regular file, not a symlink. Commit it with the project.
 
@@ -123,4 +127,4 @@ Contracts are JSON files you create with `nexo project contract` and then edit. 
 | Note file name (slug) | 100 characters |
 | Template ZIP extraction | 2000 files, 20 MiB uncompressed |
 | Privacy scan | files up to 10 MiB; archives up to 5000 members and 50 MiB, nested two levels |
-| Rollback history | the 10 most recent committed updates |
+| Rollback history | the 10 newest updates and resolutions, and the 10 newest changes of the other kinds together |

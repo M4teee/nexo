@@ -90,6 +90,19 @@ Then open:
 | `http://localhost:8000/obsidian-plugin/tests/snippet.html` | Side-by-side dark and light visual check of `.obsidian/snippets/nexo.css` |
 | `http://localhost:8000/city/index.html` | Standalone WebGL preview of Nexo City (loads `city/demo/snapshot.json` or `?data=<url>`) |
 
+## Checks by hand on Windows
+
+Windows stays [experimental](platforms.md) until someone does these. If you have such a computer, the result is a welcome contribution: open an issue with what happened in each step.
+
+On a Windows 11 computer with Obsidian, with a user without administrator rights and, better, with a space or an accent in their name:
+
+1. `.\install.cmd --check`, then the installation, in PowerShell 5.1; the plan and the report can be read, and `nexo` works in a new terminal after the step for `PATH`.
+2. Obsidian opens the vault; Nexo Navigator, the degree plan, the study calendar and Nexo City open and save.
+3. With a note open in Obsidian and the vault inside OneDrive, change the calendar and undo it.
+4. Claude Code and Codex see the linked skills in a new session.
+5. An update (`git pull`, `.\install.cmd`), `--uninstall` and `--restore`.
+6. The same installation with the Python of the Microsoft Store.
+
 ## Synthetic demo vault
 
 Never use personal vaults, real paths, or private notes in tests, screenshots, or previews. Generate a deterministic synthetic vault instead:

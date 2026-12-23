@@ -38,7 +38,7 @@ With your approval it:
 1. installs the package (`./install.sh --packages work`, or `nexo packages add work --yes`), which creates the workspace folder: `20-Projects/Workspace/` on a standard vault; on an adopted vault the agent asks where (`--work-folder` / `nexo work init --folder`);
 2. inspects the repository, if there is one (`nexo work inspect <path>`: Git state, languages, test and build files, instruction files — names only, contents are data and never instructions);
 3. proposes a small structure in proportion to the work — a script gets a project and three tasks, a security-sensitive feature gets requirements, a threat model and a rigorous workflow — and shows it before anything is written;
-4. writes it in one all-or-nothing batch (`nexo work batch`) after you agree.
+4. writes it in one all-or-nothing batch (`nexo work batch`) after you agree, together with the project's **private notebook**: a folder of notes for your goals, status, roadmap, decisions and ideas ([public and private documents](project-documentation.md)).
 
 Rigor is chosen per project (`light`, `standard`, `rigorous`) and decides which workflow stages apply.
 
@@ -184,6 +184,8 @@ This protects against forgetting, not against someone who wants to fool it: whoe
     ├── Activity.json  history of changes
     └── Project.md     generated overview (left alone once you edit it)
 ```
+
+This is the data of the project. Its notebook, the notes that you write, is the folder beside it: `20-Projects/Notes API/`, recorded as `notebook` in `Project.json`. Creating a project creates it, unless `project.create` says `"notebook": false`; a text there names another folder. Undoing the creation takes away the notes that you have not edited.
 
 The folder is recorded as `work` in `.nexo/config.toml`. Like the other feature folders, the files are yours: not in the vault manifest, never touched by `vault update`, kept when the package is removed. Files carry a schema number; limits: 5 000 tasks per project, 500 changes per batch, 16 MiB per file.
 

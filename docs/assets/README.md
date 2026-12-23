@@ -9,6 +9,8 @@ docs/assets/
 ├── city/       screenshots of the Nexo City companion plugin (1600 px JPEG)
 ├── navigator/  screenshots of the Nexo Navigator plugin (PNG, 2x)
 ├── degree/     screenshot of the degree graph on the synthetic demo (scripts/degree_demo.py)
+├── calendar/   screenshots of the study calendar on the synthetic demo vault
+├── work/       screenshots of the project workspace on the synthetic demo (scripts/work_demo.py)
 ├── diagrams/   architecture and workflow diagrams (PNG)
 └── src/        sources and tools to regenerate everything above
 ```

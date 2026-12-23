@@ -14,6 +14,8 @@ nexo project context --base main          # context pack for an agent
 
 Worktrees read the profile from their own checkout, or from the main checkout if they do not have one.
 
+If your vault has a [project workspace](../work.md), `init` also registers the project there and creates its private notebook, without writing any of that in the repository; `--no-notebook` leaves it out. The profile can say which documents are public, and `nexo project docs check` compares ([public and private documents](../project-documentation.md)).
+
 ## Contract workflow
 
 1. Create the worker's worktree, then a contract for its starting commit. Store contracts where the worker cannot edit them, outside its checkout:
@@ -48,4 +50,4 @@ nexo project wrapup Notes --task "Fix parser" --objective "…" --completed "…
   --decisions "…" --open-issues "…" --risks "…" --lessons "…" --next-action "…" --integration-updates "…"
 ```
 
-Decisions are written to `docs/decisions/` in the active checkout; wrap-ups go to the vault. Neither ever overwrites an existing file.
+A decision goes to `DECISIONS.md` of the project's private notebook. With `--public` it is a file in `docs/decisions/` of the active checkout, for a decision that contributors must know. Wrap-ups go to the vault. None of them overwrites what exists.
