@@ -18,6 +18,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
 
+MAX_PART_BYTES = 64 * 2**20
 EXIT_OK = 0
 EXIT_BAD_INPUT = 2
 EXIT_MISSING_PROGRAM = 3
@@ -82,7 +83,7 @@ def _pptx_slide_paths(zf):
     rels_path = "ppt/_rels/presentation.xml.rels"
     if pres_path in names and rels_path in names:
         try:
-            rels_root = ET.fromstring(zf.read(rels_path))
+            rels_root = ET.fromstring(_read_part(zf, rels_path))
             rid_to_target = {}
             for rel in rels_root:
                 rid = rel.attrib.get("Id")
@@ -90,7 +91,7 @@ def _pptx_slide_paths(zf):
                 if rid and target:
                     resolved = posixpath.normpath(posixpath.join("ppt", target)).lstrip("/")
                     rid_to_target[rid] = resolved
-            pres_root = ET.fromstring(zf.read(pres_path))
+            pres_root = ET.fromstring(_read_part(zf, pres_path))
             ordered = []
             for sld in pres_root.iter(f"{{{P_NS}}}sldId"):
                 rid = sld.attrib.get(f"{{{R_NS}}}id")
@@ -112,7 +113,7 @@ def _pptx_notes_path(zf, slide_path, names):
     rels_path = posixpath.join(slide_dir, "_rels", slide_name + ".rels")
     if rels_path in names:
         try:
-            rels_root = ET.fromstring(zf.read(rels_path))
+            rels_root = ET.fromstring(_read_part(zf, rels_path))
             for rel in rels_root:
                 rtype = rel.attrib.get("Type", "")
                 target = rel.attrib.get("Target", "")
@@ -130,6 +131,13 @@ def _pptx_notes_path(zf, slide_path, names):
     return None
 
 
+def _read_part(zf, name):
+    """One file of an Office document, refusing the sizes only a decompression bomb has."""
+    if zf.getinfo(name).file_size > MAX_PART_BYTES:
+        raise ExtractError(f"{name} is larger than {MAX_PART_BYTES // 2**20} MB uncompressed; the file is damaged or unsafe")
+    return zf.read(name)
+
+
 def extract_pptx(path, pages):
     try:
         zf = zipfile.ZipFile(path)
@@ -145,7 +153,7 @@ def extract_pptx(path, pages):
             if pages and not (pages[0] <= idx <= pages[1]):
                 continue
             try:
-                slide_root = ET.fromstring(zf.read(slide_path))
+                slide_root = ET.fromstring(_read_part(zf, slide_path))
             except ET.ParseError as exc:
                 raise ExtractError(f"invalid XML in {slide_path}: {exc}") from exc
             lines = _extract_a_paragraphs(slide_root)
@@ -155,7 +163,7 @@ def extract_pptx(path, pages):
             notes_path = _pptx_notes_path(zf, slide_path, names)
             if notes_path:
                 try:
-                    notes_root = ET.fromstring(zf.read(notes_path))
+                    notes_root = ET.fromstring(_read_part(zf, notes_path))
                 except ET.ParseError:
                     notes_root = None
                 if notes_root is not None:
@@ -202,7 +210,7 @@ def extract_docx(path):
         if "word/document.xml" not in zf.namelist():
             raise ExtractError(f"missing word/document.xml in DOCX: {path}")
         try:
-            root = ET.fromstring(zf.read("word/document.xml"))
+            root = ET.fromstring(_read_part(zf, "word/document.xml"))
         except ET.ParseError as exc:
             raise ExtractError(f"invalid XML in word/document.xml: {exc}") from exc
     body = root.find(f"{{{W_NS}}}body")
@@ -248,7 +256,7 @@ def extract_pdf(path, pages):
     cmd = [pdftotext, "-layout"]
     if pages:
         cmd.extend(["-f", str(pages[0]), "-l", str(pages[1])])
-    cmd.extend([str(path), "-"])
+    cmd.extend([str(Path(path).absolute()), "-"])  # absolute: a name may start with "-"
     proc = subprocess.run(cmd, capture_output=True, text=True)
     if proc.returncode != 0:
         detail = (proc.stderr or proc.stdout or "pdftotext failed").strip()
@@ -369,7 +377,13 @@ def main(argv=None):
             out_dir = Path(args.out)
             out_dir.mkdir(parents=True, exist_ok=True)
             out_file = out_dir / (Path(args.file).stem + ".md")
-            out_file.write_text(markdown, encoding="utf-8")
+            try:
+                with out_file.open("x", encoding="utf-8") as handle:
+                    handle.write(markdown)
+            except FileExistsError:
+                if out_file.read_text(encoding="utf-8") != markdown:
+                    raise ExtractError(f"{out_file} already exists with other content; it may be someone's notes. Choose "
+                                       "another --out") from None
             print(str(out_file))
         else:
             sys.stdout.write(markdown)

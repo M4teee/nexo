@@ -80,8 +80,10 @@ def read(note):
     return note.read_bytes().decode("utf-8").replace("\r\n", "\n")
 
 
-def write(note, text):
-    """Replace the note atomically, keeping its line ends and permissions."""
+def write(note, text, seen):
+    """Replace the note atomically, keeping its line ends and permissions, unless it changed since it was read."""
+    if (read(note) if note.exists() else None) != seen:
+        raise ReviewError("{} changed while it was being updated; run the command again".format(note))
     if note.exists() and b"\r\n" in note.read_bytes():
         text = text.replace("\n", "\r\n")
     fd, tmp = tempfile.mkstemp(prefix=".review-", dir=note.parent)
@@ -101,7 +103,8 @@ def public(number, item, answers=False):
 
 
 def add(note, args, today):
-    text = read(note) if note.exists() else HEADER
+    seen = read(note) if note.exists() else None
+    text = HEADER if seen is None else seen
     questions = parse(text)
     question, answer = one_line(args.question), one_line(args.answer)
     if not question or not answer:
@@ -115,7 +118,7 @@ def add(note, args, today):
               "due": (today + datetime.timedelta(days=1)).isoformat()}
     block = ["## Q{} · {}".format(number, question)] + ["- {}: {}".format(key, values[key]) for key in FIELDS if values[key]]
     note.parent.mkdir(exist_ok=True)
-    write(note, text.rstrip("\n") + "\n\n" + "\n".join(block) + "\n")
+    write(note, text.rstrip("\n") + "\n\n" + "\n".join(block) + "\n", seen)
     return {"added": "Q{}".format(number), "due": values["due"]}
 
 
@@ -158,7 +161,7 @@ def answer(note, args, today):
         else:
             missing.append(entry)
     lines[item["at"] + 1:item["at"] + 1] = missing
-    write(note, "\n".join(lines))
+    write(note, "\n".join(lines), text)
     return {**public(int(match.group(1)), item, answers=True), **({"mistake": changes["mistake"]} if "mistake" in changes else {})}
 
 

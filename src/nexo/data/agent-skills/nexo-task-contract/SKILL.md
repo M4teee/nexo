@@ -23,13 +23,13 @@ A one-file fix needs no contract. Closing a session (status, decisions, commit s
 ### Before: define
 
 1. Create the contract outside the checkout: `nexo project contract --objective "<objective>" --output <folder outside the checkout>/task.json`. It records the current commit as `base_revision` and hashes of the local Git configuration, hooks and excludes.
-2. Fill in `allowed_paths` (an empty list allows nothing), `forbidden_paths`, `shared_files` with their exclusive owner in `owned_shared_files`, `deliverables`, `verification` commands and `completion_criteria`. Rules are relative to the repository: `src` covers `src` and everything below it, `src/` only what is below it, `*` stays within one path segment, `**` spans segments.
+2. Fill in `allowed_paths` (an empty list allows nothing), `forbidden_paths`, `shared_files` with their exclusive owner in `owned_shared_files`, `deliverables`, `verification` commands and `completion_criteria`. Rules are relative to the repository: `src` covers `src` and everything below it, `src/` only what is below it, `*` stays within one path segment, `**` spans segments. An allowed file pattern (`src/*.py`) does not cover a folder with a matching name; forbidden rules ignore letter case.
 3. Write criteria that someone else can check ("`GET /items` returns 404 for an unknown id"), not intentions ("handles errors well").
 4. Give each writer its own worktree and paths that do not overlap. Workers must not be able to edit the contract.
 
 ### After: check
 
-5. Before integrating, run `nexo project scope <task.json> --path <worker checkout> --json`. It covers commits since the base, staged, unstaged and untracked files, ignored files under forbidden paths, nested `.gitignore`/`.gitattributes`/`.gitmodules`, links that leave the repository, embedded repositories, and Git configuration and hooks. Exit code 1 means violations: return the work or agree on a wider contract; never widen it to make the check pass.
+5. Before integrating, run `nexo project scope <task.json> --path <worker checkout> --json`. It covers every commit since the base (also a change that a later commit undid), staged, unstaged and untracked files, ignored files under forbidden paths, nested `.gitignore`/`.gitattributes`/`.gitmodules`, links that leave the repository, embedded repositories, and Git configuration and hooks. Merge the `commit` it reports. `--path` is the root of the checkout. If the user does not trust the worker, bring that commit into a clean clone (`git clone --no-local`), and compare and merge it there. Exit code 1 means violations: return the work or agree on a wider contract; never widen it to make the check pass.
 6. Run the `verification` commands yourself and get the review the risk calls for (`nexo-review`).
 
 ### At the end: record

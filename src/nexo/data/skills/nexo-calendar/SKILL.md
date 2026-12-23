@@ -34,7 +34,8 @@ For each planned subject, list its content as items: theory units or modules, pr
 - **Never invent** units, deadlines, exam dates or requirements. Unknown estimates stay `null` (Nexo uses defaults per kind and the subject's difficulty, and marks them as defaults); dates the user does not know are left out and asked later.
 - Order items as the syllabus does (`order`) and add `after` only for real prerequisites. Map exams to what they cover (`covers`; without it an exam covers the whole subject).
 - **Show the structure to the user before it is written**: subjects, items with kind, estimate and due date, classes, exams. Correct it with them.
-- Write it as one list of changes ([the change format](references/changes.md)) in a temporary file outside the vault, preview `nexo calendar batch <file> --json`, and apply with `--yes` after approval. All or nothing.
+- An assignment with one delivery is an item with `due`. If it has several deliveries, tasks or a repository, offer to run it as a project too (`nexo-work`, package `work`) and keep its study time here.
+- Write it as one list of changes ([the change format](references/changes.md)) in a temporary file outside the vault, preview `nexo calendar batch <file> --json`, show what its `difference` says, and apply with `--yes` after approval. All or nothing.
 
 ### 3. Generate and accept the plan
 
@@ -48,19 +49,23 @@ Preview `nexo calendar plan --json`. Present: the summary per subject and week, 
 | "Done", "I finished unit 3" | `nexo calendar log <session> completed [--minutes 75] [--done]` |
 | "I did half of it" | `log <session> partial --minutes 40 [--remaining 30]` |
 | "I didn't study yesterday" | `log <session> missed` (never record a miss the user did not report) |
-| "I'm sick, cancel tonight" / "postpone it to Monday" | `log <session> cancelled` / `log <session> deferred --until <date>` |
+| "I'm sick, I can't study tonight" | `change` with an `exception` for today without windows (`"windows": []`), then `plan`: it moves what was left for today. Cancelling only the session would free its time for other work tonight |
+| "Not this one tonight" / "postpone it to Monday" | `log <session> cancelled` (it comes back from tomorrow on) / `log <session> deferred --until <date>` |
 | "Move it to Saturday 10:00" | `nexo calendar move <session> --date <date> --start 10:00` (it becomes locked) |
 | "Keep this session where it is" | `nexo calendar change '{"action": "lock", "session": "<id>"}'` |
 | "The midterm moved", "new assignment", "Friday's class is cancelled" | `change` with `exam`, `item`, or `class` + `cancelled` |
 | "I can't study on Fridays any more", "holidays next week" | `change` with `availability` or `exception` |
 | "Pause Physics", "Calculus first" | `change '{"action": "subject", "id": "phys", "auto": false}'` / `"priority": 5` |
+| "I want it on my phone" | `nexo calendar export --output <file>.ics` outside the vault's notes, then tell the user to import it into a calendar of its own; repeat it when the plan changes |
 | "Why is this on Tuesday?" | `nexo calendar explain <session> --json` (its `why`, deadline, progress) |
+
+`status --json` also lists the `unrecorded` sessions of past days, without a record or left in progress (ask what happened with each one; never assume), work that does not fit in an accepted plan, and `suggestions`: subjects in progress in the degree roadmap or due dates of projects that the calendar does not have. Offer them; add them only if the user wants.
 
 Session ids come from `agenda --json`. After changes that affect the plan, `status` shows `replan.suggested` with reasons: preview `nexo calendar plan --json` (it keeps every still-valid session and explains what moves and why), show the differences, accept with `--yes`. Use `--full` only when the user wants everything rebuilt. If the user turned on `auto_replan`, revisions without conflicts are applied with the change.
 
 ### 5. Corrections
 
-History is append-only. A wrong record is corrected with `{"action": "amend", "record": "<id>", "reason": "...", ...}` or voided with `{"action": "void", "record": "<id>", "reason": "..."}`, only when the user asks. Content with history is archived (`archive`), never removed.
+History is append-only. A wrong record is corrected with `{"action": "amend", "record": "<id>", "reason": "...", ...}` or voided with `{"action": "void", "record": "<id>", "reason": "..."}`, only when the user asks. Content with history is archived (`archive`), never removed. To undo the last change as a whole ("undo that"), `nexo vault rollback <vault> --json` lists what can be undone, each with a `summary`; show the user which one, then repeat it with its id. One request may be several changes (an exception and the plan that followed): undo them from the newest back to the one that started it.
 
 ### 6. Open the calendar
 
@@ -80,7 +85,7 @@ Inputs, plan versions and the study log in the calendar folder, `Agenda.md` (the
 
 ## Limitations
 
-Dates and times are local, without time zones. Recurring classes are weekly. The scheduler is a heuristic (pace-based, deadline-aware), not an optimizer: it explains its choices and reports what does not fit. Review spacing is fixed (1 and 7 days by default). No sync with external calendars.
+Dates and times are local, without time zones. Recurring classes are weekly. The scheduler is a heuristic (pace-based, deadline-aware), not an optimizer: it explains its choices (in English: translate them) and reports what does not fit; in a term with almost no slack it may report a conflict that a person could solve by hand. Review spacing is fixed (1 and 7 days by default). `export` writes a copy for other calendars; there is no live sync.
 
 ## Dependencies
 

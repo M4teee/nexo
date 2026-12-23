@@ -219,8 +219,26 @@ class ExtractToolTests(unittest.TestCase):
             self.assertIn("## Slide 2", content)
             self.assertIn("Sampling Theorem", content)
 
+            # the same extraction again is fine; a file with other content is never replaced
+            again = [sys.executable, str(EXTRACT), str(pptx), "--pages", "2-2", "--out", str(out_dir)]
+            self.assertEqual(subprocess.run(again, capture_output=True).returncode, 0)
+            written.write_text("my notes\n", encoding="utf-8")
+            refused = subprocess.run(again, capture_output=True, text=True)
+            self.assertNotEqual(refused.returncode, 0)
+            self.assertIn("already exists", refused.stderr)
+            self.assertEqual(written.read_text(encoding="utf-8"), "my notes\n")
+
             # input file never modified
             self.assertEqual(hashlib.sha256(pptx.read_bytes()).hexdigest(), before)
+
+    def test_a_decompression_bomb_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bomb = Path(tmp) / "bomb.docx"
+            with zipfile.ZipFile(bomb, "w", zipfile.ZIP_DEFLATED) as archive:
+                archive.writestr("word/document.xml", b" " * (65 * 2**20))
+            proc = subprocess.run([sys.executable, str(EXTRACT), str(bomb)], capture_output=True, text=True)
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertIn("larger than", proc.stderr)
 
     def test_extract_docx_headings_and_paragraphs(self):
         with tempfile.TemporaryDirectory() as tmp:

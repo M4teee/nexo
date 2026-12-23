@@ -18,7 +18,7 @@ Use this skill when the user wants to inspect vault health, find inconsistencies
 
 1. **Run deterministic checks (read-only).** Execute:
    - `nexo vault validate <vault> --json` (checks `.nexo/` state and layout);
-   - `nexo vault audit <vault> --json` (reports structural and consistency findings);
+   - `nexo vault audit <vault> --json` (reports structural and consistency findings, and data files of the calendar, projects and degree that cannot be read: the message says where their previous version is);
    - `nexo privacy scan <vault> --json` (optional, if the user wants to check for accidental secrets or sensitive filenames).
    If `layout` is `"custom"`, note that template-only checks do not apply and ask the user which folders to inspect.
 2. **Inspect judgment-based issues** within the requested scope (or folders with findings):

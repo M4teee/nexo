@@ -11,7 +11,7 @@ A change is a JSON object with `"action"`. `nexo work change '<json>' --project 
 {"action": "project.update", "stage": "implementation", "approvals": ["push", "merge", "release", "deploy"]}
 ```
 
-Types: software, research, academic, infrastructure, automation, personal, other. Stages: idea, discovery, requirements, design, implementation, verification, delivery, maintenance, closed. `status: "completed"` needs no open tasks and `"by": "user"`. `accept_reported: true` lets reported (not captured) results verify tasks; leave it off. `course` (a vault folder) and `sources` (`[{"path", "role", "note"}]`, vault paths) join the project to a course; `worker_commits` says whether workers may commit in their own branch.
+Types: software, research, academic, infrastructure, automation, personal, other. Stages: idea, discovery, requirements, design, implementation, verification, delivery, maintenance, closed. `status: "completed"` needs no open tasks and `"by": "user"`. Lowering `rigor` (here or in `run.start`), removing one of the `approvals` and changing `repository` once there is evidence are the user's decisions too: ask, then send `"by": "user"`. `course` (a vault folder) and `sources` (`[{"path", "role", "note"}]`, vault paths) join the project to a course; `worker_commits` says whether workers may commit in their own branch.
 
 ## Tasks
 
@@ -28,6 +28,8 @@ Types: software, research, academic, infrastructure, automation, personal, other
 {"action": "task.waive", "id": "T-2", "reason": "...", "by": "user"}
 {"action": "task.archive", "id": "T-9", "reason": "duplicate"}
 ```
+
+Once a task has started, taking out one of its `checks` or a criterion that is not met needs `"by": "user"`: ask first, never loosen it to finish. A scope check alone never finishes a task.
 
 States and moves: backlog → ready, in_progress, cancelled; ready → backlog, in_progress, blocked, cancelled; in_progress → ready, blocked, in_review, verification, cancelled; blocked → ready, in_progress, cancelled; in_review → in_progress, verification, done, cancelled; verification → in_progress, in_review, done, cancelled; done → in_progress (reason); cancelled → backlog (reason). `in_progress` needs every dependency done. `done` needs: criteria met (required unless rigor is light), verification passed or waived, subtasks closed. Priorities: urgent, high, medium, low, none.
 
@@ -54,7 +56,13 @@ Kinds — specification: brief, problem, vision, story, requirement, nfr, use-ca
 
 ## Evidence
 
-Prefer `nexo work evidence run` (captured). Manual and review results, or results Nexo cannot run, are recorded as:
+Prefer `nexo work evidence run` (captured). A pass counts only when its command is one the user agreed for that kind (projects with `light` rigor accept any). Show the user the exact command first, then record it; the list replaces the previous one. A command that runs in a folder of the repository (`--cwd backend`) is agreed with its folder, `"cd backend && python -m pytest"`:
+
+```json
+{"action": "project.update", "check_commands": {"test": ["python -m unittest"]}, "by": "user"}
+```
+
+Manual and review results, or results Nexo cannot run, are recorded as:
 
 ```json
 {"action": "evidence.add", "kind": "review", "status": "passed", "summary": "no blocking findings", "tasks": ["T-2"], "run": "W-1"}

@@ -39,7 +39,7 @@ Most students install this partway through their degree: once the plan is confir
 
 ### 4. Record history and plans
 
-Translate the user's words into one change at a time. Preview without `--yes`, show errors and warnings, apply with `--yes`. Ask for what is missing only when it matters; never fill in dates, grades or periods the user did not give.
+Translate the user's words into one change at a time. Preview without `--yes`, show errors, warnings and `effects` (which subjects open or lock, which warnings end), apply with `--yes`. Ask for what is missing only when it matters; never fill in dates, grades or periods the user did not give.
 
 | The user says | Command |
 |---|---|
@@ -47,11 +47,13 @@ Translate the user's words into one change at a time. Preview without `--yes`, s
 | "I passed the Physics course with a 6" | `nexo degree amend <in-progress event> --outcome passed --grade 6 --reason "course finished"` (or `record ... course passed` when there is no in-progress record) |
 | "I promoted Algebra with a 9" | `nexo degree record MAT102 course promoted --grade 9` |
 | "I failed / dropped Calculus II" | `record MAT103 course failed` / `course withdrawn` |
+| "my regularity / course approval expired", "I ran out of attempts at the final" | `record MAT103 course expired --date ...` (the course has to be taken again; then record the new attempt as usual) |
 | "I failed the final with a 2", "I was absent" | `record MAT101 final failed --grade 2 --date 2025-07-20` / `final absent` |
 | "I passed the final with a 7" | `record MAT101 final passed --grade 7 --date ...` |
 | "I took the final as a free exam" | `record ... final passed --free` |
 | "they recognized it from my previous degree" | `record ... equivalence passed --source "<institution, degree>"` |
 | "that grade was wrong", "that was another subject" | `nexo degree amend <event> --grade 8 --reason ...` / `nexo degree void <event> --reason ...` |
+| "undo that" (the last change as a whole) | `nexo vault rollback <vault> --json` lists what can be undone, each with a `summary`; confirm which one, then repeat it with its id (newest first when the request was several changes) |
 | "I plan to take X next semester", "postpone Y" | `nexo degree schedule X planned --period 2027-1` / `schedule Y deferred` / `schedule Y none` |
 | "I passed the English certificate" | `nexo degree condition english met --date ...` |
 | "I took a course at another university" | `nexo degree extra EXT1 --name "..." [--credits N --counts]`, then `record EXT1 ...` |
@@ -60,15 +62,15 @@ When a change is **refused**, Nexo found an inconsistency (a final for a promote
 
 ### 5. Answer questions
 
-Use `nexo degree status --json` (`summary.enroll_open`, `summary.final_open`, each subject's `state`, `enroll.missing`, `final.missing`, `unlocks`, `remaining`) and `nexo degree show <subject> --json`. Keep the dimensions apart: the academic state (passed, course approved with the final pending, in progress, failed) is not availability (can enroll, can take the final) and neither is planning (planned, deferred). Mention planning conflicts from `warnings`.
+Use `nexo degree status --json` (add `--term 1` or `--term 2` when they ask about a term: `summary.enroll_open` then has only what begins in it; `summary.enroll_open`, `summary.final_open`, each subject's `state`, `enroll.missing`, `final.missing`, `unlocks`, `remaining`) and `nexo degree show <subject> --json`. Keep the dimensions apart: the academic state (passed, course approved with the final pending, in progress, failed) is not availability (can enroll, can take the final) and neither is planning (planned, deferred). Mention planning conflicts and approvals that may have ended from `warnings`. When the answer is about enrolling or sitting a final, also say which of the plan's `rules` could change it: Nexo keeps them as text and does not check them.
 
 ### 6. New curriculum version or degree change
 
-Import the new plan with a new id and `"supersedes": "<old id>"`, review and confirm it like any plan. Then preview `nexo degree use <new-id> --json`: it maps subjects by explicit `--map OLD=NEW`, then same id, then same name. Go through the mapping with the user (official equivalence tables first; `OLD=` means no equivalent), then apply with `--yes`. History is never rewritten: events keep their original plan and subject, and history without an equivalent stays visible as outside the plan.
+Import the new plan with a new id and `"supersedes": "<old id>"`, review and confirm it like any plan. Then preview `nexo degree use <new-id> --json`: it maps subjects by explicit `--map OLD=NEW`, then same id, then same name. Go through the mapping with the user (official equivalence tables first; `OLD=` means no equivalent; an old subject that covers several new ones is mapped to one of them and the others are recorded as an `equivalence` with it as the source; read every `merge_warnings`), then apply with `--yes`. History is never rewritten: events keep their original plan and subject, and history without an equivalent stays visible as outside the plan.
 
 ### 7. Open the graph
 
-If the user has Obsidian with Nexo Navigator (package `obsidian`), tell them to run **Nexo: Degree plan** from the command palette (or the graduation cap in the ribbon): the graph opens in an Obsidian tab, nothing to start. Otherwise `nexo degree open` serves it on this machine and opens the browser (`--no-browser` prints the address; run it in the background and give the user the address); it stops with Ctrl-C. Everything the user changes there goes through the same validation. The user can do everything there without you: record results (double-click a subject), plan periods, and edit the plan (**Edit plan**: add, change or delete subjects, drag ◆ to connect requirements, then apply; it revises the plan as a draft and moves the history like `use`). Complex requirements, group minimums, conditions and rules are yours: `nexo degree edit '<json>'` runs the editor's operations (`docs/degree.md`), or import a new version.
+If the user has Obsidian with Nexo Navigator (package `obsidian`), tell them to run **Nexo: Degree plan** from the command palette (or the graduation cap in the ribbon): the graph opens in an Obsidian tab, nothing to start. Otherwise `nexo degree open` serves it on this machine and opens the browser (`--no-browser` prints the address; run it in the background and give the user the address); it stops with Ctrl-C. Everything the user changes there goes through the same validation. The user can do everything there without you: record results (double-click a subject), plan periods, and edit the plan (**Edit plan**: add, change or delete subjects, drag ◆ to connect requirements, then apply; it revises the plan as a draft and moves the history like `use`). Complex requirements, group minimums, conditions and rules are yours: `nexo degree edit '<json>'` runs the editor's operations (listed in <https://github.com/M4teee/nexo/blob/main/docs/degree.md>), or import a new version.
 
 ## Outputs
 

@@ -13,11 +13,12 @@ error is accepted. Unknown values are `null`, never guessed.
   "duration_years": 5,
   "credit_unit": "credits",
   "terms_per_year": 2,
+  "course_valid_months": 30,
   "supersedes": "",
   "sources": [{"title": "Official plan (PDF)", "url": "https://...", "path": "25-Courses/Degree/Sources/plan-2023.pdf", "pages": "4-9", "retrieved": "2026-03-01"}],
   "groups": [{"id": "electives", "name": "Electives", "min_subjects": 3, "min_credits": 18}],
   "conditions": [{"id": "english", "text": "English proficiency certificate", "source": "p. 3"}],
-  "rules": [{"text": "Course approval expires after 2.5 years.", "source": "p. 2"}],
+  "rules": [{"text": "At most four attempts at each final exam; then the course is taken again.", "source": "p. 2"}],
   "review": [
     {"kind": "assumption", "subject": "LAW1", "text": "'having approved 120 credits' read as passed subjects"},
     {"kind": "ambiguity", "subject": "PRJ1", "text": "the table and the text disagree on the final requirement"},
@@ -34,13 +35,17 @@ error is accepted. Unknown values are `null`, never guessed.
 }
 ```
 
+`course_valid_months` is how long a course approval lasts before the final (`null` or absent: the plan does not say). Nexo
+warns when an approval may have ended; it never ends one by itself, because extensions exist: the student confirms, and the
+loss is recorded (`course expired`).
+
 ## Subjects
 
 | Field | Meaning |
 |---|---|
 | `id` | Stable identifier used everywhere; the official code when there is one (letters, digits, `.` `_` `-`) |
 | `code` | Official code when it differs from `id` |
-| `year`, `term` | Official year (1…) and term within it; `0` for entry or admission courses taken before year 1 (they are shown first); `null` for subjects without an official year (electives, a language test, a supervised internship) |
+| `year`, `term` | Official year (1…) and term within it (1 to 6, or `"annual"` for a subject that lasts the whole year); `0` for entry or admission courses taken before year 1 (they are shown first); `null` for subjects without an official year (electives, a language test, a supervised internship) |
 | `credits`, `hours` | Numbers or `null` |
 | `kind` | `mandatory` (counts toward completion), `elective` (counts through its `group`), `optional` |
 | `promotion` | `true` can be passed by promotion, `false` cannot, `null` unknown |
@@ -60,7 +65,7 @@ error is accepted. Unknown values are `null`, never guessed.
 | `{"subject": "ID", "level": "passed"}` | that subject is passed (final, promotion, equivalence, or course when it has no final) |
 | `{"credits": N}` | the credits of passed subjects reach N |
 | `{"count": N, "level": L, "from": ["ID", ...]}` | N of the listed subjects (all subjects without `from`) at level L |
-| `{"year": Y, "level": L}` | every mandatory subject of official year Y at level L |
+| `{"year": Y, "level": L}` | every mandatory subject of official year Y at level L (the subject that has the requirement does not count) |
 | `{"condition": "ID"}` | the student marked that plan condition as met |
 
 Typical wordings: "to take X you need Y *regularizada/cursada*" is `course`; "Y *aprobada*" or "final passed" is `passed`;
@@ -72,4 +77,5 @@ does not say which kind, ask the user or add an `ambiguity`; do not choose silen
 `nexo degree convert` reads a header row with these columns (only `id` and `name` are required): `id, code, name, year,
 term, credits, hours, kind, group, promotion, final_exam, free_exam, enroll_course, enroll_passed, final_course,
 final_passed, notes`. Requirement columns list subject ids separated by spaces, commas or semicolons, all required.
+`term` is a number or `annual`. A cell that cannot be read is an error that names its row and column.
 `any`, credits, counts, years and conditions are added to the JSON draft afterwards.
