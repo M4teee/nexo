@@ -22,8 +22,10 @@ Keep user vaults outside this repository. Never copy personal notes, credentials
 
 - Development environment: `./install.sh --dev` (or `python -m pip install -e .`).
 - Plugins: after editing `obsidian-plugin/` run `python scripts/build_obsidian_plugin.py`; after editing `city/` run `python scripts/build_city_plugin.py`. After changing a command run `python scripts/build_cli_reference.py`. What a system does differently (locks, moves, links, modes) goes in `src/nexo/osfiles.py`; write files as bytes or with `newline="\n"`, name the encoding, and test links with `osfiles.is_link`, not `is_symlink`. The bundles and the reference are committed and tests fail when they are stale. Visual changes: `obsidian-plugin/tests/*.html` (see `CONTRIBUTING.md`).
-- Verify: `python3 scripts/run_tests.py && PYTHONPATH=src python3 -m nexo privacy scan . && git diff --check` (Python 3.11+)
+- Verify: `python3 scripts/run_tests.py && PYTHONPATH=src python3 -m nexo privacy scan . && PYTHONPATH=src python3 -m nexo project docs check --strict && git diff --check` (Python 3.11+)
 
-Before editing: read `docs/architecture.md`; if `.agents/local/` exists (maintainer notes, not versioned), read its `estado.md` and `decisiones.md`. Follow `CONTRIBUTING.md`: standard library only at runtime, Python 3.11+. Preserve unrelated changes. Do not commit, publish or install globally unless asked.
+Before editing: read `docs/architecture.md`. If `nexo project docs status --json` finds a private notebook (the maintainer's, in their vault), read its `STATUS.md` and `DECISIONS.md`. Follow `CONTRIBUTING.md`: standard library only at runtime, Python 3.11+. Preserve unrelated changes. Do not commit, publish or install globally unless asked.
+
+Documentation has two places ([`docs/project-documentation.md`](docs/project-documentation.md)). This repository is public: write in it only for users and contributors, in the document that already covers the subject. Plans, status, ideas, research, session reports and reasons that only matter to the maintainer go to the private notebook, or in the conversation if there is none; never in a file, commit message or pull request here.
 
 After editing: report the actual results of the verification command. Update `docs/architecture.md` when a change alters the design, `docs/install/standard.md` when it changes installation, and `CHANGELOG.md` for user-visible changes.

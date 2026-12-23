@@ -24,6 +24,7 @@ The same by hand on macOS/Linux: `python -m venv .venv && . .venv/bin/activate &
 ```sh
 python3 scripts/run_tests.py                              # the whole suite, in parallel
 PYTHONPATH=src python -m nexo privacy scan .
+PYTHONPATH=src python -m nexo project docs check --strict
 git diff --check "$(git hash-object -t tree /dev/null)"   # every tracked file, as CI does
 ```
 
@@ -31,6 +32,7 @@ git diff --check "$(git hash-object -t tree /dev/null)"   # every tracked file, 
 # Windows (PowerShell)
 py scripts\run_tests.py
 $env:PYTHONPATH = "src"; py -m nexo privacy scan .
+py -m nexo project docs check --strict
 git diff --check 4b825dc642cb6eb9a060e54bf8d69288fbee4904   # the empty tree: every tracked file, as CI does
 ```
 
@@ -86,7 +88,8 @@ A package that keeps data in a folder of the vault, like `calendar`, also needs:
 ## Documentation
 
 - The documentation index is [docs/README.md](docs/README.md). Write in clear English, use relative links and image paths, and use neutral example paths such as `/data/Notes`; never a real home directory.
-- Describe only what the code does. Label optional, limited and companion features as such, and keep proposals in [docs/roadmap.md](docs/roadmap.md).
+- Everything in the repository is written for people who use Nexo or contribute to it. Plans, status, investigations and notes for yourself go in your [private notebook](docs/project-documentation.md), not here. A new Markdown file outside `docs/` and `src/nexo/data/` has to be listed in `.nexo-project.toml`; CI fails if it is not.
+- Describe only what the code does. Label optional, limited and companion features as such. [docs/roadmap.md](docs/roadmap.md) has only what users can count on; propose changes in an issue.
 - Command examples must come from a real run on synthetic data. Shorten machine-specific paths to `/…/`.
 - Do not write Nexo's current version in the documentation or its images: it goes stale with each release. Write `X.Y.Z` in example outputs; the changelog and the GitHub releases carry the number.
 - Images live in `docs/assets/`; their sources, the brand tokens and the regeneration steps are in [docs/assets/README.md](docs/assets/README.md). Diagrams are generated from `docs/assets/src/diagrams.py`: update it when a workflow changes. Screenshots must be real captures, checked at full size for private data before committing.

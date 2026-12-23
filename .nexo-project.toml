@@ -1,0 +1,19 @@
+schema_version = 1
+name = "Nexo"
+
+# The Markdown files written for the users and contributors of Nexo. `nexo project docs check --strict` runs in CI and
+# fails with any other: plans, status and notes of the maintainer do not belong in this repository.
+[docs]
+public = [
+    "docs/",
+    "docs/roadmap.md",
+    # Nexo's own product files: skills, the vault template and the empty notes of a project's notebook.
+    "src/nexo/data/",
+    "src/nexo/data/project-notebook/DECISIONS.md",
+    "src/nexo/data/project-notebook/IDEAS.md",
+    "src/nexo/data/project-notebook/RESEARCH.md",
+    "src/nexo/data/project-notebook/RISKS.md",
+    "src/nexo/data/project-notebook/ROADMAP.md",
+    "src/nexo/data/project-notebook/STATUS.md",
+    "src/nexo/data/vault-template/00-System/Templates/Note.md",
+]
