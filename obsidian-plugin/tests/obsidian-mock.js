@@ -16,6 +16,7 @@ const ICONS = {
 export function installElementHelpers() {
   const P = HTMLElement.prototype;
   P.empty = function () { this.innerHTML = ""; };
+  P.setText = function (x) { this.textContent = x; };
   P.addClass = function (...c) { this.classList.add(...c); };
   P.removeClass = function (...c) { this.classList.remove(...c); };
   P.toggleClass = function (c, v) { this.classList.toggle(c, v); };
@@ -46,8 +47,8 @@ export async function loadNavigator({ paths, vaultName = "Demo vault", active = 
   };
   class Menu { addItem() { return this; } addSeparator() { return this; } showAtMouseEvent() {} showAtPosition() {} }
   const obsidian = {
-    Plugin: class { constructor() { this.app = app; } async loadData() { return this.preset; } async saveData() {} registerView(t, f) { factories[t] = f; } addCommand() {} addRibbonIcon() { return document.createElement("div"); } addSettingTab() {} registerEvent() {} },
-    ItemView: class { constructor(leaf) { this.leaf = leaf; this.app = app; this.contentEl = leaf.contentEl; } async open() { await this.onOpen(); } getState() { return {}; } async setState() {} },
+    Plugin: class { constructor() { this.app = app; } async loadData() { return this.preset; } async saveData() {} registerView(t, f) { factories[t] = f; } addCommand() {} addRibbonIcon() { return document.createElement("div"); } addSettingTab() {} registerEvent() {} registerInterval() {} addStatusBarItem() { return document.createElement("div"); } },
+    ItemView: class { constructor(leaf) { this.leaf = leaf; this.app = app; this.contentEl = leaf.contentEl; this.containerEl = leaf.containerEl || { dataset: {} }; } async open() { await this.onOpen(); } getState() { return {}; } async setState() {} },
     FileSystemAdapter, Notice: class {}, PluginSettingTab: class {}, Setting: class {}, TFolder, TFile, Menu,
     FuzzySuggestModal: class { constructor(a) { this.app = a; } setPlaceholder() {} setInstructions() {} open() {} },
     Platform: { isDesktopApp: true }, moment: { locale: () => locale }, Keymap: { isModEvent: () => false },

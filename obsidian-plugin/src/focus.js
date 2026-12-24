@@ -108,7 +108,7 @@ export function remember(recent, path, max = MAX_RECENT) {
 }
 
 /* Persisted settings (the plugin's data.json). Any invalid value falls back to its default. */
-export const DEFAULTS = { focus: null, recent: [], folderNotes: "Home, README", density: "comfortable", restyleExplorer: true, revealActive: false, openOnStartup: true, installed: false, nexoPath: "" };
+export const DEFAULTS = { focus: null, recent: [], folderNotes: "Home, README", density: "comfortable", restyleExplorer: true, revealActive: false, openOnStartup: true, installed: false, nexoPath: "", timer: null, timerOpen: false };
 export function sanitize(d) {
   const s = { ...DEFAULTS, recent: [] };
   if (!d || typeof d !== "object") return s;
@@ -117,8 +117,9 @@ export function sanitize(d) {
   s.recent = Array.isArray(d.recent) ? [...new Set(d.recent.map(normalizePath).filter(Boolean))].slice(0, MAX_RECENT) : [];
   if (typeof d.folderNotes === "string") s.folderNotes = parseNoteNames(d.folderNotes).join(", ");
   if (d.density === "compact" || d.density === "comfortable") s.density = d.density;
-  for (const k of ["restyleExplorer", "revealActive", "openOnStartup", "installed"]) if (typeof d[k] === "boolean") s[k] = d[k];
+  for (const k of ["restyleExplorer", "revealActive", "openOnStartup", "installed", "timerOpen"]) if (typeof d[k] === "boolean") s[k] = d[k];
   if (typeof d.nexoPath === "string") s.nexoPath = d.nexoPath.trim();
+  if (d.timer && typeof d.timer === "object") s.timer = d.timer;   // checked by the timer
   return s;
 }
 

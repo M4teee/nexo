@@ -117,7 +117,7 @@
       transcriptT: "¿Ya estás cursando?", transcriptText: "Pasale a tu agente tu analítico (el PDF del sistema de tu facultad) y pedile \"completá mi historial con mi analítico\": lee cada nota y fecha, te muestra la lista y la registra cuando la aprobás.",
     },
   };
-  const { HOST, t, h, s, shape, mark, showDialog, say, localDate, fold, store, session, toggleTheme, api } = nexoPage("degree", STR);
+  const { HOST, t, h, s, shape, mark, showDialog, say, localDate, fold, store, session, toggleTheme, railButton, railOf, api } = nexoPage("degree", STR);
   // official year: 0 holds the entry courses (shown first), null the subjects without an official year (shown last)
   const yearOrder = (y) => (y == null ? 99 : y);
   const yearOf = (x) => (x.year == null ? null : x.year);
@@ -136,9 +136,7 @@
     panel: "M3.5 16.5h13M6 13.5V10M10 13.5V5.5M14 13.5V8",
     search: "M9 3.5a5.5 5.5 0 1 0 0 11a5.5 5.5 0 1 0 0-11M13 13l4 4",
     edit: "M4 16h3.5L16 7.5 12.5 4 4 12.5zM11 5.5l3.5 3.5",
-    theme: "M10 2.5v1.5M10 16v1.5M2.5 10H4M16 10h1.5M4.7 4.7l1 1M14.3 14.3l1 1M4.7 15.3l1-1M14.3 5.7l1-1M10 6.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7",
   };
-  const railIcon = (name) => shape(20, RAIL[name]);
   const META = {
     pin: "M7 13s4.5-4.2 4.5-7.3a4.5 4.5 0 0 0-9 0C2.5 8.8 7 13 7 13zM7 4.3a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3",
     reload: "M12 7a5 5 0 1 1-1.5-3.6M12 2v3h-3", check: "M7 1.5a5.5 5.5 0 1 0 0 11a5.5 5.5 0 1 0 0-11M4.5 7l1.8 1.8L9.7 5.4",
@@ -222,23 +220,14 @@
   const app = document.getElementById("app");
   let els = {};
   const narrow = () => window.innerWidth <= 860;
-  function railButton(name, label, onclick, pressed) {
-    return h("button", { class: "ic" + (pressed ? " brk" : ""), "aria-label": label, "aria-pressed": pressed == null ? null : String(!!pressed), onclick },
-      railIcon(name), h("span", { class: "tip" }, label));
-  }
   function shell() {
     app.replaceChildren();
     app.classList.toggle("side-open", st.side);
     const s0 = D().summary;
     const rail = h("nav", { class: "rail brk", "aria-label": t("sections") },
-      h("hr"),
-      railButton("panel", t("progress"), () => toggleSide(), st.side),
-      h("hr", { class: "s" }),
-      railButton("search", t("search"), () => { toggleSide(true); els.search && els.search.focus(); }),
-      h("hr", { class: "s" }),
-      st.edit ? railButton("edit", t("exitEdit"), () => { setEdit(false); load(true); }, true) : railButton("edit", t("editPlan"), enterEdit),
-      h("div", { class: "grow" }), h("hr"),
-      railButton("theme", t("theme"), toggleTheme));
+      railOf(railButton(RAIL.panel, t("progress"), () => toggleSide(), st.side),
+        railButton(RAIL.search, t("search"), () => { toggleSide(true); els.search && els.search.focus(); }),
+        st.edit ? railButton(RAIL.edit, t("exitEdit"), () => { setEdit(false); load(true); }, true) : railButton(RAIL.edit, t("editPlan"), enterEdit)));
     const tabs = ["graph", "list", "roadmap", "history"].map((v) => h("button", { "aria-current": st.view === v ? "page" : null, onclick: () => setView(v) }, t(v)));
     const plan = D().plan;
     const refresh = h("button", { class: "actualizar", title: t("reload"), "aria-label": t("reload"), onclick: async () => { refresh.classList.add("girando"); await load(true); } }, metaIcon("reload"));

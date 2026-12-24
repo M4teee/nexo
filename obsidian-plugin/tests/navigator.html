@@ -12,6 +12,7 @@
 <p id="result">Running…</p>
 <table><tbody id="t"></tbody></table>
 <div class="sidebar workspace-leaf-content" data-type="nexo-navigator"><div class="view-content" id="vc"></div></div>
+<div class="sidebar workspace-leaf-content" data-type="nexo-timer"><div class="view-content" id="timer"></div></div>
 <script type="module">
 import { runTests } from "./focus.test.js";
 const results = [], check = (n, ok, d = "") => results.push({ n, ok: !!ok, d });
@@ -22,6 +23,7 @@ for (const r of runTests()) check("logic · " + r.n, r.ok, r.d);
 /* ---------- element helpers Obsidian adds ---------- */
 const P = HTMLElement.prototype;
 P.empty = function () { this.innerHTML = ""; };
+P.setText = function (x) { this.textContent = x; };
 P.addClass = function (...c) { this.classList.add(...c); };
 P.removeClass = function (...c) { this.classList.remove(...c); };
 P.toggleClass = function (c, v) { this.classList.toggle(c, v); };
@@ -70,7 +72,7 @@ const app = {
   plugins: { enabledPlugins: new Set(["nexo-city"]) },
   workspace: {
     getLeavesOfType: (t) => leaves.filter(l => l.type === t),
-    getLeftLeaf: () => newLeaf("left"),
+    getLeftLeaf: () => newLeaf("left"), getRightLeaf: () => newLeaf("right"),
     getLeaf: (mode) => { const l = newLeaf("center"); l.mode = mode; return l; },
     revealLeaf: (l) => { revealed.push(l); },
     on: (ev, f) => { (listeners["ws:" + ev] ||= []).push(f); return { ev }; },
@@ -84,8 +86,8 @@ class Menu { constructor() { this.items = []; menus.push(this); } addItem(fn) { 
 class FuzzySuggestModal { constructor(a) { this.app = a; } setPlaceholder() {} setInstructions() {} open() { window.__picker = this; } }
 const obsidian = {
   Plugin: class { constructor() { this.app = app; this.manifest = { id: "nexo-navigator" }; } async loadData() { return saved && JSON.parse(JSON.stringify(saved)); } async saveData(d) { saved = JSON.parse(JSON.stringify(d)); }
-    registerView(t, f) { views[t] = f; } addCommand(c) { (this.commands ||= []).push(c); } addRibbonIcon() { return document.createElement("div"); } addSettingTab() {} registerEvent() {} },
-  ItemView: class { constructor(l) { this.leaf = l; this.app = app; this.contentEl = document.querySelector("#vc"); } async open() { await this.onOpen(); } getState() { return {}; } async setState() {} },
+    registerView(t, f) { views[t] = f; } addCommand(c) { (this.commands ||= []).push(c); } addRibbonIcon() { return document.createElement("div"); } addSettingTab() {} registerEvent() {} registerInterval() {} addStatusBarItem() { return this.bar = document.createElement("div"); } },
+  ItemView: class { constructor(l) { this.leaf = l; this.app = app; this.contentEl = l.side === "right" ? document.querySelector("#timer") : document.querySelector("#vc"); } async open() { await this.onOpen(); } getState() { return {}; } async setState() {} },
   FileSystemAdapter, Notice: class { constructor(m) { notices.push(m); } }, PluginSettingTab: class {}, Setting: class {},
   TFolder, TFile, Menu, FuzzySuggestModal, Platform: { isDesktopApp: true }, moment: { locale: () => locale },
   Keymap: { isModEvent: (e) => (e.metaKey || e.ctrlKey) ? "tab" : false },
@@ -300,7 +302,33 @@ try {
   check("With Obsidian in Spanish, the interface is in Spanish", p4.commands.find(c => c.id === "focus-leave").name === "Salir del foco");
   p4.onunload(); locale = "en"; document.body.classList.add("nexo-explorer");
 
-  // 18. navigation never writes to the vault
+  // 18. the study timer, in the right sidebar
+  const withTimer = new Plugin(); await withTimer.onload();
+  const sent = [], box = document.querySelector("#timer"), key = (k) => box.querySelector(`[data-key="${k}"]`);
+  const focusOf = { ok: true, set_up: true, folder: "Calendar", timer: { focus: 25, short_break: 5, long_break: 15, rounds: 4, auto: false, sound: false }, today: { minutes: 50, pomodoros: 2 }, week: { minutes: 50, pomodoros: 2 }, total: { minutes: 50, pomodoros: 2 },
+    subjects: [{ id: "calc", name: "Calculus", planned_week: 6, behind: 1, today: { minutes: 50, pomodoros: 2 }, week: { minutes: 50, pomodoros: 2 }, total: { minutes: 50, pomodoros: 2 }, next: { session: "s1", title: "Unit 1" } }], projects: [], sessions: [{ session: "s1", subject: "calc", title: "Unit 1", done: 0, needed: 2 }] };
+  let refuse = true;
+  withTimer.timer.call = async (r) => { sent.push(r); return r.path === "/api/focus" ? focusOf : refuse && r.op.session ? { ok: false, error: "No session 's1' in the plan." } : { ok: true }; };
+  await withTimer.openTimer(); await wait(30);
+  check("The timer opens in the right sidebar", leaves.find(l => l.type === "nexo-timer")?.side === "right" && box.querySelector(".nexo-timer-time").textContent === "25:00");
+  click(key("for")); const pickTarget = menus.at(-1);
+  check("It offers today's session, the subject and nothing in particular", pickTarget.items.length === 3 && pickTarget.items[0].title.includes("Unit 1"), pickTarget.items.map(i => i.title).join(" | "));
+  pickTarget.items[0].click(); click(key("go")); await frame();
+  check("Start counts, and the status bar shows it", withTimer.timer.s.state === "running" && withTimer.bar.classList.contains("is-on") && withTimer.bar.textContent.includes("Unit 1"), withTimer.bar.textContent);
+  withTimer.timer.s.ends = Date.now(); withTimer.timer.beat(); await wait(30);
+  const asked = sent.filter(r => r.path === "/api/change").map(r => r.op);
+  check("A pomodoro is recorded; if its session is gone, in its subject", asked.length === 2 && asked[0].session === "s1" && asked[1].subject === "calc" && asked[1].key === asked[0].key && withTimer.timer.waiting.length === 0, JSON.stringify(asked));
+  check("Then it offers the break", withTimer.timer.s.phase === "short_break" && key("go").textContent === "Take the break" && notices.at(-1).includes("Time for a break"));
+  withTimer.timer.call = async () => { throw new Error("nexo is not here"); };
+  click(key("end")); click(key("go")); withTimer.timer.s.ends = Date.now(); withTimer.timer.beat(); await wait(30);
+  check("What cannot be recorded waits, and says so", withTimer.timer.waiting.length === 1 && box.textContent.includes("1 waiting to be recorded"), box.textContent);
+  click(key("gear")); await frame();
+  check("Its settings open in the same card", box.querySelectorAll(".nexo-timer-set input").length === 6);
+  click(key("gear")); click(key("more")); await frame();
+  check("The week opens to each subject", box.querySelector(".nexo-timer-row")?.textContent.includes("Calculus2/6"), box.textContent);
+  withTimer.onunload(); document.body.classList.add("nexo-explorer");
+
+  // 19. navigation never writes to the vault
   check("Navigating, focusing, renaming and restarting wrote nothing to the vault", writes.length === 0, JSON.stringify(writes));
   check("Obsidian icons were used (setIcon)", icons > 0);
 } catch (err) { check("Run", false, String(err.stack || err)); }

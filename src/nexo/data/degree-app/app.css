@@ -242,15 +242,19 @@ dialog { padding: 0; border: 0; background: transparent; color: var(--text); max
   .meta .loc { display: none; }
 }
 @media (max-width: 860px) {
-  :root { --left: var(--gap); --under: calc(var(--gap) + 92px); }
+  :root { --under: calc(var(--gap) + 92px); }
   .top { grid-template-columns: 1fr auto; height: auto; padding: 10px 12px; row-gap: 10px; }
   .top .nav { grid-column: 1 / -1; grid-row: 2; justify-content: space-between; gap: 0; }
   .nav button { font-size: 12px; }
-  .stage { inset: 0 0 60px; }
-  .side, .pin { max-height: calc(100% - var(--below) - 68px); }
-  .side { left: var(--gap); right: var(--gap); width: auto; z-index: 7; }
-  .pin { left: var(--gap); right: var(--gap); width: auto; z-index: 8; }
+  .side { right: var(--gap); width: auto; z-index: 7; }
+  .pin { left: var(--left); right: var(--gap); width: auto; z-index: 8; }
   .app.side-open .scroll, .app.pin-open .scroll { padding-left: var(--gap); padding-right: var(--gap); }
   .sample { display: none; }
   .editbar .note { display: none; }
+}
+/* a phone: the rail is a bar at the bottom (page-base.css) */
+@media (max-width: 480px) {
+  :root { --left: var(--gap); }
+  .stage { inset: 0 0 60px; }
+  .side, .pin { max-height: calc(100% - var(--below) - 68px); }
 }

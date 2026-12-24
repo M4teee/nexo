@@ -26,7 +26,17 @@ const STRINGS = {
     degreeTitle: "Degree plan", degreeNoCli: "Nexo's command line was not found.", degreeNoCliDetail: "The degree plan and the study calendar run through the nexo command. Install or repair Nexo (ask your agent), or set where it is in the settings of Nexo Navigator.",
     degreeFailed: "The degree plan could not be opened.", degreeOld: "The installed nexo is older than this plugin: update Nexo (ask your agent).", degreeRetry: "Try again", degreeTimeout: "nexo did not answer in time.",
     calendarTitle: "Study calendar", calendarFailed: "The study calendar could not be opened.",
-    workTitle: "Projects", workFailed: "The project workspace could not be opened."
+    workTitle: "Projects", workFailed: "The project workspace could not be opened.",
+    appCity: "Nexo City", appDegree: "Degree plan", appCalendar: "Study calendar", appWork: "Projects", appTimer: "Study timer",
+    cmdTimer: "Study timer", cmdTimerToggle: "Start or pause the study timer", timerTitle: "Study timer",
+    timerFocus: "FOCUS", timerBreak: "BREAK", timerLongBreak: "LONG BREAK", timerPaused: "PAUSED", timerRound: "Pomodoro {a} of {b}",
+    timerStart: "Start", timerPause: "Pause", timerResume: "Resume", timerStop: "Finish now", timerRest: "Take the break", timerSkip: "Skip",
+    timerFor: "Studying", timerChoose: "What are you going to study?", timerNothing: "Nothing in particular", timerNow: "Today",
+    timerFocusOver: "pomodoro finished. Time for a break.", timerBreakOver: "the break is over.", timerSaved: "{n} min counted.", timerBusy: "the timer is running: finish it to change what it is for.",
+    timerAsk: "a pomodoro ended while nobody was counting.", timerAskText: "It ended while Obsidian was closed or the computer slept. Did you study it?", timerCount: "Count it", timerDiscard: "Discard",
+    timerSettings: "Set the timer", timer_focus: "Focus (min)", timer_short_break: "Break (min)", timer_long_break: "Long break (min)", timer_rounds: "Pomodoros until it", timer_auto: "Go on by itself", timer_sound: "Sound", timerApply: "Save",
+    timerToday: "Today", timerWeek: "Week", timerTotal: "Total", timerBehind: "{n} behind", timerNoWeek: "Nothing this week yet.", timerSeeAll: "All my time",
+    timerNoCalendar: "To keep your time, ask your agent: “set up my study calendar”.", timerWaiting: "{n} waiting to be recorded."
   },
   es: {
     focusRegion: "Foco actual", scopeLabel: "Alcance", vaultTabLabel: "Mostrar toda la bóveda", focusTabSwitch: "Cambiar a otro foco…", focusTabReturn: "Volver al último foco o elegir uno",
@@ -54,7 +64,17 @@ const STRINGS = {
     degreeTitle: "Plan de estudios", degreeNoCli: "No se encontró la línea de comandos de Nexo.", degreeNoCliDetail: "El plan de estudios y el calendario funcionan con el comando nexo. Instalá o repará Nexo (pedíselo a tu agente) o indicá dónde está en los ajustes de Nexo Navigator.",
     degreeFailed: "No se pudo abrir el plan de estudios.", degreeOld: "El nexo instalado es anterior a este plugin: actualizá Nexo (pedíselo a tu agente).", degreeRetry: "Reintentar", degreeTimeout: "nexo no respondió a tiempo.",
     calendarTitle: "Calendario de estudio", calendarFailed: "No se pudo abrir el calendario de estudio.",
-    workTitle: "Proyectos", workFailed: "No se pudo abrir el espacio de proyectos."
+    workTitle: "Proyectos", workFailed: "No se pudo abrir el espacio de proyectos.",
+    appCity: "Nexo City", appDegree: "Plan de estudios", appCalendar: "Calendario de estudio", appWork: "Proyectos", appTimer: "Temporizador",
+    cmdTimer: "Temporizador de estudio", cmdTimerToggle: "Iniciar o pausar el temporizador", timerTitle: "Temporizador",
+    timerFocus: "ENFOQUE", timerBreak: "DESCANSO", timerLongBreak: "DESCANSO LARGO", timerPaused: "EN PAUSA", timerRound: "Pomodoro {a} de {b}",
+    timerStart: "Empezar", timerPause: "Pausar", timerResume: "Seguir", timerStop: "Terminar", timerRest: "Descansar", timerSkip: "Saltear",
+    timerFor: "Estudiando", timerChoose: "¿Qué vas a estudiar?", timerNothing: "Nada en particular", timerNow: "Hoy",
+    timerFocusOver: "terminó el pomodoro. A descansar.", timerBreakOver: "terminó el descanso.", timerSaved: "{n} min contados.", timerBusy: "el temporizador está andando: terminalo para cambiar qué estudiás.",
+    timerAsk: "un pomodoro terminó sin que nadie contara.", timerAskText: "Terminó con Obsidian cerrado o la computadora suspendida. ¿Lo estudiaste?", timerCount: "Contarlo", timerDiscard: "Descartar",
+    timerSettings: "Configurar el temporizador", timer_focus: "Enfoque (min)", timer_short_break: "Descanso (min)", timer_long_break: "Descanso largo (min)", timer_rounds: "Pomodoros hasta ese", timer_auto: "Seguir solo", timer_sound: "Sonido", timerApply: "Guardar",
+    timerToday: "Hoy", timerWeek: "Semana", timerTotal: "Total", timerBehind: "{n} de atraso", timerNoWeek: "Todavía nada esta semana.", timerSeeAll: "Todo mi tiempo",
+    timerNoCalendar: "Para guardar tu tiempo, pedile a tu agente: «configurá mi calendario de estudio».", timerWaiting: "{n} sin guardar todavía."
   }
 };
 

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nexo Navigator · study timer</title>
+<!-- The study timer in its states, for looking at it and for docs/assets/calendar/timer.png. Query: ?theme=dark|light&lang=en|es -->
+<link rel="stylesheet" href="../styles.css">
+<style>
+  body { margin: 0; padding: 18px; display: flex; gap: 16px; align-items: flex-start; background: #1c1c1c; --icon-size: 16px; --font-monospace: ui-monospace, Menlo, monospace; }
+  body.theme-light { background: #eee; }
+  .side { flex: none; width: 262px; border: 1px solid #3a3a3a; }
+  .theme-light .side { border-color: #ccc; }
+</style>
+</head>
+<body>
+<script type="module">
+import { installElementHelpers } from "./obsidian-mock.js";
+const query = new URLSearchParams(location.search);
+document.body.className = "theme-" + (query.get("theme") || "dark");
+installElementHelpers();
+const ICONS = { "settings-2": "M20 7h-9M14 17H5M17 14a3 3 0 1 0 0 6a3 3 0 1 0 0-6M7 4a3 3 0 1 0 0 6a3 3 0 1 0 0-6", "chevron-down": "M6 9l6 6 6-6", x: "M18 6L6 18M6 6l12 12" };
+const setIcon = (el, name) => { el.innerHTML = `<svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="${ICONS[name]}"/></svg>`; };
+window.require = (name) => (name === "obsidian" ? { setIcon, ItemView: class { constructor(leaf) { this.contentEl = leaf; } }, Menu: class {}, Notice: class {} } : {});
+const { setLanguage } = await import("../src/i18n.js"), { StudyTimer, TimerView } = await import("../src/timer.js");
+setLanguage(query.get("lang") || "en");
+
+const time = (minutes, pomodoros) => ({ minutes, pomodoros });
+const subject = (id, name, planned_week, behind, done, title) => ({ id, name, planned_week, behind, today: time(0, 0), week: time(done * 25, done), total: time(done * 50, done * 2), next: { item: id + "-1", title } });
+const answer = { ok: true, set_up: true, folder: "25-Courses/Calendar", timer: {}, today: time(75, 3), week: time(275, 11), total: time(1450, 58), sessions: [], projects: [],
+  subjects: [subject("calc", "Calculus I", 8, 1, 5, "Limits"), subject("phys", "Physics I", 7, 0, 4, "Mechanics"), subject("prog", "Programming II", 4, 0, 2, "Linked lists")] };
+const now = Date.now(), target = { subject: "calc", item: "calc-1", label: "Calculus I · Limits" };
+const at = (phase, state, length, left, round) => ({ phase, state, length: length * 60000, ends: now + left * 60000, left: left * 60000, began: now, round, target });
+function show(kept, { open = false, settings = false } = {}) {
+  const plugin = { settings: { timerOpen: open, timer: { now: kept } }, save() {}, basePath: () => "/" }, timer = plugin.timer = new StudyTimer(plugin);
+  timer.call = async () => answer;
+  const view = new TimerView(document.body.createDiv({ cls: "side" }).createDiv(), plugin);
+  view.onOpen();
+  if (settings) { view.editing = true; view.contentEl.empty(); view.render(); }
+  setInterval(() => timer.beat(), 1000);
+}
+show(at("focus", "idle", 25, 0, 0));
+show(at("focus", "running", 25, 16.3, 2), { open: true });
+show(at("short_break", "running", 5, 3.2, 3));
+show(at("focus", "ask", 25, 0, 1));
+show(at("focus", "idle", 25, 0, 0), { settings: true });
+</script>
+</body>
+</html>

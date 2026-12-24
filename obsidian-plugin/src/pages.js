@@ -11,9 +11,9 @@ export const CALENDAR_VIEW = "nexo-calendar";
 export const WORK_VIEW = "nexo-work";
 /* view type -> the nexo command that answers it, its title, icon and the strings of its messages */
 export const PAGES = {
-  [DEGREE_VIEW]: { command: "degree", title: "degreeTitle", icon: "graduation-cap", failed: "degreeFailed" },
-  [CALENDAR_VIEW]: { command: "calendar", title: "calendarTitle", icon: "calendar-days", failed: "calendarFailed" },
-  [WORK_VIEW]: { command: "work", title: "workTitle", icon: "kanban-square", failed: "workFailed" },
+  [DEGREE_VIEW]: { command: "degree", title: "degreeTitle", icon: "graduation-cap", failed: "degreeFailed", part: "degree" },
+  [CALENDAR_VIEW]: { command: "calendar", title: "calendarTitle", icon: "calendar-days", failed: "calendarFailed", part: "calendar" },
+  [WORK_VIEW]: { command: "work", title: "workTitle", icon: "kanban-square", failed: "workFailed", part: "work" },
 };
 const COMMANDS = ["degree", "calendar", "work"];   // the only commands this plugin ever runs
 const QUIET_MS = 1500;   // vault events right after our own write are ours: no reload
@@ -66,7 +66,8 @@ function bridge(start) {
   };
   keep("localStorage"); keep("sessionStorage");
   window.NEXO_HOST = {
-    lang: start.lang, theme: start.theme, reload: null,
+    lang: start.lang, theme: start.theme, reload: null, told: null, parts: start.parts,
+    go: (part, target) => say({ go: part, target: target || null }),
     api: (path, body) => new Promise((resolve, reject) => { waiting.set(++last, { resolve, reject }); say({ ask: last, path, body }); }),
     open: (path) => say({ open: path }),
   };
@@ -78,6 +79,7 @@ function bridge(start) {
       if (m.error) reject(new Error(m.error)); else resolve(m.result);
     }
     if (m.theme) document.documentElement.dataset.theme = m.theme;
+    if (m.told && window.NEXO_HOST.told) window.NEXO_HOST.told(m.told, m.value);
     if (m.reload && window.NEXO_HOST.reload) window.NEXO_HOST.reload();
     if (m.busy) {
       const el = document.activeElement;
@@ -95,14 +97,21 @@ export function framed(assets, start) {
 }
 const KEY = /^nexo-[a-z-]+$/;   // the only keys a page may keep in Obsidian's storage
 const session = {};             // what the pages keep until Obsidian closes
+export function keepForPage(key, value) { session[key] = value; }
 function keptLocally() {
   const found = {};
   for (let n = 0; n < window.localStorage.length; n++) { const k = window.localStorage.key(n); if (KEY.test(k)) found[k] = window.localStorage.getItem(k); }
   return found;
 }
 
+/* What a page may set the timer to: short texts, nothing else */
+function targetFrom(given) {
+  const out = {};
+  for (const key of ["session", "item", "subject", "project", "label"]) if (given && typeof given[key] === "string") out[key] = given[key].slice(0, 300);
+  return Object.keys(out).length ? out : null;
+}
 export class PageView extends ItemView {
-  constructor(leaf, plugin, type) { super(leaf); this.plugin = plugin; this.type = type; this.page = PAGES[type]; this.frame = null; this.queue = Promise.resolve(); this.lastWrite = 0; this.version = null; this.checked = 0; this.folder = null; }
+  constructor(leaf, plugin, type) { super(leaf); this.plugin = plugin; this.type = type; this.containerEl.dataset.type = type; this.page = PAGES[type]; this.frame = null; this.queue = Promise.resolve(); this.lastWrite = 0; this.version = null; this.checked = 0; this.folder = null; }
   getViewType() { return this.type; }
   getDisplayText() { return t(this.page.title); }
   getIcon() { return this.page.icon; }
@@ -143,6 +152,7 @@ export class PageView extends ItemView {
     this.version = assets.version || null;
     this.checked = Date.now();
     const lang = (window.moment && window.moment.locale && window.moment.locale()) || "en";
+    const parts = await this.plugin.parts(this.page.part);
     const frame = this.contentEl.createEl("iframe", { cls: "nexo-page-frame" });
     frame.setAttribute("title", t(this.page.title));
     // No allow-same-origin: whatever a note could inject in the page stays without Obsidian's or Node's powers.
@@ -151,7 +161,7 @@ export class PageView extends ItemView {
     this.listener = (event) => { if (this.frame && event.source === this.frame.contentWindow && event.data && event.data.nexo) this.hear(event.data); };
     this.listening = frame.ownerDocument.defaultView || window;
     this.listening.addEventListener("message", this.listener);
-    frame.srcdoc = framed(assets, { lang, theme: this.theme(), localStorage: keptLocally(), sessionStorage: Object.assign({}, session) });
+    frame.srcdoc = framed(assets, { lang, theme: this.theme(), parts, localStorage: keptLocally(), sessionStorage: Object.assign({}, session) });
     this.frame = frame;
   }
   unmount() {
@@ -163,12 +173,14 @@ export class PageView extends ItemView {
   hear(m) {
     if (m.ask) this.answer(m);
     else if (m.open) this.openNote(m.open);
+    else if (m.go) this.plugin.openApp(m.go, this.leaf, targetFrom(m.target));
     else if (m.keep && KEY.test(m.key)) {
       if (m.keep === "sessionStorage") { if (m.value === null) delete session[m.key]; else session[m.key] = m.value; }
       else if (m.value === null) window.localStorage.removeItem(m.key);
       else window.localStorage.setItem(m.key, m.value);
     } else if ("busy" in m && this.whenBusy) { this.whenBusy(m.busy); this.whenBusy = null; }
   }
+  told(key, value) { this.tell({ told: key, value }); }
   /* A note of a project's notebook, to edit it: only a Markdown file that is already in this vault */
   openNote(path) {
     const file = typeof path === "string" ? this.app.vault.getAbstractFileByPath(path) : null;

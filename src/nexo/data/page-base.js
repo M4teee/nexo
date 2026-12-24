@@ -94,6 +94,22 @@ function nexoPage(name, STR) {
   root.dataset.theme = (HOST && HOST.theme) || store.get(themeKey)
     || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
 
+  // ---------------------------------------------------------------- the rail: the parts of Nexo first, the same on every page, then the page's tools
+  const SUN = "M10 2.5v1.5M10 16v1.5M2.5 10H4M16 10h1.5M4.7 4.7l1 1M14.3 14.3l1 1M4.7 15.3l1-1M14.3 5.7l1-1M10 6.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7";
+  const PARTS = (HOST && HOST.parts) || [];     // in a browser each page has its own address, and there is nothing to go to
+  const hasPart = (id) => PARTS.some((part) => part.id === id);
+  function railButton(d, label, onclick, pressed, pip) {
+    return h("button", { class: "ic", type: "button", "aria-label": label, "aria-pressed": pressed == null ? null : String(!!pressed), onclick },
+      shape(20, d), pip ? h("span", { class: "pip" }) : null, h("span", { class: "tip" }, label));
+  }
+  function partButton({ id, label, icon, open }) {
+    const el = railButton(icon, label, open ? null : () => HOST.go(id));
+    if (open) { el.setAttribute("aria-current", "page"); el.classList.add("brk"); }
+    return el;
+  }
+  const railOf = (...tools) => [PARTS.length > 1 ? [PARTS.map(partButton), h("hr")] : null, tools, h("div", { class: "grow" }), h("hr"),
+    railButton(SUN, LANG === "es" ? "Tema" : "Theme", toggleTheme)].flat(Infinity).filter(Boolean);
+
   // ---------------------------------------------------------------- requests
   const token = (() => {   // it arrives in the address and leaves it at once
     const key = `nexo-${name}-token`, m = /token=([^&]+)/.exec(location.hash);
@@ -117,5 +133,5 @@ function nexoPage(name, STR) {
       return { ok: false, error: String((err && err.message) || err) };
     }
   }
-  return { HOST, LANG, t, h, s, add, put, shape, mark, showDialog, say, localDate, fold, store, session, setTheme, toggleTheme, api, call };
+  return { HOST, LANG, t, h, s, add, put, shape, mark, showDialog, say, localDate, fold, store, session, setTheme, toggleTheme, railButton, railOf, hasPart, api, call };
 }

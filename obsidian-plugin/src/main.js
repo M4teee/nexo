@@ -1,9 +1,11 @@
 /* Nexo navigator · Obsidian plugin entry point. Built into a single CommonJS main.js by scripts/build_obsidian_plugin.py.
-   Registers the navigator view, the degree plan, study calendar and project workspace views, their commands, the "Focus in Nexo" entry of
+   Registers the navigator view, the study timer, the degree plan, study calendar and project workspace views, their commands, the "Focus in Nexo" entry of
    folder context menus and the settings tab. It only writes its own data.json: never a note (the degree plan and the
    calendar and the workspace write through nexo's CLI). */
 import { NavigatorView, FocusPicker, VIEW_TYPE } from "./navigator.js";
-import { PageView, DEGREE_VIEW, CALENDAR_VIEW, WORK_VIEW } from "./pages.js";
+import { PageView, keepForPage, DEGREE_VIEW, CALENDAR_VIEW, WORK_VIEW } from "./pages.js";
+import { StudyTimer, TimerView, TIMER_VIEW } from "./timer.js";
+import { partsOf } from "./apps.js";
 import { sanitize, remember, followRename, normalizePath, parent, parseNoteNames } from "./focus.js";
 import { t, setLanguage } from "./i18n.js";
 
@@ -20,6 +22,14 @@ module.exports = class NexoNavigatorPlugin extends Plugin {
     this.registerView(DEGREE_VIEW, (leaf) => new PageView(leaf, this, DEGREE_VIEW));
     this.registerView(CALENDAR_VIEW, (leaf) => new PageView(leaf, this, CALENDAR_VIEW));
     this.registerView(WORK_VIEW, (leaf) => new PageView(leaf, this, WORK_VIEW));
+    this.timer = new StudyTimer(this);
+    this.registerView(TIMER_VIEW, (leaf) => new TimerView(leaf, this));
+    this.registerInterval(window.setInterval(() => this.timer.beat(), 1000));
+    this.timer.status = this.addStatusBarItem();
+    this.timer.status.addClass("nexo-timer-status");
+    this.timer.status.setAttribute("aria-label", "Nexo: " + t("cmdTimer"));
+    this.timer.status.onclick = () => this.openTimer();
+    this.timer.drawStatus();
     this.applyBodyClasses();
     this.addSettingTab(new NavigatorSettings(this.app, this));
     this.registerEvent(this.app.workspace.on("css-change", () => this.pageViews.forEach(v => v.syncTheme())));
@@ -42,6 +52,9 @@ module.exports = class NexoNavigatorPlugin extends Plugin {
     this.addRibbonIcon("calendar-days", "Nexo: " + t("cmdCalendar"), () => this.openPage(CALENDAR_VIEW));
     cmd("work", t("cmdWork"), () => this.openPage(WORK_VIEW));
     this.addRibbonIcon("kanban-square", "Nexo: " + t("cmdWork"), () => this.openPage(WORK_VIEW));
+    cmd("timer", t("cmdTimer"), () => this.openTimer());
+    this.addRibbonIcon("timer", "Nexo: " + t("cmdTimer"), () => this.openTimer());
+    cmd("timer-toggle", t("cmdTimerToggle"), () => this.timer.toggle());
     cmd("focus-choose", t("cmdChoose"), () => this.chooseFocus());
     cmd("focus-active-folder", t("cmdFocusActive"), () => this.setFocus(parent(this.app.workspace.getActiveFile().path)),
       () => { const f = this.app.workspace.getActiveFile?.(); return !!f && parent(f.path) !== ""; });
@@ -68,6 +81,7 @@ module.exports = class NexoNavigatorPlugin extends Plugin {
       this.registerEvent(this.app.vault.on("delete", redraw));
       // the degree plan and the calendar follow changes made outside them (an agent recorded a result)
       const pageChanged = (file, oldPath) => this.pageViews.forEach(v => { v.onVaultChange(file?.path); if (oldPath) v.onVaultChange(oldPath); });
+      this.registerEvent(this.app.vault.on("modify", (file) => this.timer.onVaultChange(file?.path)));
       for (const ev of ["create", "modify", "delete", "rename"]) this.registerEvent(this.app.vault.on(ev, pageChanged));
       this.registerEvent(this.app.vault.on("rename", (file, oldPath) => {
         const changed = followRename(this.settings, null, oldPath, file.path);
@@ -110,12 +124,37 @@ module.exports = class NexoNavigatorPlugin extends Plugin {
     last ? this.setFocus(last) : this.chooseFocus();
   }
   chooseFocus() { new FocusPicker(this.app, this).open(); }
-  async openPage(type) {
+  /* A page that is open is shown; otherwise it takes the place of `from`, the tab of another part of Nexo, or a new tab */
+  async openPage(type, from) {
     const ws = this.app.workspace;
     let leaf = ws.getLeavesOfType(type)[0];
-    if (!leaf) { leaf = ws.getLeaf("tab"); await leaf.setViewState({ type, active: true }); }
+    if (!leaf) { leaf = from || ws.getLeaf("tab"); await leaf.setViewState({ type, active: true }); }
+    // chosen before it is revealed: Obsidian flashes the tab that revealLeaf has to choose, in the colour of a highlight
+    ws.setActiveLeaf?.(leaf, { focus: true });
     ws.revealLeaf(leaf);
   }
+  /* The study timer lives in the right sidebar, small, next to whatever is open. `target`: what to set it to. */
+  async openTimer(target) {
+    const ws = this.app.workspace;
+    let leaf = ws.getLeavesOfType(TIMER_VIEW)[0];
+    if (!leaf) { leaf = ws.getRightLeaf(false); await leaf.setViewState({ type: TIMER_VIEW, active: false }); }
+    ws.revealLeaf(leaf);
+    if (target && this.timer.s.state === "idle") this.timer.aim(target);
+    else if (target) new Notice("Nexo: " + t("timerBusy"));
+  }
+  /* The parts of Nexo that every rail offers, and going to one of them. Nexo City uses these two as well. */
+  async parts(open) {
+    let config = null;
+    try { config = await this.app.vault.adapter.read(".nexo/config.toml"); } catch (_) { /* every part is offered */ }
+    return partsOf(config, { city: this.cityAvailable(), open, name: t });
+  }
+  openApp(id, from, target) {
+    if (id === "timer") return this.openTimer(target);
+    const type = { city: CITY_PLUGIN, degree: DEGREE_VIEW, calendar: CALENDAR_VIEW, work: WORK_VIEW }[id];
+    return type ? this.openPage(type, from) : null;
+  }
+  /* Something that a page reads once when it opens */
+  keepForPage(key, value) { keepForPage(key, value); this.pageViews.forEach((v) => v.told(key, value)); }
   async openNavigator(reveal) {
     const ws = this.app.workspace;
     let leaf = ws.getLeavesOfType(VIEW_TYPE)[0];

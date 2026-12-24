@@ -243,3 +243,46 @@ body {
   border: 1px solid var(--background-modifier-border);
   border-left-width: 2px;
 }
+
+/* Tabs of the main area: the open one has the outline and the corners that mark the active note in Nexo Navigator */
+.workspace-split.mod-root .workspace-tab-header-container {
+  --tab-curve: 0px;
+}
+
+.workspace-split.mod-root .workspace-tab-header::before,
+.workspace-split.mod-root .workspace-tab-header::after {
+  display: none;
+}
+
+.workspace-split.mod-root .workspace-tab-header .workspace-tab-header-inner,
+.workspace-split.mod-root .workspace-tab-header .workspace-tab-header-inner:hover {
+  border: 1px solid transparent;
+  border-radius: 0;
+}
+
+.workspace-split.mod-root .workspace-tab-header.is-active {
+  --c: var(--text-normal);
+  background: transparent;
+  box-shadow: none;
+}
+
+.workspace-split.mod-root .workspace-tab-header.is-active .workspace-tab-header-inner {
+  border-color: var(--background-modifier-border-hover);
+  background:
+    linear-gradient(var(--c), var(--c)) left top / 6px 1.5px no-repeat,
+    linear-gradient(var(--c), var(--c)) left top / 1.5px 6px no-repeat,
+    linear-gradient(var(--c), var(--c)) right top / 6px 1.5px no-repeat,
+    linear-gradient(var(--c), var(--c)) right top / 1.5px 6px no-repeat,
+    linear-gradient(var(--c), var(--c)) left bottom / 6px 1.5px no-repeat,
+    linear-gradient(var(--c), var(--c)) left bottom / 1.5px 6px no-repeat,
+    linear-gradient(var(--c), var(--c)) right bottom / 6px 1.5px no-repeat,
+    linear-gradient(var(--c), var(--c)) right bottom / 1.5px 6px no-repeat,
+    var(--background-secondary);
+}
+
+/* Obsidian flashes a tab that it opens for you in the colour of a highlight: here it is only a lighter grey */
+.workspace-tab-header.is-flashing {
+  border-radius: 0;
+  mix-blend-mode: normal;
+  background-color: var(--background-modifier-hover) !important;
+}
