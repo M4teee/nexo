@@ -363,7 +363,7 @@ class WorkPageTests(PageCase):
                     [{"action": "task.update", "id": loose, "depends_on": [loose]}], [{"action": "task.update", "id": loose, "title": "x" * 300}],
                     [{"action": "task.archive", "id": loose}, {"action": "task.update", "id": loose, "title": "x"}], [{"action": "milestone.update", "id": demo_, "close": True}],
                     [{"action": "milestone.update", "id": "M-99", "title": "x"}], [{"action": "milestone.add", "title": "x", "target": "2027-02-30"}],
-                    [{"action": "project.update", "repository": "code"}], [{"action": "project.update", "repository": "/not/there", "start": "2027-02-01", "target": "2027-01-01"}],
+                    [{"action": "project.update", "repository": "code"}], [{"action": "project.update", "repository": str(self.dir / "gone"), "start": "2027-02-01", "target": "2027-01-01"}],
                     [{"action": "project.update", "status": "completed"}], [{"action": "project.delete"}], [{"action": "run.resume", "run": "W-1"}]):
             refused(*ops)
         refused({"action": "task.add", "title": "x"}, project="gone")
@@ -473,13 +473,13 @@ class FirstProjectTests(PageCase):
         self.run_page(work_app, vault, """
             await click('New project'); const form = $('#dialog form'), set = (name, value) => { const x = form.querySelector(`[name="${name}"]`); x.value = value; fire(x, 'change'); };
             set('name', 'Oops'); set('type', 'personal'); check(form.querySelector('[name="rigor"]').value === 'light', 'something personal starts light');
-            set('repository', '/not/there'); await submit(form);
+            set('repository', 'GONE'); await submit(form);
             check($('#dialog').open && form.querySelector('.err').textContent.includes('Press Save again'), 'a folder that is not there is asked about: ' + form.textContent);
             await submit(form); check(!$('#dialog').open && text().includes('Oops'), 'and accepted');
             check(text().includes('The code folder is not there') || !text().includes('to settle'), 'nothing formal is asked first');
             await click('Edit project'); await click('Delete project'); await submit($('#dialog form'));
             check(text().includes('No projects yet'), 'it is gone: ' + text().slice(0, 200));
-        """)
+        """.replace("GONE", (self.dir / "gone").as_posix()))
         self.assertEqual(work_model.Workspace(vault).projects(), [])
         self.assertFalse((vault / "20-Projects/Oops").exists())
 
