@@ -2,6 +2,37 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
+## 0.6.0 - 2026-12-24
+
+A study timer that feeds the study plan, and one look for all of Nexo. [Study timer](docs/calendar.md#the-study-timer), [projects page](docs/work.md#the-projects-page)
+
+### Added
+
+- **Study timer** (*Nexo: Study timer*): a small card for Obsidian's right sidebar, with the pomodoros, breaks and sound you choose. Set it to a session of today, a subject or a project; the status bar shows it while it runs.
+- **Pomodoros count in the study plan.** Those of a session record it, and the next revision spreads what is left over the days before each exam or due date.
+- ***Time* in the study calendar**: today, the week against the plan, the last 28 days, and each subject with what it is behind and what is left.
+- For agents: `nexo calendar focus`, the `pomodoro` change and the `pomodoro` settings.
+- **One rail for all of Nexo**: Nexo City, the degree plan, the calendar, the projects and the timer are one click away from each other, in the same place and with the same icons.
+- **Filter the list of projects**: all, active, finished or archived. A finished project is archived from its card.
+
+### Changed
+
+- **The overview of a project is its building**: a central tower of Nexo City with a group of floors for each delivery and a lit band for each finished task. Open a delivery and the building zooms to its floors, while the card of the project makes room for the tasks. The list of projects shows the same buildings.
+- The overview opens on *Deliveries*; an amber dot says when something waits for you. One delivery is open at a time.
+- **The rail does not move** when you go from one part of Nexo to another, whatever the width of the pane.
+- The open tab of Obsidian has the outline of the active note in Nexo Navigator (snippet *nexo*).
+- Finished projects are in the list again, instead of folded below it.
+
+### Removed
+
+- *Latest changes* in the overview: *History* has them all.
+
+### Fixed
+
+- The degree plan, the calendar and the projects had a margin around them in Obsidian, which Nexo City did not have.
+- Going to a part of Nexo that was already open made its tab flash in yellow.
+- In Nexo City, the screen on the main tower of each island was blank: it shows the name of the island.
+
 ## 0.5.1 - 2026-12-24
 
 Tasks and deliveries open where they are, and several tasks can be grouped in one step. [Guide](docs/work.md#the-projects-page)

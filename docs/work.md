@@ -9,7 +9,7 @@ You talk to your agent; the agent runs Nexo. The feature has three parts:
 - the [projects page](#the-projects-page), where you see what waits for you and settle it with a click. It opens inside Obsidian (*Nexo: Projects*, with the [Obsidian package](obsidian.md)) or in your browser (`nexo work open`), and needs neither Nexo City nor any other package.
 
 <p align="center">
-  <img src="assets/work/overview.png" alt="The overview of a synthetic notes API: what waits for you, what is in progress, with one task open under its row, what can start and the deliveries; beside it, the project, its notebook and the latest changes" width="100%">
+  <img src="assets/work/overview.png" alt="The overview of a synthetic notes API: the building of the project, with a group of floors for each delivery, lit as far as its tasks got; beside it, the card of the project and its list of deliveries" width="100%">
 </p>
 
 ## What it keeps apart
@@ -44,11 +44,11 @@ Rigor is chosen per project (`light`, `standard`, `rigorous`) and decides which 
 
 ## The projects page
 
-The page is for what is quicker to do than to ask: seeing where a project stands, approving, moving a task, noting an idea. Whatever has to be thought or written, you ask your agent. The list of projects says which ones wait for you; finished and archived ones are folded below.
+The page is for what is quicker to do than to ask: seeing where a project stands, approving, moving a task, noting an idea. Whatever has to be thought or written, you ask your agent. The list of projects says which ones wait for you, and can show only the active, the finished or the archived ones. *Archive*, on the card of a finished project, takes it out of the list.
 
 | Tab | What you do there |
 |---|---|
-| **Overview** | Read and approve what waits for you, start or finish a task, group tasks in deliveries, note an idea. *History* says who changed what |
+| **Overview** | See the project as [a building](#the-building-of-the-project) with floors for each delivery, read and approve what waits for you, start or finish a task, group tasks in deliveries, note an idea. *History* says who changed what |
 | **Tasks** | Drag cards on the *Board*, or sort them in the *List* and choose several to group them in a delivery. *Plan* appears when some tasks depend on others |
 | **Documents** | *Agreed*: what you settled with your agent, to read, approve or edit. *Requirements*: what has to be delivered, and what still has no task. *Notebook*: your [private notes](project-documentation.md) of the project |
 | **Agent** | The workflows, prompts and sessions of your agent. The tab appears when there are any |
@@ -66,8 +66,21 @@ The page is for what is quicker to do than to ask: seeing where a project stands
 - **`/` searches**, also in the descriptions of the tasks, `Esc` minimizes a task, and in a browser *Back* returns to where you were.
 - **Colour only marks a state**: green is settled, amber waits for someone, red is wrong.
 
+### The building of the project
+
+The left side of the overview is the building of the project, one of the central towers of [Nexo City](city.md) drawn by the city's own code:
+
+- **Each delivery is a group of floors**, with a dark joint between one and the next. The first delivery by date is the lowest, and one with more tasks has more floors.
+- **Each finished task lights its floors**, from the bottom of its delivery up. A task in progress lights a few windows.
+- What belongs to no delivery is in the podium. A project without deliveries is a building in one piece.
+- The top is lit when everything is done.
+
+On the right are the card of the project and the list, with *Waiting for you*, *In progress*, *Can start*, *Deliveries* and *Notebook*. Open a delivery, in the building or in the list: the building zooms to its floors, and the card makes room for its tasks. *Whole building*, the `−` of the row or `Esc` goes back.
+
+The building needs WebGL; without it, the names, the dates and the numbers are still there. If your system asks for less motion, nothing moves. With the [study timer](calendar.md#the-study-timer), *Work on this now* sets it to the project.
+
 <p align="center">
-  <img src="assets/work/delivery.png" alt="A delivery of a synthetic project, open under its row: its buttons, its three tasks with their state, a line to add another one, and what it includes and has to meet" width="100%">
+  <img src="assets/work/delivery.png" alt="A delivery of a synthetic project, with the building zoomed to its floors, open under its row: its buttons, its three tasks with their state, a line to add another one, and what it includes and has to meet" width="100%">
 </p>
 
 <p align="center">

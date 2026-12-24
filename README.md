@@ -71,7 +71,7 @@ The starter set installs the first group; the rest are [packages](docs/packages.
 | | What it does | |
 |---|---|---|
 | **[Degree roadmap](docs/degree.md)** | Official plan, history, prerequisites, finals and your own path, as a graph, list or roadmap | starter |
-| **[Study calendar](docs/calendar.md)** | Classes, exams and deadlines, and a deterministic study plan that explains every session | starter |
+| **[Study calendar](docs/calendar.md)** | Classes, exams and deadlines, and a deterministic study plan that explains every session, and a study timer that feeds it | starter |
 | **[Courses and study](docs/skills.md#studying)** | Notes from slides, PDFs and transcripts; study sessions, mock exams, spaced review of mistakes | starter |
 | **[Vault](docs/guides/vault-tutorial.md)** | A clean Obsidian template, indexes, health checks, and skills to capture, research and close work | starter |
 | **[Navigator](docs/obsidian.md)** | An Obsidian sidebar with a focus mode, and the pages above in tabs | starter |

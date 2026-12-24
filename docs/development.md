@@ -63,7 +63,7 @@ Because `nexo-kit` has no build step at install time, the built Obsidian plugin 
 | Plugin | Sources | Build script | Output in vault template |
 |---|---|---|---|
 | Nexo Navigator | `obsidian-plugin/` | `python3 scripts/build_obsidian_plugin.py` | `.obsidian/plugins/nexo-navigator/` |
-| Nexo City | `city/` | `python3 scripts/build_city_plugin.py` | `.obsidian/plugins/nexo-city/` |
+| Nexo City | `city/` | `python3 scripts/build_city_plugin.py` | `.obsidian/plugins/nexo-city/`, and `towers.js` of the projects page |
 
 Both scripts accept `--check` (exits 1 if the committed copy is stale). `build_obsidian_plugin.py` also accepts `--zip <path>` to package a standalone manual-install archive.
 

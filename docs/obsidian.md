@@ -4,7 +4,7 @@
 
 The navigator works in any Obsidian vault, not only in vaults managed by Nexo. It reads the vault through Obsidian's public plugin API and never creates, moves or deletes files; the degree plan, the study calendar and the projects tab write only through the `nexo` command ([how](#the-degree-plan-the-calendar-and-your-projects)).
 
-**Commands.** Every Nexo command in the command palette starts with **Nexo:** and names what it opens or does, from Nexo Navigator and [Nexo City](city.md) alike: *Nexo: Navigator*, *Nexo: Degree plan*, *Nexo: Study calendar*, *Nexo: Projects*, *Nexo: City*, *Nexo: Choose focus…*, and so on. The interface is in English, or in Spanish when Obsidian is set to Spanish.
+**Commands.** Every Nexo command in the command palette starts with **Nexo:** and names what it opens or does, from Nexo Navigator and [Nexo City](city.md) alike: *Nexo: Navigator*, *Nexo: Degree plan*, *Nexo: Study calendar*, *Nexo: Projects*, *Nexo: Study timer*, *Nexo: City*, *Nexo: Choose focus…*, and so on. The interface is in English, or in Spanish when Obsidian is set to Spanish.
 
 ![Nexo Navigator in dark mode: the whole vault on the left, a focus on one course on the right](assets/navigator/navigator-dark.png)
 
@@ -81,10 +81,16 @@ Three commands open Nexo's pages in Obsidian tabs. Each needs its package set up
 | Command | Page | Same as |
 |---|---|---|
 | *Nexo: Degree plan* | the [degree graph](degree.md): list, roadmap, history, recording results and the plan editor | `nexo degree open` |
-| *Nexo: Study calendar* | the [study calendar](calendar.md): month, week and agenda, sessions, plan preview and versions | `nexo calendar open` |
+| *Nexo: Study calendar* | the [study calendar](calendar.md): month, week and agenda, sessions, time studied, plan preview and versions | `nexo calendar open` |
 | *Nexo: Projects* | the [project workspace](work.md) and the notebook of each project, whose notes open in Obsidian with a button | `nexo work open` |
 
 The tabs hold no rules of their own: for every read and change they run the installed `nexo` command, so everything goes through the same validation as the command line. They reload when your agent changes the files, and renew themselves after an update of Nexo.
+
+**One rail.** The rail on the left of every page, and of Nexo City, starts with the parts of Nexo that this vault has: the city, the degree plan, the calendar, the projects and the study timer. Press one to go there: a tab that is already open is shown, and otherwise it opens in the same tab. Below the line are the tools of the page itself.
+
+## The study timer
+
+*Nexo: Study timer* opens a small card in the right sidebar: it counts pomodoros for a session, a subject or a project, and records them in the [study calendar](calendar.md#the-study-timer), which plans what is left. *Nexo: Start or pause the study timer* can have a hotkey. It needs the `calendar` package; without it the timer counts, and keeps what it counted until the calendar is set up.
 
 ## Settings
 

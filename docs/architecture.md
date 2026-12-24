@@ -108,6 +108,7 @@ The [inbox](discovery.md) is free text that the user writes, so its parser never
 - **The scheduler is a pure function** of the inputs, the log, a start date and the active version. The docstring of `scheduler.py` describes the algorithm, and [the guide](calendar.md#how-the-plan-is-made) what the student sees. `timetable.py` keeps the limits (free time, breaks, caps, prerequisites), and `scheduler.py` runs one method per phase on top of it.
 - **Repair changes little.** Sessions that are still valid stay, and `build` feeds its result back as the previous plan until it stops changing, so accepting a plan never suggests another by itself. If a repair leaves more work out than a new plan, the new plan wins and says so. Locked and recorded sessions never move.
 - **What does not fit is reported**, with the missing minutes and the alternatives.
+- **Pomodoros are their own list in `Log.json`** (`focus_time.py`), and a session has at most one record written by the timer, which grows with them. A record written by a person is never touched. The key of each pomodoro makes sending it twice harmless, so the timer can retry.
 - `tests/test_semesters.py` lives whole terms of an untidy student and checks these promises on every plan.
 
 ### Projects
@@ -126,14 +127,17 @@ The degree graph, the calendar and the project page are static files without a b
 - **Browser.** A loopback server that lives while `nexo ... open` runs: a random token in the URL fragment, Host and Origin checks, a size limit on requests and a strict Content Security Policy.
 - **Obsidian.** Nexo Navigator asks the installed CLI for the page (`nexo ... api`) and shows it in a sandboxed `iframe`, which reaches neither Obsidian nor Node. Calls go through `postMessage`, and the plugin answers only its own frame and a fixed list of commands. The page always comes from the installed CLI, so the two cannot disagree; when Nexo is updated, the tab renews itself.
 
-Every page loads `page-base.js` and `page-base.css` (language, storage, requests, colours and the shell) before its own files, so the pages cannot drift apart. No page holds academic rules or builds HTML from user data.
+Every page loads `page-base.js` and `page-base.css` (language, storage, requests, colours, the shell and its rail) before its own files, so the pages cannot drift apart. No page holds academic rules or builds HTML from user data. The project page draws the building of each project with `towers.js`, which `scripts/build_city_plugin.py` builds from `city/src/tower.js` and the city's own `architecture.js` and `render.js`: it is a central tower of the city, cut in sections, and Nexo City does not have to be installed. In the overview the building is one element that outlives each refresh of the page, so the camera and the lights move from what they showed to what changed. The rail is styled twice, in `page-base.css` and in the city's stylesheet, because Nexo City works on its own; a test fails when the two differ.
+
+The parts of Nexo that the rail offers are listed once, in `apps.js` of the plugin. It hands them to the pages, and Nexo City asks for them (`parts` and `openApp`). In a browser each page has its own server and token, so the rail shows only its tools.
 
 ## Obsidian plugin
 
-The source is in `obsidian-plugin/`: `focus.js` (pure logic), `navigator.js` (the view), `pages.js` (the tabs of the three pages), `main.js` and `i18n.js`. `scripts/build_obsidian_plugin.py` bundles them with the standard library into the vault template. The bundle is committed because the package has no build step, and a test fails when it is stale.
+The source is in `obsidian-plugin/`: `focus.js` (pure logic), `navigator.js` (the view), `pages.js` (the tabs of the three pages), `pomodoro.js` (the timer as pure logic) and `timer.js` (its card and its status bar), `apps.js` (the parts in the rail), `main.js` and `i18n.js`. `scripts/build_obsidian_plugin.py` bundles them with the standard library into the vault template. The bundle is committed because the package has no build step, and a test fails when it is stale.
 
 - **Focus mode has its own view.** Obsidian offers no public way to filter its file explorer, and it draws only the rows on screen, so hiding rows would break with any version. The explorer only gets an optional restyle.
-- **Only public API**, with two exceptions that degrade safely: detecting Nexo City, and opening a file type that Obsidian does not support.
+- **Only public API**, with two exceptions that degrade safely: detecting Nexo City (and being asked by it for the rail), and opening a file type that Obsidian does not support.
+- **The timer keeps when a phase ends**, not a count, so sleep or a restart cannot make it wrong. What it could not record waits in `data.json`.
 - **The plugin never writes notes.** The focus is kept in its `data.json`, and the open folders in the state of the view.
 - **Layout follows the width of the panel**, with container queries, so it works in a sidebar of any size.
 
@@ -149,6 +153,7 @@ The city is an Obsidian plugin whose engine is plain JavaScript ES modules in `c
 | `profile.js` | Default representation profile and the merge of user overrides (`mergeProfile`) |
 | `model.js` | Node graph used by panels, highlighting and routes |
 | `layout.js`, `architecture.js`, `traffic.js` | Layout of islands, streets and lots; building shapes; vehicles |
+| `tower.js` | The building of a project, for the projects page: a central tower divided in sections |
 | `city.js` | The pipeline (`buildCity`) and the memory of places (renames, reconciliation) |
 | `render.js`, `camera.js`, `interaction.js`, `template.js`, `i18n.js` | WebGL scene, camera, interface (English and Spanish) |
 | `../plugin/main.js` | Obsidian entry: snapshot from the vault API, events, settings, commands |

@@ -90,6 +90,26 @@ Going over content again in a review does not count as new content, nor does wha
 
 **Measured pace.** When two or more completed sessions of a subject and kind record their actual minutes, their ratio to the planned minutes (clamped 0.5–2.0) scales the estimates of that subject's content of that kind that has not been started (`adapt_estimates`). Content already started keeps the pace of its first session until it is finished, so what you studied and what is left are measured alike.
 
+## The study timer
+
+*Nexo: Study timer* opens a small card in Obsidian's right sidebar, next to your notes. Choose what you are going to study and start: a session of today, a subject (it proposes what comes next in it), a project, or nothing in particular. It counts pomodoros and breaks with the times you set in its settings, and the status bar shows it while the card is closed.
+
+<p align="center">
+  <img src="assets/calendar/timer.png" alt="The study timer in its states: ready to start, counting a pomodoro of a subject with the week of each subject open below, in a break, asking whether to count one that ended with Obsidian closed, and its settings" width="100%">
+</p>
+
+- **It fills in the study log.** The pomodoros of a session record it as started, and as completed when they reach what was planned, so you do not have to. A record that you or your agent wrote is never changed: then only the time is added.
+- **What is left is planned again.** If you did 2 of 4 pomodoros, the next revision spreads the other 2 over the days before the exam or due date, by priority like the rest. Your agent sees it in `nexo calendar status`, and you review the plan before it changes.
+- **A pomodoro counts with its break.** One of 25 minutes with a 5-minute break fills 30 minutes of the plan, because planned sessions include short pauses. The time studied shows only the 25.
+- **Nothing is lost.** One that you finish early counts its minutes. One that ended while Obsidian was closed or the computer slept asks whether you studied it. If Nexo cannot record it, it waits and is sent later, once.
+- **Time for a subject or a project** without a session is counted, but does not mark any content as done.
+
+*Time* in the calendar page shows today, the week against what the plan asks, the last 28 days and each subject: pomodoros done, how many it is behind, how many are left and its next date.
+
+<p align="center">
+  <img src="assets/calendar/time.png" alt="The Time view of the study calendar: the time studied today, this week and in total, a bar for each of the last 28 days in the color of each subject, and a table with each subject's week, what is left and its next date" width="100%">
+</p>
+
 ## History and integrity
 
 - **Versions.** Each accepted plan is a new version in `Plan.json` with its date, start, reason, the input changes that caused it, its conflicts and warnings. When every session was stays in all of them; the reasons of each session stay in the first version and in the latest one that lists it, so that a revision a day does not make the file grow without end; the calendar shows each version for the dates it was active, so the original plan and every revision stay visible, and `nexo calendar agenda --version N` (or *History* in the page) shows any version as it was planned. Manual moves, locks and added sessions change the active version in place and are listed in its `edits` with the previous values.
@@ -101,13 +121,13 @@ Going over content again in a review does not count as new content, nor does wha
 
 ## The calendar page
 
-- **Views**: month (six weeks), week (hour grid with an all-day strip for deadlines and milestones), agenda (list by day; the default in narrow panes), upcoming exams and deadlines, and the history of plan versions. Previous / next, *Today*, and keyboard shortcuts (`t`, `m`, `w`, `d`, arrows, `/` to search, `Esc`).
+- **Views**: month (six weeks), week (hour grid with an all-day strip for deadlines and milestones), agenda (list by day; the default in narrow panes), upcoming exams and deadlines, the [time studied](#the-study-timer), and the history of plan versions. Previous / next, *Today*, and keyboard shortcuts (`t`, `m`, `w`, `d`, arrows, `/` to search, `Esc`).
 - **Fixed vs flexible**: classes, exams, finals and deadlines are solid; study sessions are outlined with their subject's color, and carry their status (done, partial, missed or overdue, cancelled, rescheduled, locked).
 - **Filters** (never change data): subjects, automatically planned subjects only, exams, finals only, classes, study sessions, theory, practice, reviews, deadlines, events, completed, pending, missed, partial, high priority, and text search. View preferences are remembered by the page.
-- **Session panel**: subject, content, unit, type, time, planned minutes, deadline or exam, priority, status, why it is there, source and topics; actions done, partial, missed, cancel, defer, move, lock/unlock and explain. Sessions can also be dragged to another day or time.
+- **Session panel**: subject, content, unit, type, time, planned minutes, deadline or exam, priority, status, why it is there, source and topics; actions done, partial, missed, cancel, defer, move, lock/unlock, explain and, in Obsidian, start the timer with it. Sessions can also be dragged to another day or time.
 - **Plan panel**: which subjects take part, their priority and weekly time, weekly availability, generate a preview, read its conflicts and differences, accept it.
 
-The page holds no scheduling rules: it calls the same functions as the commands (`/api/state`, `/api/view`, `/api/change`, `/api/plan`, `/api/explain`), with the same validation and transactions, through the local server described in [Architecture](architecture.md#study-calendar) or, inside Obsidian, through `nexo calendar api`.
+The page holds no scheduling rules: it calls the same functions as the commands (`/api/state`, `/api/focus`, `/api/view`, `/api/change`, `/api/plan`, `/api/explain`), with the same validation and transactions, through the local server described in [Architecture](architecture.md#study-calendar) or, inside Obsidian, through `nexo calendar api`.
 
 ## Working with your agent
 
@@ -124,6 +144,9 @@ The page holds no scheduling rules: it calls the same functions as the commands 
 | "Put my plan on my phone" | `nexo calendar export --output plan.ics` |
 | "Move this to Saturday at 10", "keep this one fixed" | `nexo calendar move <session> --date ... --start 10:00`, `change` with `lock` |
 | "Why is Physics on Tuesday?" | `nexo calendar explain <session>` |
+| "How much did I study Calculus this week?", "am I behind?" | `nexo calendar focus` |
+| "I did three pomodoros of Physics" | `change` with `pomodoro` |
+| "Make my pomodoros 50 and 10" | `change` with `settings` (`pomodoro`) |
 | "Revise my plan" | `nexo calendar plan` (preview), then `--yes` |
 
 Agents preview every change and apply it only after you approve; they never record sessions you did not report, never amend or void history unless you ask, and never change classes, exams or deadlines to make a plan fit. All commands are in the [CLI reference](reference/cli.md#other-commands).
@@ -149,7 +172,8 @@ Agents preview every change and apply it only after you approve; they never reco
 ├── Plan.json       # schema 1: active version, versions [{id, created, from, to, mode, reason, because, inputs,
 │                   #   snapshot, conflicts, warnings, accepted_conflicts, diff, sessions [...], edits [...]}]
 ├── Log.json        # schema 1: records [{id, session, version, item, subject, type, status, date, planned,
-│                   #   minutes, remaining, item_done, understanding, difficulty, note, amended, voided, recorded}]
+│                   #   minutes, remaining, item_done, understanding, difficulty, note, amended, voided, recorded}],
+│                   #   pomodoros [{id, date, start, minutes, complete, session, item, subject, project, ...}]
 └── Agenda.md       # generated, to read: the next 14 days (left alone once edited by hand; `status` says so)
 ```
 
@@ -166,7 +190,7 @@ Each file carries `schema: 1`. A future schema will be migrated by Nexo on read 
 - Review spacing is fixed per policy (1 and 7 days, or 2 days); there is no per-topic forgetting model. The bank of missed questions of `nexo-study` has its own dates: the calendar reserves time to review, the bank says which questions.
 - Extracting topics from syllabi and estimating workload is the agent's work and depends on the agent and the document; Nexo validates the structure, not whether it matches the document.
 - `nexo calendar export` writes a copy; there is no live sync with other calendars, and changes made there do not come back.
-- The page runs in Obsidian on the desktop or in a local browser, not on mobile Obsidian.
+- The page runs in Obsidian on the desktop or in a local browser, not on mobile Obsidian. The timer runs only in Obsidian on the desktop.
 - The page records sessions but cannot amend or void a record yet; ask your agent (`nexo calendar change` with the `amend` or `void` action). In panes narrower than about 1000 px the filter panel covers the calendar instead of pushing it aside.
 
 ## Troubleshooting
@@ -186,4 +210,4 @@ Each file carries `schema: 1`. A future schema will be migrated by Nexo on read 
 
 ## What is tested
 
-`tests/test_calendar.py` covers the rules above one by one, the log and its corrections, versions, conflicts, stale and interrupted writes, the local server and the commands. `tests/test_semesters.py` simulates whole terms of invented students who miss sessions, take longer, change their availability and move exams, and checks on every day that limits, breaks, prerequisites and free time hold, that nothing is dropped in silence, that a settled plan stays settled and that what is left of each item is what the test's own account of the records says. The look of the page is checked by hand on the demo vault.
+`tests/test_calendar.py` covers the rules above one by one, the log and its corrections, versions, conflicts, stale and interrupted writes, the local server and the commands. `tests/test_focus_time.py` covers the pomodoros: what they credit, when they record a session and how a revision spreads the rest. `tests/test_semesters.py` simulates whole terms of invented students who miss sessions, take longer, change their availability and move exams, and checks on every day that limits, breaks, prerequisites and free time hold, that nothing is dropped in silence, that a settled plan stays settled and that what is left of each item is what the test's own account of the records says. The look of the page is checked by hand on the demo vault.
