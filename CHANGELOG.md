@@ -2,6 +2,44 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
+## 0.5.0 - 2026-12-24
+
+The projects page is now for what is quicker to do than to ask, and what it says can be trusted. [Guide](docs/work.md#the-projects-page)
+
+### Added
+
+- **The project's notebook in the page**: read its notes, note an idea in one line, turn an idea into a task, and open a note in Obsidian to edit it.
+- **Approve from the overview.** What is written and waits for you can be read and approved there, also during the kickoff.
+- **Deliveries with their tasks**: open one to see them, add one, edit it or delete it. Each task says which delivery it belongs to.
+- **What is past its date** comes first and in red: tasks, deliveries and the project itself.
+- **Undo** after moving or finishing a task, closing a delivery, approving a document or ticking a criterion.
+- The list of projects says which ones wait for you, and folds the finished and archived ones.
+- A project created by mistake can be deleted while it is empty (`project.delete`), and a delivery at any time (`milestone.delete`).
+- A stage that cannot go on says what is missing in plain words, with the request for your agent ready to copy.
+- New tasks in one line, search in the descriptions, and *Back* in a browser.
+
+### Changed
+
+- **Four tabs: Overview, Tasks, Documents and Agent.** *Agent* appears only if there are workflows, prompts or sessions; *Plan* and *Requirements*, only if there is something to show. One line says what each view is for.
+- **Finishing a task is one step**: tick what is met and say how you checked it.
+- **Reopening a task asks for a new check.** What was checked before no longer finishes it.
+- A `personal` project starts with light rigor, without formal definitions.
+- The context pack includes the text of what you approved, and how the project is tested.
+
+### Fixed
+
+- The page counted as checked by Nexo what you had checked yourself. Now it says how many each one did.
+- A note counted as empty while it kept its filler line, even with your text in it.
+- In Spanish, the errors, the warnings and the stages of the workflows were in English.
+- A code folder that does not exist, one that another project uses, or a target before the start were accepted without a word. The page asks first.
+- A project whose `Runs.json` or `Activity.json` was lost opened as if it had no workflows or history. It says which file is missing.
+- With the keyboard, opening a task lost the place. A form opened right after another could be empty, also in the calendar.
+- Errors of the disk and of a closed server say what to do.
+
+### Removed
+
+- From the page, not from Nexo: starting workflows and completing their stages, generating, editing and comparing prompts, starting sessions, assigning work, and what a change affects. Ask your agent for them.
+
 ## 0.4.0 - 2026-12-23
 
 Each project now has two sets of documents, kept apart: the public ones in its repository, and yours in your vault.

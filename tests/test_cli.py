@@ -45,7 +45,7 @@ class CliLifecycleTests(unittest.TestCase):
 
     def test_version_and_help(self):
         code, stdout, _ = nexo("--version")
-        self.assertEqual((code, stdout.strip()), (0, "nexo 0.4.0"))
+        self.assertEqual((code, stdout.strip()), (0, "nexo 0.5.0"))
         code, stdout, _ = nexo("--help")
         self.assertEqual(code, 0)
         for command in ("init", "vault", "project", "agent", "doctor", "privacy", "template"):
