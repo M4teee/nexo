@@ -2,6 +2,21 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
+## 0.5.1 - 2026-12-24
+
+Tasks and deliveries open where they are, and several tasks can be grouped in one step. [Guide](docs/work.md#the-projects-page)
+
+### Added
+
+- **Group tasks in a delivery**: choose several in the list, or tick them in *New delivery*, and give them a name such as *Version 0.6.0* or *Bug fixes*. The date and the rest are optional.
+- **Copy for my agent** on a task or a delivery: the request to paste in your conversation.
+- For agents: a delivery takes its whole list of `tasks` in one change, `nexo work get` finds a task or a delivery by its title and shows a delivery with its tasks, and the context pack lists the deliveries and the pending tasks.
+
+### Changed
+
+- **A task opens under its own row**, with everything about it, and is minimized from there. The panel on the right is gone. Deliveries work the same way, with their tasks inside.
+- A project without a course no longer needs a delivery before it starts.
+
 ## 0.5.0 - 2026-12-24
 
 The projects page is now for what is quicker to do than to ask, and what it says can be trusted. [Guide](docs/work.md#the-projects-page)
@@ -10,8 +25,7 @@ The projects page is now for what is quicker to do than to ask, and what it says
 
 - **The project's notebook in the page**: read its notes, note an idea in one line, turn an idea into a task, and open a note in Obsidian to edit it.
 - **Approve from the overview.** What is written and waits for you can be read and approved there, also during the kickoff.
-- **Deliveries that group tasks**: choose several in the list, or tick them in *New delivery*, and give them a name such as *Version 0.6.0*. The date and the rest are optional. Each task says which delivery it belongs to.
-- For agents: a delivery takes its whole list of `tasks` in one change, `nexo work get` finds a task or a delivery by its title and shows a delivery with its tasks, and the context pack lists deliveries and pending tasks. *Copy for my agent* writes the request for you.
+- **Deliveries with their tasks**: open one to see them, add one, edit it or delete it. Each task says which delivery it belongs to.
 - **What is past its date** comes first and in red: tasks, deliveries and the project itself.
 - **Undo** after moving or finishing a task, closing a delivery, approving a document or ticking a criterion.
 - The list of projects says which ones wait for you, and folds the finished and archived ones.
@@ -22,8 +36,6 @@ The projects page is now for what is quicker to do than to ask, and what it says
 ### Changed
 
 - **Four tabs: Overview, Tasks, Documents and Agent.** *Agent* appears only if there are workflows, prompts or sessions; *Plan* and *Requirements*, only if there is something to show. One line says what each view is for.
-- **A task opens under its own row**, not in a third column, with everything about it and a *Minimize* button. Deliveries work the same way.
-- A project without a course no longer needs a delivery before it starts.
 - **Finishing a task is one step**: tick what is met and say how you checked it.
 - **Reopening a task asks for a new check.** What was checked before no longer finishes it.
 - A `personal` project starts with light rigor, without formal definitions.
