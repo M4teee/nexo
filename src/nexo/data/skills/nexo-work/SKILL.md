@@ -40,7 +40,7 @@ Start an ideation session (`session.start`, `"kind": "ideation"`). Act as produc
 
 Break the work into small tasks with `acceptance` criteria, `depends_on`, owned `paths`, `role`, `estimate`, `requirements` they fulfil and `checks` they need. Pick a workflow with `nexo work recommend --size --risk --type --json` and explain why; start it with `run.start`. Show `nexo work plan --project <id> --json`: ready tasks, blocked ones, parallel waves, critical path. Then show `nexo work lanes --project <id> --run <W> --json`: which branch and agent does each part. Present plan and lanes together for one approval.
 
-### 4. Prompt Studio
+### 4. Prompts
 
 `prompt.generate` (type: feature, bugfix, refactor, research, architecture, security-review, testing, docs, repo-analysis, integration, migration, performance, maintenance, release) composes a prompt from recorded data only. Show the user: the text (`nexo work prompt <P> --project <id>`), its **gaps** and **assumptions**, the context manifest, warnings (redactions, private artifacts left out). Fix gaps in the project (add criteria, link requirements, set paths) and generate a new version, or edit the text (`prompt.edit`, a new version). Compare with `--diff`. Only the user approves (`prompt.approve`, `"by": "user"`; `accept_gaps` only if they accept them). Before using an older prompt, run `--check` for staleness.
 

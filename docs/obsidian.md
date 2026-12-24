@@ -82,7 +82,7 @@ Three commands open Nexo's pages in Obsidian tabs. Each needs its package set up
 |---|---|---|
 | *Nexo: Degree plan* | the [degree graph](degree.md): list, roadmap, history, recording results and the plan editor | `nexo degree open` |
 | *Nexo: Study calendar* | the [study calendar](calendar.md): month, week and agenda, sessions, plan preview and versions | `nexo calendar open` |
-| *Nexo: Projects* | the [project workspace](work.md) | `nexo work open` |
+| *Nexo: Projects* | the [project workspace](work.md) and the notebook of each project, whose notes open in Obsidian with a button | `nexo work open` |
 
 The tabs hold no rules of their own: for every read and change they run the installed `nexo` command, so everything goes through the same validation as the command line. They reload when your agent changes the files, and renew themselves after an update of Nexo.
 

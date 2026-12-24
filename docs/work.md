@@ -6,10 +6,10 @@ You talk to your agent; the agent runs Nexo. The feature has three parts:
 
 - the `nexo-work` skill (package `work`): how your agent discusses ideas with you, turns them into requirements and tasks, writes and refines implementation prompts, runs workflows and reports progress honestly;
 - the `nexo work` commands (part of the core CLI), which the agent runs: they validate every change, enforce the task and workflow state machines, run checks and keep the history. **Nexo calls no model and starts no agent**;
-- the workspace page, with four tabs: **Overview** (summary, requirements, activity), **Tasks** (board, table, plan), **Specs** (requirements, decisions, knowledge, risks) and **Execution** (workflows, prompts, sessions). It looks and works like the degree graph, the calendar and Nexo City, and colour only marks a state: green is settled, amber waits for someone, red is wrong. It opens inside Obsidian (*Nexo: Projects*, with the [Obsidian package](obsidian.md)) or in your browser (`nexo work open`), and needs neither Nexo City nor any other package.
+- the [projects page](#the-projects-page), where you see what waits for you and settle it with a click. It opens inside Obsidian (*Nexo: Projects*, with the [Obsidian package](obsidian.md)) or in your browser (`nexo work open`), and needs neither Nexo City nor any other package.
 
 <p align="center">
-  <img src="assets/work/overview.png" alt="The project summary of a synthetic notes API: stage, requirements, deliveries and target date, progress with how many tasks Nexo checked, what waits for you, what is in motion and the deliveries" width="100%">
+  <img src="assets/work/overview.png" alt="The overview of a synthetic notes API: what waits for you, what is in progress, what can start and the deliveries, each with its button; beside it, the project, its notebook and the latest changes" width="100%">
 </p>
 
 ## What it keeps apart
@@ -42,6 +42,34 @@ With your approval it:
 
 Rigor is chosen per project (`light`, `standard`, `rigorous`) and decides which workflow stages apply.
 
+## The projects page
+
+The page is for what is quicker to do than to ask: seeing where a project stands, approving, moving a task, noting an idea. Whatever has to be thought or written, you ask your agent. The list of projects says which ones wait for you; finished and archived ones are folded below.
+
+| Tab | What you do there |
+|---|---|
+| **Overview** | Read and approve what waits for you, start or finish a task, follow your deliveries, note an idea. *History* says who changed what |
+| **Tasks** | Drag cards on the *Board*, or sort them in the *List*. *Plan* appears when some tasks depend on others |
+| **Documents** | *Agreed*: what you settled with your agent, to read, approve or edit. *Requirements*: what has to be delivered, and what still has no task. *Notebook*: your [private notes](project-documentation.md) of the project |
+| **Agent** | The workflows, prompts and sessions of your agent. The tab appears when there are any |
+
+- **A click does what it says**, and a message offers to undo it where that is possible. A dialog opens only when you have something to write.
+- **Finishing a task** asks two things: which criteria are met, and how you checked it. That is your review, and it is recorded as yours.
+- **A delivery groups tasks**: something that you hand over, with its date, what it includes and what it has to meet. Open one to see its tasks, tick what is ready, edit it or close it. The next one comes first.
+- **What is past its date comes first** in *Waiting for you*, in red: a task, a delivery or the project itself.
+- **Reopening a task asks for a new check.** What was checked before does not count, because it did not find the problem. Undoing right after you finish it is different: that was a slip, and its checks stay.
+- **It says who checked.** *3 by Nexo* are tasks whose checks Nexo ran; *2 by you* are the ones you reviewed or accepted.
+- **An idea is not a task.** You write it in one line and it goes to `IDEAS.md` in the notebook. *Make it a task* creates the task and leaves the idea where it was.
+- **A project created by mistake can be deleted** (*Details*, *Edit project*) while it has nothing in it and you have not written in its notebook. Any other project is archived.
+- **`/` searches**, also in the descriptions of the tasks, `Esc` closes a task, and in a browser *Back* returns to where you were.
+- **Colour only marks a state**: green is settled, amber waits for someone, red is wrong.
+
+<p align="center">
+  <img src="assets/work/notebook.png" alt="The notebook of a synthetic project: its notes, and the ideas with a button that makes a task of each one" width="100%">
+</p>
+
+You ask your agent for the rest: starting a workflow, generating or changing a prompt, assigning work, or finding out what a change affects.
+
 ## Model
 
 | Object | Id | What it is |
@@ -57,15 +85,15 @@ Rigor is chosen per project (`light`, `standard`, `rigorous`) and decides which 
 
 **Task states** — `backlog`, `ready`, `in_progress`, `blocked`, `in_review`, `verification`, `done`, `cancelled` — with fixed transitions. A task cannot start while a dependency is open, cannot be `done` until its acceptance criteria are checked and its verification passed (or the user waived it), and a `blocked` task carries its reason. **Artifacts** move `draft → proposed → approved → superseded` (or `rejected`); specifications and decisions are approved only by the user. Dependency and parent cycles, unknown references and duplicate ids are rejected.
 
-Read-only views: `status` (all projects), `show` (one project: progress by state, milestones, what is blocked and what is waiting, pending approvals, runs), `tasks` (filters by status, priority, role, assignee, milestone, label, verification, run, text, due date; sort; group), `board` (Kanban columns), `plan` (ready and blocked tasks, parallel waves by owned paths, critical path), `trace` (why a task exists: requirements, decisions, milestone, evidence), `impact` (what a change to a task or artifact could affect), `activity` (history).
+Read-only views: `status` (all projects), `show` (one project: progress by state, milestones, what is late, blocked or waiting, pending approvals, runs, problems in its files), `tasks` (filters by status, priority, role, assignee, milestone, label, verification, run, text, due date; sort; group), `board` (Kanban columns), `plan` (ready and blocked tasks, parallel waves by owned paths, critical path), `trace` (why a task exists: requirements, decisions, milestone, evidence), `impact` (what a change to a task or artifact could affect), `activity` (history).
 
 <p align="center">
-  <img src="assets/work/board.png" alt="The board: planned, in progress, review and closed columns; each card shows its delivery, its priority when it matters and one state, such as verified, blocked or what it waits for" width="100%">
+  <img src="assets/work/board.png" alt="The board: pending, in progress, in review and finished columns, a line to add a task, and cards that say which delivery they belong to, what they wait for or how many criteria are met" width="100%">
 </p>
 
 ## Kickoff: every project starts the same way
 
-Before feature work starts, your agent settles the same list with you: the brief (problem, goal, in and out of scope, deliveries, constraints, risks), the deliveries and their dates, the definition of done, how it is tested, where the code lives and any question that blocks the design. It drafts what it can prove, asks only for the rest and records your approvals. `nexo work kickoff` computes the list from what is recorded, and `feature`, `secure-feature` and `coursework` runs refuse to start until it is complete. Small fixes and projects of `light` rigor skip it, and you can always say "start anyway": the reason stays in the history.
+Before feature work starts, your agent settles the same list with you: the brief (problem, goal, in and out of scope, deliveries, constraints, risks), the deliveries and their dates, the definition of done, how it is tested, where the code lives and any question that blocks the design. It drafts what it can prove, asks only for the rest and records your approvals. `nexo work kickoff` computes the list from what is recorded, and `feature`, `secure-feature` and `coursework` runs refuse to start until it is complete. Small fixes and projects of `light` rigor (the default for a `personal` project) skip it, and you can always say "start anyway": the reason stays in the history.
 
 ## Course projects
 
@@ -81,7 +109,7 @@ A course project lives in three places, each with one job:
 
 The project points to the course and to its material (paths only; nothing is copied), and `Project.md` links back to it. On top of the normal kickoff, your agent turns **each item of the assignment into a requirement** that says where it comes from, and records the course's rules: group or individual, what it says about using AI, required technologies, how it is submitted and graded.
 
-The `coursework` workflow then takes one delivery from design to hand-in. The plan is not accepted while an item of the assignment has no task, and the delivery is not accepted until all their tasks are done; `nexo work coverage` and the *Overview* show that at any time. Your agent reads the theory once and records what applies as notes, so the workers get it in their brief and never open the course material. You review the result, make sure you can explain it, and submit it yourself.
+The `coursework` workflow then takes one delivery from design to hand-in. The plan is not accepted while an item of the assignment has no task, and the delivery is not accepted until all their tasks are done; `nexo work coverage` and the *Requirements* view show that at any time. Your agent reads the theory once and records what applies as notes, so the workers get it in their brief and never open the course material. You review the result, make sure you can explain it, and submit it yourself.
 
 <p align="center">
   <img src="assets/work/course.png" alt="Requirements of a synthetic course project: three items of the assignment have a task and one, the written report, has none" width="100%">
@@ -104,7 +132,9 @@ Your [orchestration profile](orchestration.md) decides what is big enough to lea
 
 **Why not a branch per phase** (prompts, planning, implementation, testing)? Every agent starts from zero and pays for its own context. Anthropic reports that multi-agent setups typically use 3 to 10 times more tokens than a single agent for equivalent tasks, that agents split by role spent more on coordination than on the work, and that the agent that builds a feature should also handle its tests ([when to use multi-agent systems](https://claude.com/blog/building-multi-agent-systems-when-and-how-to-use-them)). The same article finds that a separate verifier works well, which is what the checks lane and the independent review are for.
 
-## Prompt Studio
+## Prompts
+
+Your agent writes them; you read and approve them in the *Agent* tab.
 
 Ideation and implementation are different conversations. In an **ideation session** the agent acts as product partner and architect: restates the intent, asks what success looks like, proposes alternatives with tradeoffs, challenges complexity. Nexo keeps the **outcomes** (requirements, decisions, risks, open questions) as artifacts, not the transcript.
 
@@ -119,10 +149,10 @@ Repository text is fenced as data. Fix gaps in the project and generate a new ve
 
 An **implementation session** starts from an approved version; `nexo work handoff S-n` prints the full text for the implementing agent — in the same chat, a new one, another provider or an Orca worker — ending with the reporting format. The report (`session.report`: implemented, files, decisions, tests, limitations, blockers, follow-ups) is recorded as claims until evidence confirms it.
 
-`nexo work context` prints the project's context pack — purpose, current state, approved specifications, decisions, conventions, limitations, open work — so any agent from any provider can resume without the previous conversation.
+`nexo work context` prints the project's context pack — purpose, current state, approved specifications and decisions with their text, how it is tested, conventions, limitations, open work — so any agent from any provider can resume without the previous conversation.
 
 <p align="center">
-  <img src="assets/work/prompts.png" alt="The Prompt Studio: an executed, approved implementation prompt for task T-2 with its text and the actions to copy it, edit it or generate a new version" width="100%">
+  <img src="assets/work/prompts.png" alt="A prompt that an agent used for task T-2, with its text and a button to copy it" width="100%">
 </p>
 
 ## Workflows
@@ -144,7 +174,7 @@ A run instantiates a template and snapshots its stages, so later template edits 
 Each stage is a **contract**: what it needs, what it produces, which evidence it requires, whether it needs approval, which actions are allowed or forbidden, where it goes on failure and how many times. Stages with conditions are skipped when the run's rigor, risk, size or flags do not match. A stage completes only when its **gate** is met (required artifacts linked, approved prompt, passing captured evidence, tasks planned/implemented/done, every requirement covered, the user's approval); otherwise `run.complete` answers what is missing and the stage stays active. `run.fail` returns to an earlier stage, at most `max_iterations` times, then waits for the user; a run never exceeds 60 stage attempts. Runs can be paused, resumed, cancelled, retried and a finished stage rerun; earlier attempts are kept. Custom templates and roles are saved in the workspace library (`template.save`, `role.save`) and validated like the built-in ones. Details: [workflows and gates](../src/nexo/data/skills/nexo-work/references/workflows.md).
 
 <p align="center">
-  <img src="assets/work/workflows.png" alt="A feature workflow run: the stage pipeline from discovery to review, the current stage's contract with its actions, and what its gate is missing" width="100%">
+  <img src="assets/work/workflows.png" alt="A feature workflow: its stages up to the review, what the current stage is about, what it is missing and a button to copy the request for the agent" width="100%">
 </p>
 
 ## Roles and delegation
@@ -157,7 +187,7 @@ The 12 roles (`nexo work roles`: architect, requirements, researcher, developer,
 nexo work evidence run --project notes-api --task T-2 --kind test --yes -- python -m unittest
 ```
 
-runs the command **without a shell** in the project's repository (or `--cwd` inside it), with a timeout; exit code 0 records `passed`, anything else `failed`, a command that cannot start `not_run`. The last 4 000 characters of output are kept with secrets redacted. The record also keeps the exact code it ran on (commit and content of the working tree). Outside a Git repository Nexo cannot see that the code changed, and says so when it records the check. Files inside a submodule count; files that Git ignores do not. If the repository moves, the check is compared with the folder the project has now; if that folder is not on this computer, there is nothing to compare and the pass stays. If the folder is there but Git cannot read it, the pass stops counting and Nexo says why. If the code changes before the task is done or the stage is completed, that pass no longer counts and Nexo asks to run the check again; a task that is already done stays verified, because later changes belong to other tasks, unless it gets a criterion that is not met. **Which commands count is yours to say:** the first time, the agent shows you the exact command and, once you agree, records it for the project (`check_commands`, by kind). A command agreed for the repository counts only from its root; one that runs in a folder is agreed with the folder: `cd backend && python -m pytest`. When several commands are agreed for one kind, each one decides with its latest result: the integration tests that pass do not make up for the unit tests that failed. If an agreed command was never run for the task, whatever its kind, the task can finish with another one, and Nexo names the command it did without (`not_run`), since not every task needs them all; to demand a kind, put it in the task's `checks`. A scope check says where the changes are, not that they work: alone, it never finishes a task. A pass of any other command is kept as a record but verifies nothing (it only ends an earlier failure of that kind of a command nobody agreed), so `true` or a narrower test run cannot finish a task. Projects with `light` rigor accept any command. Nexo still does not judge whether an agreed command is a good test. `evidence.add` records results reported by someone else: for automated kinds they stay claims.
+runs the command **without a shell** in the project's repository (or `--cwd` inside it), with a timeout; exit code 0 records `passed`, anything else `failed`, a command that cannot start `not_run`. The last 4 000 characters of output are kept with secrets redacted. The record also keeps the exact code it ran on (commit and content of the working tree). Outside a Git repository Nexo cannot see that the code changed, and says so when it records the check. Files inside a submodule count; files that Git ignores do not. If the repository moves, the check is compared with the folder the project has now; if that folder is not on this computer, there is nothing to compare and the pass stays. If the folder is there but Git cannot read it, the pass stops counting and Nexo says why. If the code changes before the task is done or the stage is completed, that pass no longer counts and Nexo asks to run the check again; a task that is already done stays verified, because later changes belong to other tasks, unless it gets a criterion that is not met or is reopened: from then on only new checks count. **Which commands count is yours to say:** the first time, the agent shows you the exact command and, once you agree, records it for the project (`check_commands`, by kind). A command agreed for the repository counts only from its root; one that runs in a folder is agreed with the folder: `cd backend && python -m pytest`. When several commands are agreed for one kind, each one decides with its latest result: the integration tests that pass do not make up for the unit tests that failed. If an agreed command was never run for the task, whatever its kind, the task can finish with another one, and Nexo names the command it did without (`not_run`), since not every task needs them all; to demand a kind, put it in the task's `checks`. A scope check says where the changes are, not that they work: alone, it never finishes a task. A pass of any other command is kept as a record but verifies nothing (it only ends an earlier failure of that kind of a command nobody agreed), so `true` or a narrower test run cannot finish a task. Projects with `light` rigor accept any command. Nexo still does not judge whether an agreed command is a good test. `evidence.add` records results reported by someone else: for automated kinds they stay claims.
 
 What finishes a task is a check that Nexo ran, **your** review or your waiver. A review by an agent alone leaves the task as *reviewed*, which is shown apart from *verified* and is enough only in projects with `light` rigor. If the code changes while a check is running, that pass does not count either: it is not known which code it checked. A new file that Git does not ignore is a change too (the caches of Python's test tools are not): if your checks write reports, ignore them in Git or write them outside the repository.
 
@@ -167,7 +197,7 @@ This protects against forgetting, not against someone who wants to fool it: whoe
 
 - Every `nexo work` change previews first; `--yes` applies it, and `nexo vault rollback` undoes it while nothing changed the files since. `--expected REV` refuses a write when the project changed since it was read (exit code 3).
 - Writes are journaled vault transactions; an interrupted one is recovered by `nexo vault recover`.
-- Approvals, waivers, closing milestones and completing projects carry `"by": "user"`, and so does loosening the rules: agreeing which commands count, lowering the `rigor` of a project or of a run, taking an action out of `approvals`, or changing the repository of a project that has evidence or agreed commands. So does taking a check, or a criterion that is not met, out of a task that has started. **Nexo cannot tell a person from an agent**: this is a protocol the `nexo-work` skill follows (the agent sends it only after you said so in the conversation), recorded in the activity history. The workspace page sends it because a person operates it.
+- Approvals, waivers, closing or deleting milestones, and completing or deleting projects carry `"by": "user"`, and so does loosening the rules: agreeing which commands count, lowering the `rigor` of a project or of a run, taking an action out of `approvals`, or changing the repository of a project that has evidence or agreed commands. So does taking a check, or a criterion that is not met, out of a task that has started. **Nexo cannot tell a person from an agent**: this is a protocol the `nexo-work` skill follows (the agent sends it only after you said so in the conversation), recorded in the activity history. The workspace page sends it because a person operates it.
 - The project's `approvals` list (by default: destructive operations, migrations, publishing, pushes, merges, releases, deployments, paid usage, sensitive data and out-of-scope changes) makes the matching workflow actions wait for approval.
 - Nexo never publishes, pushes or deploys; `release` stops at the approval.
 - Prompts and context packs redact secrets and leave `private` artifacts out unless asked (`--include-private`).
@@ -224,6 +254,7 @@ From there, in conversation: you review the prompt, the agent fixes the gap and 
 | `gate_unmet` | the stage's contract is not met yet | read `gate.missing`; link outputs, record evidence or get the approval |
 | `changed since revision` (exit 3) | someone wrote the project after you read it | read it again and redo the change |
 | task cannot move to `done` | criteria unchecked or verification not passed | `task.criteria`, `evidence run`, or the user's `task.waive` |
+| `is missing: restore it from a backup` | a file of the project was deleted or did not sync | recover it from your backup or your sync before changing the project; Nexo would start an empty one |
 | `Project.md` not updated | you edited it, so Nexo leaves it alone | rename or delete your copy to get the generated overview back on the next change; the data is in `Project.json` |
 
 ## What is tested

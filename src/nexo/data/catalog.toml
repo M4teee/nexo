@@ -142,14 +142,13 @@ category = "development"
 recommended = false
 summary = "Projects, tasks, specifications, prompts and workflows with verified progress, and a private notebook for each project."
 description = """A project workspace in your vault for software and any other complex project: tasks with dependencies, \
-milestones and acceptance criteria on a board, table and plan; requirements, decisions and project knowledge that persist \
-across AI sessions and providers; a prompt studio that turns a discussion into a grounded implementation prompt you \
-review, version and approve; and workflow templates (small task, bug fix, feature, security-sensitive feature, refactor, \
+milestones and acceptance criteria; requirements, decisions and project knowledge that persist \
+across AI sessions and providers; implementation prompts that your agent writes from what was agreed and you approve; and workflow templates (small task, bug fix, feature, security-sensitive feature, refactor, \
 research, migration, documentation, onboarding, release, paper) whose stages have contracts, gates, approvals and bounded \
 retries. A task is done only with its criteria met and checks that Nexo ran itself, never because an agent said so. \
 Each project gets a private notebook of Markdown notes (goals, roadmap, status, decisions, research), apart from the public \
-documentation of its repository. Delegation follows your orchestration profile when the orchestration package is installed. Opens in Obsidian (Nexo: \
-Projects, with the Obsidian package) or in your browser with `nexo work open`."""
+documentation of its repository. Delegation follows your orchestration profile when the orchestration package is installed. A page shows what waits for you, \
+to approve it, move tasks and note ideas: in Obsidian (Nexo: Projects, with the Obsidian package) or in your browser with `nexo work open`."""
 requires = ["core"]
 components = ["nexo-work", "nexo-docs"]
 prerequisites = [{ program = "git", why = "repository context, scope checks and worktrees (optional for projects without a repository)", optional = true }]

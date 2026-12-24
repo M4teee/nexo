@@ -114,14 +114,14 @@ The [inbox](discovery.md) is free text that the user writes, so its parser never
 
 - **State machines are fixed.** Making them configurable was rejected: "done" has to mean the same in every project.
 - **Runs.** `workflows.transition` is a pure function from a run, an operation and the facts of the project to a new run or an error. Failure loops go backwards only and are bounded.
-- **Computed, not stored.** The kickoff checklist, the coverage of an assignment and the lanes are worked out from the records on every read, so none can stay "ready" after an approval is withdrawn.
+- **Computed, not stored.** The kickoff checklist, the coverage of an assignment and the lanes are worked out from the records on every read, so none can stay "ready" after an approval is withdrawn. So is what is wrong in the files of a project (`problems`), so a lost file is not taken for an empty project.
 - **Lanes** group open tasks by feature and join the features that wait for each other. One lane per phase was rejected, because it repeats the context in every agent.
 - **Prompts** are composed only from what is recorded. Gaps are reported instead of filled, repository text is fenced as data, secrets are redacted, and the version of every source is kept to notice when a prompt is stale.
-- **Evidence.** A check counts only if Nexo ran it, the user had agreed to that command before the run, and no file changed while it ran. It expires when the code changes. The worst result among the agreed commands decides, and a checkout that Git cannot read proves nothing. Loosening these rules needs the user's word (a protocol that the agent follows, not a lock: see [Security](../SECURITY.md#threat-model)).
+- **Evidence.** A check counts only if Nexo ran it, the user had agreed to that command before the run, and no file changed while it ran. It expires when the code changes, and when its task is reopened (`reopened_after` keeps the last evidence number of that moment). The worst result among the agreed commands decides, and a checkout that Git cannot read proves nothing. Loosening these rules needs the user's word (a protocol that the agent follows, not a lock: see [Security](../SECURITY.md#threat-model)).
 
 ## Pages
 
-The degree graph, the calendar and the project page are static files without a build step. `localapp.py` serves them to two hosts through the same `dispatch` function, so validation and writes do not depend on where the page is open:
+The degree graph, the calendar and the project page are static files without a build step. The engine speaks English, for agents; the project page keeps in `engine.js` what each message, gate and built-in stage means for a person in the language of the page, and a test makes sure none is left in English. `localapp.py` serves them to two hosts through the same `dispatch` function, so validation and writes do not depend on where the page is open:
 
 - **Browser.** A loopback server that lives while `nexo ... open` runs: a random token in the URL fragment, Host and Origin checks, a size limit on requests and a strict Content Security Policy.
 - **Obsidian.** Nexo Navigator asks the installed CLI for the page (`nexo ... api`) and shows it in a sandboxed `iframe`, which reaches neither Obsidian nor Node. Calls go through `postMessage`, and the plugin answers only its own frame and a fixed list of commands. The page always comes from the installed CLI, so the two cannot disagree; when Nexo is updated, the tab renews itself.
@@ -219,6 +219,7 @@ A project has two sets of [documents](project-documentation.md): the public ones
 - **Names raise a warning, never an error.** A name or a phrase is a clue. Only a declaration, or a link to a vault, is an error; a project that wants more uses `--strict`, as Nexo's own CI does.
 - **One identity.** The notebook belongs to a project of the workspace, which knows its repository by the Git directory that all the worktrees share. `Project.json` records the folder, and the `project` property of the notebook's `README.md` finds it again anywhere in the vault if the user moves it.
 - **Nexo writes a note once.** The notes are the user's from then on: they are not in the vault manifest, and only `nexo project decision` edits one, to add an entry. They are created in the transaction that creates the project.
+- **The page reads the notebook and writes one thing in it.** It shows only the notes of the recorded folder, and *Note an idea* adds a line to the first section of `IDEAS.md` with the same journaled write as the rest, leaving the other lines as they were. Everything else is edited in Obsidian or by the agent.
 - **Tasks are not in the notebook.** They have states and evidence in the workspace, and a second list would contradict it.
 - **Migration copies first.** The copy is byte for byte and is read back; an original is deleted only if the last commit has the same content. Nexo does not rewrite Git history.
 

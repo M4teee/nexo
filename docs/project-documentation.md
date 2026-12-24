@@ -49,7 +49,7 @@ Every project starts with the same files, so you always know where to look. They
 
 - **There is no task list.** Tasks, requirements and evidence are in the workspace, and the notebook links to its overview. Two lists would soon disagree.
 - **Notes are rewritten, not appended to.** `STATUS.md` says how things are today, in a minute of reading. Only the decisions and the history grow.
-- **Each fact has one place.** An idea starts in `IDEAS.md`; what you find out goes to `RESEARCH.md`; it enters `ROADMAP.md` when you decide to do it. Not every idea has to make the trip.
+- **Each fact has one place.** An idea starts in `IDEAS.md`; what you find out goes to `RESEARCH.md`; it enters `ROADMAP.md` when you decide to do it. Not every idea has to make the trip. In the [projects page](work.md#the-projects-page) you can read the notebook, note an idea in one line and turn it into a task.
 
 **Change it as you like.** Edit, add notes and folders, or put the notebook elsewhere: Nexo writes each note once and never replaces it, and updates do not touch it. If you move or rename the folder in Obsidian, Nexo finds it by the `project` property of its `README.md`; `nexo project docs init` records the new place. If you delete a note, it comes back only when you run that command.
 
