@@ -408,9 +408,16 @@ def show(project, vault=None, today=None, loaded=None):
 
 
 def get(project, ident, vault=None):
-    """One task, milestone, artifact, evidence record, prompt, session or run, in full."""
+    """One task, milestone, artifact, evidence record, prompt, session or run, in full. A task or a milestone also answers
+    to its title, which is how the user names it."""
     ws = Workspace(vault).load(project)
     data = current(ws.project)
+    named = [x["id"] for key in ("tasks", "milestones") for x in data[key]
+             if not x.get("archived") and x["title"].casefold() == str(ident).strip().casefold()]
+    if len(named) == 1:
+        ident = named[0]
+    elif named:
+        raise ValidationError("{!r} is the title of {}: use the id.".format(ident, ", ".join(named)))
     for key in ("tasks", "milestones", "artifacts", "evidence", "prompts", "sessions"):
         for item in data[key]:
             if item["id"] == ident:
@@ -421,6 +428,8 @@ def get(project, ident, vault=None):
                     out["transitions"] = list(TASK_TRANSITIONS[item["status"]])
                 if key == "milestones":
                     out["progress"] = milestone_progress(data, item)
+                    by_id = by_ident(data["tasks"])
+                    out["tasks"] = [_task_row(data, by_id[tid], by_id) for tid in out["progress"]["task_ids"]]
                 return out
     for run in ws.runs["runs"]:
         if run["id"] == ident:
@@ -571,12 +580,12 @@ def render_overview(data, runs):
                                                "waived": " · accepted by the user"}.get(ver, "")))
         lines.append("")
     if data["milestones"]:
-        lines += ["## Milestones", ""]
+        lines += ["## Deliveries", ""]
         for m in data["milestones"]:
             prog = milestone_progress(data, m)
-            lines.append("- {} {} — {} ({}/{} tasks){}".format(m["id"], m["title"], prog["state"].replace("_", " "),
-                                                               prog["done"], prog["tasks"],
-                                                               " · target " + m["target"] if m.get("target") else ""))
+            lines.append("- {} {} — {} ({}/{} tasks{}){}".format(
+                m["id"], m["title"], prog["state"].replace("_", " "), prog["done"], prog["tasks"],
+                ": " + ", ".join(prog["task_ids"]) if prog["tasks"] else "", " · target " + m["target"] if m.get("target") else ""))
         lines.append("")
     approved = [a for a in data["artifacts"] if a["status"] == "approved" and not a.get("private")
                 and ARTIFACT_KINDS[a["kind"]][0] in ("spec", "decision")]

@@ -125,7 +125,7 @@ def checklist(data, facts=None):
     delivery = [m for m in data["milestones"] if (m.get("criteria") or m.get("deliverables"))
                 and (m.get("target") or not course)]
     item("deliveries", "Deliveries have contents" + (" and dates" if course else ""), delivery,
-         "What is handed over, and when?", "milestone.add with deliverables, criteria and target", required=not light)
+         "What is handed over, and when?", "milestone.add with deliverables, criteria and target", required=course)  # any other project groups its tasks when it wants to
     ok, detail, waiting = approved("dod")
     item("dod", "The definition of done is approved", ok, "What must be true to call a task finished?",
          "artifact.add kind dod, approved by the user", required=not light, detail=detail, waiting=waiting)

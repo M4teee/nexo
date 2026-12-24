@@ -595,25 +595,51 @@ def _milestone_fields(op, check, base):
     return out
 
 
+def _milestone_tasks(ctx, op, check, ms):
+    """``"tasks"`` is the whole list of tasks of a delivery: the ones it names come in, the others go out."""
+    wanted = check.texts(op.get("tasks"), "tasks", 500, 80)
+    check.done()
+    if ms["status"] == "closed":
+        raise ValidationError("Milestone {} is closed: reopen it before you change its tasks.".format(ms["id"]))
+    for tid in wanted:
+        task = find_item(ctx.data["tasks"], tid, "task")
+        if task.get("archived"):
+            raise ValidationError("Task {} is archived.".format(tid))
+        before = task.get("milestone")
+        if before and before != ms["id"]:
+            ctx.warn("Task {} was in {}: it is in {} now.".format(tid, before, ms["id"]))
+        if before != ms["id"]:
+            task.update(milestone=ms["id"], updated=ctx.now)
+    freed = [t for t in ctx.data["tasks"] if t.get("milestone") == ms["id"] and not t.get("archived") and t["id"] not in wanted]
+    for task in freed:
+        task.update(milestone=None, updated=ctx.now)
+    if freed:
+        ctx.result["freed"] = [t["id"] for t in freed]
+
+
 def _milestone_add(ctx, op):
     check = Check()
-    check.unknown(op, MILESTONE_FIELDS, "milestone.add")
+    check.unknown(op, MILESTONE_FIELDS + ("tasks",), "milestone.add")
     fields = _milestone_fields(op, check, {})
     check.done()
     mid = next_id(ctx.data, "M")
     ctx.data["milestones"].append(dict({"id": mid, "status": "open", "created": ctx.now}, **fields))
+    if "tasks" in op:
+        _milestone_tasks(ctx, op, check, ctx.data["milestones"][-1])
     ctx.result.setdefault("created", []).append(mid)
     ctx.log(actor(op), "milestone.add", mid, fields["title"])
 
 
 def _milestone_update(ctx, op):
     check = Check()
-    check.unknown(op, MILESTONE_FIELDS + ("id", "criterion", "deliverable", "met", "done", "artifact", "close",
+    check.unknown(op, MILESTONE_FIELDS + ("id", "tasks", "criterion", "deliverable", "met", "done", "artifact", "close",
                                           "reopen", "reason"), "milestone.update")
     ms = find_item(ctx.data["milestones"], op.get("id"), "milestone")
     fields = _milestone_fields(op, check, copy.deepcopy(ms))
     check.done()
     ms.update(fields)
+    if "tasks" in op:
+        _milestone_tasks(ctx, op, check, ms)
     if op.get("criterion") is not None:
         crit = next((c for c in ms.get("criteria") or [] if op["criterion"] in (c["id"], c["text"])), None)
         if crit is None:
@@ -674,7 +700,7 @@ def milestone_progress(data, ms):
         blocking.append("deliverables missing: " + ", ".join(missing))
     if not tasks and not ms.get("criteria"):
         blocking.append("it has no tasks and no criteria to check")
-    return {"tasks": len(tasks), "done": len(done), "blocking": blocking,
+    return {"tasks": len(tasks), "done": len(done), "task_ids": [t["id"] for t in tasks], "blocking": blocking,
             "state": "closed" if ms["status"] == "closed" else ("ready_to_close" if not blocking else "open")}
 
 

@@ -13,7 +13,7 @@ Every project starts the same way, so nobody plans or codes on a guess. `nexo wo
 | Item | Recorded as |
 |---|---|
 | Brief | artifact `brief`, with the seven headings in `brief_outline` |
-| Deliveries | `milestone.add` with deliverables, criteria, target |
+| Deliveries (required only in a course) | `milestone.add` with deliverables, criteria, target |
 | Definition of done | artifact `dod` |
 | How it is tested | artifact `test-strategy`: the command, the levels, what is manual |
 | Repository | `project.update` `repository`: a Git checkout **outside the vault** (create it only with the user's approval) |

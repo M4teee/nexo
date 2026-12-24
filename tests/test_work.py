@@ -537,6 +537,27 @@ class MilestoneTests(Base):
         self.assertEqual(work_views.show("p", self.vault)["overdue"], ["M-1"])
         self.assertTrue(work_views.status(self.vault)["projects"][0]["waits"])
 
+    def test_a_delivery_is_given_the_whole_list_of_its_tasks(self):
+        self.project()
+        ids = [self.do({"action": "task.add", "title": "Fix {}".format(n), "acceptance": ["ok"]})["created"][0] for n in range(3)]
+        first = self.do({"action": "milestone.add", "title": "Bug fixes", "tasks": ids[:2]})["created"][0]
+        self.assertEqual([t["id"] for t in work_views.get("p", "bug fixes", self.vault)["tasks"]], ids[:2])
+        self.assertEqual(self.do({"action": "milestone.update", "id": first, "tasks": ids[1:]})["freed"], ids[:1])
+        moved = self.do({"action": "milestone.add", "title": "Version 0.6.0", "tasks": ids[2:]})
+        self.assertIn("was in " + first, moved["warnings"][0])
+        self.assertIn("Version 0.6.0: " + ids[2], work_views.context("p", self.vault)["text"])
+        self.refuse({"action": "milestone.update", "id": first, "tasks": ["T-999"]}, "No task")
+        self.do({"action": "milestone.update", "id": first, "tasks": []})
+        self.do({"action": "milestone.update", "id": first, "criteria": ["ok"]})
+        self.do({"action": "milestone.update", "id": first, "criterion": "c1", "met": True})
+        self.do({"action": "milestone.update", "id": first, "close": True, "by": "user"})
+        self.refuse({"action": "milestone.update", "id": first, "tasks": ids[:1]}, "is closed")
+
+    def test_a_project_without_a_course_needs_no_delivery_to_start(self):
+        self.project()
+        state = {i["id"]: i["state"] for i in work_views.kickoff("p", self.vault)["items"]}
+        self.assertEqual(state["deliveries"], "optional")
+
     def test_deleting_a_delivery_keeps_its_tasks(self):
         self.project()
         self.batch([{"action": "milestone.add", "title": "M"}, {"action": "task.add", "title": "A", "milestone": "M-1"}], "p")

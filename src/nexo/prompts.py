@@ -681,6 +681,17 @@ def project_pack(data, runs, include_private=False, limit=24000):
     if open_tasks:
         out += ["", "## Work in progress", ""]
         out += ["- {} {} — {}".format(t["id"], t["title"], t["status"]) for t in open_tasks[:40]]
+    pending = [t for t in data["tasks"] if t["status"] == "backlog" and not t.get("archived")]
+    if pending:
+        out += ["", "## Pending tasks", ""] + ["- {} {}".format(t["id"], t["title"]) for t in pending[:40]]
+        out += ["- and {} more: `nexo work tasks --project {}`".format(len(pending) - 40, p["id"])] if len(pending) > 40 else []
+    deliveries = [m for m in data["milestones"] if m.get("status") != "closed"]
+    if deliveries:
+        out += ["", "## Deliveries (milestones)", ""]
+        for m in deliveries:
+            mine = [t for t in data["tasks"] if t.get("milestone") == m["id"] and not t.get("archived") and t["status"] != "cancelled"]
+            out.append("- {} {}{}: {}".format(m["id"], m["title"], " (for {})".format(m["target"]) if m.get("target") else "", ", ".join(
+                t["id"] + (" done" if t["status"] == "done" else "") for t in mine) or "no tasks yet"))
     active = [r for r in runs["runs"] if r["state"] not in wf.TERMINAL_RUN]
     if active:
         out += ["", "## Workflow runs", ""]

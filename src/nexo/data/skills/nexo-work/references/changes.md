@@ -42,7 +42,9 @@ Reopening a `done` task sets aside the evidence it had: only what is checked aft
 ## Milestones
 
 ```json
+{"action": "milestone.add", "title": "Version 0.6.0", "tasks": ["T-4", "T-7"]}
 {"action": "milestone.add", "title": "Export released", "target": "2027-02-12", "criteria": ["..."], "deliverables": ["..."]}
+{"action": "milestone.update", "id": "M-1", "tasks": ["T-4", "T-7", "T-9"]}
 {"action": "milestone.update", "id": "M-1", "criterion": "c1", "met": true}
 {"action": "milestone.update", "id": "M-1", "deliverable": "d1", "done": true, "artifact": "K-3"}
 {"action": "milestone.update", "id": "M-1", "close": true, "by": "user"}
@@ -50,7 +52,7 @@ Reopening a `done` task sets aside the evidence it had: only what is checked aft
 {"action": "milestone.delete", "id": "M-1", "by": "user"}
 ```
 
-The user calls them deliveries. Deleting one leaves its tasks without a milestone; one that a run or a requirement uses cannot be deleted.
+The user calls them deliveries, and one may be only a name for some tasks ("Bug fixes", "Version 0.6.0"): the other fields are optional. `tasks` is the whole list: a task that you leave out goes out of the delivery, and one that was in another delivery moves. To add a single task, `task.update` with `milestone` is enough. `nexo work get "Version 0.6.0" --project <id> --json` gives a delivery with its tasks, by title or id. Deleting one leaves its tasks without a milestone; one that a run or a requirement uses cannot be deleted.
 
 ## Artifacts (specifications, decisions, knowledge, risks)
 
