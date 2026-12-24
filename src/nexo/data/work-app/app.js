@@ -13,7 +13,7 @@
       "hint-projects": "Everything you are working on. Open one to see what it needs from you.",
       "hint-activity": "Who changed what, and when. Filter by agent to review its work.",
       "hint-board": "Drag a card to move it, or open it to work on it.",
-      "hint-list": "The same tasks as the board, to sort and find when there are many.",
+      "hint-list": "The same tasks as the board, to sort and find. Choose several to group them in a delivery.",
       "hint-plan": "What can start, what waits, and how the work could be split between agents.",
       "hint-docs": "What you and your agent agreed. Approving a document tells the agent it can build on it.",
       "hint-requirements": "What has to be delivered. The ones without a task come first.",
@@ -21,7 +21,7 @@
       "hint-runs": "The stages your agent is following. It stops at the ones that need your approval.",
       "hint-prompts": "The instructions an agent receives before it writes code. Read them and approve them.",
       "hint-sessions": "Which conversation produced what.",
-      theme: "Theme", tools: "Tools", reload: "Reload", close: "Close", detail: "Detail", search: "Search", searchKey: "Search ( / )", allProjects: "All projects", closedProjects: "Finished and archived", waitsForYou: "waits for you",
+      theme: "Theme", tools: "Tools", reload: "Reload", close: "Close", search: "Search", searchKey: "Search ( / )", allProjects: "All projects", closedProjects: "Finished and archived", waitsForYou: "waits for you",
       pickProject: "Choose project", contextPack: "Copy context for another AI", copied: "Copied", copy: "Copy", cancel: "Cancel", save: "Save",
       undo: "Undo", undone: "Undone", saved: "Saved", noRes: "Could not load", add: "Add", more: "More fields",
       conflict: "The project changed meanwhile. It is up to date now: try again.",
@@ -31,10 +31,10 @@
       quickTask: "New task, then Enter", quickIdea: "Note an idea, then Enter", addDoc: "Add document", editDoc: "Edit",
       needsYou: "Waiting for you", nothingWaits: "Nothing waits for you.", inMotion: "In progress", canStart: "Can start",
       nothingMoves: "Nothing in progress. Start one of these, or write a new task.", nothingToStart: "Nothing in progress. Write a task below.",
-      deliveries: "Deliveries", noDeliveries: "No deliveries. One groups the tasks that something you hand over needs, with its date.", lastChanges: "Latest changes", seeAll: "See all",
+      deliveries: "Deliveries", noDeliveries: "No deliveries. Group tasks under a name, such as \"Version 0.6.0\" or \"Bug fixes\".", lastChanges: "Latest changes", seeAll: "See all",
       read: "Read", approve: "Approve", reject: "Reject", approved: "Approved", rejected: "Rejected", nextPending: "Next one waiting ({n})",
       draftWaits: "written, waits for your approval", promptWaits: "instructions for an agent", stageWaits: "stage that needs your approval",
-      mustSettle: "to settle before starting", repoGone: "The code folder is not there", filesWrong: "Something is wrong in this project's files", basics: "Settle the basics with your agent", askAgent: "Copy the request", askAgentText: "In the project {p}, help me settle this: {x}.",
+      mustSettle: "to settle before starting", repoGone: "The code folder is not there", filesWrong: "Something is wrong in this project's files", basics: "Settle the basics with your agent", askAgent: "Copy the request", askAgentText: "In the project {p}, help me settle this: {x}.", copyForAgent: "Copy for my agent", askTask: "In the project {p}, work on the task {id}: \"{x}\". Read it first: nexo work get {id} --project {pid}", askDelivery: "In the project {p}, work on the delivery {id}: \"{x}\". Read it first, with its tasks: nexo work get {id} --project {pid}",
       overdue: "overdue since {d}", deliveryOverdue: "Delivery · was due on {d}", projectOverdue: "The project's target date was {d}", changeDate: "Change the date", toFinish: "Finished? It only needs your check", finish: "Finish", start: "Start", resume: "Resume", open: "Open",
       details: "Details", tasksDone: "Tasks done", checkedAs: "How they were checked", by_nexo: "{n} by Nexo", by_user: "{n} by you", by_agent: "{n} by an agent", nextDate: "Next date",
       noNotebook: "This project has no private notebook.", inFolders: "In folders, only in Obsidian: {x}", createNotebook: "Create notebook", notebookReady: "Notebook created",
@@ -49,8 +49,8 @@
       finishHow: "How did you check it?", finishHowPh: "For example: I opened it and tried it with two files", finishChecked: "Its checks passed: nothing else is needed.", checkedBefore: "It was reopened, so what was checked before does not count.",
       finishWaive: "Nexo did not see it pass ({x}). If you go on, it stays as accepted by you.", finished: "{id} finished", unblocked: "Can start now: {x}",
       waitsFirst: "{id} waits for {x}. Finish that first.", needReason: "Write a reason.", needText: "Write something.", saveAnyway: "Press Save again to keep it like this.", reason: "Reason", whyBlocked: "What blocks it?", whyReopen: "Why is it reopened?", whyReject: "What has to change?", note: "Note (optional)",
-      sum: "{a} of {b}", deliverables: "What is delivered", deliveryCriteria: "What must be true", closeDelivery: "Close delivery", reopen: "Reopen", closed: "closed", readyToClose: "ready to close", newDelivery: "New delivery", editDelivery: "Edit delivery", deleteIt: "Delete", deleteDelivery: "Delete the delivery \"{x}\"? Its tasks ({n}) stay, without a delivery.", deleteProject: "Delete project", deleteProjectText: "Only a project without anything in it can be deleted. Its notebook goes with it if you never wrote in it. Your code folder is not touched.", deleted: "Deleted", deliveryTasks: "Its tasks", quickDeliveryTask: "New task for this delivery, and Enter",
-      deliveryLeft: "To close it: finish its tasks and tick what is above.",
+      sum: "{a} of {b}", deliverables: "What is delivered", deliveryCriteria: "What must be true", closeDelivery: "Close delivery", reopen: "Reopen", closed: "closed", readyToClose: "ready to close", newDelivery: "New delivery", deliveryPh: "For example: Version 0.6.0", pickTasks: "Which tasks does it group?", noTasksToGroup: "There are no open tasks. You can add them later.", minimize: "Minimize", chosen: "{n} chosen", choose: "Choose {id}", groupNew: "Group in a new delivery", addTo: "Add to…", grouped: "{x}: {n} added", editDelivery: "Edit delivery", deleteIt: "Delete", deleteDelivery: "Delete the delivery \"{x}\"? Its tasks ({n}) stay, without a delivery.", deleteProject: "Delete project", deleteProjectText: "Only a project without anything in it can be deleted. Its notebook goes with it if you never wrote in it. Your code folder is not touched.", deleted: "Deleted", deliveryTasks: "Its tasks", quickDeliveryTask: "New task for this delivery, and Enter",
+      deliveryLeft: "To close it: finish its tasks and tick what it lists.",
       noDocs: "Nothing agreed yet", noDocsText: "Discuss it with your agent; what you agree on is kept here.", anyFamily: "All", private: "Private (never goes into an agent's instructions)", privateDoc: "Private",
       previous: "Previous versions", source: "Source", toDraft: "Back to draft", withdraw: "Withdraw approval", text: "Text", nothingHere: "Nothing here.",
       versions: "Version", gaps: "What it lacks", blocking: "Important", assumptions: "What it assumes", warnings: "Warnings", acceptGaps: "Approve it although something important is missing",
@@ -89,7 +89,7 @@
       "hint-projects": "Todo en lo que estás trabajando. Abrí uno para ver qué necesita de vos.",
       "hint-activity": "Quién cambió qué y cuándo. Filtrá por agente para revisar su trabajo.",
       "hint-board": "Arrastrá una tarjeta para moverla, o abrila para trabajar en ella.",
-      "hint-list": "Las mismas tareas del tablero, para ordenar y buscar cuando son muchas.",
+      "hint-list": "Las mismas tareas del tablero, para ordenar y buscar. Elegí varias para agruparlas en una entrega.",
       "hint-plan": "Qué puede empezar, qué espera y cómo se podría repartir entre agentes.",
       "hint-docs": "Lo que acordaste con tu agente. Aprobar un documento le dice que puede trabajar sobre eso.",
       "hint-requirements": "Lo que hay que entregar. Primero, lo que todavía no tiene tarea.",
@@ -97,7 +97,7 @@
       "hint-runs": "Las etapas que sigue tu agente. Se detiene en las que necesitan tu aprobación.",
       "hint-prompts": "Las instrucciones que recibe un agente antes de programar. Leelas y aprobalas.",
       "hint-sessions": "Qué conversación produjo qué.",
-      theme: "Tema", tools: "Herramientas", reload: "Recargar", close: "Cerrar", detail: "Detalle", search: "Buscar", searchKey: "Buscar ( / )", allProjects: "Todos los proyectos", closedProjects: "Terminados y archivados", waitsForYou: "te espera",
+      theme: "Tema", tools: "Herramientas", reload: "Recargar", close: "Cerrar", search: "Buscar", searchKey: "Buscar ( / )", allProjects: "Todos los proyectos", closedProjects: "Terminados y archivados", waitsForYou: "te espera",
       pickProject: "Elegir proyecto", contextPack: "Copiar contexto para otra IA", copied: "Copiado", copy: "Copiar", cancel: "Cancelar", save: "Guardar",
       undo: "Deshacer", undone: "Deshecho", saved: "Guardado", noRes: "No se pudo cargar", add: "Agregar", more: "Más campos",
       conflict: "El proyecto cambió mientras tanto. Ya está actualizado: probá de nuevo.",
@@ -107,10 +107,10 @@
       quickTask: "Nueva tarea y Enter", quickIdea: "Anotá una idea y Enter", addDoc: "Agregar documento", editDoc: "Editar",
       needsYou: "Te espera a vos", nothingWaits: "No hay nada esperándote.", inMotion: "En curso", canStart: "Se puede empezar",
       nothingMoves: "No hay nada en curso. Empezá una de estas o escribí una tarea nueva.", nothingToStart: "No hay nada en curso. Escribí una tarea acá abajo.",
-      deliveries: "Entregas", noDeliveries: "No hay entregas. Una entrega junta las tareas de algo que tenés que presentar, con su fecha.", lastChanges: "Últimos cambios", seeAll: "Ver todo",
+      deliveries: "Entregas", noDeliveries: "No hay entregas. Juntá tareas bajo un nombre, como «Versión 0.6.0» o «Corrección de errores».", lastChanges: "Últimos cambios", seeAll: "Ver todo",
       read: "Leer", approve: "Aprobar", reject: "Rechazar", approved: "Aprobado", rejected: "Rechazado", nextPending: "Siguiente en espera ({n})",
       draftWaits: "está escrito, falta que lo apruebes", promptWaits: "instrucciones para un agente", stageWaits: "etapa que necesita tu aprobación",
-      mustSettle: "hay que definirlo antes de empezar", repoGone: "La carpeta del código no está", filesWrong: "Algo está mal en los archivos de este proyecto", basics: "Definir lo básico con tu agente", askAgent: "Copiar el pedido", askAgentText: "En el proyecto {p}, ayudame a definir esto: {x}.",
+      mustSettle: "hay que definirlo antes de empezar", repoGone: "La carpeta del código no está", filesWrong: "Algo está mal en los archivos de este proyecto", basics: "Definir lo básico con tu agente", askAgent: "Copiar el pedido", askAgentText: "En el proyecto {p}, ayudame a definir esto: {x}.", copyForAgent: "Copiar para mi agente", askTask: "En el proyecto {p}, trabajá en la tarea {id}: «{x}». Leela primero: nexo work get {id} --project {pid}", askDelivery: "En el proyecto {p}, trabajá en la entrega {id}: «{x}». Leela primero, con sus tareas: nexo work get {id} --project {pid}",
       overdue: "venció el {d}", deliveryOverdue: "Entrega · venció el {d}", projectOverdue: "La fecha objetivo del proyecto era el {d}", changeDate: "Cambiar la fecha", toFinish: "¿Ya está? Solo falta que la compruebes", finish: "Terminar", start: "Empezar", resume: "Retomar", open: "Abrir",
       details: "Detalles", tasksDone: "Tareas hechas", checkedAs: "Cómo se comprobaron", by_nexo: "{n} por Nexo", by_user: "{n} por vos", by_agent: "{n} por un agente", nextDate: "Próxima fecha",
       noNotebook: "Este proyecto no tiene cuaderno privado.", inFolders: "En carpetas, solo desde Obsidian: {x}", createNotebook: "Crear cuaderno", notebookReady: "Cuaderno creado",
@@ -125,8 +125,8 @@
       finishHow: "¿Cómo lo comprobaste?", finishHowPh: "Por ejemplo: la abrí y la probé con dos archivos", finishChecked: "Sus chequeos pasaron: no hace falta nada más.", checkedBefore: "Se reabrió: lo que se había comprobado antes no cuenta.",
       finishWaive: "Nexo no vio que saliera bien ({x}). Si seguís, queda como aceptada por vos.", finished: "{id} terminada", unblocked: "Ya se puede empezar: {x}",
       waitsFirst: "{id} espera a {x}. Terminá eso primero.", needReason: "Escribí un motivo.", needText: "Escribí algo.", saveAnyway: "Apretá Guardar otra vez para dejarlo así.", reason: "Motivo", whyBlocked: "¿Qué la traba?", whyReopen: "¿Por qué se reabre?", whyReject: "¿Qué hay que cambiar?", note: "Nota (opcional)",
-      sum: "{a} de {b}", deliverables: "Qué se entrega", deliveryCriteria: "Qué tiene que cumplirse", closeDelivery: "Cerrar entrega", reopen: "Reabrir", closed: "cerrada", readyToClose: "lista para cerrar", newDelivery: "Nueva entrega", editDelivery: "Editar entrega", deleteIt: "Eliminar", deleteDelivery: "¿Eliminar la entrega «{x}»? Sus tareas ({n}) quedan, sin entrega.", deleteProject: "Eliminar proyecto", deleteProjectText: "Solo se puede eliminar un proyecto sin nada adentro. Su cuaderno se va con él si nunca escribiste ahí. Tu carpeta de código no se toca.", deleted: "Eliminado", deliveryTasks: "Sus tareas", quickDeliveryTask: "Nueva tarea para esta entrega y Enter",
-      deliveryLeft: "Para cerrarla: terminá sus tareas y marcá lo de arriba.",
+      sum: "{a} de {b}", deliverables: "Qué se entrega", deliveryCriteria: "Qué tiene que cumplirse", closeDelivery: "Cerrar entrega", reopen: "Reabrir", closed: "cerrada", readyToClose: "lista para cerrar", newDelivery: "Nueva entrega", deliveryPh: "Por ejemplo: Versión 0.6.0", pickTasks: "¿Qué tareas agrupa?", noTasksToGroup: "No hay tareas abiertas. Podés sumarlas después.", minimize: "Minimizar", chosen: "{n} elegidas", choose: "Elegir {id}", groupNew: "Agrupar en una entrega nueva", addTo: "Sumar a…", grouped: "{x}: {n} sumadas", editDelivery: "Editar entrega", deleteIt: "Eliminar", deleteDelivery: "¿Eliminar la entrega «{x}»? Sus tareas ({n}) quedan, sin entrega.", deleteProject: "Eliminar proyecto", deleteProjectText: "Solo se puede eliminar un proyecto sin nada adentro. Su cuaderno se va con él si nunca escribiste ahí. Tu carpeta de código no se toca.", deleted: "Eliminado", deliveryTasks: "Sus tareas", quickDeliveryTask: "Nueva tarea para esta entrega y Enter",
+      deliveryLeft: "Para cerrarla: terminá sus tareas y marcá lo que pide.",
       noDocs: "Todavía no hay nada acordado", noDocsText: "Conversalo con tu agente; lo que acuerden queda acá.", anyFamily: "Todo", private: "Privado (nunca va a las instrucciones de un agente)", privateDoc: "Privado",
       previous: "Versiones anteriores", source: "Fuente", toDraft: "Volver a borrador", withdraw: "Retirar aprobación", text: "Texto", nothingHere: "No hay nada acá.",
       versions: "Versión", gaps: "Qué le falta", blocking: "Importante", assumptions: "Qué da por supuesto", warnings: "Avisos", acceptGaps: "Aprobarla aunque falte algo importante",
@@ -188,7 +188,7 @@
 
   const st = {
     state: null, pid: session.get("nexo-work-pid") || null, proj: null, view: session.get("nexo-work-view") || "summary",
-    last: {}, task: null, doc: null, note: null, prompt: null, run: null, plan: null, lanes: null, activity: null,
+    last: {}, task: null, spot: null, picked: new Set(), doc: null, note: null, prompt: null, run: null, plan: null, lanes: null, activity: null,
     query: "", delivery: "", status: "", sort: ["status", 1], limits: {}, family: "", docQuery: "", by: "", open: {},
   };
   const app = document.getElementById("app"), dialog = document.getElementById("dialog"), els = {};
@@ -368,23 +368,33 @@
   }
   async function openProject(pid) {
     if (!pid) return setView("projects");
-    Object.assign(st, { pid, proj: null, view: "summary", task: null, doc: null, note: null, prompt: null, run: null, plan: null, activity: null, query: "", delivery: "", status: "", limits: {}, last: {} });
+    Object.assign(st, { pid, proj: null, view: "summary", task: null, doc: null, note: null, prompt: null, run: null, plan: null, activity: null, query: "", delivery: "", status: "", limits: {}, last: {}, picked: new Set() });
     session.set("nexo-work-pid", pid); session.set("nexo-work-view", "summary");
     await load();
   }
-  async function openTask(id) {
+  /* A task opens under its own row. `spot` says which one, because the same task may also be listed in a delivery. A link
+     from somewhere without a row for it goes to the list. */
+  async function openTask(id, spot) {
     const found = await read("/api/get", { id });
     if (found.ok === false) return void toast(engine.tell(found.error), { bad: true });
-    st.task = found;
+    if (!spot && !rowsOf(els.stage, id).length) {
+      Object.assign(st, { query: "", delivery: "", status: found.item.archived ? "archived" : "" });
+      if (st.view !== "list") await setView("list");
+    }
+    Object.assign(st, { task: found, spot: spot || null });
     renderAll();
-    els.pin.querySelector(".pin-hd b").focus();  // the keyboard goes on from the detail, and comes back to the task
-    say(`${t("detail")}: ${id} ${found.item.title}`);
+    const row = rowsOf(els.stage, id).find((x) => x.dataset.spot === st.spot), detail = els.stage.querySelector(".detail.of-task");
+    if (row) { row.focus({ preventScroll: true }); if (detail) detail.scrollIntoView({ block: "nearest" }); row.scrollIntoView({ block: "nearest" }); }
+    say(`${id} ${found.item.title}`);
   }
+  const rowsOf = (where, id) => [...where.querySelectorAll(`[data-task="${id}"]`)].filter((x) => x.dataset.spot);
+  const isOpen = (id, spot) => Boolean(st.task && st.task.item.id === id && st.spot === spot);
+  const toggleTask = (id, spot) => (isOpen(id, spot) ? closeTask() : openTask(id, spot));
   function closeTask() {
-    const id = st.task && st.task.item.id;
+    const id = st.task && st.task.item.id, spot = st.spot;
     st.task = null;
     renderAll();
-    const from = id && els.stage.querySelector(`[data-task="${id}"]`);
+    const from = id && rowsOf(els.stage, id).find((x) => x.dataset.spot === spot);
     if (from) from.focus();
   }
   async function openDoc(id) {
@@ -425,7 +435,8 @@
       await ready();
       renderAll();
     }
-    toast(done || t("saved"), { action: undo ? [t("undo"), () => apply(undo, { done: t("undone") })] : null, lines: [...(more ? more(res) : []), ...(res.warnings || (res.changes || []).flatMap((x) => x.warnings || [])).map(engine.tell)] });
+    const back = typeof undo === "function" ? undo(res) : undo;
+    toast(done || t("saved"), { action: back ? [t("undo"), () => apply(back, { done: t("undone") })] : null, lines: [...(more ? more(res) : []), ...(res.warnings || (res.changes || []).flatMap((x) => x.warnings || [])).map(engine.tell)] });
     return res;
   }
 
@@ -607,19 +618,35 @@
     } });
   }
 
-  function deliveryForm(m) {
-    const texts = (rows) => (rows || []).map((x) => x.text).join("\n");
-    const title = h("input", { type: "text", name: "title", value: m ? m.title : "" }), target = h("input", { type: "date", name: "target", value: (m && m.target) || "" });
+  /* A delivery is a name for some tasks. What it includes and what it has to meet are only for those that need it. */
+  function deliveryForm(m, chosen = []) {
+    const texts = (rows) => (rows || []).map((x) => x.text).join("\n"), mine = (x) => (m ? x.milestone === m.id : chosen.includes(x.id));
+    const title = h("input", { type: "text", name: "title", placeholder: t("deliveryPh"), value: m ? m.title : "" }), target = h("input", { type: "date", name: "target", value: (m && m.target) || "" });
     const what = h("textarea", { name: "deliverables", placeholder: t("criteriaPh") }, texts(m && m.deliverables)), must = h("textarea", { name: "criteria", placeholder: t("criteriaPh") }, texts(m && m.criteria));
-    const now = () => ({ title: title.value.trim(), target: target.value || null, deliverables: lines(what.value), criteria: lines(must.value) }), before = JSON.parse(JSON.stringify(now()));
-    ask({ title: m ? t("editDelivery") : t("newDelivery"), body: h("div", { class: "msgs" }, h("div", { class: "two" }, field(t("title"), title), field(t("target"), target)), field(t("deliverables"), what), field(t("deliveryCriteria"), must),
+    const boxes = list("tasks").filter((x) => !x.archived && (mine(x) || !CLOSED.includes(x.status))).map((x) => ({ x, box: h("input", { type: "checkbox", value: x.id, checked: mine(x) }) }));
+    const now = () => ({ title: title.value.trim(), target: target.value || null, tasks: boxes.filter(({ box }) => box.checked).map(({ x }) => x.id), deliverables: lines(what.value), criteria: lines(must.value) });
+    const before = JSON.parse(JSON.stringify(now())), had = m ? null : Object.fromEntries(list("tasks").map((x) => [x.id, x.milestone]));
+    ask({ title: m ? t("editDelivery") : t("newDelivery"), body: h("div", { class: "msgs" }, h("div", { class: "two" }, field(t("title"), title), field(t("target"), target)),
+      h("div", { class: "fld" }, h("span", null, t("pickTasks")), boxes.length ? h("div", { class: "pick", role: "group", "aria-label": t("pickTasks") }, boxes.map(({ x, box }) => h("label", { class: "check" }, box, h("span", null, x.title, h("small", null, [x.id, x.milestone && !mine(x) && deliveryName(x)].filter(Boolean).join(" · ")))))) : h("p", { class: "muted" }, t("noTasksToGroup"))),
+      h("details", { open: Boolean(m && (what.value || must.value)) }, h("summary", { class: "h3" }, t("more")), h("div", { class: "msgs" }, field(t("deliverables"), what), field(t("deliveryCriteria"), must))),
       m ? h("div", { class: "acciones" }, mini(t("deleteIt"), () => ask({ title: t("deleteIt"), text: t("deleteDelivery", { x: m.title, n: list("tasks").filter((x) => x.milestone === m.id).length }), button: t("deleteIt"),
         send: async (problem) => { if (st.delivery === m.id) st.delivery = ""; return Boolean(await apply({ action: "milestone.delete", id: m.id }, { done: t("deleted"), quiet: problem })); } }))) : null),
       send: async (problem) => {
-        const next = now(), changed = Object.fromEntries(Object.entries(next).filter(([k, v]) => !m || JSON.stringify(v) !== JSON.stringify(before[k])));
+        const next = now(), changed = Object.fromEntries(Object.entries(next).filter(([k, v]) => (m ? JSON.stringify(v) !== JSON.stringify(before[k]) : v && v.length)));
         if (!next.title) return problem(t("needText"));
-        return !Object.keys(changed).length || Boolean(await apply(Object.assign({ action: m ? "milestone.update" : "milestone.add" }, m ? { id: m.id } : {}, changed), { quiet: problem }));
+        if (!Object.keys(changed).length) return true;
+        const undo = m ? null : (res) => [{ action: "milestone.delete", id: res.created[0] }, ...next.tasks.filter((id) => had[id]).map((id) => ({ action: "task.update", id, milestone: had[id] }))];
+        const res = await apply(Object.assign({ action: m ? "milestone.update" : "milestone.add" }, m ? { id: m.id } : {}, changed), { quiet: problem, undo });
+        if (res && !m) { st.picked.clear(); st.open["m-" + res.created[0]] = true; renderStage(); }
+        return Boolean(res);
       } });
+  }
+  /* Put the chosen tasks in a delivery that exists */
+  async function addToDelivery(id) {
+    const tasks = list("tasks").filter((x) => st.picked.has(x.id) && x.milestone !== id), to = (x, milestone) => ({ action: "task.update", id: x.id, milestone });
+    st.picked.clear();
+    if (!tasks.length) return renderStage();
+    await apply(tasks.map((x) => to(x, id)), { done: t("grouped", { x: byId("milestones", id).title, n: tasks.length }), undo: tasks.map((x) => to(x, x.milestone || null)) });
   }
 
   function docForm(doc) {
@@ -683,8 +710,7 @@
     els.top = h("header", { class: "top brk" });
     els.bar = h("div", { class: "scale", role: "group" });
     els.stage = h("main", { class: "stage", tabindex: "-1" });
-    els.pin = h("aside", { class: "pin brk", "aria-label": t("detail"), hidden: true });
-    app.append(els.stage, els.rail, els.top, els.bar, els.pin);
+    app.append(els.stage, els.rail, els.top, els.bar);
   }
   const copyContext = async () => { const res = await read("/api/context"); if (res.ok === false) toast(engine.tell(res.error), { bad: true }); else await copyText(res.text || ""); };
 
@@ -716,11 +742,9 @@
       return;
     }
     if (!els.stage || !els.stage.isConnected) buildShell();
-    const pinned = Boolean(st.task && st.proj && st.view !== "projects");
-    app.className = "app" + (pinned ? " pin-open" : "");
+    app.className = "app";
     renderChrome();
     renderStage();
-    renderTask(pinned);
     remember();
   }
   /* "Back" and "Forward" of a browser walk through the places where the reader was. Obsidian has its own. */
@@ -742,22 +766,28 @@
     await load();
   });
   const VIEWS = { projects: viewProjects, summary: viewSummary, activity: viewActivity, board: viewBoard, list: viewList, plan: viewPlan, docs: viewDocs, requirements: viewRequirements, notes: viewNotes, runs: viewRuns, prompts: viewPrompts, sessions: viewSessions };
+  const HALF = "input[data-key], textarea[data-key]", CONTROLS = "button, input, select, textarea, summary";
   const SCROLLS = ".scroll, .in, .tbl-wrap, .bcol-body, .split-main";
   /* Draw the view again where the reader was: same scroll, same field, same words half written */
   function renderStage() {
     const active = document.activeElement, field1 = active && els.stage.contains(active) ? active : null, key = field1 && field1.dataset.key;
     const at = key ? [field1.selectionStart, field1.selectionEnd] : null, half = {};
-    els.stage.querySelectorAll("input[data-key]").forEach((x) => { half[x.dataset.key] = x.value; });
+    els.stage.querySelectorAll(HALF).forEach((x) => { half[x.dataset.key] = x.value; });
     const where = `${st.pid}/${st.view}/${{ docs: st.doc && st.doc.item && st.doc.item.id, notes: st.note && st.note.note }[st.view] || ""}`, same = els.stage.dataset.where === where;
     const old = same ? [...els.stage.querySelectorAll(SCROLLS)].map((e) => e.scrollTop) : [];
     const view = h("div", { class: "view" }, "hint-" + st.view in STR.en ? h("p", { class: "hint" }, t("hint-" + st.view)) : null);
+    // a control of an open task has no key: its place among the others says which one it was
+    const detail = field1 && !key && field1.closest(".of-task"), nth = detail && st.task && detail.dataset.of === st.task.item.id ? [...detail.querySelectorAll(CONTROLS)].indexOf(field1) : -1;
+    const spot = field1 && field1.dataset.spot;
     VIEWS[st.view](view);
+    if (st.task && st.view !== "projects") unfold(view);
     els.stage.replaceChildren(view);
     els.stage.dataset.where = where;
     els.stage.querySelectorAll(SCROLLS).forEach((e, n) => { if (old[n]) e.scrollTop = old[n]; });
-    els.stage.querySelectorAll("input[data-key]").forEach((x) => { if (same && half[x.dataset.key]) x.value = half[x.dataset.key]; });
+    els.stage.querySelectorAll(HALF).forEach((x) => { if (same && half[x.dataset.key]) x.value = half[x.dataset.key]; });
     const next = key && els.stage.querySelector(`[data-key="${key}"]`);
-    const task = field1 && !key && field1.dataset.task, same1 = task && els.stage.querySelector(`[data-task="${task}"]`);
+    const task = field1 && !key && field1.dataset.task, rows = task ? rowsOf(els.stage, task) : [], now = nth >= 0 && els.stage.querySelector(".of-task");
+    const same1 = now ? now.querySelectorAll(CONTROLS)[nth] || rowsOf(els.stage, st.task.item.id)[0] : rows.find((x) => x.dataset.spot === spot) || rows[0];
     if (same1) same1.focus(); else if (field1 && !next) els.stage.focus({ preventScroll: true });  // the button that was pressed is gone: Tab goes on from here
     if (next) { next.focus(); try { next.setSelectionRange(...at); } catch (e) { /* a field without a cursor */ } }
   }
@@ -809,8 +839,8 @@
     for (const task of list("tasks")) {
       if (task.archived || CLOSED.includes(task.status)) continue;
       const review = ["in_review", "verification"].includes(task.status);
-      if (task.due && task.due < today) late.push(() => itemRow("bad", task.title, [task.id, deliveryName(task), t("overdue", { d: day(task.due) })].filter(Boolean).join(" · "), btn(t("open"), () => openTask(task.id)), review ? btn(t("finish"), () => finishTask(task.id)) : null));
-      else if (review) rows.push(() => itemRow("amber", task.title, [task.id, deliveryName(task), t("toFinish")].filter(Boolean).join(" · "), btn(t("open"), () => openTask(task.id)), btn(t("finish"), () => finishTask(task.id))));
+      if (task.due && task.due < today) late.push(() => taskLine("needs", task, "bad", [task.id, deliveryName(task), t("overdue", { d: day(task.due) })], review ? btn(t("finish"), () => finishTask(task.id)) : null));
+      else if (review) rows.push(() => taskLine("needs", task, "amber", [task.id, deliveryName(task), t("toFinish")], btn(t("finish"), () => finishTask(task.id))));
     }
     return [...late, ...rows];
   }
@@ -818,10 +848,16 @@
   const deliveries = () => list("milestones").slice().sort((a, b) => { const key = (m) => (m.status === "closed" ? "2" : "1") + (m.target || "9999"); return key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0; });
   const deliveryName = (task) => (byId("milestones", task.milestone) || {}).title || null;
   const closeButton = (m) => btn(t("closeDelivery"), () => apply({ action: "milestone.update", id: m.id, close: true }, { done: `${m.title}: ${t("closed")}`, undo: { action: "milestone.update", id: m.id, reopen: true, reason: t("undo") } }), true);
-  function taskRow(task, button) {
-    return h("div", { class: "item" + (st.task && st.task.item.id === task.id ? " sel" : "") }, dot(TASK_TONE[task.status]),
-      h("button", { class: "nm item-link", type: "button", "data-task": task.id, onclick: () => openTask(task.id) }, task.title, h("small", null, [task.id, deliveryName(task), task.status === "blocked" && t("st-blocked"), ["urgent", "high"].includes(task.priority) && t("pr-" + task.priority), task.due && day(task.due)].filter(Boolean).join(" · "))), h("span", { class: "end" }, button));
-  }
+  /* A row that opens under itself, the same for a task and for a delivery. The one of a task is filled in by unfold(). */
+  const openRow = (id, spot, open, toggle, tone, title, sub, ...end) => h("div", { class: "item opens" + (open ? " sel" : "") }, dot(tone),
+    h("button", { class: "nm item-link", type: "button", "data-task": id, "data-spot": spot, "aria-expanded": String(open), onclick: toggle }, title, h("small", null, sub.filter(Boolean).join(" · "))),
+    h("span", { class: "end" }, end), h("button", { class: "tg", type: "button", tabindex: "-1", "aria-hidden": "true", onclick: toggle }));
+  const taskLine = (place, task, tone, sub, ...end) => openRow(task.id, place, isOpen(task.id, place), () => toggleTask(task.id, place), tone, task.title, sub, end);
+  const taskRow = (place, task, button) => taskLine(place, task, task.status === "done" ? "ok" : TASK_TONE[task.status], [task.id, !place.startsWith("m-") && deliveryName(task), task.status === "blocked" && t("st-blocked"), ["urgent", "high"].includes(task.priority) && t("pr-" + task.priority), task.due && day(task.due)], button);
+  /* The step that comes next for a task */
+  const nextStep = (x) => (CLOSED.includes(x.status) || (x.ready === false && ["backlog", "ready"].includes(x.status)) ? null : ["backlog", "ready"].includes(x.status) ? btn(t("start"), () => moveTask(x, "in_progress")) : x.status === "blocked" ? btn(t("resume"), () => moveTask(x, "in_progress")) : btn(t("finish"), () => finishTask(x.id)));
+  const minimize = (close) => h("button", { class: "act min", type: "button", onclick: close }, "−", h("span", null, t("minimize")));
+  const toAgent = (text, item) => btn(t("copyForAgent"), () => copyText(t(text, { p: st.proj.project.name, pid: st.pid, id: item.id, x: item.title })));
   function deliveryRow(m) {
     const now = m.progress || { tasks: 0, done: 0 }, closed = m.status === "closed", can = now.state === "ready_to_close", key = "m-" + m.id, late = !closed && m.target && m.target < localDate();
     const mine = list("tasks").filter((x) => x.milestone === m.id && !x.archived && x.status !== "cancelled");
@@ -829,14 +865,18 @@
       const op = (value) => ({ action: "milestone.update", id: m.id, [part]: x.id, [flag]: value });
       apply(op(ev.target.checked), { undo: op(!ev.target.checked) });
     } }), h("span", null, x.text));
-    const part = (label, rows, name, flag) => (rows && rows.length ? [h("div", { class: "h3" }, label), rows.map((x) => tick(x, name, flag))] : null);
-    return h("details", { open: Boolean(st.open[key]), ontoggle: (ev) => { st.open[key] = ev.target.open; } },
-      h("summary", { class: "item" }, dot(closed ? "ok" : late ? "bad" : can ? "amber" : ""), h("span", { class: "nm" }, m.title, h("small", null, [m.target && (late ? t("overdue", { d: day(m.target) }) : day(m.target)), closed ? t("closed") : can && t("readyToClose")].filter(Boolean).join(" · "))), h("span", { class: "end" }, ticks(now.done, now.tasks), now.tasks ? `${now.done}/${now.tasks}` : null)),
-      h("div", { class: "inside" }, part(t("deliverables"), m.deliverables, "deliverable", "done"), part(t("deliveryCriteria"), m.criteria, "criterion", "met"),
-        mine.length ? [h("div", { class: "h3" }, t("deliveryTasks")), h("div", { class: "msgs" }, mine.map((x) => h("div", { class: "own" }, dot(x.status === "done" ? "ok" : TASK_TONE[x.status]), taskLink(x.id))))] : null,
-        closed ? null : quick("task-" + m.id, t("quickDeliveryTask"), (title) => quickTask(title, { milestone: m.id })),
-        closed ? h("div", { class: "acciones" }, btn(t("reopen"), () => askReason(`${t("reopen")} · ${m.title}`, t("whyReopen"), t("reopen"), true, (reason, quiet) => apply({ action: "milestone.update", id: m.id, reopen: true, reason }, { quiet }))))
-          : h("div", { class: "acciones" }, can ? closeButton(m) : null, btn(t("editTask"), () => deliveryForm(m)), can ? null : h("span", { class: "muted" }, t("deliveryLeft")))));
+    const part = (label, rows, name, flag) => (rows && rows.length ? h("div", { class: "crit-list" }, h("div", { class: "h3" }, label), rows.map((x) => tick(x, name, flag))) : null);
+    const open = Boolean(st.open[key]), toggle = () => { st.open[key] = !open; renderStage(); };
+    const row = openRow(m.id, key, open, toggle, closed ? "ok" : late ? "bad" : can ? "amber" : "", m.title, [m.id, m.target && (late ? t("overdue", { d: day(m.target) }) : day(m.target)), closed ? t("closed") : can && t("readyToClose")], ticks(now.done, now.tasks), now.tasks ? `${now.done}/${now.tasks}` : null);
+    if (!open) return row;
+    return [row, h("div", { class: "detail" },
+      h("div", { class: "acciones" }, closed ? btn(t("reopen"), () => askReason(`${t("reopen")} · ${m.title}`, t("whyReopen"), t("reopen"), true, (reason, quiet) => apply({ action: "milestone.update", id: m.id, reopen: true, reason }, { quiet })))
+        : [can ? closeButton(m) : null, btn(t("editTask"), () => deliveryForm(m)), toAgent("askDelivery", m)], minimize(toggle)),
+      m.description ? prose(m.description) : null,
+      mine.length ? h("div", null, h("div", { class: "h3" }, t("deliveryTasks")), h("div", { class: "list" }, mine.map((x) => taskRow(key, x, nextStep(x))))) : null,
+      closed ? null : quick("task-" + m.id, t("quickDeliveryTask"), (title) => quickTask(title, { milestone: m.id })),
+      part(t("deliverables"), m.deliverables, "deliverable", "done"), part(t("deliveryCriteria"), m.criteria, "criterion", "met"),
+      closed || can || ![...(m.deliverables || []), ...(m.criteria || [])].length ? null : h("p", { class: "muted" }, t("deliveryLeft")))];
   }
   const stageName = (r) => (r.stage ? engine.stage((((byId("run_details", r.id) || {}).stages || []).find((x) => x.id === r.stage) || {}).name || r.stage) : null);
   function viewSummary(view) {
@@ -849,15 +889,15 @@
     const flows = list("runs").filter((r) => !["cancelled", "completed"].includes(r.state));
     const needs = waiting(), book = d.notebook;
     const section = (label, ...kids) => h("section", null, h("h2", { class: "h2" }, label), kids);
-    const rows = [...doing.map((x) => taskRow(x, x.status === "blocked" ? btn(t("resume"), () => moveTask(x, "in_progress")) : btn(t("finish"), () => finishTask(x.id)))),
+    const rows = [...doing.map((x) => taskRow("doing", x, nextStep(x))),
       ...flows.map((r) => h("button", { class: "item", type: "button", onclick: () => { st.run = { item: { id: r.id } }; setView("runs"); } }, dot(RUN_TONE[r.state]), h("span", { class: "nm" }, r.title, h("small", null, `${t("runs")} · ${stageName(r) || t("rst-" + r.state)}`)), h("span", { class: "end" }, ticks(r.progress[0], r.progress[1]))))];
     const wrong = (d.problems || []).map(engine.tell);
     const main = h("div", null,
       wrong.length ? h("div", { class: "msg err", role: "alert" }, h("b", null, t("filesWrong")), h("ul", null, wrong.slice(0, 6).map((x) => h("li", null, x)))) : null,
       section(t("needsYou"), needs.length ? h("div", { class: "list" }, needs.map((make) => make())) : h("div", { class: "quiet" }, dot("ok"), t("nothingWaits"))),
       section(t("inMotion"), rows.length ? h("div", { class: "list" }, rows) : h("div", { class: "quiet" }, t(can.length ? "nothingMoves" : "nothingToStart"))),
-      section(t("canStart"), h("div", { class: "list" }, can.slice(0, some).map((x) => taskRow(x, btn(t("start"), () => moveTask(x, "in_progress")))), can.length > some ? h("button", { class: "item more", type: "button", onclick: () => { st.limits.can = some + 20; renderStage(); } }, t("showMore", { n: can.length - some })) : null, quick("task", t("quickTask"), quickTask))),
-      section([t("deliveries"), h("button", { class: "mini", type: "button", "aria-label": t("newDelivery"), onclick: () => deliveryForm(null) }, icon("plus"), t("add"))], list("milestones").length ? h("div", { class: "list" }, deliveries().map(deliveryRow)) : h("div", { class: "quiet" }, t("noDeliveries"))));
+      section(t("canStart"), h("div", { class: "list" }, can.slice(0, some).map((x) => taskRow("can", x, nextStep(x))), can.length > some ? h("button", { class: "item more", type: "button", onclick: () => { st.limits.can = some + 20; renderStage(); } }, t("showMore", { n: can.length - some })) : null, quick("task", t("quickTask"), quickTask))),
+      section([t("deliveries"), h("button", { class: "mini", type: "button", onclick: () => deliveryForm(null) }, icon("plus"), t("newDelivery"))], list("milestones").length ? h("div", { class: "list" }, deliveries().map(deliveryRow)) : h("div", { class: "quiet" }, t("noDeliveries"))));
     const last = (d.recent || []).slice(0, 3);
     const side = h("div", null,
       h("div", { class: "card brk" }, h("div", { class: "pcard-hd" }, h("h2", { class: "proj-nm" }, p.name), chip({ active: "on", completed: "ok" }[p.status], t("ps-" + (p.status || "active")))), p.purpose ? h("p", { class: "text-2 purpose" }, p.purpose) : null,
@@ -925,7 +965,7 @@
         h("div", { class: "bcol-body" }, mine.slice(0, max).map((task) => {
           const waits = (task.waiting_for || []).length && !CLOSED.includes(task.status);
           const note = task.status === "blocked" ? [dot("bad"), t("st-blocked")] : task.verification === "failed" ? [dot("bad"), t("vr-failed")] : waits ? [t("waitsFor", { x: task.waiting_for.join(", ") })] : task.criteria[1] && !CLOSED.includes(task.status) ? [`${task.criteria[0]}/${task.criteria[1]}`] : null;
-          const card = h("button", { class: `tcard${st.task && st.task.item.id === task.id ? " sel" : ""}${task.status === "cancelled" ? " off" : ""}`, type: "button", draggable: "true", "data-task": task.id, onclick: () => openTask(task.id),
+          const card = h("button", { class: `tcard${st.task && st.task.item.id === task.id ? " sel" : ""}${task.status === "cancelled" ? " off" : ""}`, type: "button", draggable: "true", "data-task": task.id, "data-spot": "board", "aria-expanded": String(isOpen(task.id, "board")), onclick: () => toggleTask(task.id, "board"),
             ondragstart: (ev) => { st.drag = task.id; ev.dataTransfer.setData("text/plain", task.id); ev.dataTransfer.effectAllowed = "move"; card.classList.add("dragging"); }, ondragend: () => { st.drag = null; card.classList.remove("dragging"); } },
           h("span", { class: "tt" }, task.title), !st.delivery && deliveryName(task) ? h("span", { class: "of" }, deliveryName(task)) : null, h("span", { class: "mt" }, h("span", null, task.id), ["urgent", "high"].includes(task.priority) && !CLOSED.includes(task.status) ? h("span", { class: "text-2" }, t("pr-" + task.priority)) : null, task.due && !CLOSED.includes(task.status) ? h("span", { class: "due" }, task.due < localDate() ? dot("bad") : null, day(task.due)) : null, note ? h("span", { class: "st" }, note) : null));
           return card;
@@ -940,12 +980,18 @@
     taskTools(view, true);
     const [by, way] = st.sort, rank = { status: Object.keys(st.state.transitions || {}), priority: ["urgent", "high", "medium", "low", "none"] }, title = (id) => (byId("milestones", id) || {}).title || "";
     const value = (x) => (rank[by] ? rank[by].indexOf(x[by]) : by === "id" ? Number(x.id.split("-")[1]) : by === "milestone" ? title(x.milestone) || "zzz" : by === "due" ? x.due || "9999" : fold(x[by]));
-    const rows = taskRows().sort((a, b) => { const x = value(a), y = value(b); return (x < y ? -1 : x > y ? 1 : 0) * way; }), max = st.limits.list || LOTS * 2;
+    const rows1 = (id) => rows.findIndex((x) => x.id === id) + 1;  // the open one is always listed
+    const rows = taskRows().sort((a, b) => { const x = value(a), y = value(b); return (x < y ? -1 : x > y ? 1 : 0) * way; }), max = Math.max(st.limits.list || LOTS * 2, st.task ? rows1(st.task.item.id) : 0);
     if (!rows.length) return void view.append(empty(null, t("noMatch")));
+    const shown = new Set(rows.map((x) => x.id)), open = list("milestones").filter((m) => m.status !== "closed");
+    for (const id of st.picked) if (!shown.has(id)) st.picked.delete(id);  // nothing that is not in sight is changed
+    if (st.picked.size) view.append(h("div", { class: "picked", role: "status" }, h("span", null, t("chosen", { n: st.picked.size })), btn(t("groupNew"), () => deliveryForm(null, [...st.picked]), true),
+      open.length ? h("select", { class: "move", "aria-label": t("addTo"), onchange: (ev) => { if (ev.target.value) addToDelivery(ev.target.value); } }, options([["", t("addTo")], ...open.map((m) => [m.id, m.title])], "")) : null, btn(t("clear"), () => { st.picked.clear(); renderStage(); })));
+    const pick = (x) => h("td", { class: "pk", onclick: (ev) => ev.stopPropagation() }, x.archived ? null : h("input", { type: "checkbox", "data-key": "pick-" + x.id, "aria-label": t("choose", { id: x.id }), checked: st.picked.has(x.id), onkeydown: (ev) => ev.stopPropagation(), onchange: (ev) => { if (ev.target.checked) st.picked.add(x.id); else st.picked.delete(x.id); renderStage(); } }));
     add(view, h("div", { class: "tbl-wrap" }, h("table", { class: "tbl" },
-      h("thead", null, h("tr", null, [["id", "ID"], ["title", t("title")], ["status", t("status")], ["priority", t("priority")], ["milestone", t("delivery")], ["due", t("due")]].map(([k, label]) => h("th", { "aria-sort": by === k ? (way > 0 ? "ascending" : "descending") : "none" }, h("button", { type: "button", onclick: () => { st.sort = [k, by === k ? -way : 1]; renderStage(); } }, label + (by === k ? (way > 0 ? " ↑" : " ↓") : "")))))),
-      h("tbody", null, rows.slice(0, max).map((x) => h("tr", { class: "row-click" + (st.task && st.task.item.id === x.id ? " sel" : ""), tabindex: "0", "data-task": x.id, onclick: () => openTask(x.id), onkeydown: (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); openTask(x.id); } } },
-        h("td", { class: "muted nw" }, x.id), h("td", null, x.title), h("td", null, h("span", { class: "st" }, dot(TASK_TONE[x.status]), t("st-" + x.status))), h("td", { class: "muted" }, t("pr-" + (x.priority || "medium"))), h("td", { class: "muted" }, title(x.milestone) || "—"), h("td", { class: "muted nw" }, x.due ? day(x.due) : "—")))))),
+      h("thead", null, h("tr", null, h("th", { class: "pk" }), [["id", "ID"], ["title", t("title")], ["status", t("status")], ["priority", t("priority")], ["milestone", t("delivery")], ["due", t("due")]].map(([k, label]) => h("th", { "aria-sort": by === k ? (way > 0 ? "ascending" : "descending") : "none" }, h("button", { type: "button", onclick: () => { st.sort = [k, by === k ? -way : 1]; renderStage(); } }, label + (by === k ? (way > 0 ? " ↑" : " ↓") : "")))))),
+      h("tbody", null, rows.slice(0, max).map((x) => h("tr", { class: "row-click" + (st.task && st.task.item.id === x.id ? " sel" : ""), tabindex: "0", "data-task": x.id, "data-spot": "list", "aria-expanded": String(isOpen(x.id, "list")), onclick: () => toggleTask(x.id, "list"), onkeydown: (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); toggleTask(x.id, "list"); } } },
+        pick(x), h("td", { class: "muted nw" }, x.id), h("td", null, x.title), h("td", null, h("span", { class: "st" }, dot(TASK_TONE[x.status]), t("st-" + x.status))), h("td", { class: "muted" }, t("pr-" + (x.priority || "medium"))), h("td", { class: "muted" }, title(x.milestone) || "—"), h("td", { class: "muted nw" }, x.due ? day(x.due) : "—")))))),
     rows.length > max ? h("div", { class: "acciones" }, btn(t("showMore", { n: rows.length - max }), () => { st.limits.list = max + 200; renderStage(); })) : null);
   }
   const taskLink = (id) => h("button", { class: "tlink", type: "button", "data-task": id, onclick: () => openTask(id) }, h("b", null, id), (byId("tasks", id) || {}).title);
@@ -963,17 +1009,26 @@
   }
 
   // ---------------------------------------------------------------- one task
-  function renderTask(show) {
-    els.pin.hidden = !show;
-    if (!show) return void els.pin.replaceChildren();
-    const det = st.task, task = Object.assign({ waiting_for: det.waiting_for }, det.item), check = det.verification || { state: "none" }, criteria = task.acceptance || [], waits = det.waiting_for || [];
+  /* Open the task under its row: the one that was pressed or, if the task moved to another part of the view, the first */
+  function unfold(view) {
+    const rows = rowsOf(view, st.task.item.id), row = rows.find((x) => x.dataset.spot === st.spot) || rows[0];
+    if (!row) { st.task = null; return; }  // it is not in this view any more
+    st.spot = row.dataset.spot;
+    const box = row.closest(".item") || row, detail = taskDetail(st.task);
+    row.setAttribute("aria-expanded", "true");
+    box.classList.add("sel");
+    if (box.classList.contains("item")) box.querySelectorAll(".act").forEach((x) => x.remove());  // the open task has its own
+    box.after(box.localName === "tr" ? h("tr", { class: "open-row" }, h("td", { colspan: 7 }, detail)) : detail);
+  }
+  function taskDetail(det) {
+    const task = Object.assign({ waiting_for: det.waiting_for }, det.item), check = det.verification || { state: "none" }, criteria = task.acceptance || [], waits = det.waiting_for || [];
     const others = (task.archived ? [] : det.transitions || []).filter((to) => !["done", "verification"].includes(to) && !(to === "in_progress" && ["backlog", "ready", "blocked", "done"].includes(task.status)));
     const main = task.archived ? btn(t("restore"), () => apply({ action: "task.archive", id: task.id, restore: true }), true) : ["backlog", "ready"].includes(task.status) ? waits.length ? null : btn(t("start"), () => moveTask(task, "in_progress"), true) : task.status === "blocked" ? btn(t("resume"), () => moveTask(task, "in_progress"), true) : task.status === "done" ? btn(t("reopen"), () => moveTask(task, "in_progress")) : task.status === "cancelled" ? null : btn(t("finish"), () => finishTask(task.id), true);
     const proofs = list("evidence").filter((e) => (e.tasks || []).includes(task.id)), comments = task.comments || [], reqs = task.requirements || [];
-    const area = h("textarea", { placeholder: t("commentPh"), "aria-label": t("comment") });
-    const body = h("div", { class: "pin-body" },
-      h("div", { class: "acciones" }, main, task.archived ? null : btn(t("editTask"), () => taskForm(det.item)), others.length ? h("select", { class: "move", "aria-label": t("moveTo"), onchange: (ev) => { const to = ev.target.value; ev.target.value = ""; if (to) moveTask(task, to); } }, options([["", t("moveTo")], ...others.map((to) => [to, t("st-" + to)])], "")) : null),
-      deliveryName(task) || task.due ? h("div", { class: "rows" }, kv(t("delivery"), deliveryName(task)), kv(t("due"), task.due && day(task.due))) : null,
+    const area = h("textarea", { "data-key": "comment-" + task.id, placeholder: t("commentPh"), "aria-label": t("comment") });
+    return h("div", { class: "detail of-task", "data-of": task.id, role: "group", "aria-label": `${task.id} ${task.title}` },
+      h("div", { class: "acciones" }, main, task.archived ? null : btn(t("editTask"), () => taskForm(det.item)), others.length ? h("select", { class: "move", "aria-label": t("moveTo"), onchange: (ev) => { const to = ev.target.value; ev.target.value = ""; if (to) moveTask(task, to); } }, options([["", t("moveTo")], ...others.map((to) => [to, t("st-" + to)])], "")) : null, task.archived || CLOSED.includes(task.status) ? null : toAgent("askTask", task), minimize(closeTask)),
+      h("div", { class: "facts" }, kv(t("status"), t(task.archived ? "archived" : "st-" + task.status)), kv(t("delivery"), deliveryName(task)), kv(t("due"), task.due && day(task.due)), kv(t("priority"), t("pr-" + (task.priority || "medium"))), kv(t("kind"), known("tk-" + task.kind, task.kind)), kv(t("labels"), (task.labels || []).join(", "))),
       task.description ? prose(task.description) : null,
       h("div", null, h("div", { class: "h3" }, t("criteria"), criteria.length ? h("span", null, `${criteria.filter((c) => c.met).length}/${criteria.length}`) : null),
         criteria.length ? h("div", { class: "crit-list" }, criteria.map((c) => h("label", { class: "check" }, h("input", { type: "checkbox", checked: Boolean(c.met), disabled: Boolean(task.archived), onchange: (ev) => {
@@ -981,18 +1036,11 @@
           apply(op(ev.target.checked), { undo: op(!ev.target.checked) });
         } }), h("span", null, c.text)))) : h("p", { class: "muted" }, t("noCriteria"))),
       waits.length ? h("div", null, h("div", { class: "h3" }, t("deps")), h("div", { class: "chips" }, waits.map(taskLink))) : null,
+      reqs.length ? h("div", null, h("div", { class: "h3" }, t("requirements")), h("div", { class: "chips" }, reqs.map((id) => h("button", { class: "tlink", type: "button", onclick: () => openDoc(id) }, h("b", null, id), (byId("artifacts", id) || {}).title)))) : null,
       proofs.length || check.state !== "none" || check.earlier ? h("div", null, h("div", { class: "h3" }, t("verification"), chip(CHECK_TONE[check.state], t("vr-" + check.state))), check.reason ? h("p", { class: "text-2" }, check.reason) : null, check.earlier ? h("p", { class: "text-2" }, t("checkedBefore")) : null,
         proofs.map((e) => h("div", { class: "proof" }, dot(e.status === "passed" ? "ok" : e.status === "failed" ? "bad" : ""), h("span", null, e.summary || e.name || engine.check(e.kind), h("small", null, [e.source === "captured" ? t("captured") : e.by === "user" ? t("by-user") : t("claimed"), moment(e.at)].join(" · ")))))) : null,
-      folded("details", t("details"), h("div", { class: "rows" }, kv(t("priority"), t("pr-" + (task.priority || "medium"))), kv(t("kind"), known("tk-" + task.kind, task.kind)), kv(t("deps"), (task.depends_on || []).join(", ")), kv(t("labels"), (task.labels || []).join(", "))),
-        reqs.length ? h("div", { class: "chips" }, reqs.map((id) => h("button", { class: "tlink", type: "button", onclick: () => openDoc(id) }, h("b", null, id), (byId("artifacts", id) || {}).title))) : null),
-      folded("comments", `${t("comments")}${comments.length ? " · " + comments.length : ""}`, h("div", { class: "msgs" }, comments.map((c) => h("div", { class: "msg" }, h("div", { class: "muted" }, `${known("by-" + c.by, c.by)} · ${moment(c.at)}`), c.text)), area, h("div", { class: "acciones" }, btn(t("comment"), () => { const text = area.value.trim(); if (text) apply({ action: "task.comment", id: task.id, text }); else area.focus(); })))),
+      folded("comments", `${t("comments")}${comments.length ? " · " + comments.length : ""}`, h("div", { class: "msgs" }, comments.map((c) => h("div", { class: "msg" }, h("div", { class: "muted" }, `${known("by-" + c.by, c.by)} · ${moment(c.at)}`), c.text)), area, h("div", { class: "acciones" }, btn(t("comment"), () => { const text = area.value.trim(); if (!text) return area.focus(); area.value = ""; apply({ action: "task.comment", id: task.id, text }).then((res) => { if (!res) els.stage.querySelectorAll(HALF).forEach((x) => { if (x.dataset.key === "comment-" + task.id) x.value = text; }); }); })))),
       folded("history", t("history"), h("ul", { class: "bul" }, (task.history || []).slice().reverse().map((x) => h("li", null, `${moment(x.at)} · ${t("st-" + x.to)} (${known("by-" + x.by, x.by)})${x.reason ? ": " + x.reason : ""}`))), task.archived ? null : h("div", { class: "acciones" }, mini(t("archive"), () => apply({ action: "task.archive", id: task.id }, { undo: { action: "task.archive", id: task.id, restore: true } })))));
-    const same = els.pin.dataset.task === task.id, old = els.pin.querySelector(".pin-body"), at = same && old ? old.scrollTop : 0;
-    const CONTROLS = "button, input, select, textarea, summary", focused = same ? [...els.pin.querySelectorAll(CONTROLS)].indexOf(document.activeElement) : -1;
-    els.pin.replaceChildren(h("div", { class: "pin-hd" }, h("div", null, h("div", { class: "pin-tipo" }, task.id, chip(TASK_TONE[task.status], t("st-" + task.status)), task.archived ? t("archived") : null), h("b", { tabindex: "-1" }, task.title)), h("button", { class: "x", type: "button", title: `${t("close")} (Esc)`, "aria-label": t("close"), onclick: closeTask }, icon("x"))), body);
-    els.pin.dataset.task = task.id;
-    body.scrollTop = at;
-    if (focused >= 0) (els.pin.querySelectorAll(CONTROLS)[focused] || els.pin.querySelector(".pin-hd b")).focus();
   }
 
   // ---------------------------------------------------------------- documents: a list and what it says

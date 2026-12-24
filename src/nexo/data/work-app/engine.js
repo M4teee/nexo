@@ -6,7 +6,7 @@ function nexoEngine(LANG, known) {
   const ES = LANG === "es";
   const PLACEHOLDER = /\{(\d)(?::(\w+))?\}/g;
   const FIELDS = { title: "El título", name: "El nombre", purpose: "Para qué es", description: "La descripción", due: "La fecha", target: "La fecha objetivo", start: "La fecha de inicio",
-    acceptance: "Lo que tiene que cumplirse", criteria: "Lo que tiene que cumplirse", deliverables: "Lo que se entrega", labels: "Las etiquetas", depends_on: "La lista de tareas que espera",
+    acceptance: "Lo que tiene que cumplirse", criteria: "Lo que tiene que cumplirse", deliverables: "Lo que se entrega", labels: "Las etiquetas", depends_on: "La lista de tareas que espera", tasks: "La lista de tareas",
     repository: "La carpeta del código", stack: "Las tecnologías", objectives: "Los objetivos", instructions: "Las instrucciones", text: "El texto", reason: "El motivo", body: "El texto", note: "La nota" };
   const CHECKS = ES ? { test: "las pruebas", build: "la compilación", lint: "el análisis de estilo", typecheck: "el control de tipos", scope: "el control de alcance", review: "la revisión", security: "el control de seguridad", performance: "la prueba de rendimiento", manual: "una comprobación tuya", other: "otro control" }
     : { test: "the tests", build: "the build", lint: "the style check", typecheck: "the type check", scope: "the scope check", review: "the review", security: "the security check", performance: "the performance test", manual: "a check by you", other: "another check" };
@@ -57,6 +57,8 @@ function nexoEngine(LANG, known) {
     [/^The waiver of (\S+) ended with its reopening:.*$/, "La aceptación de {1} terminó al reabrirla: hay que comprobarla de nuevo."],
     [/^Task (\S+) is done; its acceptance criteria or references changed.*$/, "{1} ya estaba hecha y cambió lo que tenía que cumplir. Si hay que comprobarlo, reabrila."],
     // deliveries, documents, instructions
+    [/^Milestone (\S+) is closed: reopen it before you change its tasks\.$/, "La entrega está cerrada: reabrila antes de cambiar sus tareas."],
+    [/^Task (\S+) was in (\S+): it is in (\S+) now\.$/, "{1} estaba en otra entrega ({2}) y pasó a esta."],
     [/^Milestone (\S+) cannot close: (.+)\.$/, "La entrega no se puede cerrar: {2:parts}."],
     [/^Milestone (\S+) is used by (.+): change it instead of deleting it\.$/, "Esta entrega se usa en {2}: cambiala en vez de eliminarla."],
     [/^(\S+) changed after approval: it is proposed again \(version (\d+)\).*$/, "Lo habías aprobado y cambió: queda otra vez por aprobar (versión {2})."],

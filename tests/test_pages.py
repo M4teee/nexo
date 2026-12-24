@@ -200,19 +200,19 @@ class WorkPageTests(PageCase):
             await click($$('.pcard').find((c) => c.textContent.includes('Notes API')));
             await click('Tasks'); await click('List');
             await click($$('tr').find((r) => r.textContent.includes('T-2')));
-            check($('.pin') && !$('.pin').hidden && $('.pin').textContent.includes('T-2'), 'a task opens');
+            check($$('tr').find((r) => r.textContent.includes('T-2')).nextSibling.querySelector('.detail').textContent.includes('Minimize'), 'a task opens under its row');
             check($('.said').textContent.includes('T-2'), 'and is announced');
         """)
 
     def test_one_click_changes_a_task_and_another_undoes_it(self):
         requests = self.open_demo("""
             await click('Tasks'); await click($$('.tcard').find((c) => c.textContent.includes('T-6')));
-            await click($$('.pin button').find((b) => b.textContent === 'Resume'));
-            check(!$('#dialog').open, 'nothing else is asked'); check($('.pin').textContent.includes('In progress'), 'the panel shows it');
-            const box = $('.pin input'); box.checked = true; fire(box, 'change'); await settle();
-            check($('.pin .crit-list input').checked, 'the criterion stays ticked');
+            await click($$('.detail button').find((b) => b.textContent === 'Resume'));
+            check(!$('#dialog').open, 'nothing else is asked'); check($('.detail').textContent.includes('In progress'), 'the panel shows it');
+            const box = $('.detail .crit-list input'); box.checked = true; fire(box, 'change'); await settle();
+            check($('.detail .crit-list input').checked, 'the criterion stays ticked');
             await click($$('.toast button').find((b) => b.textContent === 'Undo'));
-            check(!$('.pin .crit-list input').checked, 'and undo takes it back');
+            check(!$('.detail .crit-list input').checked, 'and undo takes it back');
         """)
         self.assertEqual(self.task("T-6")["item"]["status"], "in_progress")
         written = [n for n, r in enumerate(requests) if r.get("yes")]
@@ -222,8 +222,8 @@ class WorkPageTests(PageCase):
     def test_finishing_a_task_asks_only_what_nexo_needs(self):
         self.open_demo("""
             await click('Tasks'); await click($$('.tcard').find((c) => c.textContent.includes('T-6')));
-            await click($$('.pin button').find((b) => b.textContent === 'Resume'));
-            await click($$('.pin button').find((b) => b.textContent === 'Finish'));
+            await click($$('.detail button').find((b) => b.textContent === 'Resume'));
+            await click($$('.detail button').find((b) => b.textContent === 'Finish'));
             const form = $('#dialog form'); check(form, 'it asks');
             await submit(form); check($('#dialog').open && !form.querySelector('.err').hidden, 'and does not take less');
             for (const box of form.querySelectorAll('input')) box.checked = true;
@@ -240,9 +240,9 @@ class WorkPageTests(PageCase):
         self.open_demo("""
             const line = $('[data-key="task"]'); line.value = 'Buy a domain'; await submit(line.closest('form'));
             check($('[data-key="task"]').value === '', 'the line is ready for another one');
-            await click($$('.toast button')[0]); check($('.pin').textContent.includes('Buy a domain'), 'it can be opened');
-            await click($$('.pin button').find((b) => b.textContent === 'Start'));
-            await click($$('.pin button').find((b) => b.textContent === 'Finish'));
+            await click($$('.toast button')[0]); check($('.of-task').getAttribute('aria-label').includes('Buy a domain'), 'it can be opened');
+            await click($$('.detail button').find((b) => b.textContent === 'Start'));
+            await click($$('.detail button').find((b) => b.textContent === 'Finish'));
             const form = $('#dialog form'); form.querySelector('input').checked = true; form.querySelector('textarea').value = 'Bought';
             await submit(form); check(!$('#dialog').open, 'finished: ' + $('#dialog').textContent);
         """)
@@ -253,7 +253,7 @@ class WorkPageTests(PageCase):
         waiting = next(t for t in work_views.tasks("notes-api", self.vault)["tasks"] if t["waiting_for"] and t["status"] in ("backlog", "ready"))
         requests = self.open_demo("""
             await click('Tasks'); await click($$('.tcard').find((c) => c.textContent.includes('%s')));
-            check(!$$('.pin button').some((b) => b.textContent === 'Start'), 'it offers to start a task that waits for another');
+            check(!$$('.detail button').some((b) => b.textContent === 'Start'), 'it offers to start a task that waits for another');
             const card = $$('.tcard').find((c) => c.textContent.includes('%s')), dataTransfer = { setData() {} };
             fire(card, 'dragstart', { dataTransfer }); fire($$('.bcol')[1], 'drop', { dataTransfer }); await settle();
             check($('.toast.bad').textContent.includes('%s'), 'it names what comes first: ' + $('.toast').textContent);
@@ -268,13 +268,13 @@ class WorkPageTests(PageCase):
     def test_a_finished_task_can_be_taken_back(self):
         self.open_demo("""
             await click('Tasks'); await click($$('.tcard').find((c) => c.textContent.includes('T-6')));
-            await click($$('.pin button').find((b) => b.textContent === 'Resume'));
-            await click($$('.pin button').find((b) => b.textContent === 'Finish'));
+            await click($$('.detail button').find((b) => b.textContent === 'Resume'));
+            await click($$('.detail button').find((b) => b.textContent === 'Finish'));
             const form = $('#dialog form'); for (const box of form.querySelectorAll('input')) box.checked = true;
             form.querySelector('textarea').value = 'Tried it'; await submit(form);
-            check($('.pin').textContent.includes('Done'), 'it is finished');
+            check($('.detail').textContent.includes('Done'), 'it is finished');
             await click($$('.toast button').find((b) => b.textContent === 'Undo'));
-            check($('.pin').textContent.includes('In progress') && !$('.pin .crit-list input').checked, 'and it is not any more: ' + $('.pin').textContent);
+            check($('.detail').textContent.includes('In progress') && !$('.detail .crit-list input').checked, 'and it is not any more: ' + $('.detail').textContent);
         """)
         self.assertEqual(self.task("T-6")["item"]["status"], "in_progress")
 
@@ -284,26 +284,66 @@ class WorkPageTests(PageCase):
         self.change({"action": "task.add", "title": "Slides", "milestone": soon})
         self.open_demo("""
             const first = $('.sum .item'); check(first.textContent.includes('First demo') && first.textContent.includes('was due on'), 'it is the first thing: ' + first.textContent);
-            const rows = $$('.sum summary.item').map((x) => x.textContent), at = (name) => rows.findIndex((x) => x.includes(name));
+            const rows = $$('.sum .item').filter((x) => x.querySelector('[data-spot]') && x.querySelector('[data-spot]').dataset.spot.startsWith('m-')).map((x) => x.textContent), at = (name) => rows.findIndex((x) => x.includes(name));
             check(at('First demo') === 0 && at('First demo') < at('Far away'), 'and the deliveries go by date: ' + rows.join(' | '));
-            check($$('.sum details').find((x) => x.textContent.includes('First demo')).textContent.includes('Slides'), 'with their tasks');
+            await click($$('.item-link').find((x) => x.dataset.task === '%s'));
+            check($('.detail').textContent.includes('Slides'), 'with their tasks');
             await click($$('.item button').find((b) => b.textContent === 'Change the date'));
             const form = $('#dialog form'); form.querySelector('[name="target"]').value = '2999-06-01'; await submit(form);
             check(!$('#dialog').open && !$('.sum .item').textContent.includes('First demo'), 'it waits no more: ' + $('.sum .item').textContent);
-            await click($$('.sum details').find((x) => x.textContent.includes('First demo')).querySelectorAll('button').find((b) => b.textContent === 'Edit'));
+            await click($$('.detail button').find((b) => b.textContent === 'Edit'));
             await click($$('#dialog button').find((b) => b.textContent === 'Delete')); await submit($('#dialog form'));
-            check(!$$('.sum summary.item').some((x) => x.textContent.includes('First demo')), 'and it can be deleted');
-        """)
+            check(!$$('.item-link').some((x) => x.dataset.task === '%s'), 'and it can be deleted');
+        """ % (soon, soon))
         self.assertIsNone(next(t for t in work_views.tasks("notes-api", self.vault)["tasks"] if t["title"] == "Slides")["milestone"])
+
+    def test_a_task_opens_under_the_row_that_was_pressed(self):
+        self.change({"action": "milestone.add", "title": "Bug fixes", "tasks": ["T-6"]})
+        self.open_demo("""
+            const link = (spot) => $$('.item-link').find((x) => x.dataset.task === 'T-6' && x.dataset.spot.startsWith(spot)), below = (spot) => link(spot).closest('.item').nextSibling;
+            await click($$('.item-link').find((x) => x.dataset.spot.startsWith('m-') && x.textContent.includes('Bug fixes')));
+            await click(link('doing')); check(below('doing').classList.contains('of-task') && $$('.of-task').length === 1, 'under its row, once');
+            await click(link('m-')); check(below('m-').classList.contains('of-task') && $$('.of-task').length === 1, 'and in the delivery, where it was pressed');
+            await click($$('.of-task button').find((b) => b.textContent.includes('Minimize')));
+            check(!$('.of-task') && $('.detail') && document.activeElement === link('m-'), 'minimizing it leaves the delivery open');
+            await click($$('.detail button').find((b) => b.textContent.includes('Minimize'))); check(!$('.detail'), 'which has the same button');
+        """)
+
+    def test_several_tasks_are_grouped_in_a_delivery(self):
+        one, two, three = self.change(*[{"action": "task.add", "title": "Loose {}".format(n)} for n in range(3)])
+        self.open_demo("""
+            await click('Tasks'); await click('List');
+            const tick = async (id) => { const x = $(`[data-key="pick-${id}"]`); x.checked = true; fire(x, 'change'); await settle(); };
+            await tick('ONE'); await tick('TWO'); check($('.picked').textContent.includes('2 chosen') && !$('.detail'), 'they are chosen, not opened');
+            await click($$('.picked button').find((b) => b.textContent.includes('Group')));
+            const form = $('#dialog form'); check(form.querySelectorAll('.pick input').filter((x) => x.checked).length === 2, 'the form has them ticked');
+            form.querySelector('[name="title"]').value = 'Version 0.6.0'; await submit(form);
+            check(!$('#dialog').open && !$('.picked'), 'saved: ' + $('#dialog').textContent);
+            await tick('THREE'); const to = $('.picked select'); to.value = to.querySelectorAll('option').find((o) => o.textContent === 'Version 0.6.0').value; fire(to, 'change'); await settle();
+            await click('Overview'); check($$('.item').some((x) => x.textContent.includes('Version 0.6.0') && x.textContent.includes('0/3')), 'the overview counts them: ' + text());
+        """.replace("ONE", one).replace("TWO", two).replace("THREE", three))
+        self.assertEqual([t["id"] for t in work_views.get("notes-api", "version 0.6.0", self.vault)["tasks"]], [one, two, three])
+
+    def test_a_new_delivery_can_be_undone(self):
+        self.change({"action": "milestone.add", "title": "First", "tasks": ["T-6"]})
+        before = work_views.show("notes-api", self.vault)["milestones"]
+        self.open_demo("""
+            await click('New delivery'); const form = $('#dialog form'); form.querySelector('[name="title"]').value = 'Second';
+            const box = form.querySelectorAll('.pick input').find((x) => x.value === 'T-6'); box.checked = true; await submit(form);
+            check($('.detail').textContent.includes('T-6'), 'it opens with its task');
+            await click($$('.toast button').find((b) => b.textContent === 'Undo'));
+        """)
+        after = work_views.show("notes-api", self.vault)["milestones"]
+        self.assertEqual([(m["title"], m["progress"]["task_ids"]) for m in after], [(m["title"], m["progress"]["task_ids"]) for m in before])
 
     def test_the_keyboard_goes_to_the_task_and_comes_back(self):
         self.open_demo("""
             await click('Tasks'); await click($$('.tcard').find((c) => c.textContent.includes('T-6')));
-            check($('.pin').contains(document.activeElement), 'the detail has the focus');
+            check(document.activeElement.dataset.task === 'T-6' && document.activeElement.getAttribute('aria-expanded') === 'true', 'the card keeps the focus');
             fire(document.activeElement, 'keydown', { key: 'Escape' }); await settle();
-            check($('.pin').hidden && document.activeElement.dataset.task === 'T-6', 'and the card has it back');
+            check(!$('.detail') && document.activeElement.dataset.task === 'T-6', 'and the card has it back');
             await click($$('.tcard').find((c) => c.textContent.includes('T-6'))); await click('Overview');
-            check($('.pin').hidden, 'another tab closes the detail');
+            check(!$('.detail'), 'another tab closes the detail');
         """)
 
     def test_search_reads_the_description_and_says_when_nothing_matches(self):
@@ -332,7 +372,7 @@ class WorkPageTests(PageCase):
         self.run_page(work_app, self.vault, """
             await click($$('.pcard').find((c) => c.textContent.includes('Notes API')));
             await click('Tasks'); await click($$('.tcard').find((c) => c.textContent.includes('T-6')));
-            history.back(); await settle(); await settle(); check($('.pin').hidden && $('.board'), 'the board without the task');
+            history.back(); await settle(); await settle(); check(!$('.detail') && $('.board'), 'the board without the task');
             history.back(); await settle(); await settle(); check($('.sum'), 'the overview');
             history.back(); await settle(); await settle(); check($('.grid-cards'), 'the projects');
         """, served="abc")
@@ -364,6 +404,7 @@ class WorkPageTests(PageCase):
                     [{"action": "task.archive", "id": loose}, {"action": "task.update", "id": loose, "title": "x"}], [{"action": "milestone.update", "id": demo_, "close": True}],
                     [{"action": "milestone.update", "id": "M-99", "title": "x"}], [{"action": "milestone.add", "title": "x", "target": "2027-02-30"}],
                     [{"action": "project.update", "repository": "code"}], [{"action": "project.update", "repository": str(self.dir / "gone"), "start": "2027-02-01", "target": "2027-01-01"}],
+                    [{"action": "milestone.update", "id": demo_, "tasks": ["T-1"]}, {"action": "milestone.add", "title": "x", "tasks": ["T-1"]}],
                     [{"action": "project.update", "status": "completed"}], [{"action": "project.delete"}], [{"action": "run.resume", "run": "W-1"}]):
             refused(*ops)
         refused({"action": "task.add", "title": "x"}, project="gone")
