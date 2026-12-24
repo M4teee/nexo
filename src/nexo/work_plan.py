@@ -27,6 +27,8 @@ PROJECT_FIELDS = ("name", "description", "purpose", "objectives", "type", "stage
 
 def _project_fields(op, check, base):
     out = dict(base)
+    if not base and op.get("type") == "personal":
+        out["rigor"] = "light"  # something of one's own needs no formal definitions before it starts
     if "name" in op or not base:
         out["name"] = check.text(op.get("name"), "name", required=True, limit=120)
     if "description" in op:
@@ -167,6 +169,21 @@ def _check_course(ctx, fields, op):
         raise ValidationError("Not found in the vault: {}.".format(", ".join(gone)))
 
 
+def _doubts(ctx, fields, before):
+    """What is accepted but is probably a mistake: the page asks the user about it before it writes."""
+    repository = fields.get("repository")
+    if repository and repository != before.get("repository"):
+        if not Path(repository).is_dir():
+            ctx.warn("The repository folder does not exist on this machine: {}".format(repository))
+        else:
+            others = notebook.projects_of(ctx.ws, repository, besides=fields.get("id") or ctx.ws.project_id)
+            if others:
+                ctx.warn("Another project already uses this repository: {}".format(", ".join(others)))
+    dates = fields.get("start"), fields.get("target")
+    if all(dates) and dates[1] < dates[0] and dates != (before.get("start"), before.get("target")):
+        ctx.warn("The target date ({}) is before the start ({}).".format(dates[1], dates[0]))
+
+
 def _missing_sources(root, fields):
     gone = []
     for source in fields.get("sources") or []:
@@ -190,7 +207,7 @@ def kickoff_state(root, data):
             state = "in_vault"
         else:
             state = "ok" if inspect_repository(repo)["git"] else "not_git"
-    return ko.checklist(data, {"repository": state, "sources_missing": _missing_sources(root, data["project"])})
+    return dict(ko.checklist(data, {"repository": state, "sources_missing": _missing_sources(root, data["project"])}), repository=state)
 
 
 def _project_create(ctx, op):
@@ -219,8 +236,7 @@ def _project_create(ctx, op):
     ctx.data, ctx.runs, ctx.activity = data, ctx.ws.data[RUNS], ctx.ws.data[ACTIVITY]
     ctx.created_project = pid
     ctx.result["project"] = pid
-    if fields.get("repository") and not Path(fields["repository"]).is_dir():
-        ctx.warn("The repository folder does not exist on this machine: {}".format(fields["repository"]))
+    _doubts(ctx, fields, {})
     ctx.log(actor(op), "project.create", pid, "created project " + fields["name"])
     if wanted is not False:
         _create_notebook(ctx, data["project"], wanted if isinstance(wanted, str) else None)
@@ -246,6 +262,7 @@ def _project_update(ctx, op):
     check.done()
     _keep_the_rules(ctx, op, fields, before)
     _check_course(ctx, fields, op)
+    _doubts(ctx, fields, before)
     if fields.get("status") == "completed" and before.get("status") != "completed":
         open_tasks = [t["id"] for t in ctx.data["tasks"] if t["status"] in OPEN_STATES and not t.get("archived")]
         if open_tasks:
@@ -258,6 +275,21 @@ def _project_update(ctx, op):
     ctx.data["project"] = fields
     ctx.result["changed"] = changed
     ctx.log(actor(op), "project.update", fields["id"], "changed " + (", ".join(changed) or "nothing"))
+
+
+def _project_delete(ctx, op):
+    """Take out a project that was created by mistake. One with anything in it is archived instead."""
+    check = Check()
+    check.unknown(op, (), "project.delete")
+    check.done()
+    require_user(op, "delete a project")
+    project = ctx.data["project"]
+    kept = [key for key in ("tasks", "milestones", "artifacts", "evidence", "prompts", "sessions") if ctx.data[key]]
+    kept += ["runs"] if ctx.runs["runs"] or ctx.ws.lost else []
+    if kept:
+        raise ValidationError("Project {} is not empty ({}): archive it instead.".format(project["id"], ", ".join(kept)))
+    ctx.delete = notebook.untouched(ctx.ws, project)
+    ctx.result["deleted"] = project["id"]
 
 
 TASK_FIELDS = ("title", "description", "priority", "kind", "role", "assignee", "labels", "milestone", "parent",
@@ -370,13 +402,16 @@ def _task_update(ctx, op):
 
 def _task_move(ctx, op):
     check = Check()
-    check.unknown(op, ("id", "to", "reason", "force"), "task.move")
+    check.unknown(op, ("id", "to", "reason", "force", "mistake"), "task.move")
     task = find_item(ctx.data["tasks"], op.get("id"), "task")
     to = check.choice(op.get("to"), "to", TASK_STATES)
     reason = check.text(op.get("reason"), "reason", limit=600)
+    mistake = check.flag(op.get("mistake"), "mistake")
     check.done()
     by = actor(op)
     frm = task["status"]
+    if mistake:
+        require_user(op, "say that a task was finished by mistake")
     if task.get("archived"):
         raise ValidationError("Task {} is archived.".format(task["id"]))
     if to == frm:
@@ -408,6 +443,8 @@ def _task_move(ctx, op):
     if reason:
         entry["reason"] = reason
     task.setdefault("history", []).append(entry)
+    if frm == "done" and not mistake:  # finished by mistake: its checks still hold
+        task["reopened_after"] = ctx.data.get("counters", {}).get("E", 0)
     if frm in ("done", "cancelled") and task.pop("waiver", None):
         ctx.warn("The waiver of {} ended with its reopening: it has to be verified, or waived again.".format(task["id"]))
     ctx.result.setdefault("moved", []).append({"task": task["id"], "from": frm, "to": to})
@@ -430,7 +467,8 @@ def _done_guard(ctx, task, by_id, by):
         problems.append("it has no acceptance criteria (the project's rigor is {}); add them".format(rigor))
     state = verification(current(ctx.data), task)
     if not accepted(ctx.data, state["state"]):
-        detail = {"none": "no evidence recorded", "reviewed": "only an agent's review is on record; run an agreed check with "
+        detail = {"none": "no evidence recorded" + (" since it was reopened ({} is from before)".format(
+            ", ".join(state["earlier"])) if state.get("earlier") else ""), "reviewed": "only an agent's review is on record; run an agreed check with "
                   "`nexo work evidence run`, or record the user's own review (\"by\": \"user\") or waiver", "pending": "evidence missing for {}".format(
             ", ".join(state.get("missing") or []) or "a passing check"), "failed": "checks failed: {}".format(
             ", ".join(state.get("failed") or []))}[state["state"]]
@@ -602,6 +640,25 @@ def _milestone_update(ctx, op):
     ctx.log(actor(op), "milestone.update", ms["id"], "updated" + (" and closed" if op.get("close") else ""))
 
 
+def _milestone_delete(ctx, op):
+    """Take a delivery out of the plan. Its tasks stay, without a delivery."""
+    check = Check()
+    check.unknown(op, ("id",), "milestone.delete")
+    check.done()
+    ms = find_item(ctx.data["milestones"], op.get("id"), "milestone")
+    require_user(op, "delete a milestone")
+    runs = [r["id"] for r in ctx.runs["runs"] if r.get("milestone") == ms["id"]]
+    reqs = [a["id"] for a in ctx.data["artifacts"] if (a.get("meta") or {}).get("milestone") == ms["id"]]
+    if runs or reqs:
+        raise ValidationError("Milestone {} is used by {}: change it instead of deleting it.".format(ms["id"], ", ".join(runs + reqs)))
+    freed = [t for t in ctx.data["tasks"] if t.get("milestone") == ms["id"]]
+    for task in freed:
+        task.update(milestone=None, updated=ctx.now)
+    ctx.data["milestones"].remove(ms)
+    ctx.result["freed"] = [t["id"] for t in freed]
+    ctx.log(actor(op), "milestone.delete", ms["id"], ms["title"])
+
+
 def milestone_progress(data, ms):
     tasks = [t for t in data["tasks"] if t.get("milestone") == ms["id"] and t["status"] != "cancelled"
              and not (t.get("archived") and t["status"] != "done")]
@@ -622,8 +679,9 @@ def milestone_progress(data, ms):
 
 
 HANDLERS = {
-    "project.create": _project_create, "project.update": _project_update,
+    "project.create": _project_create, "project.update": _project_update, "project.delete": _project_delete,
     "task.add": _task_add, "task.update": _task_update, "task.move": _task_move, "task.criteria": _task_criteria,
     "task.comment": _task_comment, "task.waive": _task_waive, "task.archive": _task_archive,
     "milestone.add": _milestone_add, "milestone.update": _milestone_update,
+    "milestone.delete": _milestone_delete,
 }

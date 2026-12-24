@@ -130,9 +130,37 @@ def _write(ws, operation="work", notes=None):
     return txn, note
 
 
+def _delete(ws, notes):
+    """Delete an empty project with the notes of its notebook, in one transaction that can be undone."""
+    names = [ws.rel(name) for name in (PROJECT, RUNS, ACTIVITY)]
+    expected = dict(notes, **{ws.rel(name): ws.states[name] for name in (PROJECT, RUNS, ACTIVITY)})
+    overview = ws.rel(OVERVIEW)
+    if checked_target(ws.root, overview).exists() and note_untouched(checked_target(ws.root, overview)):
+        names.append(overview)
+        expected[overview] = file_state(ws.root, overview)
+    paths = [*names, *notes]
+    txn = apply_transaction(ws.root, dict.fromkeys(paths), "work", validator=lambda: validate_vault(ws.root), expected=expected,
+                            summary="delete project " + ws.project_id)
+    for folder in sorted({checked_target(ws.root, path).parent for path in paths}, key=lambda p: -len(p.parts)):
+        with contextlib.suppress(OSError):
+            folder.rmdir()  # only an empty one
+    return txn
+
+
 def write_notes(ws, changes, expected, summary):
     """Write notes of a notebook alone, in one transaction. The caller holds the lock."""
     return apply_transaction(ws.root, changes, "work", validator=lambda: validate_vault(ws.root), expected=expected, summary=summary)
+
+
+def add_idea(project, idea, vault=None):
+    """Write an idea in the project's notebook. It is not a task: nothing in the workspace changes."""
+    ws = Workspace(vault)
+    with vault_lock(ws.root):
+        recover_unfinished(ws.root)
+        ws.load(project)
+        note, data, state = notebook.add_idea(ws, ws.project["project"], idea)
+        transaction = write_notes(ws, {note: data}, {note: state}, "idea: " + " ".join(idea.split())[:100])
+    return {"ok": True, "project": project, "path": note, "transaction": transaction}
 
 
 def create_notebook(project, folder=None, vault=None, yes=False):
@@ -207,6 +235,8 @@ def change_batch(ops, project=None, vault=None, yes=False, expected=None, now=No
             try:
                 if index and op["action"] == "project.create":
                     raise ValidationError("project.create must be the first change of a batch.")
+                if op["action"] == "project.delete" and len(ops) > 1:
+                    raise ValidationError("project.delete goes alone.")
                 if ctx.data is None and op["action"] not in LIBRARY_ACTIONS + ("project.create",):
                     raise ValidationError("Name the project (--project <id>).")
                 records.check_references(op, REFERENCES)
@@ -246,6 +276,9 @@ def change_batch(ops, project=None, vault=None, yes=False, expected=None, now=No
         if not yes:
             result.setdefault("status", "planned")
             result["next"] = result.get("next") or "Review this with the user, then repeat with --yes."
+            return result
+        if ctx.delete is not None:
+            result.update(transaction=_delete(ws, ctx.delete), applied=True, status="applied")
             return result
         result["transaction"], result["overview"] = _write(ws, notes=ctx.notes and ctx.notes["changes"])
         result["applied"] = True

@@ -31,6 +31,7 @@ class Ctx:
         self.library = ws.data[LIBRARY]
         self.created_project = None
         self.notes = None  # the plan of the notebook of a new project
+        self.delete = None  # the notes that go with a project that is deleted: {path: state as read}
 
     def log(self, by, action, target, summary, **extra):
         if self.activity is None:

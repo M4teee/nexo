@@ -23,6 +23,7 @@ from .context import bounded_file_text, fenced
 from .errors import ValidationError
 from .privacy import SECRET_PATTERNS, redact
 from .projects import inspect_repository
+from .work_model import ARTIFACT_KINDS
 
 DEFAULT_MAX_CHARS = 48000
 HARD_MAX_CHARS = 200000
@@ -651,7 +652,7 @@ def project_pack(data, runs, include_private=False, limit=24000):
     if p.get("instructions"):
         out += ["", "## Project instructions", "", p["instructions"]]
 
-    def section(title, kinds, status=None, body=True, cap=1500):
+    def section(title, kinds, status=None, body=True, cap=1500, room=limit):
         items = [a for a in data["artifacts"] if a["kind"] in kinds and a["status"] not in ("superseded", "rejected")
                  and (status is None or a["status"] == status) and (include_private or not a.get("private"))]
         if not items:
@@ -659,13 +660,18 @@ def project_pack(data, runs, include_private=False, limit=24000):
         out.extend(["", "## " + title, ""])
         for a in items:
             out.append("- **{}** {} ({}, v{})".format(a["id"], a["title"], a["status"], a["version"]))
-            if body and a.get("body"):
+            if a.get("body") and (body is True or body == a["status"]):
                 text = a["body"].strip()
+                if room <= 0:
+                    out[-1] += " — text left out, there was no room"
+                    continue
                 out.append(_indent(text[:cap] + ("\n[shortened]" if len(text) > cap else "")))
+                room -= min(len(text), cap)
 
     section("Current state", ("current-state", "overview"))
-    section("Requirements and specification", ("brief", "problem", "vision", "requirement", "story", "use-case", "nfr",
-                                               "constraint", "architecture", "api", "data-model", "dod"), body=False)
+    # what was approved goes with its text, up to half of the pack: the work in progress comes after it
+    section("Requirements and specification", tuple(k for k, (family, _) in ARTIFACT_KINDS.items() if family == "spec"),
+            body="approved", room=limit // 2)
     section("Decisions", ("decision",), status="approved")
     section("Conventions and environment", ("conventions", "environment"))
     section("Known limitations, technical debt and open questions", ("limitation", "tech-debt", "open-question"), body=False)

@@ -534,6 +534,15 @@ class MilestoneTests(Base):
         self.project()
         self.do({"action": "milestone.add", "title": "M", "target": "2000-01-01"})
         self.assertEqual(work_views.show("p", self.vault)["milestones"][0]["status"], "open")
+        self.assertEqual(work_views.show("p", self.vault)["overdue"], ["M-1"])
+        self.assertTrue(work_views.status(self.vault)["projects"][0]["waits"])
+
+    def test_deleting_a_delivery_keeps_its_tasks(self):
+        self.project()
+        self.batch([{"action": "milestone.add", "title": "M"}, {"action": "task.add", "title": "A", "milestone": "M-1"}], "p")
+        self.refuse({"action": "milestone.delete", "id": "M-1"}, "Only the user")
+        self.assertEqual(self.do({"action": "milestone.delete", "id": "M-1", "by": "user"})["freed"], ["T-1"])
+        self.assertIsNone(work_views.get("p", "T-1", self.vault)["item"]["milestone"])
 
 
 class ArtifactTests(Base):
@@ -1017,6 +1026,11 @@ class PromptTests(Base):
         self.assertIn("Export half done", text)
         self.assertIn("ADR-1", text)
         self.assertNotIn("Secret plan", text)
+        self.do({"action": "artifact.add", "kind": "test-strategy", "title": "Tests", "body": "Run make test", "status": "approved", "by": "user"})
+        self.do({"action": "artifact.add", "kind": "plan", "title": "Plan", "body": "Not agreed yet"})
+        text = work_views.context("p", self.vault)["text"]
+        self.assertIn("Run make test", text)
+        self.assertNotIn("Not agreed yet", text)
 
 
 class SafetyAndStorageTests(Base):
@@ -1143,6 +1157,55 @@ class SafetyAndStorageTests(Base):
                 {"action": "task.move", "id": "T-1", "to": "in_progress", "reason": "broken"},
                 {"action": "task.move", "id": "T-1", "to": "in_review"}], "p")
         self.refuse({"action": "task.move", "id": "T-1", "to": "done"}, "no evidence")
+
+    def test_reopening_asks_for_a_new_check_unless_it_was_a_mistake(self):
+        self.project()
+        done = [{"action": "task.move", "id": "T-1", "to": "in_progress"}, {"action": "task.move", "id": "T-1", "to": "in_review"},
+                {"action": "evidence.add", "kind": "manual", "status": "passed", "tasks": ["T-1"], "summary": "tried", "by": "user"}, {"action": "task.move", "id": "T-1", "to": "done"}]
+        self.batch([{"action": "task.add", "title": "A", "acceptance": ["works"]}, {"action": "task.criteria", "id": "T-1", "criterion": "c1", "met": True}, *done], "p")
+        self.assertEqual(work_views.tasks("p", self.vault)["tasks"][0]["checked_by"], "user")
+        back = {"action": "task.move", "id": "T-1", "to": "in_progress", "reason": "undo"}
+        self.refuse(dict(back, mistake=True), "Only the user")
+        self.do(dict(back, mistake=True, by="user"))
+        self.batch(done[1:2] + done[3:], "p")
+        self.do(back)
+        self.do(done[1])
+        self.assertEqual(work_views.get("p", "T-1", self.vault)["verification"]["earlier"], ["E-1"])
+        self.refuse(done[3], "since it was reopened")
+        self.batch(done[2:], "p")
+
+    def test_only_an_empty_project_is_deleted_and_it_can_be_undone(self):
+        from nexo import updates
+        self.project("p")
+        self.project("q")
+        self.do({"action": "task.add", "title": "A"})
+        self.refuse({"action": "project.delete", "by": "user"}, "not empty")
+        self.refuse({"action": "project.delete"}, "Only the user", "q")
+        note = self.vault / "20-Projects/Project q/IDEAS.md"
+        given = note.read_bytes()
+        note.write_bytes(given + b"mine\n")
+        self.refuse({"action": "project.delete", "by": "user"}, "something of yours", "q")
+        note.write_bytes(given)
+        self.assertFalse(self.do({"action": "project.delete", "by": "user"}, "q", yes=False)["applied"])
+        done = self.do({"action": "project.delete", "by": "user"}, "q")
+        self.assertEqual(self.load().projects(), ["p"])
+        self.assertFalse(note.parent.exists())
+        updates.rollback_change(self.vault, done["transaction"])
+        self.assertEqual((self.load().projects(), note.read_bytes()), (["p", "q"], given))
+
+    def test_a_lost_file_is_reported_when_the_project_is_read(self):
+        self.project()
+        self.assertEqual(work_views.show("p", self.vault)["problems"], [])
+        (self.vault / self.load().rel("Runs.json")).unlink()
+        self.assertIn("Runs.json is missing", work_views.show("p", self.vault)["problems"][0])
+
+    def test_doubtful_project_facts_are_warned_about(self):
+        repo = str(self.repo())
+        self.project("p", repository=repo)
+        self.assertIn("already uses this repository: p", self.do({"action": "project.create", "id": "q", "name": "Q", "repository": repo}, None, yes=False)["warnings"][0])
+        self.assertIn("before the start", self.do({"action": "project.update", "start": "2027-02-01", "target": "2027-01-01"}, yes=False)["warnings"][0])
+        self.project("mine", type="personal")
+        self.assertEqual(work_views.kickoff("mine", self.vault)["missing"], [])
 
     def test_references_and_damaged_files_are_named(self):
         self.project()

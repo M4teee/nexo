@@ -13,7 +13,7 @@ from .records import generated_note
 from .work_library import all_roles, all_templates, resolve_template
 from .work_model import (
     ARTIFACT_KINDS, OPEN_STATES, PRIORITIES, TASK_PHASE, TASK_STATES, TASK_TRANSITIONS, Workspace, accepted,
-    by_ident, criteria_of, current, dependency_status, empty_library, find_item, verification)
+    RUNS, by_ident, criteria_of, current, dependency_status, empty_library, find_item, integrity, verification)
 from .work_plan import kickoff_state, milestone_progress
 from .work_runs import version_of
 
@@ -37,10 +37,12 @@ def status(vault=None):
         for t in data["tasks"]:
             if not t.get("archived"):
                 counts[t["status"]] = counts.get(t["status"], 0) + 1
+        waits = pending_approvals(data, one.runs) or overdue(data) or counts.get("in_review") or counts.get("verification") \
+            or ko.checklist(data, {"repository": "ok"})["missing"]
         active_runs = [r["id"] for r in one.runs["runs"] if r["state"] not in wf.TERMINAL_RUN]
         p = data["project"]
         projects.append({"id": pid, "name": p["name"], "type": p.get("type"), "stage": p.get("stage"),
-                         "status": p.get("status"), "priority": p.get("priority"), "target": p.get("target"),
+                         "status": p.get("status"), "waits": bool(waits) and p.get("status", "active") == "active", "priority": p.get("priority"), "target": p.get("target"),
                          "tasks": counts, "open": sum(counts.get(s, 0) for s in OPEN_STATES),
                          "active_runs": active_runs, "notebook": p.get("notebook"), "next_due": next_due(data, 3), "updated": p.get("updated")})
     return {"ok": True, "set_up": True, "vault": str(ws.root), "folder": ws.folder, "projects": projects,
@@ -57,6 +59,29 @@ def next_due(data, limit=5):
     return [{"due": due, "id": ident, "title": title} for due, ident, title in sorted(out)[:limit]]
 
 
+def overdue(data, today=None):
+    """What is past its date and not finished: tasks, milestones and, while it is active, the project itself."""
+    today = (today or date.today()).isoformat()
+    late = [t["id"] for t in data["tasks"] if t["status"] in OPEN_STATES and not t.get("archived") and t.get("due") and t["due"] < today]
+    late += [m["id"] for m in data["milestones"] if m.get("status") != "closed" and m.get("target") and m["target"] < today]
+    p = data["project"]
+    return late + ([p["id"]] if p.get("status", "active") == "active" and p.get("target") and p["target"] < today else [])
+
+
+def pending_approvals(data, runs):
+    """What only the user can approve: stages of a run, documents and prompts."""
+    out = [{"run": r["id"], "stage": wf.current(r)["id"]} for r in runs["runs"] if r["state"] == "waiting_approval" and wf.current(r)]
+    out += [{"artifact": a["id"], "kind": a["kind"]} for a in data["artifacts"] if a["status"] == "proposed"]
+    return out + [{"prompt": p["id"], "version": p["versions"][-1]["n"]} for p in data["prompts"]
+                  if p["versions"] and p["versions"][-1]["state"] in ("generated", "edited")]
+
+
+def _problems(ws):
+    """What is wrong in the files of a project that can still be read: nobody should take it for an empty project."""
+    lost = ["{} is missing: restore it from a backup before you change the project.".format(ws.rel(name)) for name in ws.lost]
+    return lost + integrity(ws.project, None if RUNS in ws.lost else ws.runs)
+
+
 def opened(project, vault=None):
     """A project's workspace, read once, with ``now``: its data with the evidence of older code marked as stale."""
     ws = Workspace(vault).load(project)
@@ -70,7 +95,7 @@ def _task_row(data, task, by_id):
     row = {k: task.get(k) for k in ("id", "title", "status", "priority", "kind", "role", "assignee", "labels",
                                     "milestone", "parent", "depends_on", "due", "estimate", "actual", "run",
                                     "updated", "paths", "requirements")}
-    row.update(phase=TASK_PHASE[task["status"]], verification=ver["state"], waiting_for=blockers,
+    row.update(phase=TASK_PHASE[task["status"]], verification=ver["state"], checked_by=ver.get("by"), waiting_for=blockers,
                criteria=[sum(1 for c in criteria_of(task) if c.get("met")), len(criteria_of(task))],
                archived=bool(task.get("archived")),
                ready=task["status"] in ("backlog", "ready") and not blockers)
@@ -358,8 +383,6 @@ def show(project, vault=None, today=None, loaded=None):
     counts = {s: 0 for s in TASK_STATES}
     for t in live:
         counts[t["status"]] += 1
-    today = (today or date.today()).isoformat()
-    overdue = [t["id"] for t in live if t["status"] in OPEN_STATES and t.get("due") and t["due"] < today]
     states = {t["id"]: verification(data, t) for t in live}
     unverified = [t["id"] for t in live if t["status"] in ("in_review", "verification")
                   and not accepted(data, states[t["id"]]["state"])]
@@ -367,14 +390,8 @@ def show(project, vault=None, today=None, loaded=None):
     count = lambda state: sum(1 for t in live if states[t["id"]]["state"] == state)  # noqa: E731
     risks = [a for a in data["artifacts"] if a["kind"] == "risk" and a["status"] not in ("superseded", "rejected")]
     runs = [wf.summary(r) for r in ws.runs["runs"]]
-    pending_approvals = [{"run": r["id"], "stage": wf.current(r)["id"]} for r in ws.runs["runs"]
-                         if r["state"] == "waiting_approval" and wf.current(r)]
-    pending_approvals += [{"artifact": a["id"], "kind": a["kind"]} for a in data["artifacts"]
-                          if a["status"] == "proposed"]
-    pending_approvals += [{"prompt": p["id"], "version": p["versions"][-1]["n"]} for p in data["prompts"]
-                          if p["versions"] and p["versions"][-1]["state"] in ("generated", "edited")]
     total = len([t for t in live if t["status"] != "cancelled"])
-    return {"ok": True, "project": data["project"], "revision": ws.revision(),
+    return {"ok": True, "project": data["project"], "revision": ws.revision(), "problems": _problems(ws),
             "progress": {"tasks": total, "done": counts["done"], "verified": count("passed"),
                          "reviewed": count("reviewed"), "waived": count("waived"), "by_status": counts},
             "milestones": [dict(m, progress=milestone_progress(data, m)) for m in data["milestones"]],
@@ -382,9 +399,9 @@ def show(project, vault=None, today=None, loaded=None):
             "ready": [t["id"] for t in live if t["status"] in ("backlog", "ready") and not dependency_status(by_id, t)],
             "blocked": [t["id"] for t in live if t["status"] == "blocked"],
             "waiting": [t["id"] for t in live if t["status"] in ("backlog", "ready") and dependency_status(by_id, t)],
-            "overdue": overdue, "next_due": next_due(data), "awaiting_verification": unverified, "unverified_claims": claims,
+            "overdue": overdue(data, today), "next_due": next_due(data), "awaiting_verification": unverified, "unverified_claims": claims,
             "risks": [{"id": a["id"], "title": a["title"], "status": a["status"], "meta": a.get("meta")} for a in risks],
-            "runs": runs, "approvals": pending_approvals,
+            "runs": runs, "approvals": pending_approvals(data, ws.runs),
             "artifacts": {k: sum(1 for a in data["artifacts"] if a["kind"] == k) for k in ARTIFACT_KINDS
                           if any(a["kind"] == k for a in data["artifacts"])},
             "recent": ws.activity["events"][-15:][::-1]}

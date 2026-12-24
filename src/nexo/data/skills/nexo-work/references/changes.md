@@ -11,9 +11,11 @@ A change is a JSON object with `"action"`. `nexo work change '<json>' --project 
 {"action": "project.update", "stage": "implementation", "approvals": ["push", "merge", "release", "deploy"]}
 ```
 
+A repository folder that is not there, one that another project uses, or a target before the start gives a warning in the preview: show it to the user before `--yes`. `{"action": "project.delete", "by": "user"}`, alone, takes out a project created by mistake: only an empty one, with a notebook where nobody wrote. Archive any other (`"status": "archived"`). `nexo vault rollback` brings it back.
+
 `project.create` also creates the project's private notebook beside the workspace; `"notebook": false` leaves it out, and a folder path puts it elsewhere.
 
-Types: software, research, academic, infrastructure, automation, personal, other. Stages: idea, discovery, requirements, design, implementation, verification, delivery, maintenance, closed. `status: "completed"` needs no open tasks and `"by": "user"`. Lowering `rigor` (here or in `run.start`), removing one of the `approvals` and changing `repository` once there is evidence are the user's decisions too: ask, then send `"by": "user"`. `course` (a vault folder) and `sources` (`[{"path", "role", "note"}]`, vault paths) join the project to a course; `worker_commits` says whether workers may commit in their own branch.
+Types: software, research, academic, infrastructure, automation, personal, other. Stages: idea, discovery, requirements, design, implementation, verification, delivery, maintenance, closed. A `personal` project starts with `light` rigor unless you say another. `status: "completed"` needs no open tasks and `"by": "user"`. Lowering `rigor` (here or in `run.start`), removing one of the `approvals` and changing `repository` once there is evidence are the user's decisions too: ask, then send `"by": "user"`. `course` (a vault folder) and `sources` (`[{"path", "role", "note"}]`, vault paths) join the project to a course; `worker_commits` says whether workers may commit in their own branch.
 
 ## Tasks
 
@@ -35,6 +37,8 @@ Once a task has started, taking out one of its `checks` or a criterion that is n
 
 States and moves: backlog → ready, in_progress, cancelled; ready → backlog, in_progress, blocked, cancelled; in_progress → ready, blocked, in_review, verification, cancelled; blocked → ready, in_progress, cancelled; in_review → in_progress, verification, done, cancelled; verification → in_progress, in_review, done, cancelled; done → in_progress (reason); cancelled → backlog (reason). `in_progress` needs every dependency done. `done` needs: criteria met (required unless rigor is light), verification passed or waived, subtasks closed. Priorities: urgent, high, medium, low, none.
 
+Reopening a `done` task sets aside the evidence it had: only what is checked afterwards finishes it again. `"mistake": true` with `"by": "user"` keeps it, for a task that was finished by a slip.
+
 ## Milestones
 
 ```json
@@ -42,7 +46,11 @@ States and moves: backlog → ready, in_progress, cancelled; ready → backlog, 
 {"action": "milestone.update", "id": "M-1", "criterion": "c1", "met": true}
 {"action": "milestone.update", "id": "M-1", "deliverable": "d1", "done": true, "artifact": "K-3"}
 {"action": "milestone.update", "id": "M-1", "close": true, "by": "user"}
+{"action": "milestone.update", "id": "M-1", "target": "2027-02-19"}
+{"action": "milestone.delete", "id": "M-1", "by": "user"}
 ```
+
+The user calls them deliveries. Deleting one leaves its tasks without a milestone; one that a run or a requirement uses cannot be deleted.
 
 ## Artifacts (specifications, decisions, knowledge, risks)
 

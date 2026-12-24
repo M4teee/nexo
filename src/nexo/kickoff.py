@@ -74,20 +74,22 @@ def checklist(data, facts=None):
     arts = [a for a in data["artifacts"] if a["status"] not in _CLOSED]
     items = []
 
-    def item(ident, title, ok, ask, how, required=True, detail=None):
+    def item(ident, title, ok, ask, how, required=True, detail=None, waiting=()):
         entry = {"id": ident, "title": title, "state": "done" if ok else ("missing" if required else "optional"),
                  "required": required}
         if not ok:
             entry.update(ask=ask, how=how)
             if detail:
                 entry["detail"] = detail
+            if waiting:
+                entry["waiting"] = list(waiting)  # written already: they only need the user's approval
         items.append(entry)
 
     def approved(kind):
         found = [a for a in arts if a["kind"] == kind]
         pending = [a["id"] for a in found if a["status"] != "approved"]
         return any(a["status"] == "approved" for a in found), (
-            "waiting for the user's approval: " + ", ".join(pending)) if pending else None
+            "waiting for the user's approval: " + ", ".join(pending)) if pending else None, pending
 
     if course:
         sources = p.get("sources") or []
@@ -101,10 +103,12 @@ def checklist(data, facts=None):
              "Is it individual or in a group (who does what)? What does the course say about using AI? Which technologies "
              "are required or forbidden? How and where is it submitted, and how is it graded?",
              "artifact.add kind constraint, tags [\"{}\"], approved by the user".format(RULES_TAG),
-             detail="waiting for the user's approval: " + ", ".join(a["id"] for a in rules) if rules else None)
-    ok, detail = approved("brief")
+             detail="waiting for the user's approval: " + ", ".join(a["id"] for a in rules) if rules else None,
+             waiting=[a["id"] for a in rules])
+    ok, detail, waiting = approved("brief")
     item("brief", "The brief is approved", ok, "Is this what has to be done, and is this what stays out?",
-         "artifact.add kind brief with the standard outline, then artifact.status to approved by the user", detail=detail)
+         "artifact.add kind brief with the standard outline, then artifact.status to approved by the user",
+         required=not (light and p.get("type") == "personal"), detail=detail, waiting=waiting)
     if course:
         reqs = requirements(data)
         pending = [a["id"] for a in reqs if a["status"] != "approved"]
@@ -117,20 +121,20 @@ def checklist(data, facts=None):
         item("requirements", "Every item of the assignment is an approved requirement", bool(reqs) and not problems,
              "Does this list cover everything the assignment asks, with nothing invented?",
              "one artifact.add kind requirement per item, with meta {\"source\": \"<file>, <section or page>\"}",
-             detail="; ".join(problems) or None)
+             detail="; ".join(problems) or None, waiting=pending)
     delivery = [m for m in data["milestones"] if (m.get("criteria") or m.get("deliverables"))
                 and (m.get("target") or not course)]
     item("deliveries", "Deliveries have contents" + (" and dates" if course else ""), delivery,
          "What is handed over, and when?", "milestone.add with deliverables, criteria and target", required=not light)
-    ok, detail = approved("dod")
+    ok, detail, waiting = approved("dod")
     item("dod", "The definition of done is approved", ok, "What must be true to call a task finished?",
-         "artifact.add kind dod, approved by the user", required=not light, detail=detail)
+         "artifact.add kind dod, approved by the user", required=not light, detail=detail, waiting=waiting)
     if software:
-        ok, detail = approved("test-strategy")
+        ok, detail, waiting = approved("test-strategy")
         item("test-strategy", "How it is tested is approved", ok,
              "Which command runs the tests, and what needs a manual check?",
              "artifact.add kind test-strategy (command, levels, what is manual), approved by the user",
-             required=not light, detail=detail)
+             required=not light, detail=detail, waiting=waiting)
         repo = facts.get("repository")
         item("repository", "The code has its own Git repository, outside the vault", repo == "ok",
              "Where should the project's folder live?", "create it with the user's approval, then project.update "

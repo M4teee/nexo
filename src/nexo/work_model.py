@@ -234,6 +234,7 @@ class Workspace:
             raise ValidationError("The project workspace is not set up in this vault; run `nexo work init` first.")
         self.project_id = None
         self.data, self.states, self.raw = {}, {}, {}
+        self.lost = []  # files that a project always has and are not there
 
     def rel(self, name, project=None):
         if name == LIBRARY or name == README:
@@ -274,6 +275,7 @@ class Workspace:
             self.project_id = project
             for name in (PROJECT, RUNS, ACTIVITY):
                 self._load_file(name, project)
+            self.lost = [name for name in (RUNS, ACTIVITY) if self.raw[PROJECT] and not self.raw[name]]
         self._load_file(LIBRARY, None)
         return self
 
@@ -419,10 +421,14 @@ def verification(data, task):
     if task.get("waiver"):
         return {"state": "waived", "by": task["waiver"]["by"], "reason": task["waiver"]["reason"], "evidence": []}
     records = wf.task_evidence(data, task["id"])
+    # what was checked before the task was reopened does not say that it is right now
+    earlier = [e for e in records if wf._num(e) <= task.get("reopened_after", 0)]
+    records = [e for e in records if e not in earlier]
     if task["status"] == "done":  # it was verified when it was finished; later changes belong to other tasks
         records = [dict(e, stale=False, superseded=False) for e in records]
     if not records:
-        return {"state": "none", "evidence": [], "missing": list(task.get("checks") or [])}
+        return {"state": "none", "evidence": [], "missing": list(task.get("checks") or []),
+                **({"earlier": [e["id"] for e in earlier]} if earlier else {})}
     kinds = sorted({e["kind"] for e in records} | set(task.get("checks") or []))
     verdicts = {k: wf.latest_verdict(records, k) for k in kinds}
     failed = [k for k, (v, _) in verdicts.items() if v == "failed"]
@@ -437,6 +443,10 @@ def verification(data, task):
         state = "reviewed"
     out = {"state": state, "evidence": [e["id"] for e in records], "passed": passed, "failed": failed,
            "missing": missing}
+    if state == "passed":  # a command that Nexo ran is not the same as the word of the user
+        out["by"] = "nexo" if any(verdicts[k][1].get("source") == "captured" for k in proof) else "user"
+    if earlier:
+        out["earlier"] = [e["id"] for e in earlier]
     if stale:
         out["stale"] = [verdicts[k][1]["id"] for k in stale]
     if claims and state != "passed":

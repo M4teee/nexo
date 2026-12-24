@@ -5,7 +5,7 @@ A project of the workspace (``nexo work``) has one notebook: a folder of Markdow
 notebook records the project's id, so each finds the other when the folder is moved or the project renamed.
 
 The notes belong to the user. Nexo writes each one once, from ``data/project-notebook``, and never replaces it. The only
-note it changes later is DECISIONS.md, to add an entry when asked (``add_decision``). Tasks, requirements and evidence
+notes it changes later are DECISIONS.md and IDEAS.md, to add an entry when asked (``add_decision``, ``add_idea``). Tasks, requirements and evidence
 stay in the workspace files: the notebook links to them and keeps no copy.
 """
 
@@ -30,6 +30,7 @@ PLACEHOLDER = "_Nothing here yet._"
 ENTRIES = "## Entries"
 STALE_DAYS = 30
 _NEW = {"exists": False, "sha256": None, "mode": None}
+_LINK = re.compile(r"\]\([^)]*\)")
 _FRONTMATTER = re.compile(r"\A\ufeff?---[ \t]*\r?\n(.*?)^(?:---|\.\.\.)[ \t]*\r?$", re.S | re.M)
 
 
@@ -138,6 +139,33 @@ def _render(ws, project, folder, relative):
     return "---\naudience: private\nproject: {}\n---\n\n{}".format(project["id"], body).encode("utf-8")
 
 
+def _says_something(ws, project, folder, relative, text):
+    """Whether a note has anything besides what Nexo wrote in it. A note that Nexo did not create always does."""
+    if relative not in NOTES or relative == "README.md":
+        return True
+    given = _FRONTMATTER.sub("", _render(ws, project, folder, relative).decode("utf-8"), count=1)
+    # the link to the overview changes when the notebook moves
+    given = {_LINK.sub("", line).strip() for line in given.splitlines()} | {"", PLACEHOLDER}
+    return any(_LINK.sub("", line).strip() not in given for line in _FRONTMATTER.sub("", text, count=1).splitlines())
+
+
+def untouched(ws, project):
+    """The notes of a notebook where nobody wrote, as ``{path: state}``, to delete them with their project."""
+    folder = locate(ws, project)
+    if folder is None:
+        return {}
+    base, found = checked_target(ws.root, folder), {}
+    for path in sorted(base.rglob("*")):
+        relative = path.relative_to(base).as_posix()
+        if path.name == ".DS_Store" or path.is_dir() and not is_link(path):
+            continue
+        name = "{}/{}".format(folder, relative)
+        if is_link(path) or relative not in NOTES or path.read_bytes() != _render(ws, project, folder, relative):
+            raise ValidationError("The notebook has something of yours ({}): archive the project instead.".format(name))
+        found[name] = file_state(ws.root, name)
+    return found
+
+
 def plan(ws, project, folder=None):
     """What creating the notebook writes: ``{"folder", "changes", "keep", "moved_from"}``. Notes that exist are kept."""
     found = locate(ws, project)
@@ -179,13 +207,17 @@ def expected_new(changes):
     return {path: dict(_NEW) for path in changes}
 
 
-def find_project(vault, path):
-    """The id of the workspace project whose repository is the one of ``path``, from any of its worktrees, or None."""
-    from .work_model import PROJECT, Workspace, read_json, MAX_FILE_BYTES
-    ws = Workspace(vault)
-    here = discover_project(path)
+def projects_of(ws, path, besides=None):
+    """The ids of the workspace projects whose repository is the one of ``path``, from any of its worktrees."""
+    from .work_model import PROJECT, read_json, MAX_FILE_BYTES
+    try:
+        here = discover_project(path)
+    except ValidationError:
+        return []  # not a repository: nothing is shared
     matches = []
     for pid in ws.projects():
+        if pid == besides:
+            continue
         relative = ws.rel(PROJECT, pid)
         try:
             data = read_json(checked_target(ws.root, relative), relative, MAX_FILE_BYTES)[0]
@@ -194,6 +226,14 @@ def find_project(vault, path):
                 matches.append(pid)
         except (ValidationError, OSError, KeyError, TypeError, AttributeError):
             continue  # a damaged project, or a folder that is not a repository: it is not this one
+    return matches
+
+
+def find_project(vault, path):
+    """The id of the workspace project whose repository is the one of ``path``, or None."""
+    from .work_model import Workspace
+    discover_project(path)
+    matches = projects_of(Workspace(vault), path)
     if len(matches) > 1:
         raise ValidationError("Several projects use this repository ({}); name one with --project.".format(", ".join(matches)))
     return matches[0] if matches else None
@@ -219,7 +259,7 @@ def status(ws, project, now=None):
         text = path.read_bytes().decode("utf-8", "replace")
         updated[relative] = datetime.fromtimestamp(path.stat().st_mtime, timezone.utc)
         # the way in has something to say from the first day
-        state = "empty" if PLACEHOLDER in text and relative != "README.md" else "written"
+        state = "written" if _says_something(ws, project, folder, relative, text) else "empty"
         result["notes"].append({"note": relative, "state": state, "modified": updated[relative].date().isoformat()})
         if properties(text).get("audience", "private") != "private":
             result["attention"].append("{} says that it is for another audience. Everything in the vault is private: write the "
@@ -254,24 +294,81 @@ def _stale(repository, written, notes, now):
         written.date().isoformat(), committed.date().isoformat())]
 
 
+def _existing(ws, project):
+    folder = locate(ws, project)
+    if folder is None:
+        raise ValidationError("Project {0} has no private notebook yet; create it with `nexo project docs init --project "
+                              "{0}`.".format(project["id"]))
+    return folder
+
+
+def _open_note(ws, project, name):
+    """A note that is about to get an entry: ``(path, text, line ending, state of the file as read)``."""
+    folder = _existing(ws, project)
+    path = "{}/{}".format(folder, name)
+    state = file_state(ws.root, path)
+    raw = checked_target(ws.root, path).read_bytes() if state["exists"] else _render(ws, project, folder, name)
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise ValidationError("{} is not UTF-8 text; Nexo will not rewrite it.".format(path)) from exc
+    return path, text, "\r\n" if "\r\n" in text else "\n", state
+
+
+def listing(ws, project):
+    """The notes at the top of the notebook, for a page that shows them: file, title and whether it says something; and
+    how many files its folders hold.
+
+    The recorded folder is enough here: a project without one is not searched for in the whole vault on every reading."""
+    folder = locate(ws, project) if _recorded(project) else None
+    if folder is None:
+        return None
+    base = checked_target(ws.root, folder)
+    names = [p.name for p in base.iterdir() if p.suffix == ".md" and p.is_file() and not is_link(p)] if base.is_dir() else []
+    known = [n for n in NOTES if n in names]
+    notes = []
+    for name in known + sorted(set(names) - set(known)):
+        text = (base / name).read_bytes().decode("utf-8", "replace")
+        heading = re.search(r"^# +(.+?)\s*$", _FRONTMATTER.sub("", text, count=1), re.M)
+        notes.append({"note": name, "title": heading.group(1) if heading else name[:-3],
+                      "empty": not _says_something(ws, project, folder, name, text)})
+    inside = [p.relative_to(base).as_posix() for p in base.rglob("*") if p.is_file()] if base.is_dir() else []
+    more = [n for n in inside if "/" in n and n not in NOTES and not any(part.startswith(".") for part in n.split("/"))]
+    return {"folder": folder, "notes": notes, "folders": {top: sum(n.startswith(top + "/") for n in more) for top in sorted({n.split("/")[0] for n in more})}}
+
+
+def read_note(ws, project, name):
+    """One note of ``listing``, without its frontmatter."""
+    found = listing(ws, project)
+    if not found or name not in [n["note"] for n in found["notes"]]:
+        raise ValidationError("The notebook of {} has no note called {}.".format(project["id"], name))
+    path = "{}/{}".format(found["folder"], name)
+    text = checked_target(ws.root, path).read_bytes().decode("utf-8", "replace")
+    return {"note": name, "path": path, "text": _FRONTMATTER.sub("", text, count=1).lstrip("\r\n")}
+
+
+def add_idea(ws, project, idea, day=None):
+    """The change that adds a line at the end of the first section of IDEAS.md: ``(path, new bytes, state as read)``."""
+    idea = single_line(idea, "Idea")
+    path, text, end, state = _open_note(ws, project, "IDEAS.md")
+    lines = text.splitlines()
+    heads = [n for n, line in enumerate(lines) if line.startswith("## ")]
+    start = heads[0] + 1 if heads else len(lines)
+    stop = heads[1] if len(heads) > 1 else len(lines)
+    section = [line for line in lines[start:stop] if line.strip() != PLACEHOLDER]
+    while section and not section[-1].strip():
+        section.pop()
+    entry = "- {} ({})".format(idea, day or datetime.now().date().isoformat())
+    lines = lines[:start] + (section or [""]) + [entry] + ([""] + lines[stop:] if lines[stop:] else [])
+    return path, (end.join(lines).rstrip() + end).encode("utf-8"), state
+
+
 def add_decision(ws, project, title, context, decision, alternatives="", consequences="", day=None):
     """The change that adds an entry at the top of DECISIONS.md: ``(path, new bytes, state of the file as read)``."""
     title = single_line(title, "Decision title")
     if not context.strip() or not decision.strip():
         raise ValidationError("Decision requires context and decision text.")
-    folder = locate(ws, project)
-    if folder is None:
-        raise ValidationError("Project {0} has no private notebook yet; create it with `nexo project docs init --project "
-                              "{0}`.".format(project["id"]))
-    path = folder + "/DECISIONS.md"
-    state = file_state(ws.root, path)
-    target = checked_target(ws.root, path)
-    raw = target.read_bytes() if state["exists"] else _render(ws, project, folder, "DECISIONS.md")
-    try:
-        text = raw.decode("utf-8")
-    except UnicodeDecodeError as exc:
-        raise ValidationError("{} is not UTF-8 text; Nexo will not rewrite it.".format(path)) from exc
-    end = "\r\n" if "\r\n" in text else "\n"
+    path, text, end, state = _open_note(ws, project, "DECISIONS.md")
     heading = "### {} · {}".format(day or datetime.now().date().isoformat(), title)
     if heading in text.splitlines():
         raise ConflictError("DECISIONS.md already has \"{}\"; edit that entry.".format(heading[4:]))
@@ -294,10 +391,7 @@ def import_plan(ws, project, files):
     """Copies of repository documents for the notebook: ``files`` is ``{repository path: bytes}``.
 
     A file that is already there with the same bytes is not written again; one with other bytes is a conflict."""
-    folder = locate(ws, project)
-    if folder is None:
-        raise ValidationError("Project {0} has no private notebook yet; create it with `nexo project docs init --project "
-                              "{0}`.".format(project["id"]))
+    folder = _existing(ws, project)
     changes, present = {}, []
     for relative, data in files.items():
         path = "{}/{}/{}".format(folder, IMPORTED, relative)
