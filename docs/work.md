@@ -55,7 +55,7 @@ The page is for what is quicker to do than to ask: seeing where a project stands
 
 - **A click does what it says**, and a message offers to undo it where that is possible. A dialog opens only when you have something to write.
 - **Finishing a task** asks two things: which criteria are met, and how you checked it. That is your review, and it is recorded as yours.
-- **A task opens where it is.** Press it and everything about it appears under its row: what it is, what must be true to finish it, its checks, comments and history. *Minimize* (or `Esc`) closes it. Deliveries work the same way, with their tasks inside.
+- **A task opens where it is.** Press it and everything about it appears under its row: what it is, what must be true to finish it, its checks, comments and history. The `−` of the row, *Minimize* in the board and the list, or `Esc` closes it. Deliveries work the same way, with their tasks inside.
 - **A delivery groups tasks** under a name: *Version 0.6.0*, *Bug fixes*, or something that you hand over. Create it with *New delivery* and tick its tasks, or choose them in the list. The date, what it includes and what it has to meet are optional. A task is in one delivery at a time.
 - **Copy for my agent** gives you the request to paste in your conversation: which task or delivery it is, and how the agent reads it.
 - **What is past its date comes first** in *Waiting for you*, in red: a task, a delivery or the project itself.
@@ -65,6 +65,10 @@ The page is for what is quicker to do than to ask: seeing where a project stands
 - **A project created by mistake can be deleted** (*Details*, *Edit project*) while it has nothing in it and you have not written in its notebook. Any other project is archived.
 - **`/` searches**, also in the descriptions of the tasks, `Esc` minimizes a task, and in a browser *Back* returns to where you were.
 - **Colour only marks a state**: green is settled, amber waits for someone, red is wrong.
+
+<p align="center">
+  <img src="assets/work/delivery.png" alt="A delivery of a synthetic project, open under its row: its buttons, its three tasks with their state, a line to add another one, and what it includes and has to meet" width="100%">
+</p>
 
 <p align="center">
   <img src="assets/work/notebook.png" alt="The notebook of a synthetic project: its notes, and the ideas with a button that makes a task of each one" width="100%">

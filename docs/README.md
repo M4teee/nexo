@@ -23,7 +23,7 @@ Nexo is meant to be used through your AI agent: you say what you want, and the a
 |---|---|
 | [Degree roadmap](degree.md) | Import and review the plan, load your transcript, prerequisites, finals, your own path, the degree graph |
 | [Study calendar](calendar.md) | Classes and exams, the study plan, recording sessions, revisions, export to your phone |
-| [Project workspace](work.md) | Course assignments and other projects: requirements, tasks, prompts, workflows, evidence |
+| [Project workspace](work.md) | Course assignments and other projects: requirements, tasks grouped in deliveries, prompts, workflows, evidence |
 | [Public and private documents](project-documentation.md) | What goes in a project's repository and what in your private notebook, and how to separate them |
 | [Skills](skills.md) | What you can ask your agent for: notes from lectures, study sessions, research, and the rest |
 | [Discovery and research](discovery.md) | Links and tools to evaluate later, with recommendations and decisions |

@@ -146,7 +146,7 @@ Keeps your degree plan and academic history. See [Degree roadmap](degree.md).
 
 Runs a project from the first conversation to a verified delivery. See [Project workspace](work.md).
 
-- **Ask for it:** "I have to build an app for a course", "let's discuss this feature first", "what's blocked?", "is this verified?", "is this site ready to publish?".
+- **Ask for it:** "I have to build an app for a course", "let's discuss this feature first", "group these tasks in a delivery called Version 0.6.0", "work on the version warning task", "what's blocked?", "is this verified?", "is this site ready to publish?".
 - **How it works:** a kickoff settles what must be known; discussions become requirements and decisions that you approve; tasks have criteria and checks; workflow templates stop at gates. A task is done when Nexo ran its checks, not when an agent says so. Web projects have a [delivery list](../src/nexo/data/skills/nexo-work/references/web-delivery.md) by levels: always, if public, only if it matches, and what is yours to decide.
 - **Takes / gives:** your goals and, if there is one, a repository → projects, tasks, specifications, versioned prompts and evidence in your vault.
 - **Needs:** its folder (`nexo work init`); Git for repositories. **Limits:** Nexo starts no agents and cannot judge the quality of a text.

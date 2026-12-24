@@ -1,6 +1,6 @@
 ---
 name: nexo-work
-description: Run a project in the vault's project workspace - kickoff, requirements and decisions, tasks and milestones, implementation prompts, workflows with approvals, and progress backed by tests that Nexo ran. Use for "set up a project", "I have to build an app for a course", "let's discuss this feature first", "plan this", "split this into branches", "what's blocked?", "generate the implementation prompt", "is this verified?", "is this site ready to publish?", or "open my projects".
+description: Run a project in the vault's project workspace - kickoff, requirements and decisions, tasks and milestones, implementation prompts, workflows with approvals, and progress backed by tests that Nexo ran. Use for "set up a project", "I have to build an app for a course", "let's discuss this feature first", "plan this", "group these tasks in a delivery", "split this into branches", "what's blocked?", "generate the implementation prompt", "is this verified?", "is this site ready to publish?", or "open my projects".
 ---
 
 # Project workspace
