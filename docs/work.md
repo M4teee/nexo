@@ -9,7 +9,7 @@ You talk to your agent; the agent runs Nexo. The feature has three parts:
 - the [projects page](#the-projects-page), where you see what waits for you and settle it with a click. It opens inside Obsidian (*Nexo: Projects*, with the [Obsidian package](obsidian.md)) or in your browser (`nexo work open`), and needs neither Nexo City nor any other package.
 
 <p align="center">
-  <img src="assets/work/overview.png" alt="The overview of a synthetic notes API: what waits for you, what is in progress, what can start and the deliveries, each with its button; beside it, the project, its notebook and the latest changes" width="100%">
+  <img src="assets/work/overview.png" alt="The overview of a synthetic notes API: what waits for you, what is in progress, with one task open under its row, what can start and the deliveries; beside it, the project, its notebook and the latest changes" width="100%">
 </p>
 
 ## What it keeps apart
@@ -48,20 +48,22 @@ The page is for what is quicker to do than to ask: seeing where a project stands
 
 | Tab | What you do there |
 |---|---|
-| **Overview** | Read and approve what waits for you, start or finish a task, follow your deliveries, note an idea. *History* says who changed what |
-| **Tasks** | Drag cards on the *Board*, or sort them in the *List*. *Plan* appears when some tasks depend on others |
+| **Overview** | Read and approve what waits for you, start or finish a task, group tasks in deliveries, note an idea. *History* says who changed what |
+| **Tasks** | Drag cards on the *Board*, or sort them in the *List* and choose several to group them in a delivery. *Plan* appears when some tasks depend on others |
 | **Documents** | *Agreed*: what you settled with your agent, to read, approve or edit. *Requirements*: what has to be delivered, and what still has no task. *Notebook*: your [private notes](project-documentation.md) of the project |
 | **Agent** | The workflows, prompts and sessions of your agent. The tab appears when there are any |
 
 - **A click does what it says**, and a message offers to undo it where that is possible. A dialog opens only when you have something to write.
 - **Finishing a task** asks two things: which criteria are met, and how you checked it. That is your review, and it is recorded as yours.
-- **A delivery groups tasks**: something that you hand over, with its date, what it includes and what it has to meet. Open one to see its tasks, tick what is ready, edit it or close it. The next one comes first.
+- **A task opens where it is.** Press it and everything about it appears under its row: what it is, what must be true to finish it, its checks, comments and history. *Minimize* (or `Esc`) closes it. Deliveries work the same way, with their tasks inside.
+- **A delivery groups tasks** under a name: *Version 0.6.0*, *Bug fixes*, or something that you hand over. Create it with *New delivery* and tick its tasks, or choose them in the list. The date, what it includes and what it has to meet are optional. A task is in one delivery at a time.
+- **Copy for my agent** gives you the request to paste in your conversation: which task or delivery it is, and how the agent reads it.
 - **What is past its date comes first** in *Waiting for you*, in red: a task, a delivery or the project itself.
 - **Reopening a task asks for a new check.** What was checked before does not count, because it did not find the problem. Undoing right after you finish it is different: that was a slip, and its checks stay.
 - **It says who checked.** *3 by Nexo* are tasks whose checks Nexo ran; *2 by you* are the ones you reviewed or accepted.
 - **An idea is not a task.** You write it in one line and it goes to `IDEAS.md` in the notebook. *Make it a task* creates the task and leaves the idea where it was.
 - **A project created by mistake can be deleted** (*Details*, *Edit project*) while it has nothing in it and you have not written in its notebook. Any other project is archived.
-- **`/` searches**, also in the descriptions of the tasks, `Esc` closes a task, and in a browser *Back* returns to where you were.
+- **`/` searches**, also in the descriptions of the tasks, `Esc` minimizes a task, and in a browser *Back* returns to where you were.
 - **Colour only marks a state**: green is settled, amber waits for someone, red is wrong.
 
 <p align="center">
@@ -76,7 +78,7 @@ You ask your agent for the rest: starting a workflow, generating or changing a p
 |---|---|---|
 | Project | `notes-api` | name, purpose, objectives, type, stage, status, priority, rigor, repository, approvals list |
 | Task | `T-n` | title, description, priority, kind, role, assignee, labels, milestone, parent, `depends_on`, owned `paths`, requirements it fulfils, acceptance criteria, checks, estimate, due date, status, comments |
-| Milestone | `M-n` | target date, criteria, deliverables |
+| Milestone (a *delivery* in the page) | `M-n` | its tasks, target date, criteria, deliverables |
 | Artifact | `SPEC-n`, `REQ-n`, `ADR-n`, `RISK-n`, `K-n` | a specification (problem, vision, story, requirement, NFR, use case, constraint, assumption, acceptance, architecture, API, data model, security, threat model, test strategy, plan, definition of done), a decision, a risk or a piece of project knowledge (overview, conventions, environment, current state, limitation, open question, technical debt...); versioned; may be `private` |
 | Evidence | `E-n` | a check result: kind, status, command, exit code, output tail, tasks and run it belongs to, whether Nexo captured it |
 | Prompt | `P-n@v` | versioned implementation instructions with their context manifest, gaps and assumptions |
@@ -85,7 +87,7 @@ You ask your agent for the rest: starting a workflow, generating or changing a p
 
 **Task states** — `backlog`, `ready`, `in_progress`, `blocked`, `in_review`, `verification`, `done`, `cancelled` — with fixed transitions. A task cannot start while a dependency is open, cannot be `done` until its acceptance criteria are checked and its verification passed (or the user waived it), and a `blocked` task carries its reason. **Artifacts** move `draft → proposed → approved → superseded` (or `rejected`); specifications and decisions are approved only by the user. Dependency and parent cycles, unknown references and duplicate ids are rejected.
 
-Read-only views: `status` (all projects), `show` (one project: progress by state, milestones, what is late, blocked or waiting, pending approvals, runs, problems in its files), `tasks` (filters by status, priority, role, assignee, milestone, label, verification, run, text, due date; sort; group), `board` (Kanban columns), `plan` (ready and blocked tasks, parallel waves by owned paths, critical path), `trace` (why a task exists: requirements, decisions, milestone, evidence), `impact` (what a change to a task or artifact could affect), `activity` (history).
+Read-only views: `get` (one object in full; a task or a delivery also by its title, and a delivery with its tasks), `status` (all projects), `show` (one project: progress by state, milestones, what is late, blocked or waiting, pending approvals, runs, problems in its files), `tasks` (filters by status, priority, role, assignee, milestone, label, verification, run, text, due date; sort; group), `board` (Kanban columns), `plan` (ready and blocked tasks, parallel waves by owned paths, critical path), `trace` (why a task exists: requirements, decisions, milestone, evidence), `impact` (what a change to a task or artifact could affect), `activity` (history).
 
 <p align="center">
   <img src="assets/work/board.png" alt="The board: pending, in progress, in review and finished columns, a line to add a task, and cards that say which delivery they belong to, what they wait for or how many criteria are met" width="100%">
@@ -93,7 +95,7 @@ Read-only views: `status` (all projects), `show` (one project: progress by state
 
 ## Kickoff: every project starts the same way
 
-Before feature work starts, your agent settles the same list with you: the brief (problem, goal, in and out of scope, deliveries, constraints, risks), the deliveries and their dates, the definition of done, how it is tested, where the code lives and any question that blocks the design. It drafts what it can prove, asks only for the rest and records your approvals. `nexo work kickoff` computes the list from what is recorded, and `feature`, `secure-feature` and `coursework` runs refuse to start until it is complete. Small fixes and projects of `light` rigor (the default for a `personal` project) skip it, and you can always say "start anyway": the reason stays in the history.
+Before feature work starts, your agent settles the same list with you: the brief (problem, goal, in and out of scope, deliveries, constraints, risks), in a course the deliveries and their dates, the definition of done, how it is tested, where the code lives and any question that blocks the design. It drafts what it can prove, asks only for the rest and records your approvals. `nexo work kickoff` computes the list from what is recorded, and `feature`, `secure-feature` and `coursework` runs refuse to start until it is complete. Small fixes and projects of `light` rigor (the default for a `personal` project) skip it, and you can always say "start anyway": the reason stays in the history.
 
 ## Course projects
 
