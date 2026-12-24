@@ -11,7 +11,7 @@ import { t } from "./i18n.js";
 
 export const MATERIAL = { concrete: 0, metal: 1, glass: 2, pale: 3 };
 const { concrete: H, metal: M, glass: V, pale: C } = MATERIAL;
-const P = (g, x, y0, y1, z, w, d, o = {}) => ({ g, c: [x, (y0 + y1) / 2, z], s: [w, y1 - y0, d], ry: o.ry || 0, rx: o.rx || 0, rz: o.rz || 0, m: o.m ?? H, v: o.v ?? 0, light: o.light ?? 1, text: o.text, signType: o.signType, normal: o.normal });
+export const P = (g, x, y0, y1, z, w, d, o = {}) => ({ g, c: [x, (y0 + y1) / 2, z], s: [w, y1 - y0, d], ry: o.ry || 0, rx: o.rx || 0, rz: o.rz || 0, m: o.m ?? H, v: o.v ?? 0, light: o.light ?? 1, text: o.text, signType: o.signType, normal: o.normal });
 
 /* State of the tower → light (lit when in use; dim when validated or an example; V-21) */
 export const STATE_LIGHT = { "en-uso": 1, validado: 0.45, ejemplo: 0.5, "sin-revisar": 0.4, historico: 0.25, inactiva: 0.4, pausado: 0.5, terminado: 0.35, archivo: 0.25 };
@@ -54,7 +54,10 @@ const DISTRICT = {
 
 /* Each building uses its own generator, seeded with its identifier: adding or removing one does not change the shape of the others. */
 const hashText = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
-const rngFor = (key, seed) => { const g = mulberry32(hashText(key) ^ seed); const r = (a = 0, b = 1) => a + (b - a) * g(); r.raw = g; return r; };
+export const rngFor = (key, seed) => { const g = mulberry32(hashText(key) ^ seed); const r = (a = 0, b = 1) => a + (b - a) * g(); r.raw = g; return r; };
+
+/* Where the text of a sign goes: in front of its panel, however thick it is */
+export const signAt = (p) => { const [nx, nz] = p.normal || [0, 1], out = Math.min(p.s[0], p.s[2]) / 2 + 0.08; return [p.c[0] + nx * out, p.c[1], p.c[2] + nz * out]; };
 
 export function generateBuildings(plan, model) {
   const S = model.org.seed;
@@ -168,7 +171,7 @@ export function finish(e) {
 
 /* ---------- Signals of the buildings with meaning ---------- */
 // crown: band of light on the top edge of the tallest part (the «selectable» mark)
-function crown(e, light) {
+export function crown(e, light) {
   const p = e.parts.filter(q => q.g === "box" && !q.rz && !q.rx && q.s[0] > 3 && q.s[2] > 3).sort((a, b) => (b.c[1] + b.s[1] / 2) - (a.c[1] + a.s[1] / 2))[0];
   if (!p) return;
   const y = p.c[1] + p.s[1] / 2 - 1.2;
@@ -222,7 +225,7 @@ const plinth = (out, x, z, y0, act, width = 36, height = 10) => {
 };
 const lightEdges = (out, x, z, w, d, y0, y1, light) => [[-1, 1], [1, 1]].forEach(([a, b]) => out.push(P("pantalla", x + a * (w / 2 + 0.1), y0, y1, z + b * (d / 2 + 0.1), 0.35, 0.35, { light })));
 const giantScreen = (out, x, y0, y1, z, name, light) => out.push(P("pantalla", x, y0, y1, z, 8, 0.4, { light, m: C, text: name, signType: "vertical", normal: [0, 1] }));
-const EMBLEM = {
+export const EMBLEM = {
   // Index emblem: glass shaft with alternating cantilevers and concrete skin, twin shaft linked by bridges, crown gantry and spire
   indice(x, z, y0, light, r, name) {
     const out = [], act = 0.6 * light + 0.1, yZ = plinth(out, x, z, y0, act), top = y0 + 200;
@@ -315,7 +318,7 @@ const RESOURCE = {
 };
 
 /* ---------- Archetypes (from V2) ---------- */
-const ARCHETYPE = {
+export const ARCHETYPE = {
   torre(x, z, w, d, y0, h, act, r) {
     const ph = Math.max(6, h * r(0.1, 0.16)), sx = r() < 0.5 ? -1 : 1, out = [];
     const sw = w * r(0.56, 0.68), sd = d * r(0.56, 0.7), ox = x + sx * w * 0.12, y1 = y0 + h * 0.72, y2 = y0 + h * 0.9;

@@ -3,6 +3,7 @@
    pillars, frames and ribs instanced; vehicles in 5 InstancedMesh. No real-time shadows or post-processing.
    Facades: the window pattern is averaged when a window covers less than ~3 pixels (no noise at a distance). */
 import * as THREE from "three";
+import { signAt } from "./architecture.js";
 import { ROAD_WIDTH } from "./layout.js";
 import { stateAt, ambientStateAt, VEHICLE_SCALE } from "./traffic.js";
 
@@ -17,14 +18,8 @@ export function createScene(host, plan, buildings, traffic, options = {}) {
   renderer.domElement.className = "gl";
   host.prepend(renderer.domElement);
 
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color(COLOR.background);
-  scene.fog = new THREE.Fog(COLOR.background, 1300, 3600);
+  const scene = emptyScene();
   const camera = new THREE.PerspectiveCamera(34, 1, 2, 9000);
-  scene.add(new THREE.HemisphereLight(0xd9dbdd, 0x151515, 0.9));
-  const sun = new THREE.DirectionalLight(0xffffff, 1.15); sun.position.set(-260, 420, 180); scene.add(sun);
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(12000, 12000), new THREE.MeshLambertMaterial({ color: COLOR.water }));
-  water.rotation.x = -Math.PI / 2; water.position.y = -0.4; scene.add(water);
 
   buildIslands(scene, plan);
   const roads = buildRoads(scene, plan);
@@ -83,19 +78,34 @@ export function createScene(host, plan, buildings, traffic, options = {}) {
     },
     /* frees the GPU when the view closes or the city is regenerated (otherwise Obsidian accumulates memory) */
     destroy() {
-      scene.traverse(o => {
-        if (o.geometry) o.geometry.dispose();
-        const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
-        ms.forEach(m => { if (m.map) m.map.dispose(); m.dispose(); });
-      });
+      disposeScene(scene);
       renderer.dispose(); renderer.forceContextLoss?.(); renderer.domElement.remove();
     },
     stats() { return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, instances: bld.total, labels: bld.labels.length }; }
   };
 }
 
+/* The air of the city: its background, fog, lights and water */
+export function emptyScene() {
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(COLOR.background);
+  scene.fog = new THREE.Fog(COLOR.background, 1300, 3600);
+  scene.add(new THREE.HemisphereLight(0xd9dbdd, 0x151515, 0.9));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.15); sun.position.set(-260, 420, 180); scene.add(sun);
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(12000, 12000), new THREE.MeshLambertMaterial({ color: COLOR.water }));
+  water.rotation.x = -Math.PI / 2; water.position.y = -0.4; scene.add(water);
+  return scene;
+}
+export function disposeScene(scene) {
+  scene.traverse(o => {
+    if (o.geometry) o.geometry.dispose();
+    const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+    ms.forEach(m => { if (m.map) m.map.dispose(); m.dispose(); });
+  });
+}
+
 /* ---------- Islands: plinth, waterfront promenade, wall, coast road, plazas and streets ---------- */
-function buildIslands(scene, plan) {
+export function buildIslands(scene, plan) {
   const islandMat = new THREE.MeshLambertMaterial({ color: COLOR.island }), promenadeMat = new THREE.MeshLambertMaterial({ color: COLOR.promenade });
   const coastLine = new THREE.LineBasicMaterial({ color: 0xc4c4c4 }), streetLine = new THREE.LineBasicMaterial({ color: 0x77797b }), edgeLine = new THREE.LineBasicMaterial({ color: 0xa9a9a9 });
   for (const I of plan.islands) {
@@ -278,7 +288,7 @@ function buildingMaterial() {
   };
   return m;
 }
-function buildBuildings(scene, buildings) {
+export function buildBuildings(scene, buildings) {
   const geos = { box: new THREE.BoxGeometry(1, 1, 1), wedge: wedgeGeometry(), cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, 12) };
   const mat = buildingMaterial(), groups = { box: [], wedge: [], cyl: [], pantalla: [] }, labels = [];
   buildings.forEach((e, k) => e.parts.forEach(p => { if (p.signType) labels.push({ p, k }); groups[p.g].push({ p, k }); }));
@@ -307,7 +317,7 @@ function buildBuildings(scene, buildings) {
     const tex = textTexture(p.text, vertical, p.light ?? 1, width / height);
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width * 0.94, height * 0.96), new THREE.MeshBasicMaterial({ map: tex }));
     const [nx, nz] = p.normal || [0, 1];
-    mesh.position.set(p.c[0] + nx * 0.17, p.c[1], p.c[2] + nz * 0.17); mesh.rotation.y = Math.atan2(nx, nz);
+    mesh.position.set(...signAt(p)); mesh.rotation.y = Math.atan2(nx, nz);
     mesh.userData.building = k; scene.add(mesh); return mesh;
   });
   return {

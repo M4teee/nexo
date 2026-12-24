@@ -1,5 +1,6 @@
 import { adapt } from '../src/adapter.js';
 import { PROFILE, mergeProfile } from '../src/profile.js';
+import { signAt } from '../src/architecture.js';
 import { buildCity, emptyMemory, renameInMemory } from '../src/city.js';
 
 let checks = 0;
@@ -55,6 +56,7 @@ function hiddenPaths() { const o=standard(['.obsidian/x.json','A/.git/y.md','A/.
 function unicodeNames() { const o=standard(['30-Knowledge/Ciencia y Técnica/Ñandú.md']); assert(o.focusIslands[0].children[0].name==='Ciencia y Técnica','unicode names'); }
 function links() { const o=adapt(snap([{ruta:'30-Knowledge/A/n.md',enlaces:['20-Projects/P.md']},'30-Knowledge/Home.md','20-Projects/P.md']),PROFILE); assert(o.relations.length===1&&o.relations[0].count===1,'index link excluded'); }
 function determinism() { const s=snap(['30-Knowledge/A/n.md','20-Projects/P.md']),a=buildCity(s),b=buildCity(s); assert(a.signature===b.signature&&JSON.stringify(a.buildings.slice(0,50).map(x=>[x.x,x.z]))===JSON.stringify(b.buildings.slice(0,50).map(x=>[x.x,x.z])),'determinism'); }
+function signs() { const signs=buildCity(snap(['25-Courses/A/n.md','30-Knowledge/A/n.md','20-Projects/P.md','10-Inbox/i.md'])).buildings.flatMap(e=>e.parts.filter(p=>p.signType)); assert(signs.length>3,'signs exist'); for(const p of signs){const at=signAt(p),[nx,nz]=p.normal,out=(at[0]-p.c[0])*nx+(at[2]-p.c[2])*nz; assert(out>(nx?p.s[0]:p.s[2])/2,'the text of a sign is in front of its panel: '+p.text);} }
 function memory() { const a=buildCity(snap(['30-Knowledge/A/n.md'])), b=buildCity(snap(['30-Knowledge/A/n.md','30-Knowledge/B/new.md']),a.memory); const old=a.buildings.find(x=>x.node==='30-Knowledge/A/n.md'), next=b.buildings.find(x=>x.node==='30-Knowledge/A/n.md'); assert(old&&next&&old.x===next.x&&old.z===next.z,'memory preserves building positions'); const m=emptyMemory();m.lotes['30-Knowledge/Old/a.md']={x:1,z:2};renameInMemory(m,'30-Knowledge/Old','30-Knowledge/New');assert(m.lotes['30-Knowledge/New/a.md'],'memory rename'); }
 function courses() {
   const files = ['25-Courses/Algebra/Home.md', '25-Courses/Algebra/theory/vectors.md', '25-Courses/Algebra/sources/slides.pdf', '25-Courses/History/Home.md', '30-Knowledge/A/n.md'];
@@ -70,5 +72,5 @@ function partialProfile() {
   const city = buildCity(snap(files), emptyMemory(), mergeProfile(PROFILE, extra));
   assert(city.plan.islands.every(I => I.center.every(Number.isFinite)), 'a partial layout keeps the other defaults');
 }
-for (const test of [partialProfile,courses,standardLayout,projectStates,typedKnowledge,unknownFolders,depthOverride,hiddenOverride,workshopSkills,emptyVault,rootFiles,hiddenPaths,unicodeNames,links,determinism,memory]) test();
+for (const test of [partialProfile,courses,standardLayout,projectStates,typedKnowledge,unknownFolders,depthOverride,hiddenOverride,workshopSkills,emptyVault,rootFiles,hiddenPaths,unicodeNames,links,determinism,signs,memory]) test();
 (typeof print === "function" ? print : console.log)(`ok ${checks}`);

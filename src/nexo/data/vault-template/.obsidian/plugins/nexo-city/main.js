@@ -33,14 +33,9 @@ const __m6_i18n = (function () {
 const STRINGS = {
   en: {
     sections: "Sections",
-    appMenu: "Application menu",
     map: "Map",
-    security: "Security",
     exploreIslands: "Explore islands",
-    permissions: "Permissions",
-    teamwork: "Teamwork",
     helpControls: "Help and controls",
-    profile: "Profile",
     settings: "Settings",
     navOverview: "OVERVIEW",
     navOverviewTitle: "Overview of islands, towers and skills",
@@ -364,14 +359,9 @@ const STRINGS = {
   },
   es: {
     sections: "Secciones",
-    appMenu: "Menú de aplicaciones",
     map: "Mapa",
-    security: "Seguridad",
     exploreIslands: "Explorar islas",
-    permissions: "Permisos",
-    teamwork: "Trabajo en equipo",
     helpControls: "Ayuda y controles",
-    profile: "Perfil",
     settings: "Ajustes",
     navOverview: "RESUMEN",
     navOverviewTitle: "Panorama de islas, torres y skills",
@@ -790,26 +780,20 @@ const { t } = __m6_i18n;
 
 const e = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-function template() {
+/* The other parts of Nexo, when Nexo Navigator is there to go to them: the same icons as in the rail of every page */
+const partButton = ({ id, label, icon }) => `<button class="ic" data-part="${e(id)}" aria-label="${e(label)}"><svg viewBox="0 0 20 20"><path d="${e(icon)}"/></svg><span class="tip">${e(label)}</span></button>`;
+
+function template(parts = []) {
+  const city = parts.find((part) => part.open), others = parts.filter((part) => !part.open);
   return `<div class="app" id="app">
   <nav class="rail brk" aria-label="${e(t("sections"))}">
-    <button class="menu" hidden aria-label="${e(t("appMenu"))}"><svg viewBox="0 0 20 20" width="18" height="18" fill="#e9e9e9"><circle cx="4" cy="4" r="1.6"/><circle cx="10" cy="4" r="1.6"/><circle cx="16" cy="4" r="1.6"/><circle cx="4" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="16" cy="10" r="1.6"/><circle cx="4" cy="16" r="1.6"/><circle cx="10" cy="16" r="1.6"/><circle cx="16" cy="16" r="1.6"/></svg></button>
+    <button class="ic brk" aria-current="page" data-sec="mapa" aria-label="${e(city ? city.label : t("map"))}">${city ? `<svg viewBox="0 0 20 20"><path d="${e(city.icon)}"/></svg>` : `<svg viewBox="0 0 20 20"><rect x="5.5" y="5.5" width="9" height="9"/><rect x="8.5" y="8.5" width="3" height="3"/><path d="M8 2.5v3M12 2.5v3M8 14.5v3M12 14.5v3M2.5 8h3M2.5 12h3M14.5 8h3M14.5 12h3"/></svg>`}<span class="tip">${e(city ? city.label : t("map"))}</span></button>
+    ${others.map(partButton).join("")}
     <hr>
-    <button class="ic brk" aria-current="page" data-sec="mapa" aria-label="${e(t("map"))}"><svg viewBox="0 0 20 20"><rect x="5.5" y="5.5" width="9" height="9"/><rect x="8.5" y="8.5" width="3" height="3"/><path d="M8 2.5v3M12 2.5v3M8 14.5v3M12 14.5v3M2.5 8h3M2.5 12h3M14.5 8h3M14.5 12h3"/></svg><span class="tip">${e(t("map"))}</span></button>
-    <hr class="s">
-    <button class="ic" hidden aria-label="${e(t("security"))}"><svg viewBox="0 0 20 20"><path d="M10 2.5l6 2.3v4.6c0 3.9-2.6 6.6-6 8-3.4-1.4-6-4.1-6-8V4.8z"/><path d="M10.8 6.5L8.6 10h2.8l-2.2 3.5"/></svg><span class="tip">${e(t("security"))}</span></button>
-    <hr class="s">
     <button class="ic" data-sec="focos" aria-label="${e(t("exploreIslands"))}"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.5"/><path d="M5.4 5.4l9.2 9.2M14.6 5.4l-9.2 9.2"/></svg><span class="tip">${e(t("exploreIslands"))}</span></button>
-    <hr class="s">
-    <button class="ic" hidden aria-label="${e(t("permissions"))}"><svg viewBox="0 0 20 20"><rect x="4.5" y="9" width="11" height="8"/><path d="M7 9V6.5a3 3 0 0 1 6 0V9M10 12v2"/></svg><span class="tip">${e(t("permissions"))}</span></button>
-    <hr class="s">
-    <button class="ic" hidden aria-label="${e(t("teamwork"))}"><svg viewBox="0 0 20 20"><circle cx="7.5" cy="7" r="2.6"/><path d="M2.5 16c.6-2.8 2.6-4.3 5-4.3s4.4 1.5 5 4.3"/><circle cx="14" cy="7.5" r="2.1"/><path d="M13.8 11.7c1.9.2 3.2 1.5 3.7 3.8"/></svg><span class="tip">${e(t("teamwork"))}</span></button>
-    <hr class="s">
     <button class="ic" data-sec="ayuda" aria-label="${e(t("helpControls"))}"><svg viewBox="0 0 20 20"><path d="M4 11V9.5a6 6 0 0 1 12 0V11"/><rect x="3" y="11" width="3" height="4.5"/><rect x="14" y="11" width="3" height="4.5"/><path d="M16 15.5c0 1.5-1.5 2-3.5 2"/></svg><span class="tip">${e(t("helpControls"))}</span></button>
     <div class="grow"></div>
     <hr>
-    <button class="ic" hidden aria-label="${e(t("profile"))}"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.5"/><circle cx="10" cy="8.2" r="2.5"/><path d="M5.4 15.2c1-1.8 2.6-2.7 4.6-2.7s3.6.9 4.6 2.7"/></svg><span class="tip">${e(t("profile"))}</span></button>
-    <hr class="s">
     <button class="ic" data-sec="ajustes" aria-label="${e(t("settings"))}"><svg viewBox="0 0 20 20"><path d="M5 3v14M10 3v14M15 3v14"/><rect x="3.5" y="11" width="3" height="2.5" fill="#111"/><rect x="8.5" y="6" width="3" height="2.5" fill="#111"/><rect x="13.5" y="12.5" width="3" height="2.5" fill="#111"/></svg><span class="tip">${e(t("settings"))}</span></button>
   </nav>
 
@@ -1978,6 +1962,9 @@ const DISTRICT = {
 const hashText = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
 const rngFor = (key, seed) => { const g = mulberry32(hashText(key) ^ seed); const r = (a = 0, b = 1) => a + (b - a) * g(); r.raw = g; return r; };
 
+/* Where the text of a sign goes: in front of its panel, however thick it is */
+const signAt = (p) => { const [nx, nz] = p.normal || [0, 1], out = Math.min(p.s[0], p.s[2]) / 2 + 0.08; return [p.c[0] + nx * out, p.c[1], p.c[2] + nz * out]; };
+
 function generateBuildings(plan, model) {
   const S = model.org.seed;
   const buildings = [];
@@ -2310,7 +2297,7 @@ const ARCHETYPE = {
   }
 };
 
-return { generateBuildings, finish, MATERIAL, STATE_LIGHT, STATE_NAME, RESOURCE_SHAPE, SHAPE_NAME };
+return { generateBuildings, finish, crown, MATERIAL, P, STATE_LIGHT, STATE_NAME, RESOURCE_SHAPE, SHAPE_NAME, rngFor, signAt, EMBLEM, ARCHETYPE };
 })();
 /* ---- src/traffic.js ---- */
 const __m10_traffic = (function () {
@@ -2508,6 +2495,7 @@ const __m4_render = (function () {
    pillars, frames and ribs instanced; vehicles in 5 InstancedMesh. No real-time shadows or post-processing.
    Facades: the window pattern is averaged when a window covers less than ~3 pixels (no noise at a distance). */
 const THREE = __m12_three_module_min;
+const { signAt } = __m9_architecture;
 const { ROAD_WIDTH } = __m8_layout;
 const { stateAt, ambientStateAt, VEHICLE_SCALE } = __m10_traffic;
 
@@ -2522,14 +2510,8 @@ function createScene(host, plan, buildings, traffic, options = {}) {
   renderer.domElement.className = "gl";
   host.prepend(renderer.domElement);
 
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color(COLOR.background);
-  scene.fog = new THREE.Fog(COLOR.background, 1300, 3600);
+  const scene = emptyScene();
   const camera = new THREE.PerspectiveCamera(34, 1, 2, 9000);
-  scene.add(new THREE.HemisphereLight(0xd9dbdd, 0x151515, 0.9));
-  const sun = new THREE.DirectionalLight(0xffffff, 1.15); sun.position.set(-260, 420, 180); scene.add(sun);
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(12000, 12000), new THREE.MeshLambertMaterial({ color: COLOR.water }));
-  water.rotation.x = -Math.PI / 2; water.position.y = -0.4; scene.add(water);
 
   buildIslands(scene, plan);
   const roads = buildRoads(scene, plan);
@@ -2588,15 +2570,30 @@ function createScene(host, plan, buildings, traffic, options = {}) {
     },
     /* frees the GPU when the view closes or the city is regenerated (otherwise Obsidian accumulates memory) */
     destroy() {
-      scene.traverse(o => {
-        if (o.geometry) o.geometry.dispose();
-        const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
-        ms.forEach(m => { if (m.map) m.map.dispose(); m.dispose(); });
-      });
+      disposeScene(scene);
       renderer.dispose(); renderer.forceContextLoss?.(); renderer.domElement.remove();
     },
     stats() { return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, instances: bld.total, labels: bld.labels.length }; }
   };
+}
+
+/* The air of the city: its background, fog, lights and water */
+function emptyScene() {
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(COLOR.background);
+  scene.fog = new THREE.Fog(COLOR.background, 1300, 3600);
+  scene.add(new THREE.HemisphereLight(0xd9dbdd, 0x151515, 0.9));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.15); sun.position.set(-260, 420, 180); scene.add(sun);
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(12000, 12000), new THREE.MeshLambertMaterial({ color: COLOR.water }));
+  water.rotation.x = -Math.PI / 2; water.position.y = -0.4; scene.add(water);
+  return scene;
+}
+function disposeScene(scene) {
+  scene.traverse(o => {
+    if (o.geometry) o.geometry.dispose();
+    const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+    ms.forEach(m => { if (m.map) m.map.dispose(); m.dispose(); });
+  });
 }
 
 /* ---------- Islands: plinth, waterfront promenade, wall, coast road, plazas and streets ---------- */
@@ -2812,7 +2809,7 @@ function buildBuildings(scene, buildings) {
     const tex = textTexture(p.text, vertical, p.light ?? 1, width / height);
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width * 0.94, height * 0.96), new THREE.MeshBasicMaterial({ map: tex }));
     const [nx, nz] = p.normal || [0, 1];
-    mesh.position.set(p.c[0] + nx * 0.17, p.c[1], p.c[2] + nz * 0.17); mesh.rotation.y = Math.atan2(nx, nz);
+    mesh.position.set(...signAt(p)); mesh.rotation.y = Math.atan2(nx, nz);
     mesh.userData.building = k; scene.add(mesh); return mesh;
   });
   return {
@@ -2917,7 +2914,7 @@ function buildVehicles(scene, traffic, ambient) {
   };
 }
 
-return { createScene, HIGHLIGHT_LEVEL };
+return { createScene, emptyScene, disposeScene, buildIslands, buildBuildings, HIGHLIGHT_LEVEL };
 })();
 /* ---- src/camera.js ---- */
 const __m13_camera = (function () {
@@ -3445,7 +3442,7 @@ function startInteraction({ root, C, scene, hostApi = {}, previous = null }) {
   on($("#sl"), "click", () => { $("#units").scrollLeft -= 220; }); on($("#sr"), "click", () => { $("#units").scrollLeft += 220; });
 
   /* ---------- Sections: Map, Overview, Settings, Help (top bar and rail) ---------- */
-  function markSection(s) { $$("#nav button[data-sec], .rail .ic[data-sec]").forEach(b => { const v = b.dataset.sec === s; if (v) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); if (b.classList.contains("ic")) b.classList.toggle("brk", v); }); }
+  function markSection(s) { $$("#nav button[data-sec], .rail .ic[data-sec]").forEach(b => { const v = b.dataset.sec === s; if (b.classList.contains("ic")) { if (b.dataset.sec !== "mapa") b.setAttribute("aria-pressed", String(v)); } else if (v) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); }); }
   function openSection(s) {
     const box = $("#seccion");
     if (s === "focos") { openTab("focos"); s = "mapa"; }
@@ -3490,6 +3487,7 @@ function startInteraction({ root, C, scene, hostApi = {}, previous = null }) {
     box.querySelectorAll("[data-nodo]").forEach(b => b.onclick = () => { openSection("mapa"); selectNode(b.dataset.nodo); focusOn(b.dataset.nodo); });
   }
   $$("#nav button[data-sec], .rail .ic[data-sec]").forEach(b => on(b, "click", () => openSection(b.dataset.sec)));
+  $$(".rail .ic[data-part]").forEach(b => on(b, "click", () => hostApi.goTo?.(b.dataset.part)));
 
   const clock = () => { const r = $("#reloj"); if (r) r.textContent = new Date().toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hour12: false }); };
   clock(); intervals.push(setInterval(clock, 30000));
@@ -3570,7 +3568,13 @@ class NexoView extends ItemView {
   getViewType() { return VIEW_TYPE; }
   getDisplayText() { return "Nexo City"; }
   getIcon() { return "building-2"; }
-  async onOpen() { this.plugin.view = this; await this.mountCity(); }
+  async onOpen() {
+    this.plugin.view = this;
+    try { this.parts = (await this.navigator()?.parts?.("city")) || []; } catch (_) { this.parts = []; }
+    await this.mountCity();
+  }
+  /* Nexo Navigator knows which parts of Nexo this vault has; without it the rail only has City's own tools */
+  navigator() { return this.app.plugins?.plugins?.["nexo-navigator"]; }
   async onClose() { this.unmountCity(); if (this.plugin.view === this) this.plugin.view = null; }
 
   async mountCity(previous = null) {
@@ -3581,7 +3585,7 @@ class NexoView extends ItemView {
     p.data.memoria = C.memory; p.saveSoon();
     this.signature = C.signature;
     const cont = this.contentEl; cont.empty();
-    const root = cont.createDiv({ cls: "nexo" }); root.tabIndex = 0; root.innerHTML = template();
+    const root = cont.createDiv({ cls: "nexo" }); root.tabIndex = 0; root.innerHTML = template(this.parts);
     try { this.scene = createScene(root.querySelector("#map"), C.plan, C.buildings, C.traffic, { minHeight: C.minHeight, ambient: C.ambient }); }
     catch (err) { this.scene = null; root.querySelector("#map").insertAdjacentHTML("afterbegin", `<div class="nogl">${esc(t("webglError", { error: String(err.message || err) }))}</div>`); }
     const app = this.app;
@@ -3598,6 +3602,7 @@ class NexoView extends ItemView {
         if (exp) { app.workspace.revealLeaf(exp); exp.view.revealInFolder?.(f); }
       },
       settings: { read: () => p.data.ui, save: (v) => { p.data.ui = v; p.saveSoon(); }, savedIn: t("settingsSavedPlugin") },
+      goTo: (part) => this.navigator()?.openApp?.(part, this.leaf),
       update: () => p.update(true),
       state: t("syncStatusUpToDate", { vault: snap.boveda.toUpperCase(), n: snap.archivos.length })
     };
@@ -3669,6 +3674,7 @@ module.exports = class NexoPlugin extends Plugin {
     const ws = this.app.workspace;
     let leaf = ws.getLeavesOfType(VIEW_TYPE)[0];
     if (!leaf) { leaf = ws.getLeaf("tab"); await leaf.setViewState({ type: VIEW_TYPE, active: true }); }
+    ws.setActiveLeaf(leaf, { focus: true });   // chosen first, so that Obsidian does not flash its tab
     ws.revealLeaf(leaf);
   }
   saveSoon() { clearTimeout(this.saveTimer); this.saveTimer = setTimeout(() => this.saveData(this.data), 600); }

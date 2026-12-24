@@ -72,6 +72,30 @@ class BuildTests(unittest.TestCase):
 
 @unittest.skipUnless(JS, "no JavaScript runtime (jsc or node)")
 class EngineTests(unittest.TestCase):
+    def test_the_building_of_a_project_has_a_lit_floor_for_each_finished_task(self):
+        """city/src/tower.js as the projects page loads it: the city's tower, divided by deliveries and lit by tasks."""
+        script = (REPO / "src" / "nexo" / "data" / "work-app" / "towers.js").read_text(encoding="utf-8") + """
+        const say = globalThis.print || console.log, top = (p) => p.c[1] + p.s[1] / 2, low = (p) => p.c[1] - p.s[1] / 2;
+        const states = (done, doing, todo) => [...Array(done).fill("done"), ...Array(doing).fill("doing"), ...Array(todo).fill("todo")];
+        const seen = [0, 1, 2].map((shape) => {
+          const { buildings, ranges, base, top: roof } = nexoTowers.towerBuildings({ shape, name: "Beta", sections: [{ tasks: states(4, 0, 0) }, { tasks: states(1, 1, 2) }, { tasks: [] }, { tasks: states(20, 0, 20) }], base: states(0, 0, 1) });
+          const levels = (n) => buildings.filter((e) => e.section === n).map((e) => e.level);
+          return { ranges, base, roof, levels: [0, 1, 2, -1].map(levels), many: levels(3), inside: buildings.every((e) => e.section === null || e.section < 0 || e.parts.every((p) => p.rx || p.rz || p.g === "wedge" || low(p) > ranges[e.section][0] - 1 && top(p) < ranges[e.section][1] + 1)) };
+        });
+        say(JSON.stringify(seen));
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "tower.js"
+            path.write_text(script, encoding="utf-8")
+            result = subprocess.run([JS[0], str(path)], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        for seen in json.loads(result.stdout.strip().splitlines()[-1]):
+            self.assertEqual(seen["levels"], [[1, 1, 1, 1], [1, 0.3, 0, 0], [0], [0]], "a band for each task, from the ground up")
+            self.assertEqual(seen["many"], [1] * 6 + [0] * 6, "more tasks than bands keep the proportion")
+            self.assertTrue(seen["inside"], "the floors of a delivery stay between its joints")
+            edges = [seen["base"], *seen["ranges"]]
+            self.assertTrue(all(a[1] <= b[0] < b[1] <= seen["roof"] for a, b in zip(edges, edges[1:])), edges)
+
     def test_text_from_the_vault_is_escaped_in_markup(self):
         """Ids, names and paths come from notes and SKILL.md files, so they may contain HTML."""
         text = (CITY / "src" / "interaction.js").read_text(encoding="utf-8")

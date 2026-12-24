@@ -3,26 +3,20 @@ import { t } from "./i18n.js";
 
 const e = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-export function template() {
+/* The other parts of Nexo, when Nexo Navigator is there to go to them: the same icons as in the rail of every page */
+const partButton = ({ id, label, icon }) => `<button class="ic" data-part="${e(id)}" aria-label="${e(label)}"><svg viewBox="0 0 20 20"><path d="${e(icon)}"/></svg><span class="tip">${e(label)}</span></button>`;
+
+export function template(parts = []) {
+  const city = parts.find((part) => part.open), others = parts.filter((part) => !part.open);
   return `<div class="app" id="app">
   <nav class="rail brk" aria-label="${e(t("sections"))}">
-    <button class="menu" hidden aria-label="${e(t("appMenu"))}"><svg viewBox="0 0 20 20" width="18" height="18" fill="#e9e9e9"><circle cx="4" cy="4" r="1.6"/><circle cx="10" cy="4" r="1.6"/><circle cx="16" cy="4" r="1.6"/><circle cx="4" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="16" cy="10" r="1.6"/><circle cx="4" cy="16" r="1.6"/><circle cx="10" cy="16" r="1.6"/><circle cx="16" cy="16" r="1.6"/></svg></button>
+    <button class="ic brk" aria-current="page" data-sec="mapa" aria-label="${e(city ? city.label : t("map"))}">${city ? `<svg viewBox="0 0 20 20"><path d="${e(city.icon)}"/></svg>` : `<svg viewBox="0 0 20 20"><rect x="5.5" y="5.5" width="9" height="9"/><rect x="8.5" y="8.5" width="3" height="3"/><path d="M8 2.5v3M12 2.5v3M8 14.5v3M12 14.5v3M2.5 8h3M2.5 12h3M14.5 8h3M14.5 12h3"/></svg>`}<span class="tip">${e(city ? city.label : t("map"))}</span></button>
+    ${others.map(partButton).join("")}
     <hr>
-    <button class="ic brk" aria-current="page" data-sec="mapa" aria-label="${e(t("map"))}"><svg viewBox="0 0 20 20"><rect x="5.5" y="5.5" width="9" height="9"/><rect x="8.5" y="8.5" width="3" height="3"/><path d="M8 2.5v3M12 2.5v3M8 14.5v3M12 14.5v3M2.5 8h3M2.5 12h3M14.5 8h3M14.5 12h3"/></svg><span class="tip">${e(t("map"))}</span></button>
-    <hr class="s">
-    <button class="ic" hidden aria-label="${e(t("security"))}"><svg viewBox="0 0 20 20"><path d="M10 2.5l6 2.3v4.6c0 3.9-2.6 6.6-6 8-3.4-1.4-6-4.1-6-8V4.8z"/><path d="M10.8 6.5L8.6 10h2.8l-2.2 3.5"/></svg><span class="tip">${e(t("security"))}</span></button>
-    <hr class="s">
     <button class="ic" data-sec="focos" aria-label="${e(t("exploreIslands"))}"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.5"/><path d="M5.4 5.4l9.2 9.2M14.6 5.4l-9.2 9.2"/></svg><span class="tip">${e(t("exploreIslands"))}</span></button>
-    <hr class="s">
-    <button class="ic" hidden aria-label="${e(t("permissions"))}"><svg viewBox="0 0 20 20"><rect x="4.5" y="9" width="11" height="8"/><path d="M7 9V6.5a3 3 0 0 1 6 0V9M10 12v2"/></svg><span class="tip">${e(t("permissions"))}</span></button>
-    <hr class="s">
-    <button class="ic" hidden aria-label="${e(t("teamwork"))}"><svg viewBox="0 0 20 20"><circle cx="7.5" cy="7" r="2.6"/><path d="M2.5 16c.6-2.8 2.6-4.3 5-4.3s4.4 1.5 5 4.3"/><circle cx="14" cy="7.5" r="2.1"/><path d="M13.8 11.7c1.9.2 3.2 1.5 3.7 3.8"/></svg><span class="tip">${e(t("teamwork"))}</span></button>
-    <hr class="s">
     <button class="ic" data-sec="ayuda" aria-label="${e(t("helpControls"))}"><svg viewBox="0 0 20 20"><path d="M4 11V9.5a6 6 0 0 1 12 0V11"/><rect x="3" y="11" width="3" height="4.5"/><rect x="14" y="11" width="3" height="4.5"/><path d="M16 15.5c0 1.5-1.5 2-3.5 2"/></svg><span class="tip">${e(t("helpControls"))}</span></button>
     <div class="grow"></div>
     <hr>
-    <button class="ic" hidden aria-label="${e(t("profile"))}"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.5"/><circle cx="10" cy="8.2" r="2.5"/><path d="M5.4 15.2c1-1.8 2.6-2.7 4.6-2.7s3.6.9 4.6 2.7"/></svg><span class="tip">${e(t("profile"))}</span></button>
-    <hr class="s">
     <button class="ic" data-sec="ajustes" aria-label="${e(t("settings"))}"><svg viewBox="0 0 20 20"><path d="M5 3v14M10 3v14M15 3v14"/><rect x="3.5" y="11" width="3" height="2.5" fill="#111"/><rect x="8.5" y="6" width="3" height="2.5" fill="#111"/><rect x="13.5" y="12.5" width="3" height="2.5" fill="#111"/></svg><span class="tip">${e(t("settings"))}</span></button>
   </nav>
 

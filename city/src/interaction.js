@@ -440,7 +440,7 @@ export function startInteraction({ root, C, scene, hostApi = {}, previous = null
   on($("#sl"), "click", () => { $("#units").scrollLeft -= 220; }); on($("#sr"), "click", () => { $("#units").scrollLeft += 220; });
 
   /* ---------- Sections: Map, Overview, Settings, Help (top bar and rail) ---------- */
-  function markSection(s) { $$("#nav button[data-sec], .rail .ic[data-sec]").forEach(b => { const v = b.dataset.sec === s; if (v) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); if (b.classList.contains("ic")) b.classList.toggle("brk", v); }); }
+  function markSection(s) { $$("#nav button[data-sec], .rail .ic[data-sec]").forEach(b => { const v = b.dataset.sec === s; if (b.classList.contains("ic")) { if (b.dataset.sec !== "mapa") b.setAttribute("aria-pressed", String(v)); } else if (v) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); }); }
   function openSection(s) {
     const box = $("#seccion");
     if (s === "focos") { openTab("focos"); s = "mapa"; }
@@ -485,6 +485,7 @@ export function startInteraction({ root, C, scene, hostApi = {}, previous = null
     box.querySelectorAll("[data-nodo]").forEach(b => b.onclick = () => { openSection("mapa"); selectNode(b.dataset.nodo); focusOn(b.dataset.nodo); });
   }
   $$("#nav button[data-sec], .rail .ic[data-sec]").forEach(b => on(b, "click", () => openSection(b.dataset.sec)));
+  $$(".rail .ic[data-part]").forEach(b => on(b, "click", () => hostApi.goTo?.(b.dataset.part)));
 
   const clock = () => { const r = $("#reloj"); if (r) r.textContent = new Date().toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hour12: false }); };
   clock(); intervals.push(setInterval(clock, 30000));

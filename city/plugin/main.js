@@ -21,7 +21,13 @@ class NexoView extends ItemView {
   getViewType() { return VIEW_TYPE; }
   getDisplayText() { return "Nexo City"; }
   getIcon() { return "building-2"; }
-  async onOpen() { this.plugin.view = this; await this.mountCity(); }
+  async onOpen() {
+    this.plugin.view = this;
+    try { this.parts = (await this.navigator()?.parts?.("city")) || []; } catch (_) { this.parts = []; }
+    await this.mountCity();
+  }
+  /* Nexo Navigator knows which parts of Nexo this vault has; without it the rail only has City's own tools */
+  navigator() { return this.app.plugins?.plugins?.["nexo-navigator"]; }
   async onClose() { this.unmountCity(); if (this.plugin.view === this) this.plugin.view = null; }
 
   async mountCity(previous = null) {
@@ -32,7 +38,7 @@ class NexoView extends ItemView {
     p.data.memoria = C.memory; p.saveSoon();
     this.signature = C.signature;
     const cont = this.contentEl; cont.empty();
-    const root = cont.createDiv({ cls: "nexo" }); root.tabIndex = 0; root.innerHTML = template();
+    const root = cont.createDiv({ cls: "nexo" }); root.tabIndex = 0; root.innerHTML = template(this.parts);
     try { this.scene = createScene(root.querySelector("#map"), C.plan, C.buildings, C.traffic, { minHeight: C.minHeight, ambient: C.ambient }); }
     catch (err) { this.scene = null; root.querySelector("#map").insertAdjacentHTML("afterbegin", `<div class="nogl">${esc(t("webglError", { error: String(err.message || err) }))}</div>`); }
     const app = this.app;
@@ -49,6 +55,7 @@ class NexoView extends ItemView {
         if (exp) { app.workspace.revealLeaf(exp); exp.view.revealInFolder?.(f); }
       },
       settings: { read: () => p.data.ui, save: (v) => { p.data.ui = v; p.saveSoon(); }, savedIn: t("settingsSavedPlugin") },
+      goTo: (part) => this.navigator()?.openApp?.(part, this.leaf),
       update: () => p.update(true),
       state: t("syncStatusUpToDate", { vault: snap.boveda.toUpperCase(), n: snap.archivos.length })
     };
@@ -120,6 +127,7 @@ module.exports = class NexoPlugin extends Plugin {
     const ws = this.app.workspace;
     let leaf = ws.getLeavesOfType(VIEW_TYPE)[0];
     if (!leaf) { leaf = ws.getLeaf("tab"); await leaf.setViewState({ type: VIEW_TYPE, active: true }); }
+    ws.setActiveLeaf(leaf, { focus: true });   // chosen first, so that Obsidian does not flash its tab
     ws.revealLeaf(leaf);
   }
   saveSoon() { clearTimeout(this.saveTimer); this.saveTimer = setTimeout(() => this.saveData(this.data), 600); }
