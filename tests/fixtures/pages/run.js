@@ -25,7 +25,7 @@ if (typeof SERVED === "string") {
     say({ request: Object.assign({ path }, options.body ? JSON.parse(options.body) : {}), method: options.method || "GET", headers: options.headers });
     const body = answer(); return { ok: true, status: 200, json: async () => body, text: async () => JSON.stringify(body) };
   };
-} else window.NEXO_HOST = { lang: "en", theme: "dark", api: async (path, body) => { say({ request: Object.assign({ path }, body || {}) }); return answer(); } };
+} else window.NEXO_HOST = { lang: PAGE_LANG, theme: "dark", api: async (path, body) => { say({ request: Object.assign({ path }, body || {}) }); return answer(); } };
 for (const [tag, id] of [["div", "loading"], ["div", "app"], ["dialog", "dialog"]]) {
   const el = document.createElement(tag); el.setAttribute("id", id); if (id === "app") el.hidden = true; document.body.append(el);
 }

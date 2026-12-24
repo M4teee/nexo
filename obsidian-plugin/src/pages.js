@@ -68,6 +68,7 @@ function bridge(start) {
   window.NEXO_HOST = {
     lang: start.lang, theme: start.theme, reload: null,
     api: (path, body) => new Promise((resolve, reject) => { waiting.set(++last, { resolve, reject }); say({ ask: last, path, body }); }),
+    open: (path) => say({ open: path }),
   };
   window.addEventListener("message", (event) => {
     const m = event.data;
@@ -161,11 +162,17 @@ export class PageView extends ItemView {
   /* A message from the page: a request for nexo, something to keep, or the answer to "are you busy?" */
   hear(m) {
     if (m.ask) this.answer(m);
+    else if (m.open) this.openNote(m.open);
     else if (m.keep && KEY.test(m.key)) {
       if (m.keep === "sessionStorage") { if (m.value === null) delete session[m.key]; else session[m.key] = m.value; }
       else if (m.value === null) window.localStorage.removeItem(m.key);
       else window.localStorage.setItem(m.key, m.value);
     } else if ("busy" in m && this.whenBusy) { this.whenBusy(m.busy); this.whenBusy = null; }
+  }
+  /* A note of a project's notebook, to edit it: only a Markdown file that is already in this vault */
+  openNote(path) {
+    const file = typeof path === "string" ? this.app.vault.getAbstractFileByPath(path) : null;
+    if (file && file.extension === "md") this.app.workspace.getLeaf("tab").openFile(file);
   }
   async answer(m) {
     const request = Object.assign({}, m.body || {}, { path: m.path });

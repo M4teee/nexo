@@ -184,6 +184,9 @@ def build(target):
 
     # Something else is moving: the search index is in progress.
     apply(vault, {"action": "task.move", "id": "T-4", "to": "in_progress"})
+    # Ideas in the notebook: possibilities, not tasks.
+    for idea in ("**Export as Markdown.** One file per note, to read them anywhere", "Remind me of notes I have not opened in a year"):
+        work.add_idea(P, idea, vault)
     course_project(target, vault)
     return vault
 

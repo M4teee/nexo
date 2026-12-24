@@ -117,7 +117,8 @@
   const storage = () => ({ data: {}, getItem(k) { return k in this.data ? this.data[k] : null; }, setItem(k, v) { this.data[k] = String(v); }, removeItem(k) { delete this.data[k]; } });
   const window = Object.assign(global, holder(), { document, Node, Element, HTMLElement: Element, innerWidth: 1280, innerHeight: 800,
     localStorage: storage(), sessionStorage: storage(), location: { hash: "", pathname: "/", href: "/" },
-    history: { replaceState() {} }, matchMedia: () => ({ matches: false, addEventListener() {} }), requestAnimationFrame: (fn) => Promise.resolve().then(fn),
+    history: { places: [null], at: 0, replaceState(state) { this.places[this.at] = state; }, pushState(state) { this.places.splice(++this.at, 99, state); },
+      back() { fire(window, "popstate", { state: this.places[--this.at] }); } }, matchMedia: () => ({ matches: false, addEventListener() {} }), requestAnimationFrame: (fn) => Promise.resolve().then(fn),
     setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {} });
   Object.defineProperty(global, "navigator", { value: { language: "en", clipboard: { writeText: async () => {} } }, configurable: true, writable: true });
   window.window = window;

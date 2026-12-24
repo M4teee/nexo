@@ -13,7 +13,7 @@ import unittest
 from datetime import date
 from pathlib import Path
 
-from nexo import academic_calendar, calendar_app, calendar_model, degree, degree_app, work, work_app, work_model
+from nexo import academic_calendar, calendar_app, calendar_model, degree, degree_app, work, work_app, work_model, work_views
 from nexo.errors import NexoError
 
 REPO = Path(__file__).resolve().parents[1]
@@ -42,11 +42,11 @@ class PageCase(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.dir = Path(tmp.name).resolve()
 
-    def run_page(self, app, vault, scenario, served=None):
+    def run_page(self, app, vault, scenario, served=None, lang="en"):
         """Load the page, run the JavaScript ``scenario`` and return the requests it sent. With ``served`` (a token) the
         page runs as in a browser, over HTTP, instead of inside Obsidian."""
         script = self.dir / "page.js"
-        parts = ["" if RUNNER == JSC else NODE, "const SERVED = {};".format(json.dumps(served)), (PAGES / "dom.js").read_text(encoding="utf-8"),
+        parts = ["" if RUNNER == JSC else NODE, "const SERVED = {}, PAGE_LANG = {};".format(json.dumps(served), json.dumps(lang)), (PAGES / "dom.js").read_text(encoding="utf-8"),
                  (PAGES / "run.js").read_text(encoding="utf-8"),
                  "(async () => { try {\n" + app.APP.page()["js"] + "\nawait settle();\ncheck(!$('#app').hidden, 'the page never opened');\n"
                  + scenario + "\n} catch (err) { failures.push(String(err && err.message) + ' ' + String(err && err.stack).slice(0, 600)); }\n"
@@ -176,22 +176,279 @@ class WorkPageTests(PageCase):
         super().setUp()
         self.vault = demo("work_demo").build(self.dir / "demo")
 
+    def open_demo(self, scenario):
+        return self.run_page(work_app, self.vault, "await click($$('.pcard').find((c) => c.textContent.includes('Notes API')));\n" + scenario)
+
+    def task(self, ident):
+        return work_views.get("notes-api", ident, self.vault)
+
     def test_a_project_and_its_views_open(self):
         self.run_page(work_app, self.vault, """
             check(text().includes('Notes API') && text().includes('Campus Shuttle'), 'both projects are listed');
-            await click($$('.pcard').find((c) => c.textContent.includes('Notes API')));
-            const tabs = $$('.nav button').length; let seen = 0;
-            check(tabs >= 3, 'the project has sections: ' + tabs);
-            for (let i = 0; i < tabs; i++) {
-              await click($$('.nav button')[i]);
-              for (let j = 0; j < $$('.scale button').length; j++) { await click($$('.scale button')[j]); seen++; check(!$('.msg.err'), 'error: ' + text().slice(0, 300)); }
+            for (const name of ['Notes API', 'Campus Shuttle']) {
+              await click($$('.pcard').find((c) => c.textContent.includes(name)));
+              let seen = 0;
+              for (let i = 0; i < $$('.nav button').length; i++) {
+                await click($$('.nav button')[i]);
+                for (let j = 0; j < Math.max(1, $$('.scale button').length); j++) {
+                  if ($$('.scale button')[j]) await click($$('.scale button')[j]);
+                  seen++; check(!$('.msg.err') && !$('.toast.bad'), 'error: ' + text().slice(0, 300)); }
+              }
+              check(seen >= 8, name + ' has views: ' + seen);
+              await click('Projects');
             }
-            check(seen >= 8, 'and views: ' + seen);
-            await click($$('.nav button')[1]); await click('Table');
+            await click($$('.pcard').find((c) => c.textContent.includes('Notes API')));
+            await click('Tasks'); await click('List');
             await click($$('tr').find((r) => r.textContent.includes('T-2')));
             check($('.pin') && !$('.pin').hidden && $('.pin').textContent.includes('T-2'), 'a task opens');
             check($('.said').textContent.includes('T-2'), 'and is announced');
         """)
+
+    def test_one_click_changes_a_task_and_another_undoes_it(self):
+        requests = self.open_demo("""
+            await click('Tasks'); await click($$('.tcard').find((c) => c.textContent.includes('T-6')));
+            await click($$('.pin button').find((b) => b.textContent === 'Resume'));
+            check(!$('#dialog').open, 'nothing else is asked'); check($('.pin').textContent.includes('In progress'), 'the panel shows it');
+            const box = $('.pin input'); box.checked = true; fire(box, 'change'); await settle();
+            check($('.pin .crit-list input').checked, 'the criterion stays ticked');
+            await click($$('.toast button').find((b) => b.textContent === 'Undo'));
+            check(!$('.pin .crit-list input').checked, 'and undo takes it back');
+        """)
+        self.assertEqual(self.task("T-6")["item"]["status"], "in_progress")
+        written = [n for n, r in enumerate(requests) if r.get("yes")]
+        self.assertEqual(len(written), 3)
+        self.assertEqual(written, list(range(written[0], written[0] + 3)), "a change needs one request, not three")
+
+    def test_finishing_a_task_asks_only_what_nexo_needs(self):
+        self.open_demo("""
+            await click('Tasks'); await click($$('.tcard').find((c) => c.textContent.includes('T-6')));
+            await click($$('.pin button').find((b) => b.textContent === 'Resume'));
+            await click($$('.pin button').find((b) => b.textContent === 'Finish'));
+            const form = $('#dialog form'); check(form, 'it asks');
+            await submit(form); check($('#dialog').open && !form.querySelector('.err').hidden, 'and does not take less');
+            for (const box of form.querySelectorAll('input')) box.checked = true;
+            await submit(form); check($('#dialog').open, 'nor a check without how');
+            form.querySelector('textarea').value = 'Tried it by hand';
+            await submit(form); check(!$('#dialog').open, 'it closes: ' + $('#dialog').textContent);
+        """)
+        task = self.task("T-6")
+        self.assertEqual(task["item"]["status"], "done")
+        self.assertIn(task["verification"]["state"], ("passed", "waived"))
+        self.assertTrue(all(c["met"] for c in task["item"]["acceptance"]))
+
+    def test_a_task_without_criteria_can_be_written_and_finished(self):
+        self.open_demo("""
+            const line = $('[data-key="task"]'); line.value = 'Buy a domain'; await submit(line.closest('form'));
+            check($('[data-key="task"]').value === '', 'the line is ready for another one');
+            await click($$('.toast button')[0]); check($('.pin').textContent.includes('Buy a domain'), 'it can be opened');
+            await click($$('.pin button').find((b) => b.textContent === 'Start'));
+            await click($$('.pin button').find((b) => b.textContent === 'Finish'));
+            const form = $('#dialog form'); form.querySelector('input').checked = true; form.querySelector('textarea').value = 'Bought';
+            await submit(form); check(!$('#dialog').open, 'finished: ' + $('#dialog').textContent);
+        """)
+        task = next(t for t in work_views.tasks("notes-api", self.vault)["tasks"] if t["title"] == "Buy a domain")
+        self.assertEqual((task["status"], task["verification"]), ("done", "passed"))
+
+    def test_a_refused_move_says_why_and_changes_nothing(self):
+        waiting = next(t for t in work_views.tasks("notes-api", self.vault)["tasks"] if t["waiting_for"] and t["status"] in ("backlog", "ready"))
+        requests = self.open_demo("""
+            await click('Tasks'); await click($$('.tcard').find((c) => c.textContent.includes('%s')));
+            check(!$$('.pin button').some((b) => b.textContent === 'Start'), 'it offers to start a task that waits for another');
+            const card = $$('.tcard').find((c) => c.textContent.includes('%s')), dataTransfer = { setData() {} };
+            fire(card, 'dragstart', { dataTransfer }); fire($$('.bcol')[1], 'drop', { dataTransfer }); await settle();
+            check($('.toast.bad').textContent.includes('%s'), 'it names what comes first: ' + $('.toast').textContent);
+        """ % (waiting["id"], waiting["id"], waiting["waiting_for"][0]))
+        self.assertFalse(any(r.get("yes") for r in requests))
+
+    def change(self, *ops):
+        result = work.change_batch(list(ops), "notes-api", self.vault, True)
+        self.assertTrue(result["ok"], result.get("errors"))
+        return [i for item in result["changes"] for i in item.get("created", [])]
+
+    def test_a_finished_task_can_be_taken_back(self):
+        self.open_demo("""
+            await click('Tasks'); await click($$('.tcard').find((c) => c.textContent.includes('T-6')));
+            await click($$('.pin button').find((b) => b.textContent === 'Resume'));
+            await click($$('.pin button').find((b) => b.textContent === 'Finish'));
+            const form = $('#dialog form'); for (const box of form.querySelectorAll('input')) box.checked = true;
+            form.querySelector('textarea').value = 'Tried it'; await submit(form);
+            check($('.pin').textContent.includes('Done'), 'it is finished');
+            await click($$('.toast button').find((b) => b.textContent === 'Undo'));
+            check($('.pin').textContent.includes('In progress') && !$('.pin .crit-list input').checked, 'and it is not any more: ' + $('.pin').textContent);
+        """)
+        self.assertEqual(self.task("T-6")["item"]["status"], "in_progress")
+
+    def test_what_is_late_comes_first_and_can_be_corrected_there(self):
+        old, soon = self.change({"action": "milestone.add", "title": "Far away", "target": "2999-01-01", "criteria": ["ok"]},
+                                {"action": "milestone.add", "title": "First demo", "target": "2020-01-01", "criteria": ["ok"]})
+        self.change({"action": "task.add", "title": "Slides", "milestone": soon})
+        self.open_demo("""
+            const first = $('.sum .item'); check(first.textContent.includes('First demo') && first.textContent.includes('was due on'), 'it is the first thing: ' + first.textContent);
+            const rows = $$('.sum summary.item').map((x) => x.textContent), at = (name) => rows.findIndex((x) => x.includes(name));
+            check(at('First demo') === 0 && at('First demo') < at('Far away'), 'and the deliveries go by date: ' + rows.join(' | '));
+            check($$('.sum details').find((x) => x.textContent.includes('First demo')).textContent.includes('Slides'), 'with their tasks');
+            await click($$('.item button').find((b) => b.textContent === 'Change the date'));
+            const form = $('#dialog form'); form.querySelector('[name="target"]').value = '2999-06-01'; await submit(form);
+            check(!$('#dialog').open && !$('.sum .item').textContent.includes('First demo'), 'it waits no more: ' + $('.sum .item').textContent);
+            await click($$('.sum details').find((x) => x.textContent.includes('First demo')).querySelectorAll('button').find((b) => b.textContent === 'Edit'));
+            await click($$('#dialog button').find((b) => b.textContent === 'Delete')); await submit($('#dialog form'));
+            check(!$$('.sum summary.item').some((x) => x.textContent.includes('First demo')), 'and it can be deleted');
+        """)
+        self.assertIsNone(next(t for t in work_views.tasks("notes-api", self.vault)["tasks"] if t["title"] == "Slides")["milestone"])
+
+    def test_the_keyboard_goes_to_the_task_and_comes_back(self):
+        self.open_demo("""
+            await click('Tasks'); await click($$('.tcard').find((c) => c.textContent.includes('T-6')));
+            check($('.pin').contains(document.activeElement), 'the detail has the focus');
+            fire(document.activeElement, 'keydown', { key: 'Escape' }); await settle();
+            check($('.pin').hidden && document.activeElement.dataset.task === 'T-6', 'and the card has it back');
+            await click($$('.tcard').find((c) => c.textContent.includes('T-6'))); await click('Overview');
+            check($('.pin').hidden, 'another tab closes the detail');
+        """)
+
+    def test_search_reads_the_description_and_says_when_nothing_matches(self):
+        self.change({"action": "task.add", "title": "Slides", "description": "for the quokka talk"})
+        self.open_demo("""
+            await click('Tasks'); const find = $('[data-key="find"]');
+            find.value = 'quokka'; fire(find, 'input'); check($$('.tcard').length === 1, 'the description counts');
+            const again = $('[data-key="find"]'); again.value = 'zzz'; fire(again, 'input'); check(text().includes('No task matches'), 'an empty board says so');
+        """)
+
+    def test_everything_that_can_start_is_reachable(self):
+        self.change(*[{"action": "task.add", "title": "Extra {}".format(n)} for n in range(8)])
+        self.open_demo("""
+            const shown = () => $$('.sum .item-link').some((x) => x.textContent.includes('Extra 7'));
+            check(!shown(), 'only some at first'); await click($('.item.more')); check(shown(), 'and the rest on demand');
+        """)
+
+    def test_a_stage_says_what_it_lacks_and_how_to_go_on(self):
+        self.open_demo("""
+            await click('Agent'); await click('Workflows');
+            check($('.split-main').textContent.includes('Still missing: the review'), 'in plain words: ' + $('.split-main').textContent);
+            check($$('.split-main button').some((b) => b.textContent === 'Copy the request'), 'with the next step');
+        """)
+
+    def test_back_returns_to_where_the_reader_was(self):
+        self.run_page(work_app, self.vault, """
+            await click($$('.pcard').find((c) => c.textContent.includes('Notes API')));
+            await click('Tasks'); await click($$('.tcard').find((c) => c.textContent.includes('T-6')));
+            history.back(); await settle(); await settle(); check($('.pin').hidden && $('.board'), 'the board without the task');
+            history.back(); await settle(); await settle(); check($('.sum'), 'the overview');
+            history.back(); await settle(); await settle(); check($('.grid-cards'), 'the projects');
+        """, served="abc")
+
+    def test_the_page_speaks_one_language(self):
+        self.run_page(work_app, self.vault, """
+            await click($$('.pcard').find((c) => c.textContent.includes('Notes API')));
+            await click('Agente'); await click('Flujos');
+            check($('.split-main').textContent.includes('Falta la revisión') && $('.pipeline').textContent.includes('Revisión y correcciones'), 'the workflow: ' + $('.split-main').textContent);
+        """, lang="es")
+
+    def test_every_message_that_a_person_can_cause_is_translated(self):
+        from nexo import work_library
+        texts = []
+        def refused(*ops, project="notes-api"):
+            try:
+                result = work.change_batch([dict(op, by="user") for op in ops], project, self.vault, False)
+                texts.extend(e.split(": ", 1)[1] for e in result["errors"])
+                texts.extend(w for item in result["changes"] for w in item.get("warnings", []))
+            except NexoError as exc:
+                texts.append(str(exc))
+        waiting = next(t for t in work_views.tasks("notes-api", self.vault)["tasks"] if t["waiting_for"])["id"]
+        self.change({"action": "milestone.add", "title": "Demo", "criteria": ["ok"], "deliverables": ["slides"]}, {"action": "task.add", "title": "Loose"})
+        loose, demo_ = work_views.tasks("notes-api", self.vault, sort="id")["tasks"][-1]["id"], work_views.show("notes-api", self.vault)["milestones"][-1]["id"]
+        to = lambda task, state, **more: dict({"action": "task.move", "id": task, "to": state}, **more)  # noqa: E731
+        for ops in ([to(waiting, "in_progress")], [to(loose, "done")], [to(loose, "backlog")], [to(loose, "in_progress"), to(loose, "in_review"), to(loose, "done")],
+                    [to(loose, "in_progress"), {"action": "task.archive", "id": loose}], [{"action": "task.update", "id": loose, "depends_on": ["T-99"]}],
+                    [{"action": "task.update", "id": loose, "depends_on": [loose]}], [{"action": "task.update", "id": loose, "title": "x" * 300}],
+                    [{"action": "task.archive", "id": loose}, {"action": "task.update", "id": loose, "title": "x"}], [{"action": "milestone.update", "id": demo_, "close": True}],
+                    [{"action": "milestone.update", "id": "M-99", "title": "x"}], [{"action": "milestone.add", "title": "x", "target": "2027-02-30"}],
+                    [{"action": "project.update", "repository": "code"}], [{"action": "project.update", "repository": "/not/there", "start": "2027-02-01", "target": "2027-01-01"}],
+                    [{"action": "project.update", "status": "completed"}], [{"action": "project.delete"}], [{"action": "run.resume", "run": "W-1"}]):
+            refused(*ops)
+        refused({"action": "task.add", "title": "x"}, project="gone")
+        self.assertGreater(len(texts), 17)
+        stages = [text for template in work_library.all_templates(work_model.empty_library()).values() for stage in template["stages"] for text in (stage["name"], stage["purpose"])]
+        script = self.dir / "engine.js"
+        source = (Path(work_app.__file__).parent / "data/work-app/engine.js").read_text(encoding="utf-8")
+        script.write_text(source + "\nconst engine = nexoEngine('es', (key, fallback) => fallback), out = globalThis.print || console.log;\n"
+                          "out(JSON.stringify([{}.map(engine.tell), {}.filter((x) => engine.stage(x) === x)]));".format(json.dumps(texts), json.dumps(stages)), encoding="utf-8")
+        told, untold = json.loads(subprocess.run([RUNNER, str(script)], capture_output=True, text=True, encoding="utf-8", check=True).stdout)
+        self.assertEqual([t for t in told if "en inglés" in t], [])
+        self.assertEqual(set(untold), {"Plan"}, "a stage without its Spanish text")
+
+
+class NotebookPageTests(PageCase):
+    def setUp(self):
+        super().setUp()
+        from nexo.vault import initialize_vault
+        self.vault = self.dir / "vault"
+        initialize_vault(self.vault)
+        work.init(self.vault, yes=True)
+        work.change_batch([{"action": "project.create", "id": "thesis", "name": "Thesis", "type": "software"},
+                           {"action": "artifact.add", "kind": "brief", "title": "What it is", "body": "## Goal\n\nGraduate."},
+                           {"action": "artifact.add", "kind": "dod", "title": "When it is done", "body": "Tests pass."}], None, self.vault, True)
+        self.ideas = self.vault / "20-Projects/Thesis/IDEAS.md"
+
+    def test_the_drafts_that_stop_the_start_are_approved_from_the_overview(self):
+        self.run_page(work_app, self.vault, """
+            await click($$('.pcard')[0]);
+            check(text().includes('What it is') && text().includes('When it is done'), 'both drafts wait for the user');
+            check(text().includes('how it is tested') && $$('.item button').filter((b) => b.textContent === 'Copy the request').length === 1, 'and what nobody wrote is one request');
+            await click($$('.item button').find((b) => b.textContent === 'Read'));
+            check($('.prose').textContent.includes('Graduate'), 'one is read');
+            await click($$('.split-main button').find((b) => b.textContent === 'Approve'));
+            await click('Next one waiting'); await click($$('.split-main button').find((b) => b.textContent === 'Approve'));
+        """)
+        project = work_views.opened("thesis", self.vault).now
+        self.assertEqual([(a["status"], a["status_history"][-1]["by"]) for a in project["artifacts"]], [("approved", "user")] * 2)
+
+    def test_a_note_is_empty_only_while_nobody_wrote_in_it(self):
+        roadmap = self.ideas.with_name("ROADMAP.md")
+        empty = lambda: {n["note"] for n in work_app.project(self.vault, "thesis")["notebook"]["notes"] if n["empty"]}  # noqa: E731
+        self.assertIn("ROADMAP.md", empty())
+        roadmap.write_text(roadmap.read_text(encoding="utf-8").replace("## Later", "## Later\n\nA second edition."), encoding="utf-8")
+        self.assertNotIn("ROADMAP.md", empty())
+        self.assertIn("STATUS.md", empty())
+        (roadmap.parent / "references" / "paper.pdf").write_bytes(b"x")
+        self.assertEqual(work_app.project(self.vault, "thesis")["notebook"]["folders"], {"references": 1})
+        self.run_page(work_app, self.vault, "await click($$('.pcard')[0]); await click('Documents'); await click('Notebook'); check(text().includes('references (1)'), 'what the page does not show is named');")
+
+    def test_an_idea_is_noted_and_becomes_a_task(self):
+        self.run_page(work_app, self.vault, """
+            await click($$('.pcard')[0]);
+            const line = $('[data-key="idea"]'); line.value = 'Export to PDF'; await submit(line.closest('form'));
+            await click('Open');
+            check($('.prose').textContent.includes('Export to PDF'), 'the note shows it: ' + $('.split-main').textContent);
+            await click($$('.prose button').find((b) => b.textContent === 'Make it a task'));
+            check($('.prose .tlink') && $('.prose .tlink').textContent.includes('T-1'), 'and points at its task');
+            await click('Roadmap'); check($('.split-main').textContent.includes('In progress'), 'the other notes open too');
+        """)
+        self.assertIn("- Export to PDF (", self.ideas.read_text(encoding="utf-8"))
+        self.assertEqual(work_views.tasks("thesis", self.vault)["tasks"][0]["title"], "Export to PDF")
+
+    def test_a_note_with_its_own_shape_keeps_it(self):
+        self.ideas.write_bytes("---\naudience: private\n---\n\n# Ideas\n\n## Para pensar\n\n- **Uno** (1/2/2027). Con detalle.\n\n## Descartadas\n\n- Dos\n".encode())
+        work.add_idea("thesis", "Tres", self.vault)
+        text = self.ideas.read_text(encoding="utf-8")
+        self.assertRegex(text, r"Con detalle\.\n- Tres \(\d{4}-\d\d-\d\d\)\n\n## Descartadas\n\n- Dos\n$")
+        self.assertTrue(text.startswith("---\naudience: private\n---\n\n# Ideas\n"))
+        self.run_page(work_app, self.vault, """
+            await click($$('.pcard')[0]); await click('Ideas');
+            check($$('.prose .mini').length === 2, 'only what is not discarded can become a task: ' + $$('.prose .mini').length);
+            await click($$('.prose .mini')[0]); """)
+        task = work_views.get("thesis", "T-1", self.vault)["item"]
+        self.assertEqual((task["title"], task["description"]), ("Uno", "Con detalle."))
+
+    def test_only_notes_of_the_notebook_are_read(self):
+        from nexo.errors import ValidationError
+        (self.vault / "secret.md").write_text("secret", encoding="utf-8")
+        for name in ("../../secret.md", "/etc/hosts", "references/README.md", "", None, 3):
+            with self.subTest(note=name), self.assertRaises(ValidationError):
+                work_app.dispatch(self.vault, "/api/note", {"op": {"project": "thesis", "note": name}})
+        for idea in ("", "two\nlines"):
+            with self.subTest(idea=idea), self.assertRaises(ValidationError):
+                work.add_idea("thesis", idea, self.vault)
 
 
 class FirstProjectTests(PageCase):
@@ -202,13 +459,29 @@ class FirstProjectTests(PageCase):
         work.init(vault, yes=True)
         self.run_page(work_app, vault, """
             await click('New project');
-            const field = (name) => $$('#dialog label').find((l) => l.textContent.trim().startsWith(name)).querySelector('input');
-            field('ID').value = 'thesis'; field('Name').value = 'My thesis';
-            await click($$('#dialog button').find((b) => b.textContent.trim().toLowerCase().startsWith('preview')));
-            await click($$('#dialog button').find((b) => b.textContent.trim().toLowerCase().startsWith('apply')));
-            check($('#app').textContent.includes('My thesis') && !text().includes('No projects yet'), 'the new project is open: ' + $('#app').textContent.slice(0, 300));
+            const form = $('#dialog form'); form.querySelector('input').value = 'Mi tesis: ¿año 1?';
+            await submit(form);
+            check(!$('#dialog').open && $('#app').textContent.includes('Mi tesis') && !text().includes('No projects yet'), 'the new project is open: ' + text().slice(0, 300));
         """)
-        self.assertEqual(work_model.Workspace(vault).projects(), ["thesis"])
+        self.assertEqual(work_model.Workspace(vault).projects(), ["mi-tesis-ano-1"])
+
+    def test_a_project_that_was_a_mistake(self):
+        from nexo.vault import initialize_vault
+        vault = self.dir / "vault"
+        initialize_vault(vault)
+        work.init(vault, yes=True)
+        self.run_page(work_app, vault, """
+            await click('New project'); const form = $('#dialog form'), set = (name, value) => { const x = form.querySelector(`[name="${name}"]`); x.value = value; fire(x, 'change'); };
+            set('name', 'Oops'); set('type', 'personal'); check(form.querySelector('[name="rigor"]').value === 'light', 'something personal starts light');
+            set('repository', '/not/there'); await submit(form);
+            check($('#dialog').open && form.querySelector('.err').textContent.includes('Press Save again'), 'a folder that is not there is asked about: ' + form.textContent);
+            await submit(form); check(!$('#dialog').open && text().includes('Oops'), 'and accepted');
+            check(text().includes('The code folder is not there') || !text().includes('to settle'), 'nothing formal is asked first');
+            await click('Edit project'); await click('Delete project'); await submit($('#dialog form'));
+            check(text().includes('No projects yet'), 'it is gone: ' + text().slice(0, 200));
+        """)
+        self.assertEqual(work_model.Workspace(vault).projects(), [])
+        self.assertFalse((vault / "20-Projects/Oops").exists())
 
 
 class HostileTextTests(PageCase):

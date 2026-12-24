@@ -6,21 +6,26 @@ by ``work`` and ``workflows``, and every change is previewed or written through 
 It needs neither Obsidian nor Nexo City.
 
 Requests
-  GET  /api/state      workspace status (projects), templates and roles
-  POST /api/project    {"op": {"project"}}: overview, every task row, milestones, artifacts, prompts, sessions, runs
+  GET  /api/state      workspace status (projects), task states and their transitions, families of documents
+  POST /api/project    {"op": {"project"}}: overview, tasks, milestones, artifacts, prompts, sessions, runs, list of notes
   POST /api/get        {"op": {"project", "id"}}: one item in full (a run includes its current gate)
-  POST /api/change     {"op": change or [changes], "project", "yes", "expected"}: ``work.change`` / ``change_batch``
-  POST /api/plan       {"op": {"project", "run"?}}: ready, blocked, parallel waves, critical path
-  POST /api/lanes      {"op": {"project", "run"?}}: branches and agents the open work splits into
-  POST /api/trace      {"op": {"project", "id", "impact"?}}: traceability of a task, or impact of a change
-  POST /api/prompt     {"op": {"project", "id", "version"?, "diff"?, "check"?}}: text, diff or freshness
+  POST /api/change     {"op": change or [changes], "project", "yes", "expected"}: ``work.change`` / ``change_batch``;
+                       with "show" the answer to an applied change brings the project as it is now ("now") and the item
+                       "show" names ("item"), so the page needs no other request
+  POST /api/plan       {"op": {"project"}}: ready, blocked, parallel waves, critical path
+  POST /api/lanes      {"op": {"project"}}: branches and agents the open work splits into
+  POST /api/prompt     {"op": {"project", "id", "version"?}}: the text of a prompt
   POST /api/activity   {"op": {"project", "limit"?}}: history, newest first
-  POST /api/templates  {"op": {"id"?, "version"?}}: list, or one template with its definition
   POST /api/context    {"op": {"project"}}: the project's context pack (Markdown)
+  POST /api/note       {"op": {"project", "note"}}: a note of the project's private notebook
+  POST /api/idea       {"op": {"project", "text"}}: add an idea to the notebook
+  POST /api/notebook   {"op": {"project"}}: create the notebook of a project that has none
+
+What only agents use (templates, traces, prompt differences) is in ``nexo work``, not here.
 """
 
 from . import localapp
-from . import work, work_model, work_views
+from . import notebook, work, work_model, work_views
 from .errors import ValidationError
 
 MAX_BODY = localapp.MAX_BODY
@@ -41,24 +46,18 @@ def _project(op, body=None):
 
 def state(vault):
     result = work_views.status(vault)
-    if result.get("set_up"):
-        result["templates"] = work_views.templates(vault)["templates"]
-        result["roles"] = [{k: r[k] for k in ("id", "name", "summary", "category", "writes", "builtin")}
-                           for r in work_views.roles(vault)["roles"]]
     result["task_states"] = list(work_model.TASK_STATES)
     result["transitions"] = {k: list(v) for k, v in work_model.TASK_TRANSITIONS.items()}
     result["artifact_kinds"] = {k: v[0] for k, v in work_model.ARTIFACT_KINDS.items()}
-    result["priorities"] = list(work_model.PRIORITIES)
-    from .prompts import PROMPT_TYPES, TYPES
-    result["prompt_types"] = [{"id": t, "name": TYPES[t]["name"]} for t in PROMPT_TYPES]
     return result
 
 
 def project(vault, pid):
     ws = work_views.opened(pid, vault)
     overview = work_views.show(pid, loaded=ws)
-    rows = work_views.tasks(pid, include_archived=True, sort="priority", loaded=ws)["tasks"]
     data = ws.now
+    text = {t["id"]: t.get("description") for t in data["tasks"]}
+    rows = [dict(row, description=text[row["id"]]) for row in work_views.tasks(pid, include_archived=True, sort="priority", loaded=ws)["tasks"]]
     artifacts = [{k: a.get(k) for k in ("id", "kind", "title", "status", "version", "links", "tags", "private",
                                         "updated", "run", "task", "meta")} for a in data["artifacts"]]
     prompts = [{"id": p["id"], "title": p["title"], "type": p["type"], "task": p.get("task"), "run": p.get("run"),
@@ -67,6 +66,7 @@ def project(vault, pid):
                                                      "assumptions", "warnings", "sections", "context", "sessions")}
                              for v in p["versions"]]} for p in data["prompts"]]
     return dict(overview, tasks=rows, artifacts=artifacts, prompts=prompts, sessions=data["sessions"],
+                notebook=notebook.listing(ws, data["project"]),
                 evidence=[{k: e.get(k) for k in ("id", "kind", "name", "status", "source", "exit_code", "tasks", "run",
                                                  "stage", "at", "by", "summary", "command")} for e in data["evidence"]],
                 run_details=[dict(work.wf.summary(r), state=r["state"], params=r["params"],
@@ -80,16 +80,16 @@ def dispatch(vault, path, body=None):
     op = _op(body)
     if path == "/api/change":
         yes, expected = body.get("yes") is True, body.get("expected")
-        pid = body.get("project")
-        if isinstance(op, list):
-            return work.change_batch(op, pid, vault, yes, expected)
-        return work.change(op, pid, vault, yes, expected)
+        pid, show = body.get("project"), body.get("show")
+        done = (work.change_batch if isinstance(op, list) else work.change)(op, pid, vault, yes, expected)
+        if show and done.get("applied") and "deleted" not in done:
+            pid = done["project"]
+            done["now"] = project(vault, pid)
+            if isinstance(show, str) and any(t["id"] == show for t in done["now"]["tasks"]):
+                done["item"] = work_views.get(pid, show, vault)
+        return done
     if not isinstance(op, dict):
         raise ValidationError("Expected {\"op\": {...}}.")
-    if path == "/api/templates":
-        if op.get("id"):
-            return work_views.templates(vault, op["id"], op.get("version"))
-        return work_views.templates(vault)
     pid = _project(op)
     if path == "/api/project":
         return project(vault, pid)
@@ -99,13 +99,7 @@ def dispatch(vault, path, body=None):
         return work_views.plan(pid, vault, op.get("run"))
     if path == "/api/lanes":
         return work_views.lanes(pid, vault, op.get("run"))
-    if path == "/api/trace":
-        return work_views.impact(pid, op.get("id"), vault) if op.get("impact") else work_views.trace(pid, op.get("id"), vault)
     if path == "/api/prompt":
-        if op.get("check"):
-            return work_views.prompt_check(pid, op.get("id"), op.get("version"), vault)
-        if op.get("diff") is not None:
-            return work_views.prompt_diff(pid, op.get("id"), op.get("diff"), op.get("version"), vault)
         return work_views.prompt_text(pid, op.get("id"), op.get("version"), vault)
     if path == "/api/activity":
         limit = op.get("limit") or 200
@@ -114,12 +108,21 @@ def dispatch(vault, path, body=None):
         return work_views.activity(pid, vault, limit)
     if path == "/api/context":
         return work_views.context(pid, vault)
+    if path == "/api/note":
+        ws = work_model.Workspace(vault).load(pid)
+        return dict(notebook.read_note(ws, ws.project["project"], op.get("note")), ok=True)
+    if path == "/api/idea":
+        if not isinstance(op.get("text"), str):
+            raise ValidationError("Write the idea (\"text\").")
+        return work.add_idea(pid, op["text"], vault)
+    if path == "/api/notebook":
+        return work.create_notebook(pid, vault=vault, yes=True)
     raise ValidationError("Unknown request: {}".format(path))
 
 
 APP = localapp.App("work", "work-app", "Project workspace", dispatch, ("/api/state",),
-                   ("/api/project", "/api/get", "/api/change", "/api/plan", "/api/lanes", "/api/trace", "/api/prompt",
-                    "/api/activity", "/api/templates", "/api/context"))
+                   ("/api/project", "/api/get", "/api/change", "/api/plan", "/api/lanes", "/api/prompt", "/api/activity",
+                    "/api/context", "/api/note", "/api/idea", "/api/notebook"))
 
 
 def api(request, vault=None):

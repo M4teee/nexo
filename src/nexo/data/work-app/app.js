@@ -1,2527 +1,1079 @@
-/* Nexo Projects · the project workspace.
-   Served by `nexo work open` or hosted inside Obsidian (`window.NEXO_HOST`). Holds no domain rules: task transitions,
-   stage gates, prompt composition, approvals and evidence rules live on the server (`work_ops.py`, `workflows.py`,
-   `prompts.py`). Every write previews first (`/api/change` without `yes`), displays warnings / `gate.missing` / errors,
-   and applies only with `yes: true` and `expected: <revision>`. Plain JS, strict CSP, no innerHTML with API strings. */
+/* Nexo Projects · the project workspace page.
+   It answers three questions: what waits for me, what is being done, and what was agreed. The rules live on the server
+   (`work.py`, `workflows.py`). A click does what it says and can be undone; a dialog opens only when something has to be
+   written. What an agent does better from the conversation (prompts, workflows, delegation) is only read and approved here. */
 "use strict";
-
 (() => {
   // ---------------------------------------------------------------- i18n
   const STR = {
     en: {
-      "tab-overview": "Overview", "tab-tasks": "Tasks", "tab-specs": "Specs", "tab-execution": "Execution",
-      summary: "Summary", sessions: "Sessions", tools: "Tools", add: "Add", details: "Details", loading: "Loading…",
-      needsYou: "Waiting for you", nothingWaits: "Nothing is waiting for you.", inMotion: "In motion", openBtn: "Open",
-      checkedByNexo: "Verified", acceptedByYou: "Accepted, not checked", sourcesH: "Course material",
-      kickoffLeft: "Kickoff: {n} left to settle", toVerify: "Tasks to verify: {n}", toVerifySub: "Finished, but Nexo has not run their checks.",
-      workflow1: "Workflow", "ms-closed": "closed", "ms-ready_to_close": "ready to close", "ms-open": "open",
-      "ps-active": "Active", "ps-paused": "Paused", "ps-completed": "Completed", "ps-archived": "Archived",
-      "sg-idea": "Idea", "sg-discovery": "Discovery", "sg-requirements": "Requirements", "sg-design": "Design",
-      "sg-implementation": "Implementation", "sg-verification": "Verification", "sg-delivery": "Delivery",
-      "sg-maintenance": "Maintenance", "sg-closed": "Closed",
-      "col-planned": "Planned", "col-doing": "In progress", "col-review": "Review", "col-closed": "Closed",
-      moveNext: "Move to", waivedBy: "Accepted by you without a check", missingChecks: "Still needs", parentL: "Part of",
-      noSessions: "No sessions yet", noSessionsText: "A session links a conversation with your agent to what came out of it.",
-      noPrompts: "No prompts yet", noPromptsText: "Ask your agent to prepare the implementation prompt of a task.",
-      approvedV: "v{n} approved", unapproved: "not approved", showVersion: "Show",
-      noRuns: "No workflows yet", noRunsText: "Ask your agent to start one when the kickoff is ready.",
-      noWavesText: "The plan shows what can start, what is blocked and how the work splits.",
-      moreActions: "More…", riskL: "Risk", sizeL: "Size", "lv-low": "low", "lv-medium": "medium", "lv-high": "high",
-      "lv-small": "small", "lv-large": "large", nothingHere: "Nothing here.", anyStatus: "Any status",
-      sourceL: "Source", likelihoodL: "Likelihood", impactL: "Impact", mitigationL: "Mitigation", supersededBy: "Superseded by",
-      privateShort: "private", "by-all": "Everyone", "by-user": "You", "by-agent": "Agent", "by-nexo": "Nexo",
-      brand: "Nexo",
-      projects: "Projects", overview: "Overview", board: "Board", table: "Table", plan: "Plan",
-      specs: "Specs", prompts: "Prompts", workflows: "Workflows", activity: "Activity",
-      filters: "Filters", theme: "Theme", reload: "Reload", close: "Close", detail: "Details", search: "Search",
-      searchPh: "Search tasks", actSearchPh: "Search activity",
-      specSearchPh: "Search", allProjects: "All projects", pickProject: "Select project",
-      newProject: "New project", editProject: "Edit project", newTask: "New task", editTask: "Edit task",
-      newMilestone: "New delivery", addArtifact: "Add artifact", editArtifact: "Edit artifact",
-      genPrompt: "Generate prompt", startWorkflow: "Start workflow", startSession: "New session",
-      contextPack: "Copy context", copy: "Copy", copied: "Copied to clipboard",
-      notSetUp: "Project workspace not set up",
-      notSetUpText: "This vault has no project workspace yet. Ask your agent: \"set up a project for this repository\" (or run nexo work init).",
-      noProjects: "No projects yet",
-      noProjectsText: "Ask your agent: \"set up a project for this repository\", or create one with New project.",
-      noRes: "Could not load", saved: "Change applied",
-      conflict: "The project changed since it was read. Reloaded latest data; please review and try again.",
-      previewBtn: "Preview change", applyBtn: "Apply change", confirmApproveBtn: "Confirm approval",
-      cancelBtn: "Cancel", previewPlanned: "Ready to apply (preview passed)",
-      previewRefused: "Refused by server", gateUnmetTitle: "Stage gate not met",
-      gateMissing: "Missing to complete stage", gateSatisfied: "Satisfied",
-      warningsH: "Warnings", userApprovalBanner: "User approval required",
-      userApprovalNote: "Only the user may perform this action. Clicking Confirm sends this decision with \"by\": \"user\".",
-      badgeCaptured: "Captured by Nexo", badgeClaim: "Reported claim", badgeNotAgreed: "Command not agreed: verifies nothing",
-      // Task states & phases
-      "st-backlog": "Backlog", "st-ready": "Ready", "st-in_progress": "In progress", "st-blocked": "Blocked",
-      "st-in_review": "In review", "st-verification": "Verification", "st-done": "Done", "st-cancelled": "Cancelled",
-      // Priorities & verification
+      brand: "Nexo", projects: "Projects", overview: "Overview", tasks: "Tasks", documents: "Documents", agent: "Agent",
+      summary: "Now", activity: "History", board: "Board", list: "List", plan: "Plan", docs: "Agreed", requirements: "Requirements",
+      notes: "Notebook", runs: "Workflows", prompts: "Prompts", sessions: "Sessions",
+      "hint-projects": "Everything you are working on. Open one to see what it needs from you.",
+      "hint-activity": "Who changed what, and when. Filter by agent to review its work.",
+      "hint-board": "Drag a card to move it, or open it to work on it.",
+      "hint-list": "The same tasks as the board, to sort and find when there are many.",
+      "hint-plan": "What can start, what waits, and how the work could be split between agents.",
+      "hint-docs": "What you and your agent agreed. Approving a document tells the agent it can build on it.",
+      "hint-requirements": "What has to be delivered. The ones without a task come first.",
+      "hint-notes": "Your private notes: what you think, plan and might do. An idea becomes a task when you decide to do it.",
+      "hint-runs": "The stages your agent is following. It stops at the ones that need your approval.",
+      "hint-prompts": "The instructions an agent receives before it writes code. Read them and approve them.",
+      "hint-sessions": "Which conversation produced what.",
+      theme: "Theme", tools: "Tools", reload: "Reload", close: "Close", detail: "Detail", search: "Search", searchKey: "Search ( / )", allProjects: "All projects", closedProjects: "Finished and archived", waitsForYou: "waits for you",
+      pickProject: "Choose project", contextPack: "Copy context for another AI", copied: "Copied", copy: "Copy", cancel: "Cancel", save: "Save",
+      undo: "Undo", undone: "Undone", saved: "Saved", noRes: "Could not load", add: "Add", more: "More fields",
+      conflict: "The project changed meanwhile. It is up to date now: try again.",
+      notSetUp: "Project workspace not set up", notSetUpText: "This vault has no project workspace yet. Ask your agent: \"set up a project for this repository\".",
+      noProjects: "No projects yet", noProjectsText: "Create one here, or ask your agent: \"set up a project for this repository\".",
+      newProject: "New project", editProject: "Edit project", newTask: "New task", editTask: "Edit",
+      quickTask: "New task, then Enter", quickIdea: "Note an idea, then Enter", addDoc: "Add document", editDoc: "Edit",
+      needsYou: "Waiting for you", nothingWaits: "Nothing waits for you.", inMotion: "In progress", canStart: "Can start",
+      nothingMoves: "Nothing in progress. Start one of these, or write a new task.", nothingToStart: "Nothing in progress. Write a task below.",
+      deliveries: "Deliveries", noDeliveries: "No deliveries. One groups the tasks that something you hand over needs, with its date.", lastChanges: "Latest changes", seeAll: "See all",
+      read: "Read", approve: "Approve", reject: "Reject", approved: "Approved", rejected: "Rejected", nextPending: "Next one waiting ({n})",
+      draftWaits: "written, waits for your approval", promptWaits: "instructions for an agent", stageWaits: "stage that needs your approval",
+      mustSettle: "to settle before starting", repoGone: "The code folder is not there", filesWrong: "Something is wrong in this project's files", basics: "Settle the basics with your agent", askAgent: "Copy the request", askAgentText: "In the project {p}, help me settle this: {x}.",
+      overdue: "overdue since {d}", deliveryOverdue: "Delivery · was due on {d}", projectOverdue: "The project's target date was {d}", changeDate: "Change the date", toFinish: "Finished? It only needs your check", finish: "Finish", start: "Start", resume: "Resume", open: "Open",
+      details: "Details", tasksDone: "Tasks done", checkedAs: "How they were checked", by_nexo: "{n} by Nexo", by_user: "{n} by you", by_agent: "{n} by an agent", nextDate: "Next date",
+      noNotebook: "This project has no private notebook.", inFolders: "In folders, only in Obsidian: {x}", createNotebook: "Create notebook", notebookReady: "Notebook created",
+      emptyNote: "empty", openInObsidian: "Edit in Obsidian", ideaSaved: "Idea noted", toTask: "Make it a task", taskCreated: "{id} created",
+      name: "Name", purpose: "What it is for", target: "Target date", start_: "Start", repository: "Code folder", stage: "Stage", status: "Status", priority: "Priority",
+      rigor: "Rigor", type: "Type", stack: "Technologies", description: "Description", objectives: "Objectives (one per line)", instructions: "Instructions for agents",
+      title: "Title", criteria: "What must be true to finish it", criteriaPh: "One per line", delivery: "Delivery", due: "Due", kind: "Kind", labels: "Labels", deps: "Waits for",
+      none: "(none)", anyDelivery: "Any delivery", anyStatus: "Open and done", archivedOnly: "Archived", clear: "Clear", noMatch: "No task matches.",
+      showMore: "Show more ({n})", moveTo: "Move to…", waitsFor: "waits for {x}", noCriteria: "Nobody wrote what must be true to finish it.",
+      verification: "Check", comments: "Comments", comment: "Comment", commentPh: "Write a comment", history: "History", archive: "Archive", restore: "Restore", archived: "Archived",
+      finishTitle: "Finish {id}", finishCriteria: "Tick what is true", finishAsAsked: "It does what was asked: {x}", finishAll: "Tick everything to finish it, or leave the task open.",
+      finishHow: "How did you check it?", finishHowPh: "For example: I opened it and tried it with two files", finishChecked: "Its checks passed: nothing else is needed.", checkedBefore: "It was reopened, so what was checked before does not count.",
+      finishWaive: "Nexo did not see it pass ({x}). If you go on, it stays as accepted by you.", finished: "{id} finished", unblocked: "Can start now: {x}",
+      waitsFirst: "{id} waits for {x}. Finish that first.", needReason: "Write a reason.", needText: "Write something.", saveAnyway: "Press Save again to keep it like this.", reason: "Reason", whyBlocked: "What blocks it?", whyReopen: "Why is it reopened?", whyReject: "What has to change?", note: "Note (optional)",
+      sum: "{a} of {b}", deliverables: "What is delivered", deliveryCriteria: "What must be true", closeDelivery: "Close delivery", reopen: "Reopen", closed: "closed", readyToClose: "ready to close", newDelivery: "New delivery", editDelivery: "Edit delivery", deleteIt: "Delete", deleteDelivery: "Delete the delivery \"{x}\"? Its tasks ({n}) stay, without a delivery.", deleteProject: "Delete project", deleteProjectText: "Only a project without anything in it can be deleted. Its notebook goes with it if you never wrote in it. Your code folder is not touched.", deleted: "Deleted", deliveryTasks: "Its tasks", quickDeliveryTask: "New task for this delivery, and Enter",
+      deliveryLeft: "To close it: finish its tasks and tick what is above.",
+      noDocs: "Nothing agreed yet", noDocsText: "Discuss it with your agent; what you agree on is kept here.", anyFamily: "All", private: "Private (never goes into an agent's instructions)", privateDoc: "Private",
+      previous: "Previous versions", source: "Source", toDraft: "Back to draft", withdraw: "Withdraw approval", text: "Text", nothingHere: "Nothing here.",
+      versions: "Version", gaps: "What it lacks", blocking: "Important", assumptions: "What it assumes", warnings: "Warnings", acceptGaps: "Approve it although something important is missing",
+      runNow: "Current stage", whatIsMissing: "What is missing", askRun: "In the project {p}, the workflow \"{r}\" is at the stage \"{s}\" and still lacks: {x}. Go on with that.", needsApproval: "Needs your approval", pause: "Pause", cancelRun: "Cancel workflow", retry: "Try again", log: "Log", workers: "Who does what",
+      ready: "Can start", blocked: "Waiting or blocked", rounds: "Rounds", round: "Round", critical: "What decides the end date", lanes: "Branches", lanesSub: "A proposal from your orchestration profile. Nothing is started from here.", laneLead: "Your chat", laneNoBranch: "no branch",
+      noActivity: "No changes yet.", everyone: "Everyone", "by-user": "You", "by-agent": "Agent", "by-nexo": "Nexo",
+      captured: "run by Nexo", claimed: "reported, not run by Nexo",
+      "st-backlog": "Pending", "st-ready": "Ready", "st-in_progress": "In progress", "st-blocked": "Blocked", "st-in_review": "In review", "st-verification": "Checking", "st-done": "Done", "st-cancelled": "Cancelled",
+      "col-planned": "Pending", "col-doing": "In progress", "col-review": "In review", "col-closed": "Finished",
       "pr-urgent": "Urgent", "pr-high": "High", "pr-medium": "Medium", "pr-low": "Low", "pr-none": "None",
-      "vr-none": "unverified", "vr-pending": "to verify", "vr-passed": "verified", "vr-reviewed": "reviewed by an agent", "vr-failed": "check failed", "vr-waived": "accepted by you",
-      // Artifact families & states
-      "fam-spec": "Requirements", "fam-decision": "Decisions",
-      "fam-knowledge": "Knowledge", "fam-risk": "Risks",
-      "ast-draft": "Draft", "ast-proposed": "Proposed", "ast-approved": "Approved",
-      "ast-superseded": "Superseded", "ast-rejected": "Rejected",
-      // Prompt & workflow states
-      "pst-draft": "Draft", "pst-generated": "Generated", "pst-edited": "Edited",
-      "pst-approved": "Approved", "pst-executed": "Executed", "pst-superseded": "Superseded",
-      "rst-running": "Running", "rst-waiting_approval": "Waiting approval", "rst-waiting_input": "Waiting input",
-      "rst-paused": "Paused", "rst-failed": "Failed", "rst-cancelled": "Cancelled", "rst-completed": "Completed",
-      "sst-pending": "Pending", "sst-active": "Active", "sst-waiting_approval": "Waiting approval",
-      "sst-passed": "Passed", "sst-failed": "Failed", "sst-skipped": "Skipped",
-      // Overview & fields
-      openTasks: "Open tasks", doneTasks: "Done",
-      stage: "Stage", status: "Status", priority: "Priority", rigor: "Rigor",
-      type: "Type", target: "Target date", start: "Start", repository: "Repository", stack: "Stack",
-      purpose: "Purpose", description: "Description", objectives: "Objectives", instructions: "Instructions",
-      milestonesH: "Deliveries", noMilestones: "No deliveries yet.", blockingReasons: "Blocking close",
-      closeMilestone: "Close delivery", reopenMilestone: "Reopen", readyH: "Ready to start",
-      blockedH: "Blocked", overdueH: "Overdue",
-      // Board & Table
-      moveTo: "Move to…", waitsFor: "waits for", showMore: "Show more ({n} remaining)",
-      showArchived: "Show archived", archivedBadge: "Archived", groupBy: "Group by", noGroup: "No grouping",
-      clearFilters: "Clear filters", allL: "All", noneL: "(none)", noTasksMatch: "No tasks match the current filters.",
-      colId: "ID", colTitle: "Title", colStatus: "Status", colPriority: "Priority", colDue: "Due",
-      colMilestone: "Delivery", colVerif: "Verification", colUpdated: "Updated",
-      // Task panel
-      taskPanel: "Task", kind: "Kind", role: "Role", assignee: "Assignee", milestone: "Delivery",
-      due: "Due date", estimate: "Estimate", actual: "Actual", labels: "Labels", paths: "Owned paths",
-      requirements: "Requirements", checks: "Required checks", linkedRun: "Workflow run", linkedPrompt: "Prompt",
-      criteriaH: "Acceptance criteria", noCriteria: "No acceptance criteria defined.",
-      depsH: "Dependencies", evidenceH: "Verification & evidence",
-      addEvidence: "Record evidence", waiveBtn: "Waive verification",
-      archiveBtn: "Archive", restoreBtn: "Restore", commentsH: "Comments",
-      addCommentPh: "Write a comment…", addCommentBtn: "Add comment", historyH: "History",
-      traceBtn: "Traceability", impactBtn: "Impact analysis", reasonL: "Reason", noteL: "Note (optional)",
-      reasonReq: "Reason (required)",
-      // Plan
-      planScope: "Scope", wholeProject: "Whole project", criticalPathH: "Critical path",
-      wavesH: "Parallel execution waves",
-      parallelSafe: "Parallel-safe groups", noWaves: "No open tasks",
-      kickoffH: "Kickoff", kickoffSub: "What you settle with your agent before anyone writes code.", kickoffReady: "ready",
-      koMissing: "missing", koOptional: "optional",
-      noRequirements: "No requirements yet.",
-      "cov-uncovered": "no task", "cov-planned": "planned", "cov-implemented": "implemented", "cov-accepted": "accepted",
-      course: "Course", "src-assignment": "Assignment", "src-rubric": "Rubric", "src-theory": "Theory",
-      "src-practice": "Practice", "src-reference": "Reference",
-      lanesH: "Work lanes", lanesSub: "How the open work splits into branches and agents under your orchestration profile. Nexo starts nothing.",
-      laneLead: "Lead: your chat", laneNoBranch: "no branch", laneRound: "Round",
-      // Specs
-      bodyH: "Content", linksH: "Linked artifacts", revisionsH: "Revisions",
-      proposeBtn: "Propose", approveBtn: "Approve", rejectBtn: "Reject", supersedeBtn: "Supersede",
-      toDraftBtn: "Back to draft", supersededByL: "Superseded by (artifact ID)", privateL: "Private (exclude from default prompts)",
-      // Prompts
-      versionsH: "Versions", checkFreshBtn: "Check freshness", diffWithL: "Compare with", noDiff: "Text view",
-      editVersionBtn: "Edit as new version", regenBtn: "New generated version", supersedeVerBtn: "Supersede",
-      freshOk: "Fresh: prompt context matches current project state.",
-      freshStale: "Stale context detected:", gapsH: "Gaps", blockingBadge: "Blocking",
-      assumptionsH: "Assumptions", contextManifestH: "Context manifest", promptTextH: "Prompt text",
-      acceptGapsL: "Accept unresolved blocking gaps (approve anyway)", intentL: "Intent / extra instructions",
-      includeRepoL: "Inspect repository files",
-      // Workflows
-      contractH: "Current stage contract", gateH: "Stage gate",
-      completeStageBtn: "Complete stage", failStageBtn: "Fail stage", reqInputBtn: "Request input",
-      pauseBtn: "Pause", resumeBtn: "Resume", retryBtn: "Retry stage", rerunBtn: "Re-run stage…",
-      skipStageBtn: "Skip stage", cancelRunBtn: "Cancel run", outputsL: "Link output artifacts to this stage",
-      assignmentsH: "Worker assignments", addAssignBtn: "Add assignment", runLogH: "Run log",
-      templateStagesH: "Template stages", needsL: "Needs", producesL: "Produces", evidenceReqL: "Evidence",
-      approvalReqL: "User approval", forbiddenL: "Forbidden", onFailL: "On fail →",
-      // Activity
-      colBy: "By", colSummary: "Summary",
-      noActivity: "No activity recorded yet.",
+      "vr-none": "not checked", "vr-pending": "to check", "vr-passed": "checked", "vr-reviewed": "reviewed by an agent", "vr-failed": "check failed", "vr-waived": "accepted by you",
+      "ps-active": "Active", "ps-paused": "Paused", "ps-completed": "Completed", "ps-archived": "Archived",
+      "sg-idea": "Idea", "sg-discovery": "Exploration", "sg-requirements": "Requirements", "sg-design": "Design", "sg-implementation": "Implementation", "sg-verification": "Verification", "sg-delivery": "Delivery", "sg-maintenance": "Maintenance", "sg-closed": "Closed",
+      "rg-light": "Light", "rg-standard": "Standard", "rg-rigorous": "Rigorous",
+      "ty-software": "Software", "ty-research": "Research", "ty-academic": "Academic", "ty-infrastructure": "Infrastructure", "ty-automation": "Automation", "ty-personal": "Personal", "ty-other": "Other",
+      "tk-feature": "Feature", "tk-bug": "Bug", "tk-chore": "Chore", "tk-research": "Research", "tk-docs": "Documentation", "tk-test": "Tests", "tk-spike": "Trial", "tk-design": "Design", "tk-other": "Other",
+      "fam-spec": "Requirements and definitions", "fam-decision": "Decisions", "fam-knowledge": "Knowledge", "fam-risk": "Risks",
+      "ast-draft": "Draft", "ast-proposed": "Proposed", "ast-approved": "Approved", "ast-superseded": "Replaced", "ast-rejected": "Rejected",
+      "pst-draft": "Draft", "pst-generated": "To approve", "pst-edited": "To approve", "pst-approved": "Approved", "pst-executed": "Used", "pst-superseded": "Replaced",
+      "rst-running": "Running", "rst-waiting_approval": "Waits for your approval", "rst-waiting_input": "Waits for you", "rst-paused": "Paused", "rst-failed": "Failed", "rst-cancelled": "Cancelled", "rst-completed": "Completed",
+      "sst-pending": "pending", "sst-active": "now", "sst-waiting_approval": "approval", "sst-passed": "done", "sst-failed": "failed", "sst-skipped": "skipped",
+      "as-planned": "to start", "as-started": "working", "as-reported": "reported, not reviewed", "as-accepted": "accepted", "as-rejected": "rejected",
+      "cov-uncovered": "no task", "cov-planned": "planned", "cov-implemented": "implemented", "cov-accepted": "done",
+      "kd-brief": "Brief", "kd-dod": "Definition of done", "kd-test-strategy": "How it is tested", "kd-requirement": "Requirement", "kd-decision": "Decision", "kd-risk": "Risk", "kd-open-question": "Open question", "kd-constraint": "Constraint", "kd-problem": "Problem", "kd-architecture": "Architecture", "kd-conventions": "Conventions", "kd-vision": "Vision", "kd-story": "User story", "kd-nfr": "Quality requirement", "kd-use-case": "Use case", "kd-assumption": "Assumption", "kd-acceptance": "Acceptance", "kd-api": "API", "kd-data-model": "Data model", "kd-security": "Security", "kd-threat-model": "Threat model", "kd-overview": "Overview", "kd-environment": "Environment", "kd-current-state": "Current state", "kd-limitation": "Limitation", "kd-tech-debt": "Technical debt", "kd-integration": "Integration", "kd-research": "Research", "kd-review": "Review", "kd-note": "Note", "kd-changelog": "Changes", "kd-plan": "Plan",
+      "ko-assignment": "Which file is the assignment", "ko-course-rules": "The rules of the course", "ko-brief": "What the project is and what stays out", "ko-requirements": "The requirements of the assignment",
+      "ko-deliveries": "What is delivered", "ko-dod": "When a task is finished", "ko-test-strategy": "How it is tested", "ko-repository": "The folder of the code", "ko-questions": "The open questions",
+      "act-task.add": "Task created", "act-task.update": "Task edited", "act-task.move": "Task moved", "act-task.criteria": "Criterion ticked", "act-task.waive": "Accepted without checks", "act-task.archive": "Task archived or restored", "act-task.comment": "Comment",
+      "act-artifact.add": "Document written", "act-artifact.update": "Document edited", "act-artifact.status": "Document", "act-milestone.add": "Delivery created", "act-milestone.delete": "Delivery deleted", "act-milestone.update": "Delivery updated",
+      "act-project.create": "Project created", "act-project.update": "Project edited", "act-evidence.add": "Check recorded", "act-prompt.generate": "Prompt written", "act-prompt.edit": "Prompt edited", "act-prompt.approve": "Prompt approved", "act-prompt.supersede": "Prompt replaced",
+      "act-run.start": "Workflow started", "act-run.complete": "Stage completed", "act-run.approve": "Stage approved", "act-run.reject": "Stage rejected", "act-run.fail": "Stage failed", "act-session.start": "Session started", "act-session.report": "Session finished", "act-assignment": "Work assigned", "act-notebook": "Notebook created",
     },
     es: {
-      "tab-overview": "Resumen", "tab-tasks": "Tareas", "tab-specs": "Especificación", "tab-execution": "Ejecución",
-      summary: "General", sessions: "Sesiones", tools: "Herramientas", add: "Agregar", details: "Detalles", loading: "Cargando…",
-      needsYou: "Te espera a vos", nothingWaits: "No hay nada esperándote.", inMotion: "En marcha", openBtn: "Abrir",
-      checkedByNexo: "Verificadas", acceptedByYou: "Aceptadas sin comprobar", sourcesH: "Material de la materia",
-      kickoffLeft: "Arranque: faltan definir {n}", toVerify: "Tareas por verificar: {n}", toVerifySub: "Terminadas, pero Nexo no corrió sus chequeos.",
-      workflow1: "Flujo", "ms-closed": "cerrada", "ms-ready_to_close": "lista para cerrar", "ms-open": "abierta",
+      brand: "Nexo", projects: "Proyectos", overview: "Resumen", tasks: "Tareas", documents: "Documentos", agent: "Agente",
+      summary: "Ahora", activity: "Historial", board: "Tablero", list: "Lista", plan: "Plan", docs: "Acordado", requirements: "Requisitos",
+      notes: "Cuaderno", runs: "Flujos", prompts: "Consignas", sessions: "Sesiones",
+      "hint-projects": "Todo en lo que estás trabajando. Abrí uno para ver qué necesita de vos.",
+      "hint-activity": "Quién cambió qué y cuándo. Filtrá por agente para revisar su trabajo.",
+      "hint-board": "Arrastrá una tarjeta para moverla, o abrila para trabajar en ella.",
+      "hint-list": "Las mismas tareas del tablero, para ordenar y buscar cuando son muchas.",
+      "hint-plan": "Qué puede empezar, qué espera y cómo se podría repartir entre agentes.",
+      "hint-docs": "Lo que acordaste con tu agente. Aprobar un documento le dice que puede trabajar sobre eso.",
+      "hint-requirements": "Lo que hay que entregar. Primero, lo que todavía no tiene tarea.",
+      "hint-notes": "Tus notas privadas: lo que pensás, planeás o quizás hagas. Una idea pasa a ser tarea cuando decidís hacerla.",
+      "hint-runs": "Las etapas que sigue tu agente. Se detiene en las que necesitan tu aprobación.",
+      "hint-prompts": "Las instrucciones que recibe un agente antes de programar. Leelas y aprobalas.",
+      "hint-sessions": "Qué conversación produjo qué.",
+      theme: "Tema", tools: "Herramientas", reload: "Recargar", close: "Cerrar", detail: "Detalle", search: "Buscar", searchKey: "Buscar ( / )", allProjects: "Todos los proyectos", closedProjects: "Terminados y archivados", waitsForYou: "te espera",
+      pickProject: "Elegir proyecto", contextPack: "Copiar contexto para otra IA", copied: "Copiado", copy: "Copiar", cancel: "Cancelar", save: "Guardar",
+      undo: "Deshacer", undone: "Deshecho", saved: "Guardado", noRes: "No se pudo cargar", add: "Agregar", more: "Más campos",
+      conflict: "El proyecto cambió mientras tanto. Ya está actualizado: probá de nuevo.",
+      notSetUp: "Espacio de proyectos no configurado", notSetUpText: "Esta bóveda todavía no tiene espacio de proyectos. Pedile a tu agente: «configurá un proyecto para este repositorio».",
+      noProjects: "Todavía no hay proyectos", noProjectsText: "Creá uno acá, o pedile a tu agente: «configurá un proyecto para este repositorio».",
+      newProject: "Nuevo proyecto", editProject: "Editar proyecto", newTask: "Nueva tarea", editTask: "Editar",
+      quickTask: "Nueva tarea y Enter", quickIdea: "Anotá una idea y Enter", addDoc: "Agregar documento", editDoc: "Editar",
+      needsYou: "Te espera a vos", nothingWaits: "No hay nada esperándote.", inMotion: "En curso", canStart: "Se puede empezar",
+      nothingMoves: "No hay nada en curso. Empezá una de estas o escribí una tarea nueva.", nothingToStart: "No hay nada en curso. Escribí una tarea acá abajo.",
+      deliveries: "Entregas", noDeliveries: "No hay entregas. Una entrega junta las tareas de algo que tenés que presentar, con su fecha.", lastChanges: "Últimos cambios", seeAll: "Ver todo",
+      read: "Leer", approve: "Aprobar", reject: "Rechazar", approved: "Aprobado", rejected: "Rechazado", nextPending: "Siguiente en espera ({n})",
+      draftWaits: "está escrito, falta que lo apruebes", promptWaits: "instrucciones para un agente", stageWaits: "etapa que necesita tu aprobación",
+      mustSettle: "hay que definirlo antes de empezar", repoGone: "La carpeta del código no está", filesWrong: "Algo está mal en los archivos de este proyecto", basics: "Definir lo básico con tu agente", askAgent: "Copiar el pedido", askAgentText: "En el proyecto {p}, ayudame a definir esto: {x}.",
+      overdue: "venció el {d}", deliveryOverdue: "Entrega · venció el {d}", projectOverdue: "La fecha objetivo del proyecto era el {d}", changeDate: "Cambiar la fecha", toFinish: "¿Ya está? Solo falta que la compruebes", finish: "Terminar", start: "Empezar", resume: "Retomar", open: "Abrir",
+      details: "Detalles", tasksDone: "Tareas hechas", checkedAs: "Cómo se comprobaron", by_nexo: "{n} por Nexo", by_user: "{n} por vos", by_agent: "{n} por un agente", nextDate: "Próxima fecha",
+      noNotebook: "Este proyecto no tiene cuaderno privado.", inFolders: "En carpetas, solo desde Obsidian: {x}", createNotebook: "Crear cuaderno", notebookReady: "Cuaderno creado",
+      emptyNote: "vacía", openInObsidian: "Editar en Obsidian", ideaSaved: "Idea anotada", toTask: "Convertir en tarea", taskCreated: "{id} creada",
+      name: "Nombre", purpose: "Para qué es", target: "Fecha objetivo", start_: "Inicio", repository: "Carpeta del código", stage: "Etapa", status: "Estado", priority: "Prioridad",
+      rigor: "Rigor", type: "Tipo", stack: "Tecnologías", description: "Descripción", objectives: "Objetivos (uno por línea)", instructions: "Instrucciones para agentes",
+      title: "Título", criteria: "Qué tiene que cumplirse para terminarla", criteriaPh: "Uno por línea", delivery: "Entrega", due: "Vence", kind: "Clase", labels: "Etiquetas", deps: "Espera a",
+      none: "(ninguna)", anyDelivery: "Cualquier entrega", anyStatus: "Abiertas y hechas", archivedOnly: "Archivadas", clear: "Limpiar", noMatch: "Ninguna tarea coincide.",
+      showMore: "Mostrar más ({n})", moveTo: "Mover a…", waitsFor: "espera a {x}", noCriteria: "Nadie escribió qué tiene que cumplirse para terminarla.",
+      verification: "Comprobación", comments: "Comentarios", comment: "Comentar", commentPh: "Escribí un comentario", history: "Historial", archive: "Archivar", restore: "Restaurar", archived: "Archivada",
+      finishTitle: "Terminar {id}", finishCriteria: "Marcá lo que se cumple", finishAsAsked: "Hace lo que se pedía: {x}", finishAll: "Marcá todo para terminarla, o dejala abierta.",
+      finishHow: "¿Cómo lo comprobaste?", finishHowPh: "Por ejemplo: la abrí y la probé con dos archivos", finishChecked: "Sus chequeos pasaron: no hace falta nada más.", checkedBefore: "Se reabrió: lo que se había comprobado antes no cuenta.",
+      finishWaive: "Nexo no vio que saliera bien ({x}). Si seguís, queda como aceptada por vos.", finished: "{id} terminada", unblocked: "Ya se puede empezar: {x}",
+      waitsFirst: "{id} espera a {x}. Terminá eso primero.", needReason: "Escribí un motivo.", needText: "Escribí algo.", saveAnyway: "Apretá Guardar otra vez para dejarlo así.", reason: "Motivo", whyBlocked: "¿Qué la traba?", whyReopen: "¿Por qué se reabre?", whyReject: "¿Qué hay que cambiar?", note: "Nota (opcional)",
+      sum: "{a} de {b}", deliverables: "Qué se entrega", deliveryCriteria: "Qué tiene que cumplirse", closeDelivery: "Cerrar entrega", reopen: "Reabrir", closed: "cerrada", readyToClose: "lista para cerrar", newDelivery: "Nueva entrega", editDelivery: "Editar entrega", deleteIt: "Eliminar", deleteDelivery: "¿Eliminar la entrega «{x}»? Sus tareas ({n}) quedan, sin entrega.", deleteProject: "Eliminar proyecto", deleteProjectText: "Solo se puede eliminar un proyecto sin nada adentro. Su cuaderno se va con él si nunca escribiste ahí. Tu carpeta de código no se toca.", deleted: "Eliminado", deliveryTasks: "Sus tareas", quickDeliveryTask: "Nueva tarea para esta entrega y Enter",
+      deliveryLeft: "Para cerrarla: terminá sus tareas y marcá lo de arriba.",
+      noDocs: "Todavía no hay nada acordado", noDocsText: "Conversalo con tu agente; lo que acuerden queda acá.", anyFamily: "Todo", private: "Privado (nunca va a las instrucciones de un agente)", privateDoc: "Privado",
+      previous: "Versiones anteriores", source: "Fuente", toDraft: "Volver a borrador", withdraw: "Retirar aprobación", text: "Texto", nothingHere: "No hay nada acá.",
+      versions: "Versión", gaps: "Qué le falta", blocking: "Importante", assumptions: "Qué da por supuesto", warnings: "Avisos", acceptGaps: "Aprobarla aunque falte algo importante",
+      runNow: "Etapa actual", whatIsMissing: "Qué falta", askRun: "En el proyecto {p}, el flujo «{r}» está en la etapa «{s}» y le falta: {x}. Seguí con eso.", needsApproval: "Necesita tu aprobación", pause: "Pausar", cancelRun: "Cancelar flujo", retry: "Reintentar", log: "Registro", workers: "Quién hace qué",
+      ready: "Puede empezar", blocked: "Espera o está trabada", rounds: "Rondas", round: "Ronda", critical: "Lo que define la fecha final", lanes: "Ramas", lanesSub: "Propuesta según tu perfil de orquestación. Desde acá no se inicia nada.", laneLead: "Tu chat", laneNoBranch: "sin rama",
+      noActivity: "Todavía no hay cambios.", everyone: "Todos", "by-user": "Vos", "by-agent": "Agente", "by-nexo": "Nexo",
+      captured: "lo ejecutó Nexo", claimed: "informado, no lo ejecutó Nexo",
+      "st-backlog": "Pendiente", "st-ready": "Lista", "st-in_progress": "En curso", "st-blocked": "Trabada", "st-in_review": "En revisión", "st-verification": "Comprobando", "st-done": "Hecha", "st-cancelled": "Cancelada",
+      "col-planned": "Pendientes", "col-doing": "En curso", "col-review": "En revisión", "col-closed": "Terminadas",
+      "pr-urgent": "Urgente", "pr-high": "Alta", "pr-medium": "Media", "pr-low": "Baja", "pr-none": "Ninguna",
+      "vr-none": "sin comprobar", "vr-pending": "por comprobar", "vr-passed": "comprobada", "vr-reviewed": "revisada por un agente", "vr-failed": "falló un chequeo", "vr-waived": "aceptada por vos",
       "ps-active": "Activo", "ps-paused": "En pausa", "ps-completed": "Completado", "ps-archived": "Archivado",
-      "sg-idea": "Idea", "sg-discovery": "Exploración", "sg-requirements": "Requisitos", "sg-design": "Diseño",
-      "sg-implementation": "Implementación", "sg-verification": "Verificación", "sg-delivery": "Entrega",
-      "sg-maintenance": "Mantenimiento", "sg-closed": "Cerrado",
-      "col-planned": "Planificadas", "col-doing": "En curso", "col-review": "En revisión", "col-closed": "Cerradas",
-      moveNext: "Pasar a", waivedBy: "Aceptada por vos sin comprobar", missingChecks: "Todavía necesita", parentL: "Parte de",
-      noSessions: "Todavía no hay sesiones", noSessionsText: "Una sesión vincula una conversación con tu agente a lo que salió de ella.",
-      noPrompts: "Todavía no hay prompts", noPromptsText: "Pedile a tu agente que prepare el prompt de implementación de una tarea.",
-      approvedV: "v{n} aprobada", unapproved: "sin aprobar", showVersion: "Mostrar",
-      noRuns: "Todavía no hay flujos", noRunsText: "Pedile a tu agente que inicie uno cuando el arranque esté listo.",
-      noWavesText: "El plan muestra qué puede empezar, qué está bloqueado y cómo se reparte el trabajo.",
-      moreActions: "Más…", riskL: "Riesgo", sizeL: "Tamaño", "lv-low": "bajo", "lv-medium": "medio", "lv-high": "alto",
-      "lv-small": "chico", "lv-large": "grande", nothingHere: "No hay nada acá.", anyStatus: "Cualquier estado",
-      sourceL: "Fuente", likelihoodL: "Probabilidad", impactL: "Impacto", mitigationL: "Mitigación", supersededBy: "Reemplazado por",
-      privateShort: "privado", "by-all": "Todos", "by-user": "Vos", "by-agent": "Agente", "by-nexo": "Nexo",
-      brand: "Nexo",
-      projects: "Proyectos", overview: "Resumen", board: "Tablero", table: "Tabla", plan: "Plan",
-      specs: "Especificación", prompts: "Prompts", workflows: "Flujos", activity: "Actividad",
-      filters: "Filtros", theme: "Tema", reload: "Recargar", close: "Cerrar", detail: "Detalle", search: "Buscar",
-      searchPh: "Buscar tareas", actSearchPh: "Buscar en la actividad",
-      specSearchPh: "Buscar", allProjects: "Todos los proyectos", pickProject: "Elegir proyecto",
-      newProject: "Nuevo proyecto", editProject: "Editar proyecto", newTask: "Nueva tarea", editTask: "Editar tarea",
-      newMilestone: "Nueva entrega", addArtifact: "Agregar artefacto", editArtifact: "Editar artefacto",
-      genPrompt: "Generar prompt", startWorkflow: "Iniciar flujo", startSession: "Nueva sesión",
-      contextPack: "Copiar contexto", copy: "Copiar", copied: "Copiado al portapapeles",
-      notSetUp: "Espacio de proyectos no configurado",
-      notSetUpText: "Esta bóveda todavía no tiene espacio de proyectos. Pedile a tu agente: \"configurá un proyecto para este repositorio\" (o ejecutá nexo work init).",
-      noProjects: "Todavía no hay proyectos",
-      noProjectsText: "Pedile a tu agente: \"configurá un proyecto para este repositorio\", o creá uno con Nuevo proyecto.",
-      noRes: "No se pudo cargar", saved: "Cambio aplicado",
-      conflict: "El proyecto cambió desde que fue leído. Se recargaron los datos actuales; revisá e intentá de nuevo.",
-      previewBtn: "Previsualizar", applyBtn: "Aplicar cambio", confirmApproveBtn: "Confirmar aprobación",
-      cancelBtn: "Cancelar", previewPlanned: "Listo para aplicar (validación correcta)",
-      previewRefused: "Rechazado por el servidor", gateUnmetTitle: "Compuerta de etapa no cumplida",
-      gateMissing: "Falta para completar la etapa", gateSatisfied: "Cumplido",
-      warningsH: "Avisos", userApprovalBanner: "Requiere aprobación del usuario",
-      userApprovalNote: "Solo el usuario puede realizar esta acción. Confirmar envía la decisión con \"by\": \"user\".",
-      badgeCaptured: "Capturada por Nexo", badgeClaim: "Declaración sin captura", badgeNotAgreed: "Comando no acordado: no verifica nada",
-      "st-backlog": "Backlog", "st-ready": "Lista", "st-in_progress": "En curso", "st-blocked": "Bloqueada",
-      "st-in_review": "En revisión", "st-verification": "Verificación", "st-done": "Hecha", "st-cancelled": "Cancelada",
-      "pr-urgent": "Urgente", "pr-high": "Alta", "pr-medium": "Media", "pr-low": "Baja", "pr-none": "Sin prio",
-      "vr-none": "sin verificar", "vr-pending": "por verificar", "vr-passed": "verificada", "vr-reviewed": "revisada por un agente", "vr-failed": "chequeo fallido", "vr-waived": "aceptada por vos",
-      "fam-spec": "Requisitos", "fam-decision": "Decisiones",
-      "fam-knowledge": "Conocimiento", "fam-risk": "Riesgos",
-      "ast-draft": "Borrador", "ast-proposed": "Propuesto", "ast-approved": "Aprobado",
-      "ast-superseded": "Reemplazado", "ast-rejected": "Rechazado",
-      "pst-draft": "Borrador", "pst-generated": "Generado", "pst-edited": "Editado",
-      "pst-approved": "Aprobado", "pst-executed": "Ejecutado", "pst-superseded": "Reemplazado",
-      "rst-running": "En curso", "rst-waiting_approval": "Esperando aprobación", "rst-waiting_input": "Esperando datos",
-      "rst-paused": "Pausado", "rst-failed": "Fallido", "rst-cancelled": "Cancelado", "rst-completed": "Completado",
-      "sst-pending": "Pendiente", "sst-active": "Activa", "sst-waiting_approval": "Esp. aprobación",
-      "sst-passed": "Aprobada", "sst-failed": "Fallida", "sst-skipped": "Omitida",
-      openTasks: "Tareas abiertas", doneTasks: "Hechas",
-      stage: "Etapa", status: "Estado", priority: "Prioridad", rigor: "Rigor",
-      type: "Tipo", target: "Fecha objetivo", start: "Inicio", repository: "Repositorio", stack: "Stack",
-      purpose: "Propósito", description: "Descripción", objectives: "Objetivos", instructions: "Instrucciones",
-      milestonesH: "Entregas", noMilestones: "Todavía no hay entregas.", blockingReasons: "Impide cerrar",
-      closeMilestone: "Cerrar entrega", reopenMilestone: "Reabrir", readyH: "Listas para empezar",
-      blockedH: "Bloqueadas", overdueH: "Vencidas",
-      moveTo: "Mover a…", waitsFor: "espera a", showMore: "Mostrar más ({n} restantes)",
-      showArchived: "Mostrar archivadas", archivedBadge: "Archivada", groupBy: "Agrupar por", noGroup: "Sin agrupar",
-      clearFilters: "Limpiar filtros", allL: "Todos", noneL: "(ninguno)", noTasksMatch: "Ninguna tarea coincide con los filtros.",
-      colId: "ID", colTitle: "Título", colStatus: "Estado", colPriority: "Prioridad", colDue: "Vence",
-      colMilestone: "Entrega", colVerif: "Verificación", colUpdated: "Actualizada",
-      taskPanel: "Tarea", kind: "Clase", role: "Rol", assignee: "Asignado", milestone: "Entrega",
-      due: "Fecha límite", estimate: "Estimación", actual: "Real", labels: "Etiquetas", paths: "Rutas propias",
-      requirements: "Requisitos", checks: "Chequeos requeridos", linkedRun: "Flujo", linkedPrompt: "Prompt",
-      criteriaH: "Criterios de aceptación", noCriteria: "Sin criterios de aceptación.",
-      depsH: "Dependencias", evidenceH: "Verificación y evidencia",
-      addEvidence: "Registrar evidencia", waiveBtn: "Eximir verificación",
-      archiveBtn: "Archivar", restoreBtn: "Restaurar", commentsH: "Comentarios",
-      addCommentPh: "Escribí un comentario…", addCommentBtn: "Comentar", historyH: "Historial",
-      traceBtn: "Trazabilidad", impactBtn: "Impacto", reasonL: "Motivo", noteL: "Nota (opcional)",
-      reasonReq: "Motivo (obligatorio)",
-      planScope: "Alcance", wholeProject: "Todo el proyecto", criticalPathH: "Camino crítico",
-      wavesH: "Olas de ejecución en paralelo",
-      parallelSafe: "Grupos seguros en paralelo", noWaves: "No hay tareas abiertas",
-      kickoffH: "Arranque", kickoffSub: "Lo que definís con tu agente antes de que alguien escriba código.", kickoffReady: "listo",
-      "ko-assignment": "La consigna está identificada", "ko-course-rules": "Las reglas de la materia están registradas",
-      "ko-brief": "El resumen del proyecto está aprobado", "ko-requirements": "Cada ítem de la consigna es un requisito aprobado",
-      "ko-deliveries": "Las entregas tienen contenido", "ko-dod": "La definición de terminado está aprobada",
-      "ko-test-strategy": "Cómo se prueba está aprobado", "ko-repository": "El código tiene su repositorio Git, fuera de la bóveda",
-      "ko-questions": "No hay preguntas bloqueantes abiertas", "ko-worker-commits": "Está decidido si los workers pueden hacer commits en su rama",
-      koMissing: "falta", koOptional: "opcional",
-      noRequirements: "Todavía no hay requisitos.",
-      "cov-uncovered": "sin tarea", "cov-planned": "planificado", "cov-implemented": "implementado", "cov-accepted": "aceptado",
-      course: "Materia", "src-assignment": "Consigna", "src-rubric": "Rúbrica", "src-theory": "Teoría",
-      "src-practice": "Práctica", "src-reference": "Referencia",
-      lanesH: "Ramas de trabajo", lanesSub: "Cómo se reparte el trabajo abierto en ramas y agentes según tu perfil de orquestación. Nexo no inicia nada.",
-      laneLead: "Principal: tu chat", laneNoBranch: "sin rama", laneRound: "Ronda",
-      bodyH: "Contenido", linksH: "Artefactos vinculados", revisionsH: "Revisiones",
-      proposeBtn: "Proponer", approveBtn: "Aprobar", rejectBtn: "Rechazar", supersedeBtn: "Reemplazar",
-      toDraftBtn: "Volver a borrador", supersededByL: "Reemplazado por (ID de artefacto)", privateL: "Privado (excluir de prompts por defecto)",
-      versionsH: "Versiones", checkFreshBtn: "Verificar vigencia", diffWithL: "Comparar con", noDiff: "Ver texto",
-      editVersionBtn: "Editar como nueva versión", regenBtn: "Generar nueva versión", supersedeVerBtn: "Reemplazar",
-      freshOk: "Vigente: el contexto del prompt coincide con el proyecto actual.",
-      freshStale: "Contexto desactualizado:", gapsH: "Vacíos (gaps)", blockingBadge: "Bloqueante",
-      assumptionsH: "Supuestos", contextManifestH: "Manifiesto de contexto", promptTextH: "Texto del prompt",
-      acceptGapsL: "Aceptar vacíos bloqueantes sin resolver (aprobar igual)", intentL: "Intención / instrucciones extra",
-      includeRepoL: "Inspeccionar archivos del repositorio",
-      contractH: "Contrato de la etapa actual", gateH: "Compuerta de etapa",
-      completeStageBtn: "Completar etapa", failStageBtn: "Fallar etapa", reqInputBtn: "Pedir datos",
-      pauseBtn: "Pausar", resumeBtn: "Reanudar", retryBtn: "Reintentar etapa", rerunBtn: "Re-ejecutar etapa…",
-      skipStageBtn: "Omitir etapa", cancelRunBtn: "Cancelar flujo", outputsL: "Vincular artefactos producidos a esta etapa",
-      assignmentsH: "Asignaciones de trabajadores", addAssignBtn: "Agregar asignación", runLogH: "Registro del flujo",
-      templateStagesH: "Etapas de la plantilla", needsL: "Requiere", producesL: "Produce", evidenceReqL: "Evidencia",
-      approvalReqL: "Aprobación del usuario", forbiddenL: "Prohibido", onFailL: "Si falla →",
-      colBy: "Por", colSummary: "Resumen",
-      noActivity: "Todavía no hay actividad registrada.",
+      "sg-idea": "Idea", "sg-discovery": "Exploración", "sg-requirements": "Requisitos", "sg-design": "Diseño", "sg-implementation": "Implementación", "sg-verification": "Verificación", "sg-delivery": "Entrega", "sg-maintenance": "Mantenimiento", "sg-closed": "Cerrado",
+      "rg-light": "Liviano", "rg-standard": "Normal", "rg-rigorous": "Riguroso",
+      "ty-software": "Software", "ty-research": "Investigación", "ty-academic": "Académico", "ty-infrastructure": "Infraestructura", "ty-automation": "Automatización", "ty-personal": "Personal", "ty-other": "Otro",
+      "tk-feature": "Función nueva", "tk-bug": "Error", "tk-chore": "Mantenimiento", "tk-research": "Investigación", "tk-docs": "Documentación", "tk-test": "Pruebas", "tk-spike": "Ensayo", "tk-design": "Diseño", "tk-other": "Otra",
+      "fam-spec": "Requisitos y definiciones", "fam-decision": "Decisiones", "fam-knowledge": "Conocimiento", "fam-risk": "Riesgos",
+      "ast-draft": "Borrador", "ast-proposed": "Propuesto", "ast-approved": "Aprobado", "ast-superseded": "Reemplazado", "ast-rejected": "Rechazado",
+      "pst-draft": "Borrador", "pst-generated": "Por aprobar", "pst-edited": "Por aprobar", "pst-approved": "Aprobada", "pst-executed": "Usada", "pst-superseded": "Reemplazada",
+      "rst-running": "En curso", "rst-waiting_approval": "Espera tu aprobación", "rst-waiting_input": "Te espera a vos", "rst-paused": "En pausa", "rst-failed": "Falló", "rst-cancelled": "Cancelado", "rst-completed": "Completado",
+      "sst-pending": "pendiente", "sst-active": "ahora", "sst-waiting_approval": "aprobación", "sst-passed": "hecha", "sst-failed": "falló", "sst-skipped": "omitida",
+      "as-planned": "por empezar", "as-started": "trabajando", "as-reported": "informado, sin revisar", "as-accepted": "aceptado", "as-rejected": "rechazado",
+      "cov-uncovered": "sin tarea", "cov-planned": "planificado", "cov-implemented": "implementado", "cov-accepted": "hecho",
+      "kd-brief": "Resumen del proyecto", "kd-dod": "Definición de terminado", "kd-test-strategy": "Cómo se prueba", "kd-requirement": "Requisito", "kd-decision": "Decisión", "kd-risk": "Riesgo", "kd-open-question": "Pregunta abierta", "kd-constraint": "Restricción", "kd-problem": "Problema", "kd-architecture": "Arquitectura", "kd-conventions": "Convenciones", "kd-vision": "Visión", "kd-story": "Historia de usuario", "kd-nfr": "Requisito de calidad", "kd-use-case": "Caso de uso", "kd-assumption": "Supuesto", "kd-acceptance": "Aceptación", "kd-api": "API", "kd-data-model": "Modelo de datos", "kd-security": "Seguridad", "kd-threat-model": "Modelo de amenazas", "kd-overview": "Panorama", "kd-environment": "Entorno", "kd-current-state": "Estado actual", "kd-limitation": "Limitación", "kd-tech-debt": "Deuda técnica", "kd-integration": "Integración", "kd-research": "Investigación", "kd-review": "Revisión", "kd-note": "Nota", "kd-changelog": "Cambios", "kd-plan": "Plan",
+      "ko-assignment": "Cuál es la consigna", "ko-course-rules": "Las reglas de la materia", "ko-brief": "Qué es el proyecto y qué queda afuera", "ko-requirements": "Los requisitos de la consigna",
+      "ko-deliveries": "Qué se entrega", "ko-dod": "Cuándo una tarea está terminada", "ko-test-strategy": "Cómo se prueba", "ko-repository": "La carpeta del código", "ko-questions": "Las preguntas abiertas",
+      "act-task.add": "Tarea creada", "act-task.update": "Tarea editada", "act-task.move": "Tarea movida", "act-task.criteria": "Criterio marcado", "act-task.waive": "Aceptada sin chequeos", "act-task.archive": "Tarea archivada o restaurada", "act-task.comment": "Comentario",
+      "act-artifact.add": "Documento escrito", "act-artifact.update": "Documento editado", "act-artifact.status": "Documento", "act-milestone.add": "Entrega creada", "act-milestone.delete": "Entrega eliminada", "act-milestone.update": "Entrega actualizada",
+      "act-project.create": "Proyecto creado", "act-project.update": "Proyecto editado", "act-evidence.add": "Comprobación registrada", "act-prompt.generate": "Consigna escrita", "act-prompt.edit": "Consigna editada", "act-prompt.approve": "Consigna aprobada", "act-prompt.supersede": "Consigna reemplazada",
+      "act-run.start": "Flujo iniciado", "act-run.complete": "Etapa completada", "act-run.approve": "Etapa aprobada", "act-run.reject": "Etapa rechazada", "act-run.fail": "Etapa fallida", "act-session.start": "Sesión iniciada", "act-session.report": "Sesión terminada", "act-assignment": "Trabajo asignado", "act-notebook": "Cuaderno creado",
     },
   };
 
-  const { HOST, LANG, t, h, add, put, shape, mark, showDialog, say, fold, session, toggleTheme, call } = nexoPage("work", STR);
+  const { HOST, LANG, t, h, add, put, shape, mark, showDialog, say, fold, localDate, session, toggleTheme, call } = nexoPage("work", STR);
+  const known = (key, fallback) => (key in STR.en ? t(key) : fallback);
+  const engine = nexoEngine(LANG, known);
 
-  // ---------------------------------------------------------------- icons
   const ICONS = {
-    plus: "M12 5v14M5 12h14",
-    x: "M6 6l12 12M18 6L6 18",
-    check: "M5 12l5 5L20 7",
-    reload: "M20.5 12a8.5 8.5 0 1 1-2.6-6.1M20.5 3.4v5.2h-5.2",
-    search: "M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14M20 20l-4-4",
-    filter: "M4 5h16l-6 7v6l-4-2v-4z",
+    plus: "M12 5v14M5 12h14", x: "M6 6l12 12M18 6L6 18", reload: "M20.5 12a8.5 8.5 0 1 1-2.6-6.1M20.5 3.4v5.2h-5.2",
+    search: "M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14M20 20l-4-4", copy: "M9 9h10v11H9zM5 15H4V4h11v1",
     theme: "M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4M12 7.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9",
-    arrow: "M5 12h14M13 6l6 6-6 6",
-    copy: "M9 9h10v11H9zM5 15H4V4h11v1",
   };
-  const icon = (name) => shape(24, ICONS[name] || ICONS.plus);
-
-  const RAIL_PATHS = {
-    context: "M7 3h9v11H7zM7 6H4v11h9v-3M9.5 6.5h4M9.5 9.5h4",
-    projects: "M3 4h7v6H3zM12 4h5v6h-5zM3 12h5v5H3zM10 12h7v5h-7z",
-    overview: "M3 4h14v12H3zM3 8h14M8 8v8",
-    board: "M3 4h4v12H3zM8.5 4h4v9h-4zM14 4h3v11h-3z",
-    table: "M3 4h14v12H3zM3 8h14M3 12h14M8 4v12",
-    plan: "M3 5h8M3 10h11M3 15h9M13 3l4 2-4 2",
-    specs: "M5 3h8l3 3v11H5zM13 3v3h3M7.5 9.5h6M7.5 13h6",
-    prompts: "M3 4h14v12H3zM6 8l3 2.5L6 13M10.5 13H14",
-    workflows: "M3 10h3.5l2-4 3 8 2-4H17",
-    activity: "M3.5 10a6.5 6.5 0 1 0 2-4.6M3.5 3.5v3h3M10 6.5V10l2.5 1.5",
-    filter: "M3.5 5h13l-5 6v5l-3-1.5V11z",
+  const RAIL = {
+    projects: "M3 4h7v6H3zM12 4h5v6h-5zM3 12h5v5H3zM10 12h7v5h-7z", context: "M7 3h9v11H7zM7 6H4v11h9v-3M9.5 6.5h4M9.5 9.5h4",
     theme: "M10 2.5v1.5M10 16v1.5M2.5 10H4M16 10h1.5M4.7 4.7l1 1M14.3 14.3l1 1M4.7 15.3l1-1M14.3 5.7l1-1M10 6.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7",
   };
-  const railIcon = (name) => shape(20, RAIL_PATHS[name] || RAIL_PATHS.projects);
+  const icon = (name) => shape(24, ICONS[name]);
 
-  const numId = (id) => { const m = /-(\d+)$/.exec(String(id || "")); return m ? Number(m[1]) : 0; };
-  const splitList = (txt) => String(txt || "").split(/[\n,]+/).map((x) => x.trim()).filter(Boolean);
-  const splitLines = (txt) => String(txt || "").split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
-  const fmtWhen = (iso) => (iso ? String(iso).replace("T", " ").replace(/Z$/, "") : "—");
-
-  // ---------------------------------------------------------------- application state
-  // four tabs, each with its parts in the segmented control
-  const TABS = { overview: ["summary", "requirements", "activity"], tasks: ["board", "table", "plan"], specs: ["specs"], execution: ["workflows", "prompts", "sessions"] };
-  const tabOf = (view) => Object.keys(TABS).find((tab) => TABS[tab].includes(view)) || null;
-  const FAMILIES = ["spec", "decision", "knowledge", "risk"];
+  // ---------------------------------------------------------------- state
   const COLUMNS = [["planned", ["backlog", "ready"]], ["doing", ["in_progress", "blocked"]], ["review", ["in_review", "verification"]], ["closed", ["done", "cancelled"]]];
-  const GROUPS = [["status", "status"], ["priority", "priority"], ["milestone", "milestone"], ["role", "role"], ["verification", "colVerif"]];
+  const CLOSED = ["done", "cancelled"];
   // a tone is a dot: ok settled, amber waits for someone, bad wrong, on active now, none nothing to say
-  const STATUS_TONE = { done: "ok", in_progress: "on", blocked: "bad", in_review: "amber", verification: "amber" };
-  const VERIF_TONE = { passed: "ok", failed: "bad", pending: "amber", reviewed: "amber" };
-  const ART_TONE = { approved: "ok", proposed: "amber", rejected: "bad" };
-  const ARTIFACT_TRANSITIONS = {
-    draft: ["proposed", "approved", "rejected"],
-    proposed: ["draft", "approved", "rejected"],
-    approved: ["proposed", "superseded"],
-    rejected: ["draft"],
-    superseded: [],
-  };
-  const PROJECT_STAGES = ["idea", "discovery", "requirements", "design", "implementation", "verification", "delivery", "maintenance", "closed"];
-  const PROJECT_STATUSES = ["active", "paused", "completed", "archived"];
-  const PROJECT_TYPES = ["software", "research", "academic", "infrastructure", "automation", "personal", "other"];
-  const TASK_KINDS = ["feature", "bug", "chore", "research", "docs", "test", "spike", "design", "other"];
-  const EVIDENCE_KINDS = ["test", "build", "lint", "typecheck", "scope", "review", "security", "performance", "manual", "other"];
-  const EVIDENCE_STATUSES = ["passed", "failed", "skipped", "not_applicable", "needs_infra", "not_run"];
-  const RIGORS = ["light", "standard", "rigorous"];
-  const RISKS = ["low", "medium", "high"];
-  const SIZES = ["small", "medium", "large"];
-  const SESSION_KINDS = ["ideation", "implementation", "review"];
-  const RUNTIMES = ["claude-code", "codex", "gemini", "opencode", "cursor", "orca", "manual", "other"];
-
-  const BOARD_CHUNK = 60;
-  const TABLE_CHUNK = 100;
-  const ACT_CHUNK = 120;
+  const TASK_TONE = { done: "ok", in_progress: "on", blocked: "bad", in_review: "amber", verification: "amber" };
+  const CHECK_TONE = { passed: "ok", waived: "ok", failed: "bad", pending: "amber", reviewed: "amber" };
+  const DOC_TONE = { approved: "ok", draft: "amber", proposed: "amber", rejected: "bad" };
+  const RUN_TONE = { running: "on", waiting_approval: "amber", waiting_input: "amber", failed: "bad", completed: "ok" };
+  const STAGE_TONE = { active: "on", waiting_approval: "amber", failed: "bad", passed: "ok" };
+  const LOTS = 60;
 
   const st = {
-    state: null,          // /api/state
-    pid: session.get("nexo-work-pid") || null,
-    proj: null,           // /api/project
-    revision: null,
-    view: tabOf(session.get("nexo-work-view")) || session.get("nexo-work-view") === "projects" ? session.get("nexo-work-view") : session.get("nexo-work-pid") ? "summary" : "projects",
-    last: {},             // the part last seen of each tab
-    pinOpen: {},
-    side: false,
-    // filters shared by Board & Table
-    flt: { statuses: [], priorities: [], role: "", assignee: "", milestone: "", label: "", verifs: [] },
-    query: "",
-    colLimits: {},
-    // table settings
-    sortBy: "priority",
-    sortDir: "asc",
-    groupBy: "",
-    showArchived: false,
-    tableLimit: TABLE_CHUNK,
-    // task side panel
-    selTask: null,
-    taskDetail: null,
-    taskTrace: null,
-    taskImpact: null,
-    dragTaskId: null,
-    // plan view
-    planData: null,
-    planRun: "",
-    // specs view
-    specFam: "",
-    specStatus: "",
-    specQuery: "",
-    selSpec: null,
-    specDetail: null,
-    specImpact: null,
-    // prompts view
-    selPrompt: null,
-    selPromptVer: null,
-    promptData: null,
-    promptDiffFrom: "",
-    promptDiffData: null,
-    promptFresh: null,
-    // workflows view
-    selRun: null,
-    runDetail: null,
-    // activity view
-    activity: null,
-    actQuery: "",
-    actBy: "",
-    actLimit: ACT_CHUNK,
+    state: null, pid: session.get("nexo-work-pid") || null, proj: null, view: session.get("nexo-work-view") || "summary",
+    last: {}, task: null, doc: null, note: null, prompt: null, run: null, plan: null, lanes: null, activity: null,
+    query: "", delivery: "", status: "", sort: ["status", 1], limits: {}, family: "", docQuery: "", by: "", open: {},
   };
+  const app = document.getElementById("app"), dialog = document.getElementById("dialog"), els = {};
+  dialog.addEventListener("close", () => { if (!dialog.open) dialog.replaceChildren(); });  // the event may come after another form opened
+  const list = (key) => (st.proj && st.proj[key]) || [];
+  const byId = (key, id) => list(key).find((x) => x.id === id) || null;
+  const familyOf = (kind) => ((st.state && st.state.artifact_kinds) || {})[kind] || "knowledge";
+  const kindName = (kind) => known("kd-" + kind, kind);
+  const canGo = (from, to) => (((st.state && st.state.transitions) || {})[from] || []).includes(to);
+  const pending = (doc) => ["spec", "decision"].includes(familyOf(doc.kind)) && ["draft", "proposed"].includes(doc.status);
 
-  const app = document.getElementById("app");
-  const dialog = document.getElementById("dialog");
-  const els = {};
-  let loadSeq = 0;
+  /* The parts of each tab. One without anything to show is not offered. */
+  function tabs() {
+    const live = list("tasks").filter((x) => !x.archived && !CLOSED.includes(x.status));
+    const found = {
+      overview: ["summary", "activity"],
+      tasks: ["board", "list", live.some((x) => (x.depends_on || []).length || (x.paths || []).length) && "plan"],
+      documents: ["docs", (((st.proj || {}).coverage || {}).total || 0) > 0 && "requirements", "notes"],
+      agent: [list("runs").length && "runs", list("prompts").length && "prompts", list("sessions").length && "sessions"],
+    };
+    return Object.entries(found).map(([tab, views]) => [tab, views.filter(Boolean)]).filter(([, views]) => views.length);
+  }
+  const tabOf = (view) => (tabs().find(([, views]) => views.includes(view)) || [null])[0];
 
-  // ---------------------------------------------------------------- badges & helpers
-  const taskStates = () => (st.state && st.state.task_states) || ["backlog", "ready", "in_progress", "blocked", "in_review", "verification", "done", "cancelled"];
-  const priorities = () => (st.state && st.state.priorities) || ["urgent", "high", "medium", "low", "none"];
-  const transitionsOf = (status) => ((st.state && st.state.transitions && st.state.transitions[status]) || []);
-  const familyOf = (kind) => ((st.state && st.state.artifact_kinds && st.state.artifact_kinds[kind]) || "knowledge");
-  const taskById = (id) => ((st.proj && st.proj.tasks) || []).find((x) => x.id === id) || null;
-
+  // ---------------------------------------------------------------- small pieces
+  const dot = (tone) => h("span", { class: "dot" + (tone ? " " + tone : "") });
+  const chip = (tone, label) => h("span", { class: "chip " + (tone || "") }, label);
+  const btn = (label, onclick, primary) => h("button", { class: "act" + (primary ? " primary" : ""), type: "button", onclick }, label);
+  const mini = (label, onclick) => h("button", { class: "mini", type: "button", onclick }, label);
+  const kv = (k, v) => (v == null || v === "" ? null : h("div", null, h("span", { class: "k" }, k), h("span", { class: "v" }, v)));
+  const field = (label, control) => h("label", { class: "fld" }, h("span", null, label), control);
+  const empty = (title, text, ...actions) => h("div", { class: "empty" }, title ? h("b", null, title) : null, text, actions.length ? h("div", { class: "acciones" }, actions) : null);
+  const options = (pairs, now) => pairs.map(([value, label]) => h("option", { value, selected: value === (now || "") }, label));
+  const lines = (text) => String(text || "").split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+  const words = (text) => String(text || "").split(",").map((x) => x.trim()).filter(Boolean);
+  const day = (iso) => (iso ? new Date(iso.length === 10 ? iso + "T12:00:00" : iso).toLocaleDateString(LANG, { day: "numeric", month: "short", year: "numeric" }) : "");
+  const moment = (iso) => (iso ? new Date(iso).toLocaleString(LANG, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
+  function gauge(done, total) {
+    const n = 24, on = total ? Math.round((done / total) * n) : 0;
+    return h("div", { class: "gauge" }, h("span", { class: "t", "aria-hidden": "true" }, Array.from({ length: n }, (_, k) => h("i", { class: k < on ? "" : "off" }))),
+      h("span", null, `${total ? Math.round((done / total) * 100) : 0}%`));
+  }
+  function ticks(done, total) {
+    const n = Math.min(total, 16), on = total ? Math.round((done / total) * n) : 0;
+    return n ? h("span", { class: "ticks", "aria-hidden": "true" }, Array.from({ length: n }, (_, k) => h("i", { class: k < on ? "" : "off" }))) : null;
+  }
+  /* A part that stays open or closed while the page refreshes */
+  const folded = (key, label, ...kids) => h("details", { open: Boolean(st.open[key]), ontoggle: (ev) => { st.open[key] = ev.target.open; } }, h("summary", { class: "h3" }, label), kids);
+  /* One line that is written and sent with Enter. Its key keeps the focus after the page refreshes. */
+  const quick = (key, label, send) => h("form", { class: "quick", onsubmit: async (ev) => {
+    ev.preventDefault();
+    const input = ev.target.querySelector("input"), value = input.value.trim();
+    if (value && await send(value)) { const next = els.stage.querySelector(`[data-key="${key}"]`); if (next) { next.value = ""; next.focus(); } }
+  } }, icon("plus"), h("input", { type: "text", maxlength: 200, "data-key": key, placeholder: label, "aria-label": label }));
 
   let toastTimer = null;
-  function toast(msg, kind, list) {
+  function toast(text, { bad, action, lines: more } = {}) {
     document.querySelectorAll(".toast").forEach((n) => n.remove());
-    const items = (list || []).filter(Boolean);
-    const el = h("div", { class: "toast brk" + (kind ? " " + kind : ""), role: kind === "bad" ? "alert" : "status" },
-      h("span", null, msg),
-      items.length ? h("ul", null, items.map((w) => h("li", null, w))) : null);
+    const el = h("div", { class: "toast brk" + (bad ? " bad" : ""), role: bad ? "alert" : "status" },
+      h("div", { class: "toast-row" }, h("span", null, text), action ? h("button", { class: "mini", type: "button", onclick: () => { el.remove(); action[1](); } }, action[0]) : null),
+      more && more.length ? h("ul", null, more.map((x) => h("li", null, x))) : null);
     document.body.append(el);
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.remove(), kind === "bad" || items.length ? 8000 : 2800);
+    toastTimer = setTimeout(() => el.remove(), bad || action || (more && more.length) ? 8000 : 2600);
+  }
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); } catch (e) {
+      const area = h("textarea", { value: text });
+      document.body.append(area); area.select(); document.execCommand("copy"); area.remove();
+    }
+    toast(t("copied"));
   }
 
-  function fatal(msg) {
-    const el = document.getElementById("loading");
-    el.hidden = false;
-    el.textContent = `${t("noRes")}: ${msg}`;
+  // ---------------------------------------------------------------- the little Markdown that notes and documents use
+  function inline(text) {
+    return String(text).split(/(\*\*[^*\n]+\*\*|`[^`\n]+`|(?<!\w)_[^_\n]+_(?!\w)|\[\[[^\]\n]+\]\]|\[[^\]\n]+\]\([^)\n]+\))/).map((x) => {
+      if (/^\*\*.+\*\*$/.test(x)) return h("strong", null, inline(x.slice(2, -2)));
+      if (/^_.+_$/.test(x)) return h("em", null, inline(x.slice(1, -1)));
+      if (/^`.+`$/.test(x)) return h("code", null, x.slice(1, -1));
+      const wiki = /^\[\[([^\]|]+)(?:\|([^\]]+))?\]\]$/.exec(x), link = wiki || /^\[([^\]]+)\]\(([^)]+)\)$/.exec(x);
+      if (!link) return x;
+      const [label, target] = wiki ? [wiki[2] || wiki[1], wiki[1]] : [link[1], link[2]];
+      const note = noteCalled(target);
+      return note ? h("button", { class: "link", type: "button", onclick: () => openNote(note) }, label) : h("span", { class: "text-2", title: target }, label);
+    });
+  }
+  const noteCalled = (target) => {
+    const name = decodeURIComponent(String(target).split("#")[0].replace(/%(?![0-9a-f]{2})/gi, "%25")).replace(/^\.\//, "");
+    const found = ((st.proj && st.proj.notebook) || { notes: [] }).notes.find((n) => n.note === name || n.note === name + ".md");
+    return found ? found.note : null;
+  };
+  /* onItem(li, text, section) may add something to each first-level item; sections are counted by their "##" */
+  function prose(text, onItem) {
+    const out = h("div", { class: "prose" });
+    let para = [], items = null, code = null, table = null, section = 0;
+    const flush = () => {
+      if (para.length) out.append(h("p", null, inline(para.join("\n"))));
+      if (items) out.append(h(items.tag, null, items.rows.map((row) => { const li = h("li", null, inline(row.text)); if (onItem && !row.deep) onItem(li, row.text, section); return li; })));
+      if (table) {
+        const [head, ...rows] = table.filter((r) => !/^[\s|:-]+$/.test(r)).map((r) => r.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim()));
+        out.append(h("div", { class: "tbl-in" }, h("table", null, h("thead", null, h("tr", null, (head || []).map((c) => h("th", null, inline(c))))), h("tbody", null, rows.map((r) => h("tr", null, r.map((c) => h("td", null, inline(c)))))))));
+      }
+      para = []; items = null; table = null;
+    };
+    for (const line of String(text || "—").split(/\r?\n/)) {
+      if (/^\s*```/.test(line)) { if (code) { out.append(h("pre", null, code.join("\n"))); code = null; } else { flush(); code = []; } continue; }
+      if (code) { code.push(line); continue; }
+      const head = /^(#{1,6})\s+(.+)$/.exec(line), item = /^(\s*)([-*]|\d+[.)])\s+(.+)$/.exec(line);
+      if (head) { flush(); if (head[1] === "##") section++; out.append(h(head[1].length < 3 ? "h3" : "h4", null, inline(head[2]))); }
+      else if (item) {
+        const tag = /\d/.test(item[2]) ? "ol" : "ul";
+        if (!items || (!item[1] && items.tag !== tag)) { flush(); items = { tag, rows: [] }; }
+        items.rows.push({ text: item[3], deep: Boolean(item[1]) });
+      } else if (/^\s*\|/.test(line)) { if (!table) { flush(); table = []; } table.push(line); }
+      else if (!line.trim()) flush();
+      else if (items && /^\s/.test(line)) items.rows[items.rows.length - 1].text += " " + line.trim();
+      else { if (items || table) flush(); para.push(line); }
+    }
+    if (code) out.append(h("pre", null, code.join("\n")));
+    flush();
+    return out;
   }
 
-  const rowKV = (k, v, cls) => (v == null || v === "" ? null
-    : h("div", null, h("span", { class: "k" }, k), h("span", { class: "v" + (cls ? " " + cls : "") }, v)));
-  const field = (label, control) => h("label", { class: "fld" }, h("span", null, label), control);
-
-  // ---------------------------------------------------------------- data loading
-  async function loadAll(keepSub) {
-    const my = ++loadSeq;
+  // ---------------------------------------------------------------- reading
+  const read = (path, op) => call(path, { op: Object.assign({ project: st.pid }, op) });
+  let seq = 0;
+  async function load() {
+    const my = ++seq;
     const state = await call("/api/state");
-    if (my !== loadSeq) return;
-    if (state.ok === false) return fatal(state.error || t("noRes"));
+    if (my !== seq) return;
+    if (state.ok === false) {
+      if (st.state) return void toast(engine.tell(state.error) || t("noRes"), { bad: true });
+      const el = document.getElementById("loading");
+      el.hidden = false; el.textContent = `${t("noRes")}: ${engine.tell(state.error)}`;
+      return;
+    }
     st.state = state;
-    if (!state.set_up) {
-      st.pid = null; st.proj = null; st.revision = null;
-      renderAll();
-      return;
-    }
-    const knownIds = (state.projects || []).filter((p) => !p.error).map((p) => p.id);
-    if (st.pid && !knownIds.includes(st.pid)) {
-      st.pid = null; st.proj = null; st.revision = null;
-      session.set("nexo-work-pid", "");
-    }
-    if (!st.pid && st.view !== "projects" && knownIds.length === 1) {
-      st.pid = knownIds[0];
-      session.set("nexo-work-pid", st.pid);
-    }
-    if (!st.pid) {
-      st.view = "projects";
-      renderAll();
-      return;
-    }
-    await reloadProject(keepSub);
+    const ids = (state.projects || []).filter((p) => !p.error).map((p) => p.id);
+    if (!ids.includes(st.pid)) st.pid = st.view !== "projects" && ids.length === 1 ? ids[0] : null;
+    if (!st.pid || st.view === "projects") { st.view = "projects"; return renderAll(); }
+    const proj = await read("/api/project");
+    if (my !== seq) return;
+    if (proj.ok === false) { st.pid = null; st.proj = null; st.view = "projects"; renderAll(); return void toast(engine.tell(proj.error) || t("noRes"), { bad: true }); }
+    st.proj = proj; st.plan = null; st.activity = null;
+    if (st.task) { const now = byId("tasks", st.task.item.id) ? await read("/api/get", { id: st.task.item.id }) : null; st.task = now && now.ok !== false ? now : null; }
+    await ready();
+    if (my === seq) renderAll();
   }
-
-  async function reloadProject(keepSub) {
-    if (!st.pid) { renderAll(); return; }
-    const res = await call("/api/project", { op: { project: st.pid } });
-    if (res.ok === false) {
-      toast(res.error || t("noRes"), "bad");
-      st.pid = null; st.proj = null; st.view = "projects";
-      renderAll();
-      return;
-    }
-    st.proj = res;
-    st.revision = res.revision;
-    if (!keepSub) {
-      st.planData = null; st.activity = null;
-    }
-    const followups = [];
-    if (st.selTask) {
-      if ((res.tasks || []).some((x) => x.id === st.selTask)) followups.push(loadTaskDetail(st.selTask, true));
-      else { st.selTask = null; st.taskDetail = null; }
-    }
-    if (st.view === "plan") followups.push(loadPlan(true));
-    if (st.view === "activity") followups.push(loadActivity(true));
-    if (st.view === "specs") {
-      const arts = res.artifacts || [];
-      if (st.selSpec && arts.some((a) => a.id === st.selSpec)) followups.push(loadSpecDetail(st.selSpec, true));
-      else if (arts.length) { st.selSpec = arts[0].id; followups.push(loadSpecDetail(st.selSpec, true)); }
-      else { st.selSpec = null; st.specDetail = null; }
+  /* What the current view needs besides the project */
+  async function ready() {
+    const keep = (value) => (value.ok === false ? (toast(engine.tell(value.error) || t("noRes"), { bad: true }), null) : value);
+    const pick = (rows, now) => rows.find((x) => x.id === now) || rows[0];
+    if (!tabOf(st.view)) st.view = "summary";
+    if (st.view === "docs") { const d = pick(docRows(), st.doc && st.doc.item.id); st.doc = d ? keep(await read("/api/get", { id: d.id })) : null; }
+    if (st.view === "notes" && st.proj.notebook) {
+      const names = st.proj.notebook.notes.map((n) => n.note), now = st.note && st.note.note;
+      const name = [now, "IDEAS.md", names[0]].find((n) => names.includes(n));
+      st.note = name ? keep(await read("/api/note", { note: name })) : null;
     }
     if (st.view === "prompts") {
-      const ps = res.prompts || [];
-      const cur = ps.find((p) => p.id === st.selPrompt) || ps[0] || null;
-      if (cur) {
-        st.selPrompt = cur.id;
-        const vers = cur.versions || [];
-        if (!vers.some((v) => v.n === st.selPromptVer)) st.selPromptVer = vers.length ? vers[vers.length - 1].n : null;
-        if (st.selPromptVer) followups.push(loadPromptVersion(cur.id, st.selPromptVer, true));
-      } else {
-        st.selPrompt = null; st.selPromptVer = null; st.promptData = null;
-      }
+      const p = pick(list("prompts"), st.prompt && st.prompt.prompt), same = p && st.prompt && st.prompt.prompt === p.id;
+      st.prompt = p ? keep(await read("/api/prompt", { id: p.id, version: same ? st.prompt.version : p.versions[p.versions.length - 1].n })) : null;
     }
-    if (st.view === "workflows") {
-      const rs = res.run_details || [];
-      const cur = rs.find((r) => r.id === st.selRun) || rs[0] || null;
-      if (cur) { st.selRun = cur.id; followups.push(loadRunDetail(cur.id, true)); }
-      else { st.selRun = null; st.runDetail = null; }
-    }
-    await Promise.all(followups);
+    if (st.view === "runs") { const r = pick(list("run_details"), st.run && st.run.item.id); st.run = r ? keep(await read("/api/get", { id: r.id })) : null; }
+    if (st.view === "plan" && !st.plan) { st.plan = keep(await read("/api/plan")); st.lanes = await read("/api/lanes"); }
+    if (st.view === "activity" && !st.activity) st.activity = (keep(await read("/api/activity", { limit: 500 })) || { events: [] }).events;
+  }
+  async function setView(view) {
+    document.querySelectorAll(".toast").forEach((n) => n.remove());
+    if (view === "projects") { st.view = view; session.set("nexo-work-view", view); st.task = null; return load(); }
+    if (tabOf(view) !== tabOf(st.view)) st.task = null;  // the detail of a task belongs to where it was opened
+    st.view = view;
+    st.last[tabOf(view)] = view;
+    session.set("nexo-work-view", view);
+    await ready();
     renderAll();
   }
-
-  async function selectProject(pid, nextView) {
-    if (!pid) {
-      st.pid = null; st.proj = null; st.revision = null; st.selTask = null; st.taskDetail = null;
-      st.view = "projects";
-      session.set("nexo-work-pid", "");
-      session.set("nexo-work-view", "projects");
-      renderAll();
-      return;
-    }
-    const changed = st.pid !== pid;
-    st.pid = pid;
-    session.set("nexo-work-pid", pid);
-    if (changed) {
-      st.selTask = null; st.taskDetail = null; st.selSpec = null; st.specDetail = null;
-      st.selPrompt = null; st.promptData = null; st.selRun = null; st.runDetail = null;
-      st.planData = null; st.activity = null; st.colLimits = {}; st.tableLimit = TABLE_CHUNK;
-    }
-    st.view = nextView || (st.view === "projects" ? "summary" : st.view);
-    session.set("nexo-work-view", st.view);
-    await reloadProject(false);
+  async function openProject(pid) {
+    if (!pid) return setView("projects");
+    Object.assign(st, { pid, proj: null, view: "summary", task: null, doc: null, note: null, prompt: null, run: null, plan: null, activity: null, query: "", delivery: "", status: "", limits: {}, last: {} });
+    session.set("nexo-work-pid", pid); session.set("nexo-work-view", "summary");
+    await load();
   }
-
-  async function setView(v) {
-    if (v !== "projects" && !st.pid) return;
-    st.view = v;
-    if (tabOf(v)) st.last[tabOf(v)] = v;
-    session.set("nexo-work-view", v);
-    if (v === "plan" && !st.planData) await loadPlan(true);
-    if (v === "activity" && !st.activity) await loadActivity(true);
-    if (v === "specs" && st.proj) {
-      const arts = st.proj.artifacts || [];
-      if (!st.selSpec && arts.length) st.selSpec = arts[0].id;
-      if (st.selSpec && (!st.specDetail || st.specDetail.item.id !== st.selSpec)) await loadSpecDetail(st.selSpec, true);
-    }
-    if (v === "prompts" && st.proj) {
-      const ps = st.proj.prompts || [];
-      if (!st.selPrompt && ps.length) {
-        st.selPrompt = ps[0].id;
-        const vers = ps[0].versions || [];
-        st.selPromptVer = vers.length ? vers[vers.length - 1].n : null;
-      }
-      if (st.selPrompt && st.selPromptVer && (!st.promptData || st.promptData.prompt !== st.selPrompt || st.promptData.version !== st.selPromptVer)) {
-        await loadPromptVersion(st.selPrompt, st.selPromptVer, true);
-      }
-    }
-    if (v === "workflows" && st.proj) {
-      const rs = st.proj.run_details || [];
-      if (!st.selRun && rs.length) st.selRun = rs[0].id;
-      if (st.selRun && (!st.runDetail || st.runDetail.item.id !== st.selRun)) await loadRunDetail(st.selRun, true);
-    }
+  async function openTask(id) {
+    const found = await read("/api/get", { id });
+    if (found.ok === false) return void toast(engine.tell(found.error), { bad: true });
+    st.task = found;
+    renderAll();
+    els.pin.querySelector(".pin-hd b").focus();  // the keyboard goes on from the detail, and comes back to the task
+    say(`${t("detail")}: ${id} ${found.item.title}`);
+  }
+  function closeTask() {
+    const id = st.task && st.task.item.id;
+    st.task = null;
+    renderAll();
+    const from = id && els.stage.querySelector(`[data-task="${id}"]`);
+    if (from) from.focus();
+  }
+  async function openDoc(id) {
+    const found = await read("/api/get", { id });
+    if (found.ok === false) return void toast(engine.tell(found.error), { bad: true });
+    Object.assign(st, { doc: found, view: "docs", family: "", docQuery: "", task: null });
+    session.set("nexo-work-view", "docs");
     renderAll();
   }
+  async function openNote(note) { st.note = { note }; await setView("notes"); }
 
-  let detailSeq = 0;
-  async function loadTaskDetail(tid, quiet) {
-    const mine = ++detailSeq;
-    const res = await call("/api/get", { op: { project: st.pid, id: tid } });
-    if (mine !== detailSeq) return; // another task was opened meanwhile
-    if (res.ok === false) { if (!quiet) toast(res.error, "bad"); return; }
-    st.selTask = tid;
-    st.taskDetail = res;
-    if (!quiet) { st.taskTrace = null; st.taskImpact = null; renderAll(); }
-  }
-
-  async function loadPlan(quiet) {
-    const op = { project: st.pid };
-    if (st.planRun) op.run = st.planRun;
-    const res = await call("/api/plan", { op });
-    if (res.ok === false) { if (!quiet) toast(res.error, "bad"); return; }
-    st.planData = res;
-    const split = await call("/api/lanes", { op });
-    st.lanes = split.ok === false ? { error: split.error } : split;
-    if (!quiet) renderAll();
-  }
-
-  async function loadSpecDetail(aid, quiet) {
-    const res = await call("/api/get", { op: { project: st.pid, id: aid } });
-    if (res.ok === false) { if (!quiet) toast(res.error, "bad"); return; }
-    st.selSpec = aid;
-    st.specDetail = res;
-    st.specImpact = null;
-    if (!quiet) renderAll();
-  }
-
-  async function loadPromptVersion(pid, ver, quiet) {
-    const op = { project: st.pid, id: pid };
-    if (ver != null) op.version = Number(ver);
-    const res = await call("/api/prompt", { op });
-    if (res.ok === false) { if (!quiet) toast(res.error, "bad"); return; }
-    st.selPrompt = pid;
-    st.selPromptVer = res.version;
-    st.promptData = res;
-    st.promptDiffData = null;
-    st.promptFresh = null;
-    if (!quiet) renderAll();
-  }
-
-  async function loadRunDetail(rid, quiet) {
-    const res = await call("/api/get", { op: { project: st.pid, id: rid } });
-    if (res.ok === false) { if (!quiet) toast(res.error, "bad"); return; }
-    st.selRun = rid;
-    st.runDetail = res;
-    if (!quiet) renderAll();
-  }
-
-  async function loadActivity(quiet) {
-    const res = await call("/api/activity", { op: { project: st.pid, limit: 500 } });
-    if (res.ok === false) { if (!quiet) toast(res.error, "bad"); return; }
-    st.activity = res.events || [];
-    if (!quiet) renderAll();
-  }
-
-  // ---------------------------------------------------------------- unified Preview -> Apply Change Dialog
-  function isConflict(msg) {
-    return /changed since it was read/i.test(String(msg || ""));
-  }
-
-  function renderPreviewBox(box, res) {
-    box.replaceChildren();
-    box.hidden = false;
+  // ---------------------------------------------------------------- changing
+  let busy = false;
+  /* Send one change, or several that go together, and show the project as it stayed. Answers with the result, or null when
+     nothing was written. */
+  async function apply(ops, { done, undo, project = st.pid, show = true, quiet, more } = {}) {
+    if (busy) return null;
+    busy = true;
+    app.setAttribute("aria-busy", "true");
+    const many = Array.isArray(ops), user = (op) => Object.assign({}, op, { by: "user" });
+    const body = { op: many ? ops.map(user) : user(ops), yes: true, show: st.task && show === true ? st.task.item.id : show };
+    if (project) Object.assign(body, { project, expected: st.proj.revision });
+    const res = await call("/api/change", body);
+    busy = false;
+    app.removeAttribute("aria-busy");
     if (res.ok === false) {
-      box.append(h("div", { class: "msg err" }, h("b", null, t("previewRefused")), String(res.error || t("noRes"))));
-      return false;
+      const changed = /changed since it was read/i.test(res.error || "");
+      if (changed) await load(); else renderAll();
+      const text = changed ? t("conflict") : (res.errors && res.errors.length ? res.errors.map((x) => engine.tell(x.replace(/^change \d+: /, ""))).join(" ") : engine.tell(res.error) || t("noRes"));
+      if (quiet) quiet(text); else toast(text, { bad: true });
+      return null;
     }
-    const runRes = (res.runs && res.runs[0]) || null;
-    const gate = res.gate || (runRes && runRes.gate) || null;
-    const unmet = res.status === "gate_unmet" || res.gate_unmet || (runRes && runRes.status === "gate_unmet");
-    if (unmet) {
-      const missing = (gate && gate.missing) || [];
-      const sat = (gate && gate.satisfied) || [];
-      box.append(
-        h("div", { class: "msg err" },
-          h("b", null, t("gateUnmetTitle")),
-          h("div", null, (runRes && runRes.next) || res.next || ""),
-          missing.length ? h("div", { class: "h3" }, t("gateMissing")) : null,
-          missing.length ? h("ul", null, missing.map((m) => h("li", null, m))) : null,
-          sat.length ? h("div", { class: "h3" }, t("gateSatisfied")) : null,
-          sat.length ? h("ul", null, sat.map((m) => h("li", null, m))) : null));
-      return false;
+    if (res.now && project) {
+      st.proj = res.now; st.plan = null; st.activity = null;
+      if (res.item) st.task = res.item;
+      const card = (st.state.projects || []).find((p) => p.id === project);
+      if (card) Object.assign(card, { name: res.now.project.name, status: res.now.project.status });
+      await ready();
+      renderAll();
     }
+    toast(done || t("saved"), { action: undo ? [t("undo"), () => apply(undo, { done: t("undone") })] : null, lines: [...(more ? more(res) : []), ...(res.warnings || (res.changes || []).flatMap((x) => x.warnings || [])).map(engine.tell)] });
+    return res;
+  }
 
-    const details = [];
-    if (res.action) details.push(`${res.action} · ${res.status || "planned"}`);
-    if (res.created && res.created.length) details.push(`+ ${res.created.join(", ")}`);
-    if (res.moved && res.moved.length) details.push(...res.moved.map((m) => `${m.task}: ${m.from} → ${m.to}`));
-    if (res.unblocked && res.unblocked.length) details.push(`Unblocked: ${res.unblocked.join(", ")}`);
-    if (res.changed && res.changed.length) details.push(`Fields: ${res.changed.join(", ")}`);
-    if (runRes) {
-      details.push(`Run ${runRes.run}: ${runRes.op} → ${runRes.status || ""}${runRes.next_stage ? " (next: " + runRes.next_stage + ")" : ""}`);
-      if (runRes.next) details.push(runRes.next);
-    }
-    if (res.prompt) {
-      details.push(`${res.prompt.id}@v${res.prompt.version} (${res.prompt.chars} chars, ${(res.prompt.gaps || []).length} gaps)`);
-    }
+  /* A small form. `send(problem)` returns whether it can close; problem(text) says what is missing without closing it. */
+  function ask({ title, text, body, button, send }) {
+    const problem = h("div", { class: "msg err", role: "alert", hidden: true });
+    const say1 = (words1) => { problem.hidden = false; problem.textContent = words1; };
+    const form = h("form", { class: "form brk", onsubmit: async (ev) => { ev.preventDefault(); problem.hidden = true; if (await send(say1)) dialog.close(); } },
+      h("h2", null, title), text ? h("p", { class: "text-2" }, text) : null, body, problem,
+      h("div", { class: "acciones" }, btn(t("cancel"), () => dialog.close()), h("button", { class: "act primary", type: "submit" }, button || t("save"))));
+    if (dialog.open) dialog.close();  // one form may open another
+    showDialog(dialog, form);
+    const first = form.querySelector("input, textarea, select");
+    if (first) first.focus();
+  }
+  function askReason(title, label, button, required, send) {
+    const area = h("textarea", { name: "reason" });
+    ask({ title, button, body: field(label, area), send: async (problem) => {
+      const reason = area.value.trim();
+      if (required && !reason) return problem(t("needReason"));
+      return Boolean(await send(reason, problem));
+    } });
+  }
 
-    box.append(h("div", { class: "msg ok" },
-      h("b", null, t("previewPlanned")),
-      details.length ? h("ul", null, details.map((d) => h("li", null, d))) : null));
-
-    if (gate && ((gate.satisfied && gate.satisfied.length) || (gate.missing && gate.missing.length))) {
-      box.append(h("div", { class: "msg" },
-        h("b", null, `${t("gateH")} (${gate.stage})`),
-        gate.satisfied && gate.satisfied.length ? h("ul", null, gate.satisfied.map((x) => h("li", null, `✓ ${x}`))) : null,
-        gate.missing && gate.missing.length ? h("ul", null, gate.missing.map((x) => h("li", null, `✗ ${x}`))) : null));
+  function moveTask(task, to) {
+    if (task.status === to) return;
+    const doing = { action: "task.move", id: task.id, to };
+    const waits = (task.waiting_for || []).join(", ");
+    if (to === "in_progress" && waits) return void toast(t("waitsFirst", { id: task.id, x: waits }), { bad: true });
+    if (to === "blocked") return askReason(`${task.id} · ${t("st-blocked")}`, t("whyBlocked"), t("save"), true, (reason, quiet) => apply(Object.assign(doing, { reason }), { quiet }));
+    if (CLOSED.includes(task.status)) return askReason(`${task.id} · ${t("reopen")}`, t("whyReopen"), t("reopen"), true, (reason, quiet) => apply(Object.assign(doing, { reason }), { quiet }));
+    return apply(doing, { done: `${task.id}: ${t("st-" + to)}`, undo: wayBack(task, to) });
+  }
+  /* Taking back a task that was finished: its checks still hold, what was ticked to finish it does not */
+  const unfinish = (task, ticked) => [{ action: "task.move", id: task.id, to: "in_progress", reason: t("undo"), mistake: true }, ...(wayBack(task, "in_progress") || []),
+    ...ticked.map((c) => ({ action: "task.criteria", id: task.id, criterion: c.id, met: false }))];
+  /* The moves that take a task back to where it was, by the shortest way; none if it needs a reason or a check */
+  function wayBack(task, from) {
+    if (task.status === "blocked" || CLOSED.includes(task.status)) return null;
+    if (task.status === from) return [];
+    let ways = [[from]];
+    for (let n = 0; n < 3; n++) {
+      ways = ways.flatMap((way) => ["backlog", "ready", "in_progress", "in_review"].filter((to) => canGo(way[way.length - 1], to) && !way.includes(to)).map((to) => [...way, to]));
+      const found = ways.find((way) => way[way.length - 1] === task.status);
+      if (found) return found.slice(1).map((to) => ({ action: "task.move", id: task.id, to, reason: t("undo") }));
     }
+    return null;
+  }
 
-    if (res.prompt && ((res.prompt.gaps && res.prompt.gaps.length) || (res.prompt.warnings && res.prompt.warnings.length))) {
-      const p = res.prompt;
-      if (p.gaps && p.gaps.length) {
-        box.append(h("div", { class: "msg warn" },
-          h("b", null, t("gapsH")),
-          h("ul", null, p.gaps.map((g) => h("li", null, `${g.blocking ? "[" + t("blockingBadge") + "] " : ""}${g.text}`)))));
-      }
-      if (p.warnings && p.warnings.length) {
-        box.append(h("div", { class: "msg warn" }, h("b", null, t("warningsH")), h("ul", null, p.warnings.map((w) => h("li", null, w)))));
-      }
-    }
+  /* The steps between where a task is and "done", and what the user has to say on the way */
+  async function finishTask(id) {
+    const found = await read("/api/get", { id });
+    if (found.ok === false) return void toast(engine.tell(found.error), { bad: true });
+    const task = found.item, check = found.verification || { state: "none" }, waits = (found.waiting_for || []).join(", ");
+    if (waits) return void toast(t("waitsFirst", { id, x: waits }), { bad: true });
+    const criteria = task.acceptance || [];
+    const boxes = (criteria.length ? criteria : [{ id: "c1", text: t("finishAsAsked", { x: task.title }), met: false }]).map((c) => ({ c, box: h("input", { type: "checkbox", checked: Boolean(c.met) }) }));
+    const passed = ["passed", "waived"].includes(check.state), waive = !passed && !(["none", "reviewed"].includes(check.state) && !(check.missing || []).length);
+    const how = h("textarea", { name: "how", placeholder: t("finishHowPh") });
+    ask({
+      title: t("finishTitle", { id }), text: task.title, button: t("finish"),
+      body: h("div", { class: "msgs" }, h("div", { class: "h3" }, t("finishCriteria")), boxes.map(({ c, box }) => h("label", { class: "check" }, box, h("span", null, c.text))),
+        passed ? h("p", { class: "text-2" }, t("finishChecked")) : [check.earlier ? h("p", { class: "text-2" }, t("checkedBefore")) : null, waive ? h("div", { class: "msg warn" }, t("finishWaive", { x: [...new Set([...(check.missing || []), ...(check.failed || [])])].map(engine.check).join(", ") || t("vr-" + check.state) })) : null, field(t("finishHow"), how)]),
+      send: async (problem) => {
+        if (boxes.some(({ box }) => !box.checked)) return problem(t("finishAll"));
+        const words1 = how.value.trim();
+        if (!passed && !words1) return problem(t("finishHow"));
+        const ops = criteria.length ? [] : [{ action: "task.update", id, acceptance: [boxes[0].c.text] }];
+        ops.push(...boxes.filter(({ c }) => !c.met).map(({ c }) => ({ action: "task.criteria", id, criterion: c.id, met: true })));
+        if (!passed) ops.push(waive ? { action: "task.waive", id, reason: words1 } : { action: "evidence.add", kind: "manual", status: "passed", tasks: [id], summary: words1 });
+        const path = { backlog: ["in_progress", "in_review"], ready: ["in_progress", "in_review"], blocked: ["in_progress", "in_review"], in_progress: ["in_review"] }[task.status] || [];
+        ops.push(...[...path, "done"].map((to) => ({ action: "task.move", id, to })));
+        const free = (res) => (res.changes || []).flatMap((x) => x.unblocked || []);
+        return Boolean(await apply(ops, { done: t("finished", { id }), quiet: problem, undo: unfinish(task, boxes.filter(({ c }) => !c.met).map(({ c }) => c)),
+          more: (res) => (free(res).length ? [t("unblocked", { x: free(res).join(", ") })] : []) }));
+      },
+    });
+  }
 
-    const warnings = res.warnings || [];
-    if (warnings.length) {
-      box.append(h("div", { class: "msg warn" }, h("b", null, t("warningsH")), h("ul", null, warnings.map((w) => h("li", null, w)))));
-    }
+  function taskForm(task) {
+    const f = {
+      title: h("input", { type: "text", name: "title", value: task ? task.title : "" }), description: h("textarea", { name: "description" }, (task && task.description) || ""),
+      acceptance: h("textarea", { name: "acceptance", placeholder: t("criteriaPh") }, ((task && task.acceptance) || []).map((c) => c.text).join("\n")),
+      milestone: h("select", { name: "milestone" }, options([["", t("none")], ...list("milestones").map((m) => [m.id, m.title])], task ? task.milestone : st.delivery)),
+      due: h("input", { type: "date", name: "due", value: (task && task.due) || "" }),
+      priority: h("select", { name: "priority" }, options(["urgent", "high", "medium", "low", "none"].map((p) => [p, t("pr-" + p)]), (task && task.priority) || "medium")),
+      kind: h("select", { name: "kind" }, options(["feature", "bug", "chore", "research", "docs", "test", "spike", "design", "other"].map((k) => [k, t("tk-" + k)]), (task && task.kind) || "feature")),
+      depends_on: h("input", { type: "text", name: "deps", placeholder: "T-1, T-2", value: ((task && task.depends_on) || []).join(", ") }),
+      labels: h("input", { type: "text", name: "labels", value: ((task && task.labels) || []).join(", ") }),
+    };
+    const values = () => ({ title: f.title.value.trim(), description: f.description.value.trim(), acceptance: lines(f.acceptance.value), milestone: f.milestone.value || null, due: f.due.value || null,
+      priority: f.priority.value, kind: f.kind.value, depends_on: words(f.depends_on.value), labels: words(f.labels.value) });
+    const before = JSON.parse(JSON.stringify(values()));
+    ask({
+      title: task ? `${t("editTask")} · ${task.id}` : t("newTask"),
+      body: h("div", { class: "msgs" }, field(t("title"), f.title), field(t("description"), f.description), field(t("criteria"), f.acceptance),
+        h("div", { class: "three" }, field(t("delivery"), f.milestone), field(t("due"), f.due), field(t("priority"), f.priority)),
+        h("details", null, h("summary", { class: "h3" }, t("more")), h("div", { class: "three" }, field(t("kind"), f.kind), field(t("deps"), f.depends_on), field(t("labels"), f.labels)))),
+      send: async (problem) => {
+        const now = values();
+        if (!now.title) return problem(t("needText"));
+        // only what changed: the rest may hold something that this form does not show
+        const changed = Object.fromEntries(Object.entries(now).filter(([k, v]) => !task || JSON.stringify(v) !== JSON.stringify(before[k])));
+        if (task && !Object.keys(changed).length) return true;
+        return Boolean(await apply(Object.assign({ action: task ? "task.update" : "task.add" }, task ? { id: task.id } : {}, changed), { quiet: problem }));
+      },
+    });
+  }
+  async function quickTask(title, extra) {
+    const res = await apply(Object.assign({ action: "task.add", title }, st.delivery ? { milestone: st.delivery } : {}, extra), {});
+    if (res) toast(t("taskCreated", { id: res.created[0] }), { action: [t("open"), () => openTask(res.created[0])] });
+    return res;
+  }
+
+  function projectForm(p) {
+    const area = (name, value) => h("textarea", { name }, value || ""), pick = (name, prefix, values, now) => h("select", { name }, options(values.map((x) => [x, t(prefix + x)]), now));
+    const f = {
+      name: h("input", { type: "text", name: "name", value: p ? p.name : "" }), purpose: area("purpose", p && p.purpose),
+      target: h("input", { type: "date", name: "target", value: (p && p.target) || "" }), start: h("input", { type: "date", name: "start", value: (p && p.start) || "" }),
+      repository: h("input", { type: "text", name: "repository", value: (p && p.repository) || "" }),
+      type: pick("type", "ty-", ["software", "research", "academic", "infrastructure", "automation", "personal", "other"], (p && p.type) || "software"),
+      status: pick("status", "ps-", ["active", "paused", "completed", "archived"], (p && p.status) || "active"),
+      stage: pick("stage", "sg-", ["idea", "discovery", "requirements", "design", "implementation", "verification", "delivery", "maintenance", "closed"], (p && p.stage) || "idea"),
+      priority: pick("priority", "pr-", ["urgent", "high", "medium", "low", "none"], (p && p.priority) || "medium"),
+      rigor: pick("rigor", "rg-", ["light", "standard", "rigorous"], (p && p.rigor) || "standard"),
+      stack: h("input", { type: "text", name: "stack", value: ((p && p.stack) || []).join(", ") }), description: area("description", p && p.description),
+      objectives: area("objectives", ((p && p.objectives) || []).join("\n")), instructions: area("instructions", p && p.instructions),
+    };
+    const values = () => Object.fromEntries(Object.entries(f).map(([k, el]) => [k, k === "stack" ? words(el.value) : k === "objectives" ? lines(el.value) : el.value.trim() || (["target", "start", "repository"].includes(k) ? null : "")]));
+    const before = JSON.parse(JSON.stringify(values()));
+    let chosen = false, doubts = "";
+    f.rigor.addEventListener("change", () => { chosen = true; });
+    f.type.addEventListener("change", () => { if (!p && !chosen) f.rigor.value = f.type.value === "personal" ? "light" : "standard"; });
+    const isEmpty = p && !["tasks", "milestones", "artifacts", "evidence", "prompts", "sessions", "runs"].some((k) => list(k).length);
+    ask({
+      title: p ? t("editProject") : t("newProject"),
+      body: h("div", { class: "msgs" }, field(t("name"), f.name), field(t("purpose"), f.purpose),
+        h("div", { class: "two" }, p ? field(t("status"), f.status) : field(t("type"), f.type), field(t("target"), f.target)), field(t("repository"), f.repository),
+        h("details", null, h("summary", { class: "h3" }, t("more")), h("div", { class: "msgs" },
+          h("div", { class: "three" }, field(t("stage"), f.stage), field(t("priority"), f.priority), field(t("rigor"), f.rigor)),
+          h("div", { class: "two" }, field(t("start_"), f.start), field(t("stack"), f.stack)), p ? field(t("type"), f.type) : null,
+          field(t("description"), f.description), field(t("objectives"), f.objectives), field(t("instructions"), f.instructions))),
+        isEmpty ? h("div", { class: "acciones" }, mini(t("deleteProject"), deleteProject)) : null),
+      send: async (problem) => {
+        const now = values();
+        if (!now.name) return problem(t("needText"));
+        const changed = Object.fromEntries(Object.entries(now).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(before[k]) || (!p && ["type", "stage", "rigor"].includes(k))));
+        // a folder that is not there or dates the wrong way round are asked about once, before anything is written
+        const doubt = async (op) => {
+          if (!["repository", "start", "target"].some((k) => k in changed)) return false;
+          const seen = await call("/api/change", { op: Object.assign({ by: "user" }, op), project: p ? st.pid : null, yes: false });
+          const text = (seen.warnings || []).filter((x) => /repository|target date/.test(x)).map(engine.tell).join(" "), again = text === doubts;
+          doubts = text;
+          if (text && !again) problem(`${text} ${t("saveAnyway")}`);
+          return Boolean(text) && !again;
+        };
+        if (p) {
+          if (!Object.keys(changed).length) return true;
+          const op = Object.assign({ action: "project.update" }, changed);
+          return !(await doubt(op)) && Boolean(await apply(op, { quiet: problem }));
+        }
+        const taken = (st.state.projects || []).map((x) => x.id), base = fold(now.name).replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/, "") || "project";
+        let id = base;
+        for (let n = 2; taken.includes(id); n++) id = `${base}-${n}`;
+        const op = Object.assign({ action: "project.create", id }, changed);
+        if (await doubt(op)) return false;
+        const res = await apply(op, { project: null, quiet: problem });
+        if (res) { dialog.close(); await openProject(id); }
+        return Boolean(res);
+      },
+    });
+  }
+
+  function deleteProject() {
+    ask({ title: `${t("deleteProject")} · ${st.proj.project.name}`, text: t("deleteProjectText"), button: t("deleteIt"), send: async (problem) => {
+      const res = await apply({ action: "project.delete" }, { done: t("deleted"), quiet: problem, show: false });
+      if (res) { Object.assign(st, { pid: null, proj: null }); await setView("projects"); toast(t("deleted")); }
+      return Boolean(res);
+    } });
+  }
+
+  function deliveryForm(m) {
+    const texts = (rows) => (rows || []).map((x) => x.text).join("\n");
+    const title = h("input", { type: "text", name: "title", value: m ? m.title : "" }), target = h("input", { type: "date", name: "target", value: (m && m.target) || "" });
+    const what = h("textarea", { name: "deliverables", placeholder: t("criteriaPh") }, texts(m && m.deliverables)), must = h("textarea", { name: "criteria", placeholder: t("criteriaPh") }, texts(m && m.criteria));
+    const now = () => ({ title: title.value.trim(), target: target.value || null, deliverables: lines(what.value), criteria: lines(must.value) }), before = JSON.parse(JSON.stringify(now()));
+    ask({ title: m ? t("editDelivery") : t("newDelivery"), body: h("div", { class: "msgs" }, h("div", { class: "two" }, field(t("title"), title), field(t("target"), target)), field(t("deliverables"), what), field(t("deliveryCriteria"), must),
+      m ? h("div", { class: "acciones" }, mini(t("deleteIt"), () => ask({ title: t("deleteIt"), text: t("deleteDelivery", { x: m.title, n: list("tasks").filter((x) => x.milestone === m.id).length }), button: t("deleteIt"),
+        send: async (problem) => { if (st.delivery === m.id) st.delivery = ""; return Boolean(await apply({ action: "milestone.delete", id: m.id }, { done: t("deleted"), quiet: problem })); } }))) : null),
+      send: async (problem) => {
+        const next = now(), changed = Object.fromEntries(Object.entries(next).filter(([k, v]) => !m || JSON.stringify(v) !== JSON.stringify(before[k])));
+        if (!next.title) return problem(t("needText"));
+        return !Object.keys(changed).length || Boolean(await apply(Object.assign({ action: m ? "milestone.update" : "milestone.add" }, m ? { id: m.id } : {}, changed), { quiet: problem }));
+      } });
+  }
+
+  function docForm(doc) {
+    const usual = ["requirement", "decision", "risk", "open-question", "constraint", "brief", "dod", "test-strategy"].filter((k) => k in st.state.artifact_kinds);
+    const kind = h("select", { name: "kind" }, options(usual.map((k) => [k, kindName(k)]), "requirement"));
+    const title = h("input", { type: "text", name: "title", value: doc ? doc.title : "" }), body = h("textarea", { class: "tall", name: "body" }, (doc && doc.body) || "");
+    const secret = h("input", { type: "checkbox", checked: Boolean(doc && doc.private) });
+    ask({ title: doc ? `${t("editDoc")} · ${doc.id}` : t("addDoc"),
+      body: h("div", { class: "msgs" }, doc ? null : field(t("kind"), kind), field(t("title"), title), field(t("text"), body), h("label", { class: "check" }, secret, h("span", null, t("private")))),
+      send: async (problem) => {
+        if (!title.value.trim()) return problem(t("needText"));
+        const op = { title: title.value.trim(), body: body.value, private: secret.checked };
+        const res = await apply(Object.assign(op, doc ? { action: "artifact.update", id: doc.id } : { action: "artifact.add", kind: kind.value }), { quiet: problem });
+        if (res && !doc) { dialog.close(); await openDoc(res.created[0]); }
+        return Boolean(res);
+      } });
+  }
+  const docStatus = (doc, to, reason) => Object.assign({ action: "artifact.status", id: doc.id, to }, reason ? { reason } : {});
+  const approveDoc = (doc) => apply(docStatus(doc, "approved"), { done: `${doc.title}: ${t("approved")}`,
+    undo: [docStatus(doc, "proposed"), ...(doc.status === "draft" ? [docStatus(doc, "draft")] : [])] });
+  const rejectDoc = (doc) => askReason(`${t("reject")} · ${doc.title}`, t("whyReject"), t("reject"), false, (reason, quiet) => apply(docStatus(doc, "rejected", reason), { done: t("rejected"), quiet }));
+
+  function approvePrompt(p, version) {
+    const missing = ((p.versions.find((v) => v.n === version) || {}).gaps || []).filter((g) => g.blocking);
+    const op = { action: "prompt.approve", id: p.id, version };
+    if (!missing.length) return apply(op, { done: `${p.title}: ${t("approved")}` });
+    const box = h("input", { type: "checkbox" });
+    return ask({ title: `${t("approve")} · ${p.id}`, button: t("approve"), body: h("div", { class: "msgs" }, h("div", { class: "msg warn" }, h("b", null, t("gaps")), h("ul", null, missing.map((g) => h("li", null, engine.tell(g.text))))), h("label", { class: "check" }, box, h("span", null, t("acceptGaps")))),
+      send: async (problem) => (box.checked ? Boolean(await apply(Object.assign(op, { accept_gaps: true }), { quiet: problem })) : problem(t("acceptGaps"))) });
+  }
+  const approveRun = (run, stage) => apply({ action: "run.approve", run, stage }, { done: t("approved") });
+  const rejectRun = (run, stage) => askReason(`${t("reject")} · ${stage}`, t("whyReject"), t("reject"), true, (note, quiet) => apply({ action: "run.reject", run, stage, note }, { done: t("rejected"), quiet }));
+
+  async function saveIdea(text) {
+    const res = await read("/api/idea", { text });
+    if (res.ok === false) { toast(engine.tell(res.error), { bad: true }); return false; }
+    if (st.view === "notes") { await ready(); renderAll(); }
+    toast(t("ideaSaved"), { action: st.view === "notes" ? null : [t("open"), () => openNote("IDEAS.md")] });
     return true;
   }
-
-  function openChangeDialog(cfg) {
-    // cfg: { title, subtitle?, userApproval?, buildFields?: (invalidate) => Node, buildOp: () => object, autoPreview?, onApplied? }
-    let previewedOp = null;
-    let busy = false;
-    const pvBox = h("div", { class: "pv-box", role: "status", hidden: true });
-    const previewBtn = h("button", { class: "act", type: "button" }, t("previewBtn"));
-    const applyBtn = h("button", { class: "act primary", type: "button", disabled: true },
-      cfg.userApproval ? t("confirmApproveBtn") : t("applyBtn"));
-    const cancelBtn = h("button", { class: "act", type: "button", onclick: () => dialog.close() }, t("cancelBtn"));
-
-    function syncButtons() {
-      const ready = Boolean(previewedOp);
-      applyBtn.disabled = !ready;
-      previewBtn.className = ready ? "act" : "act primary";
-      applyBtn.className = ready ? "act primary" : "act";
-    }
-
-    function invalidate() {
-      if (previewedOp) {
-        previewedOp = null;
-        syncButtons();
-      }
-    }
-
-    async function doPreview() {
-      if (busy) return;
-      let rawOp;
-      try {
-        rawOp = cfg.buildOp();
-      } catch (err) {
-        pvBox.hidden = false;
-        pvBox.replaceChildren(h("div", { class: "msg err", role: "alert" }, String(err.message || err)));
-        applyBtn.disabled = true;
-        return;
-      }
-      const op = Object.assign({}, rawOp, { by: "user" });
-      const isCreate = op.action === "project.create";
-      const body = { op };
-      if (!isCreate) {
-        body.project = st.pid;
-        body.expected = st.revision;
-      }
-      busy = true;
-      previewBtn.disabled = true;
-      applyBtn.disabled = true;
-      const res = await call("/api/change", body);
-      busy = false;
-      previewBtn.disabled = false;
-      if (res.ok === false && isConflict(res.error)) {
-        await reloadProject(true);
-        toast(t("conflict"), "bad");
-      }
-      const canApply = renderPreviewBox(pvBox, res);
-      previewedOp = canApply ? op : null;
-      syncButtons();
-    }
-
-    async function doApply() {
-      if (busy || !previewedOp) return;
-      const isCreate = previewedOp.action === "project.create";
-      const body = { op: previewedOp, yes: true };
-      if (!isCreate) {
-        body.project = st.pid;
-        body.expected = st.revision;
-      }
-      busy = true;
-      previewBtn.disabled = true;
-      applyBtn.disabled = true;
-      const res = await call("/api/change", body);
-      busy = false;
-      previewBtn.disabled = false;
-      if (res.ok === false) {
-        if (isConflict(res.error)) {
-          dialog.close();
-          await reloadProject(true);
-          toast(t("conflict"), "bad");
-          return;
-        }
-        renderPreviewBox(pvBox, res);
-        return;
-      }
-      dialog.close();
-      toast(t("saved"), res.warnings && res.warnings.length ? "warn" : "", res.warnings);
-      if (isCreate || previewedOp.action === "project.update") {
-        if (isCreate && res.project) {
-          st.pid = res.project;
-          session.set("nexo-work-pid", st.pid);
-          st.view = "summary";
-          session.set("nexo-work-view", "summary");
-        }
-        await loadAll(true);
-      } else {
-        await reloadProject(true);
-      }
-      if (cfg.onApplied) await cfg.onApplied(res);
-    }
-
-    previewBtn.addEventListener("click", doPreview);
-    applyBtn.addEventListener("click", doApply);
-
-    const fieldsNode = cfg.buildFields ? cfg.buildFields(invalidate) : null;
-    const form = h("form", {
-      class: "form brk",
-      oninput: invalidate,
-      onchange: invalidate,
-      onsubmit: (ev) => {
-        ev.preventDefault();
-        if (previewedOp && !applyBtn.disabled) doApply();
-        else doPreview();
-      },
-    },
-    h("h2", null, cfg.title),
-    cfg.userApproval ? h("div", { class: "msg warn" }, h("b", null, t("userApprovalBanner")), t("userApprovalNote")) : null,
-    cfg.subtitle ? h("p", { class: "text-2" }, cfg.subtitle) : null,
-    fieldsNode,
-    pvBox,
-    h("div", { class: "acciones" }, cancelBtn, previewBtn, applyBtn));
-    syncButtons();
-
-    showDialog(dialog, form);
-    const firstInput = form.querySelector("input, select, textarea");
-    if (firstInput) firstInput.focus();
-    else previewBtn.focus();
-    if (cfg.autoPreview) doPreview();
+  async function createNotebook() {
+    const res = await read("/api/notebook");
+    if (res.ok === false) return void toast(engine.tell(res.error), { bad: true });
+    await load();
+    toast(t("notebookReady"));
   }
-  dialog.addEventListener("close", () => dialog.replaceChildren());
-
-  // ---------------------------------------------------------------- common action dialogs
-  function openProjectForm(existing) {
-    const isEdit = Boolean(existing);
-    const idInp = h("input", { type: "text", required: true, placeholder: "notes-api", pattern: "[a-z0-9][a-z0-9-]{0,47}" });
-    const nameInp = h("input", { type: "text", required: true, value: existing ? existing.name : "" });
-    const typeSel = h("select", null, PROJECT_TYPES.map((x) => h("option", { value: x, selected: existing && existing.type === x }, x)));
-    const stageSel = h("select", null, PROJECT_STAGES.map((x) => h("option", { value: x, selected: (existing ? existing.stage : "implementation") === x }, x)));
-    const statusSel = h("select", null, PROJECT_STATUSES.map((x) => h("option", { value: x, selected: (existing ? existing.status : "active") === x }, x)));
-    const prioSel = h("select", null, priorities().map((x) => h("option", { value: x, selected: (existing ? existing.priority : "medium") === x }, t("pr-" + x))));
-    const rigorSel = h("select", null, RIGORS.map((x) => h("option", { value: x, selected: (existing ? existing.rigor : "standard") === x }, x)));
-    const startInp = h("input", { type: "date", value: (existing && existing.start) || "" });
-    const targetInp = h("input", { type: "date", value: (existing && existing.target) || "" });
-    const repoInp = h("input", { type: "text", placeholder: "/abs/path/to/repo", value: (existing && existing.repository) || "" });
-    const stackInp = h("input", { type: "text", placeholder: "python, sqlite", value: ((existing && existing.stack) || []).join(", ") });
-    const purposeInp = h("textarea", null, (existing && existing.purpose) || "");
-    const descInp = h("textarea", null, (existing && existing.description) || "");
-    const objInp = h("textarea", { placeholder: "One objective per line" }, ((existing && existing.objectives) || []).join("\n"));
-    const instrInp = h("textarea", null, (existing && existing.instructions) || "");
-
-    openChangeDialog({
-      title: isEdit ? t("editProject") : t("newProject"),
-      buildFields: () => h("div", { class: "msgs" },
-        !isEdit ? h("div", { class: "two" }, field("ID", idInp), field("Name", nameInp)) : field("Name", nameInp),
-        h("div", { class: "three" }, field(t("type"), typeSel), field(t("stage"), stageSel), field(t("status"), statusSel)),
-        h("div", { class: "two" }, field(t("priority"), prioSel), field(t("rigor"), rigorSel)),
-        h("div", { class: "two" }, field(t("start"), startInp), field(t("target"), targetInp)),
-        h("div", { class: "two" }, field(t("repository"), repoInp), field(t("stack"), stackInp)),
-        field(t("purpose"), purposeInp),
-        field(t("description"), descInp),
-        field(t("objectives"), objInp),
-        field(t("instructions"), instrInp)),
-      buildOp: () => {
-        const op = {
-          action: isEdit ? "project.update" : "project.create",
-          name: nameInp.value.trim(),
-          type: typeSel.value,
-          stage: stageSel.value,
-          status: statusSel.value,
-          priority: prioSel.value,
-          rigor: rigorSel.value,
-          start: startInp.value || null,
-          target: targetInp.value || null,
-          repository: repoInp.value.trim() || null,
-          stack: splitList(stackInp.value),
-          purpose: purposeInp.value.trim(),
-          description: descInp.value.trim(),
-          objectives: splitLines(objInp.value),
-          instructions: instrInp.value.trim(),
-        };
-        if (!isEdit) op.id = idInp.value.trim();
-        return op;
-      },
-    });
+  /* "**Title** (date). The rest" -> a title and a description */
+  function ideaParts(text) {
+    const plain = (x) => x.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/[*`]/g, "").trim();
+    const date = /\s*\(\d{1,4}[-/]\d{1,2}[-/]\d{1,4}\)/, bold = /^\*\*(.+?)\*\*(.*)$/s.exec(text);
+    const [head, rest] = bold ? [bold[1], bold[2]] : [text.replace(date, ""), ""];
+    let title = plain(head).replace(/[.:]$/, ""), description = plain(rest.replace(date, "")).replace(/^[.:,;\s–—-]+/, "");
+    if (title.length > 150) { description = title; title = title.slice(0, 147).trimEnd() + "…"; }
+    return { title, description };
   }
 
-  function openTaskForm(existing) {
-    const isEdit = Boolean(existing);
-    const roles = (st.state && st.state.roles) || [];
-    const milestones = (st.proj && st.proj.milestones) || [];
-    const titleInp = h("input", { type: "text", required: true, value: existing ? existing.title : "" });
-    const descInp = h("textarea", null, (existing && existing.description) || "");
-    const statusSel = h("select", null, ["backlog", "ready"].map((sKey) => h("option", { value: sKey, selected: sKey === "backlog" }, t("st-" + sKey))));
-    const prioSel = h("select", null, priorities().map((p) => h("option", { value: p, selected: (existing ? existing.priority : "medium") === p }, t("pr-" + p))));
-    const kindSel = h("select", null, TASK_KINDS.map((k) => h("option", { value: k, selected: (existing ? existing.kind : "feature") === k }, k)));
-    const roleSel = h("select", null, h("option", { value: "" }, t("noneL")), roles.map((r) => h("option", { value: r.id, selected: existing && existing.role === r.id }, `${r.id} — ${r.name}`)));
-    const assigneeInp = h("input", { type: "text", value: (existing && existing.assignee) || "" });
-    const msSel = h("select", null, h("option", { value: "" }, t("noneL")), milestones.map((m) => h("option", { value: m.id, selected: existing && existing.milestone === m.id }, `${m.id} · ${m.title}`)));
-    const dueInp = h("input", { type: "date", value: (existing && existing.due) || "" });
-    const estInp = h("input", { type: "number", min: "0", step: "0.5", value: existing && existing.estimate != null ? existing.estimate : "" });
-    const labelsInp = h("input", { type: "text", placeholder: "bug, api", value: ((existing && existing.labels) || []).join(", ") });
-    const depsInp = h("input", { type: "text", placeholder: "T-1, T-2", value: ((existing && existing.depends_on) || []).join(", ") });
-    const reqsInp = h("input", { type: "text", placeholder: "REQ-1", value: ((existing && existing.requirements) || []).join(", ") });
-    const checksInp = h("input", { type: "text", placeholder: "test, scope", value: ((existing && existing.checks) || []).join(", ") });
-    const pathsInp = h("textarea", { placeholder: "src/module.py\ntests/test_module.py" }, ((existing && existing.paths) || []).join("\n"));
-    const accInp = h("textarea", { placeholder: "One acceptance criterion per line" }, ((existing && existing.acceptance) || []).map((c) => c.text).join("\n"));
-
-    openChangeDialog({
-      title: isEdit ? `${t("editTask")} · ${existing.id}` : t("newTask"),
-      buildFields: () => h("div", { class: "msgs" },
-        field(t("colTitle"), titleInp),
-        field(t("description"), descInp),
-        h("div", { class: isEdit ? "two" : "three" },
-          !isEdit ? field(t("status"), statusSel) : null,
-          field(t("priority"), prioSel),
-          field(t("kind"), kindSel)),
-        h("div", { class: "two" }, field(t("role"), roleSel), field(t("assignee"), assigneeInp)),
-        h("div", { class: "three" }, field(t("milestone"), msSel), field(t("due"), dueInp), field(t("estimate"), estInp)),
-        h("div", { class: "two" }, field(t("labels"), labelsInp), field(t("depsH"), depsInp)),
-        h("div", { class: "two" }, field(t("requirements"), reqsInp), field(t("checks"), checksInp)),
-        field(t("paths"), pathsInp),
-        field(t("criteriaH"), accInp)),
-      buildOp: () => {
-        const op = {
-          action: isEdit ? "task.update" : "task.add",
-          title: titleInp.value.trim(),
-          description: descInp.value.trim(),
-          priority: prioSel.value,
-          kind: kindSel.value,
-          role: roleSel.value || null,
-          assignee: assigneeInp.value.trim() || null,
-          milestone: msSel.value || null,
-          due: dueInp.value || null,
-          estimate: estInp.value === "" ? null : Number(estInp.value),
-          labels: splitList(labelsInp.value),
-          depends_on: splitList(depsInp.value),
-          requirements: splitList(reqsInp.value),
-          checks: splitList(checksInp.value),
-          paths: splitList(pathsInp.value),
-          acceptance: splitLines(accInp.value),
-        };
-        if (isEdit) op.id = existing.id;
-        else op.status = statusSel.value;
-        return op;
-      },
-      onApplied: async (res) => {
-        const created = !isEdit && res.created && res.created[0];
-        if (created) await loadTaskDetail(created, false);
-      },
-    });
-  }
-
-  function openMoveTaskDialog(task, toStatus) {
-    const needsReason = toStatus === "blocked" || task.status === "done" || task.status === "cancelled";
-    const reasonInp = h("input", { type: "text", required: needsReason, placeholder: needsReason ? t("reasonReq") : t("noteL") });
-    openChangeDialog({
-      title: `${task.id} · ${t("st-" + task.status)} → ${t("st-" + toStatus)}`,
-      subtitle: task.title,
-      autoPreview: !needsReason,
-      buildFields: () => field(needsReason ? t("reasonReq") : t("reasonL"), reasonInp),
-      buildOp: () => {
-        const op = { action: "task.move", id: task.id, to: toStatus };
-        if (reasonInp.value.trim()) op.reason = reasonInp.value.trim();
-        return op;
-      },
-    });
-  }
-
-  async function openContextPackDialog() {
-    if (!st.pid) return;
-    const res = await call("/api/context", { op: { project: st.pid } });
-    if (res.ok === false) return toast(res.error || t("noRes"), "bad");
-    const pre = h("pre", { class: "pre-body" }, res.text || "");
-    const copyBtn = h("button", {
-      class: "act primary",
-      type: "button",
-      onclick: () => copyText(res.text || ""),
-    }, icon("copy"), t("copy"));
-    const box = h("div", { class: "form brk" },
-      h("h2", null, `${t("contextPack")} · ${st.pid}`),
-      pre,
-      h("div", { class: "acciones" }, h("button", { class: "act", type: "button", onclick: () => dialog.close() }, t("close")), copyBtn));
-    showDialog(dialog, box);
-  }
-
-  async function copyText(text) {
-    try {
-      await navigator.clipboard.writeText(text);
-      toast(t("copied"));
-    } catch (e) {
-      const ta = h("textarea", { value: text });
-      document.body.append(ta);
-      ta.select();
-      try { document.execCommand("copy"); toast(t("copied")); } catch (err) { toast(String(err), "bad"); }
-      ta.remove();
-    }
-  }
-
-  // ---------------------------------------------------------------- shell (rail + top bar + side + stage + pin)
+  // ---------------------------------------------------------------- shell
   function buildShell() {
     app.replaceChildren();
     els.rail = h("nav", { class: "rail brk", "aria-label": t("tools") });
     els.top = h("header", { class: "top brk" });
     els.bar = h("div", { class: "scale", role: "group" });
-    els.side = h("aside", { class: "side", "aria-label": t("filters"), hidden: true });
-    els.stage = h("main", { class: "stage" });
+    els.stage = h("main", { class: "stage", tabindex: "-1" });
     els.pin = h("aside", { class: "pin brk", "aria-label": t("detail"), hidden: true });
-    app.append(els.stage, els.rail, els.top, els.bar, els.side, els.pin);
+    app.append(els.stage, els.rail, els.top, els.bar, els.pin);
   }
-
-  function railBtn(iconName, label, active, onclick, disabled, pip) {
-    return h("button", {
-      class: "ic" + (active ? " brk" : ""),
-      type: "button",
-      disabled: Boolean(disabled),
-      "aria-label": label,
-      "aria-pressed": String(Boolean(active)),
-      onclick,
-    }, railIcon(iconName), pip ? h("span", { class: "pip" }) : null, h("span", { class: "tip" }, label));
-  }
-
-  const canFilter = () => Boolean(st.pid && st.proj && (st.view === "board" || st.view === "table"));
-  const toggleSide = () => { st.side = !st.side; renderAll(); };
+  const copyContext = async () => { const res = await read("/api/context"); if (res.ok === false) toast(engine.tell(res.error), { bad: true }); else await copyText(res.text || ""); };
 
   function renderChrome() {
-    const hasProj = Boolean(st.pid && st.proj);
-    const approvals = (hasProj && st.proj.approvals) || [];
-    const waits = { overview: approvals.length > 0, specs: approvals.some((a) => a.artifact), execution: approvals.some((a) => a.prompt || a.run) };
-
-    put(els.rail,
-      railBtn("projects", t("projects"), st.view === "projects", () => setView("projects"), false, false),
-      hasProj ? h("hr", { class: "s" }) : null,
-      hasProj ? railBtn("filter", t("filters"), st.side && canFilter(), canFilter() ? toggleSide : () => { st.side = true; setView("board"); }, false, hasActiveFilters()) : null,
-      hasProj ? h("hr", { class: "s" }) : null,
-      hasProj ? railBtn("context", t("contextPack"), false, openContextPackDialog, false, false) : null,
-      h("div", { class: "grow" }),
-      h("hr"),
-      railBtn("theme", t("theme"), false, toggleTheme, false, false));
-
+    const inside = st.view !== "projects" && Boolean(st.proj);
+    const railBtn = (name, label, on, onclick) => h("button", { class: "ic" + (on ? " brk" : ""), type: "button", "aria-label": label, "aria-pressed": String(on), onclick }, shape(20, RAIL[name]), h("span", { class: "tip" }, label));
+    put(els.rail, railBtn("projects", t("projects"), !inside, () => setView("projects")), inside ? railBtn("context", t("contextPack"), false, copyContext) : null,
+      h("div", { class: "grow" }), h("hr"), railBtn("theme", t("theme"), false, toggleTheme));
+    const now = inside ? tabOf(st.view) : null;
+    const waits = { overview: inside && waiting().length, agent: inside && list("approvals").some((a) => a.run || a.prompt) };
     const projects = (st.state.projects || []).filter((p) => !p.error);
-    const picker = h("select", {
-      class: "proj-pick",
-      "aria-label": t("pickProject"),
-      onchange: (ev) => selectProject(ev.target.value || null),
-    },
-    h("option", { value: "", selected: !st.pid }, t("allProjects")),
-    projects.map((p) => h("option", { value: p.id, selected: st.pid === p.id }, p.name)));
-
-    const cur = tabOf(st.view);
-    const tabs = hasProj ? Object.keys(TABS).map((tab) => h("button", {
-      type: "button",
-      "aria-current": cur === tab ? "page" : null,
-      onclick: () => setView(st.last[tab] || TABS[tab][0]),
-    }, t("tab-" + tab), waits[tab] ? h("span", { class: "dot amber", title: t("needsYou") }) : null)) : [];
-
-    const sq = (name, label, onclick) => h("button", { class: "sq", type: "button", title: label, "aria-label": label, onclick }, icon(name));
-    const reloadBtn = sq("reload", t("reload"), async () => { reloadBtn.classList.add("girando"); await loadAll(true); });
-
-    put(els.top,
-      h("button", { class: "brand", type: "button", "aria-label": t("projects"), onclick: () => setView("projects") }, mark(), t("brand")),
-      h("nav", { class: "nav", "aria-label": t("projects") }, tabs),
-      h("div", { class: "meta" },
-        projects.length ? picker : null,
-        reloadBtn));
-    renderBar(hasProj);
-  }
-
-  // the segmented control under the top bar: the parts of the current tab, and the one thing you can add there
-  function renderBar(hasProj) {
-    const seg = (label, on, onclick, n) => h("button", { type: "button", "aria-pressed": String(Boolean(on)), onclick }, label, n ? h("span", { class: "n" }, String(n)) : null);
-    const adder = (label, onclick) => [h("span", { class: "sep" }), h("button", { type: "button", "aria-label": label, onclick }, icon("plus"), h("span", { class: "addl" }, label))];
-    const d = st.proj || {};
-    let parts = [];
-    if (st.view === "projects" || !hasProj) {
-      parts = [h("button", { type: "button", onclick: () => openProjectForm(null) }, icon("plus"), t("newProject"))];
-    } else if (st.view === "specs") {
-      const arts = d.artifacts || [];
-      parts = ["", ...FAMILIES].map((fam) => seg(t(fam ? "fam-" + fam : "allL"), st.specFam === fam, () => { st.specFam = fam; pickSpec(); },
-        fam ? arts.filter((a) => familyOf(a.kind) === fam).length : 0));
-      parts.push(...adder(t("add"), () => openArtifactForm(null)));
-    } else {
-      const counts = { requirements: (d.coverage || {}).total, workflows: (d.runs || []).length, prompts: (d.prompts || []).length, sessions: (d.sessions || []).length };
-      parts = TABS[tabOf(st.view)].map((v) => seg(t(v), st.view === v, () => setView(v), counts[v]));
-      const add1 = {
-        board: [t("newTask"), () => openTaskForm(null)], table: [t("newTask"), () => openTaskForm(null)],
-        workflows: [t("startWorkflow"), openStartWorkflowDialog], prompts: [t("genPrompt"), () => openPromptGenerateDialog(null)],
-        sessions: [t("startSession"), openSessionDialog],
-      }[st.view];
-      if (add1) parts.push(...adder(...add1));
-    }
-    put(els.bar, parts);
+    const again = h("button", { class: "sq", type: "button", title: t("reload"), "aria-label": t("reload"), onclick: () => { again.classList.add("girando"); load(); } }, icon("reload"));
+    put(els.top, h("button", { class: "brand", type: "button", "aria-label": t("projects"), onclick: () => setView("projects") }, mark(), t("brand")),
+      h("nav", { class: "nav", "aria-label": t("projects") }, inside ? tabs().map(([tab, views]) => h("button", { type: "button", "aria-current": now === tab ? "page" : null, onclick: () => setView(views.includes(st.last[tab]) ? st.last[tab] : views[0]) }, t(tab), waits[tab] ? h("span", { class: "dot amber", title: t("needsYou") }) : null)) : null),
+      h("div", { class: "meta" }, projects.length ? h("select", { class: "proj-pick", "aria-label": t("pickProject"), onchange: (ev) => openProject(ev.target.value) }, options([["", t("allProjects")], ...projects.map((p) => [p.id, p.name])], inside ? st.pid : "")) : null, again));
+    const views = inside ? (tabs().find(([tab]) => tab === now) || [null, []])[1] : [];
+    els.bar.hidden = inside && views.length < 2;
+    put(els.bar, inside ? views.map((v) => h("button", { type: "button", "aria-pressed": String(v === st.view), onclick: () => setView(v) }, t(v))) : h("button", { type: "button", onclick: () => projectForm(null) }, icon("plus"), t("newProject")));
   }
 
   function renderAll() {
     document.getElementById("loading").hidden = true;
     app.hidden = false;
-    if (!st.state || !st.state.set_up) {
-      renderNotSetUp();
+    if (!st.state.set_up) {
+      els.stage = null;
+      app.className = "app solo";
+      app.replaceChildren(h("div", { class: "welcome brk" }, h("div", { class: "brand" }, mark(), t("brand")), h("h1", null, t("notSetUp")), h("p", null, t("notSetUpText")),
+        h("div", { class: "acciones" }, btn(t("reload"), load), btn(t("theme"), toggleTheme))));
       return;
     }
     if (!els.stage || !els.stage.isConnected) buildShell();
-    const showSide = st.side && canFilter();
-    const showPin = Boolean(st.selTask && st.taskDetail && st.pid && st.view !== "projects");
-    app.className = "app" + (showSide ? " side-open" : "") + (showPin ? " pin-open" : "");
+    const pinned = Boolean(st.task && st.proj && st.view !== "projects");
+    app.className = "app" + (pinned ? " pin-open" : "");
     renderChrome();
-    renderFiltersSide(showSide);
-    renderTaskPin(showPin);
     renderStage();
+    renderTask(pinned);
+    remember();
   }
-
-  function renderNotSetUp() {
-    els.stage = null;
-    app.className = "app solo";
-    app.replaceChildren(
-      h("div", { class: "welcome brk" },
-        h("div", { class: "brand" }, mark(), t("brand")),
-        h("h1", null, t("notSetUp")),
-        h("p", null, t("notSetUpText")),
-        h("div", { class: "acciones" },
-          h("button", { class: "act", type: "button", onclick: () => loadAll(false) }, icon("reload"), t("reload")),
-          h("button", { class: "act", type: "button", onclick: toggleTheme }, icon("theme"), t("theme")))));
+  /* "Back" and "Forward" of a browser walk through the places where the reader was. Obsidian has its own. */
+  let place = null;
+  function remember() {
+    if (HOST) return;
+    const id = (key, name) => (st[key] && (name ? st[key].item && st[key].item.id : st[key])) || null;
+    const now = { pid: st.pid, view: st.view, task: id("task", true), doc: st.view === "docs" ? id("doc", true) : null, run: st.view === "runs" ? id("run", true) : null, note: st.view === "notes" && st.note ? st.note.note : null };
+    if (JSON.stringify(now) === JSON.stringify(place)) return;
+    history[place ? "pushState" : "replaceState"](now, "");
+    place = now;
   }
-
-  const VIEWS = {
-    summary: (v) => renderSummaryView(v), requirements: (v) => renderRequirementsView(v), activity: (v) => renderActivityView(v),
-    board: (v) => renderBoardView(v), table: (v) => renderTableView(v), plan: (v) => renderPlanView(v), specs: (v) => renderSpecsView(v),
-    workflows: (v) => renderWorkflowsView(v), prompts: (v) => renderPromptsView(v), sessions: (v) => renderSessionsView(v),
-  };
-
+  window.addEventListener("popstate", async (ev) => {
+    if (!ev.state || HOST) return;
+    if (dialog.open) dialog.close();
+    const { pid, view, task, doc, run, note } = place = ev.state, item = (id) => (id ? { item: { id } } : null);
+    if (pid !== st.pid) st.proj = null;
+    Object.assign(st, { pid, view, task: item(task), doc: item(doc), run: item(run), note: note ? { note } : null });
+    await load();
+  });
+  const VIEWS = { projects: viewProjects, summary: viewSummary, activity: viewActivity, board: viewBoard, list: viewList, plan: viewPlan, docs: viewDocs, requirements: viewRequirements, notes: viewNotes, runs: viewRuns, prompts: viewPrompts, sessions: viewSessions };
+  const SCROLLS = ".scroll, .in, .tbl-wrap, .bcol-body, .split-main";
+  /* Draw the view again where the reader was: same scroll, same field, same words half written */
   function renderStage() {
-    const ae = document.activeElement;
-    const skey = ae && els.stage && els.stage.contains(ae) && ae.dataset ? ae.dataset.searchKey : null;
-    const s0 = skey ? ae.selectionStart : null;
-    const s1 = skey ? ae.selectionEnd : null;
-    const key = st.pid + "/" + st.view;
-    const old = els.stage.dataset.key === key ? [...els.stage.querySelectorAll(".scroll, .in, .tbl-wrap, .bcol-body")].map((e) => e.scrollTop) : [];
-    const view = h("div", { class: "view" });
-    if (st.view === "projects" || !st.pid || !st.proj) renderProjectsView(view);
-    else (VIEWS[st.view] || VIEWS.summary)(view);
+    const active = document.activeElement, field1 = active && els.stage.contains(active) ? active : null, key = field1 && field1.dataset.key;
+    const at = key ? [field1.selectionStart, field1.selectionEnd] : null, half = {};
+    els.stage.querySelectorAll("input[data-key]").forEach((x) => { half[x.dataset.key] = x.value; });
+    const where = `${st.pid}/${st.view}/${{ docs: st.doc && st.doc.item && st.doc.item.id, notes: st.note && st.note.note }[st.view] || ""}`, same = els.stage.dataset.where === where;
+    const old = same ? [...els.stage.querySelectorAll(SCROLLS)].map((e) => e.scrollTop) : [];
+    const view = h("div", { class: "view" }, "hint-" + st.view in STR.en ? h("p", { class: "hint" }, t("hint-" + st.view)) : null);
+    VIEWS[st.view](view);
     els.stage.replaceChildren(view);
-    els.stage.dataset.key = key;
-    if (old.length) els.stage.querySelectorAll(".scroll, .in, .tbl-wrap, .bcol-body").forEach((e, n) => { if (old[n]) e.scrollTop = old[n]; });
-    if (skey) {
-      const next = els.stage.querySelector(`[data-search-key="${skey}"]`);
-      if (next) {
-        next.focus();
-        try { if (s0 != null) next.setSelectionRange(s0, s1); } catch (e) { /* ignore */ }
-      }
-    }
+    els.stage.dataset.where = where;
+    els.stage.querySelectorAll(SCROLLS).forEach((e, n) => { if (old[n]) e.scrollTop = old[n]; });
+    els.stage.querySelectorAll("input[data-key]").forEach((x) => { if (same && half[x.dataset.key]) x.value = half[x.dataset.key]; });
+    const next = key && els.stage.querySelector(`[data-key="${key}"]`);
+    const task = field1 && !key && field1.dataset.task, same1 = task && els.stage.querySelector(`[data-task="${task}"]`);
+    if (same1) same1.focus(); else if (field1 && !next) els.stage.focus({ preventScroll: true });  // the button that was pressed is gone: Tab goes on from here
+    if (next) { next.focus(); try { next.setSelectionRange(...at); } catch (e) { /* a field without a cursor */ } }
   }
 
-  // ---------------------------------------------------------------- View 1: Projects
-  function gauge(done, total) {
-    const n = 24, on = total ? Math.round((done / total) * n) : 0;
-    return h("div", { class: "gauge" },
-      h("span", { class: "t", "aria-hidden": "true" }, Array.from({ length: n }, (_, k) => h("i", { class: k < on ? "" : "off" }))),
-      h("span", null, `${total ? Math.round((done / total) * 100) : 0}%`));
-  }
-  function ticks(done, total) {
-    if (!total) return null;
-    const n = Math.min(total, 16), on = Math.round((done / total) * n);
-    return h("span", { class: "ticks", "aria-hidden": "true" }, Array.from({ length: n }, (_, k) => h("i", { class: k < on ? "" : "off" })));
-  }
-  const projTone = (status) => ({ completed: "ok", active: "on" }[status || "active"] || "");
-
-  function renderProjectsView(view) {
-    const projects = st.state.projects || [];
-    const scroll = h("div", { class: "scroll" });
-    view.append(scroll);
-    if (!projects.length) {
-      scroll.append(h("div", { class: "empty" }, h("b", null, t("noProjects")), t("noProjectsText")));
-      return;
-    }
-    scroll.append(h("div", { class: "grid-cards" }, projects.map((p) => {
-      if (p.error) return h("div", { class: "pcard brk" }, h("b", null, p.id), h("div", { class: "msg err" }, p.error));
-      const counts = p.tasks || {};
-      const done = counts.done || 0;
-      const total = Object.entries(counts).reduce((acc, [k, n]) => (k === "cancelled" ? acc : acc + n), 0);
-      return h("button", { class: "pcard brk", type: "button", onclick: () => selectProject(p.id, "summary") },
-        h("div", { class: "pcard-hd" },
-          h("div", { class: "proj-nm" }, p.name),
-          h("span", { class: "chip " + projTone(p.status) }, t("ps-" + (p.status || "active")))),
-        gauge(done, total),
-        h("div", { class: "rows" },
-          rowKV(t("openTasks"), String(p.open ?? 0)),
-          rowKV(t("target"), p.target)));
-    })));
-  }
-
-  // ---------------------------------------------------------------- View 2: Overview
-  function openApprovalDialog(appr) {
-    if (appr.run) {
-      openRunApprovalDialog(appr.run, appr.stage, "run.approve");
-    } else if (appr.artifact) {
-      openArtifactStatusDialog({ id: appr.artifact, kind: appr.kind, status: "proposed" }, "approved");
-    } else if (appr.prompt) {
-      const p = (st.proj.prompts || []).find((x) => x.id === appr.prompt);
-      const v = p && (p.versions || []).find((x) => x.n === appr.version);
-      openPromptApproveDialog(appr.prompt, appr.version, (v && v.gaps) || []);
-    }
-  }
-
-  function taskLinkChip(tid) {
-    const tk = taskById(tid);
-    return h("button", {
-      class: "tlink",
-      type: "button",
-      title: tk ? tk.title : tid,
-      onclick: () => loadTaskDetail(tid, false),
-    }, h("b", null, tid), tk ? tk.title.slice(0, 44) + (tk.title.length > 44 ? "…" : "") : null);
-  }
-  const dot = (tone) => h("span", { class: "dot" + (tone ? " " + tone : "") });
-  const mark1 = (tone, label) => h("span", { class: "st" }, dot(tone), label);
-  function taskItem(tid) {
-    const tk = taskById(tid);
-    if (!tk) return null;
-    return h("button", { class: "item" + (st.selTask === tid ? " sel" : ""), type: "button", onclick: () => loadTaskDetail(tid, false) },
-      dot(STATUS_TONE[tk.status]), h("span", { class: "id" }, tid), h("span", { class: "nm" }, tk.title), h("span", { class: "end" }, t("st-" + tk.status)));
-  }
-
-  function renderSummaryView(view) {
-    const d = st.proj;
-    const p = d.project;
-    const prog = d.progress || { tasks: 0, done: 0, by_status: {} };
-    const cov = d.coverage || { total: 0, counts: {} };
-    const milestones = d.milestones || [];
-    const live = (d.tasks || []).filter((x) => !x.archived);
-    const doneWith = (v) => live.filter((x) => x.status === "done" && x.verification === v).length;
-
-    // left: the project in six facts, its progress, and the rest of the record folded away
-    const facts = h("div", null,
-      h("div", { class: "card brk" },
-        h("span", { class: "chip " + projTone(p.status) }, t("ps-" + (p.status || "active"))),
-        h("h2", { class: "proj-nm" }, p.name),
-        h("div", { class: "rows" },
-          rowKV(t("stage"), t("sg-" + p.stage)),
-          rowKV(t("requirements"), cov.total ? `${cov.counts.accepted || 0} / ${cov.total}` : null),
-          rowKV(t("milestonesH"), milestones.length ? `${milestones.filter((m) => m.status === "closed").length} / ${milestones.length}` : null),
-          rowKV(t("target"), p.target))),
-      h("div", { class: "card brk" },
-        gauge(prog.done, prog.tasks),
-        h("div", { class: "rows" },
-          rowKV(t("doneTasks"), `${prog.done} / ${prog.tasks}`),
-          rowKV(t("checkedByNexo"), String(doneWith("passed"))),
-          rowKV(t("acceptedByYou"), String(doneWith("waived"))))),
-      h("details", { class: "card brk" },
-        h("summary", { class: "h3" }, t("details")),
-        p.description ? h("p", { class: "text-2" }, p.description) : null,
-        h("div", { class: "rows" },
-          rowKV(t("course"), p.course && p.course.split("/").pop()),
-          rowKV(t("repository"), p.repository && p.repository.split("/").pop()),
-          (p.stack && p.stack.length) ? rowKV(t("stack"), p.stack.join(", ")) : null,
-          rowKV(t("type"), p.type),
-          rowKV(t("rigor"), p.rigor),
-          rowKV(t("priority"), t("pr-" + (p.priority || "medium"))),
-          rowKV(t("start"), p.start)),
-        p.purpose ? [h("div", { class: "h3" }, t("purpose")), h("p", { class: "text-2" }, p.purpose)] : null,
-        (p.objectives && p.objectives.length) ? [h("div", { class: "h3" }, t("objectives")), h("ul", { class: "bul" }, p.objectives.map((o) => h("li", null, o)))] : null,
-        (p.sources && p.sources.length) ? [h("div", { class: "h3" }, t("sourcesH")), h("ul", { class: "bul" }, p.sources.map((x) => h("li", null, `${t("src-" + x.role)}: ${x.path.split("/").pop()}`)))] : null,
-        p.instructions ? [h("div", { class: "h3" }, t("instructions")), h("pre", { class: "pre-body" }, p.instructions)] : null,
-        h("div", { class: "acciones" }, h("button", { class: "act", type: "button", onclick: () => openProjectForm(p) }, t("editProject")))));
-
-    // right: what waits for the user, what is moving, the deliveries
-    const row = (tone, id, title, sub, ...end) => h("div", { class: "item" }, dot(tone), id ? h("span", { class: "id" }, id) : null,
-      h("span", { class: "nm" }, title, sub ? h("small", null, sub) : null), h("span", { class: "end" }, end));
-    const btn = (label, onclick, primary) => h("button", { class: "act" + (primary ? " primary" : ""), type: "button", onclick }, label);
-    const needs = (d.approvals || []).map((a) => {
-      const approve = btn(t("approveBtn"), () => openApprovalDialog(a), true);
-      if (a.run) return row("amber", a.run, `${t("workflow1")} · ${a.stage}`, null, btn(t("openBtn"), () => { st.selRun = a.run; st.runDetail = null; setView("workflows"); }), approve);
-      if (a.artifact) {
-        const art = (d.artifacts || []).find((x) => x.id === a.artifact);
-        return row("amber", a.artifact, art ? art.title : a.kind, null, btn(t("openBtn"), () => { st.selSpec = a.artifact; st.specFam = ""; setView("specs"); }), approve);
-      }
-      const pr = (d.prompts || []).find((x) => x.id === a.prompt);
-      return row("amber", a.prompt, pr ? pr.title : "", `v${a.version}`, btn(t("openBtn"), () => { st.selPrompt = a.prompt; st.selPromptVer = a.version; setView("prompts"); }), approve);
-    });
-    const ko = d.kickoff || { ready: true, items: [] };
-    const missing = ko.items.filter((i) => i.state === "missing").length;
-    if (!ko.ready && p.status === "active") needs.push(row("amber", null, t("kickoffLeft", { n: missing }), t("kickoffSub"), btn(t("openBtn"), () => setView("requirements"))));
-    for (const tid of d.overdue || []) { const tk = taskById(tid); needs.push(row("bad", tid, tk ? tk.title : "", `${t("overdueH")} · ${tk ? tk.due || "" : ""}`, btn(t("openBtn"), () => loadTaskDetail(tid, false)))); }
-    const claimed = [...new Set([...(d.unverified_claims || []), ...(d.awaiting_verification || [])])].filter(taskById);
-    if (claimed.length) needs.push(row("amber", null, t("toVerify", { n: claimed.length }), t("toVerifySub"), btn(t("openBtn"), () => { clearFilterState(); st.flt.statuses = ["in_review", "verification"]; setView("table"); })));
-
-    const inMotion = [...(d.runs || []).filter((r) => !["cancelled", "completed"].includes(r.state)).map((r) => h("button", {
-      class: "item", type: "button", onclick: () => { st.selRun = r.id; st.runDetail = null; setView("workflows"); },
-    }, dot("on"), h("span", { class: "id" }, r.id), h("span", { class: "nm" }, r.title), h("span", { class: "end" }, ticks(r.progress[0], r.progress[1]), r.stage || t("rst-" + r.state)))),
-    ...live.filter((x) => ["in_progress", "blocked"].includes(x.status)).map((x) => taskItem(x.id)),
-    ...(d.ready || []).filter((tid) => !["in_progress", "blocked"].includes((taskById(tid) || {}).status)).slice(0, 5).map(taskItem)].filter(Boolean);
-
-    const toggle = (m, key, x, flag) => h("label", { class: "check" },
-      h("input", {
-        type: "checkbox", checked: Boolean(x[flag]),
-        onchange: (ev) => {
-          ev.target.checked = Boolean(x[flag]);
-          openChangeDialog({ title: `${m.id} · ${m.title}`, subtitle: x.text, autoPreview: true, buildOp: () => ({ action: "milestone.update", id: m.id, [key]: x.id, [flag]: !x[flag] }) });
-        },
-      }), h("span", null, x.text));
-    const delivery = (m) => {
-      const mp = m.progress || { tasks: 0, done: 0, blocking: [], state: m.status };
-      const closed = m.status === "closed";
-      const state = closed ? "closed" : mp.state === "ready_to_close" ? "ready_to_close" : "open";
-      return h("details", null,
-        h("summary", { class: "item" }, dot({ closed: "ok", ready_to_close: "amber" }[state]),
-          h("span", { class: "id" }, m.id), h("span", { class: "nm" }, m.title, h("small", null, [m.target, t("ms-" + state)].filter(Boolean).join(" · "))),
-          h("span", { class: "end" }, ticks(mp.done, mp.tasks), mp.tasks ? `${mp.done}/${mp.tasks}` : null)),
-        h("div", { class: "inside" },
-          (m.deliverables || []).map((x) => toggle(m, "deliverable", x, "done")),
-          (m.criteria || []).map((x) => toggle(m, "criterion", x, "met")),
-          (!closed && mp.blocking && mp.blocking.length) ? h("div", { class: "muted" }, `${t("blockingReasons")}: ${mp.blocking.join("; ")}`) : null,
-          h("div", { class: "acciones" }, closed
-            ? h("button", { class: "act", type: "button", onclick: () => openMilestoneReopenDialog(m) }, t("reopenMilestone"))
-            : h("button", { class: "act" + (state === "ready_to_close" ? " primary" : ""), type: "button", onclick: () => openMilestoneCloseDialog(m) }, t("closeMilestone")))));
+  // ---------------------------------------------------------------- projects
+  function viewProjects(view) {
+    const projects = st.state.projects || [], shut = (p) => ["completed", "archived"].includes(p.status);
+    if (!projects.length) return void view.append(empty(t("noProjects"), t("noProjectsText"), btn(t("newProject"), () => projectForm(null), true)));
+    const card = (p) => {
+      if (p.error) return h("div", { class: "pcard brk" }, h("b", null, p.id), h("div", { class: "msg err" }, engine.tell(p.error)));
+      const counts = p.tasks || {}, total = Object.entries(counts).reduce((n, [k, v]) => (k === "cancelled" ? n : n + v), 0), next = (p.next_due || [])[0];
+      return h("button", { class: "pcard brk", type: "button", onclick: () => openProject(p.id) },
+        h("div", { class: "pcard-hd" }, h("div", { class: "proj-nm" }, p.name), p.waits ? chip("amber", t("waitsForYou")) : chip({ active: "on", completed: "ok" }[p.status], t("ps-" + (p.status || "active")))),
+        gauge(counts.done || 0, total), h("div", { class: "rows" }, kv(t("tasksDone"), t("sum", { a: counts.done || 0, b: total })), p.status === "active" && next ? kv(t("nextDate"), [day(next.due), next.due < localDate() ? h("span", { class: "late" }, dot("bad")) : null]) : null));
     };
+    const rank = (p) => (p.waits ? 0 : p.status === "active" ? 1 : 2), open = projects.filter((p) => !shut(p)).sort((a, b) => rank(a) - rank(b)), closed = projects.filter(shut);
+    view.append(h("div", { class: "scroll" }, open.length ? h("div", { class: "grid-cards" }, open.map(card)) : null,
+      closed.length ? folded("closed", `${t("closedProjects")} · ${closed.length}`, h("div", { class: "grid-cards" }, closed.map(card))) : null));
+  }
+
+  // ---------------------------------------------------------------- overview
+  const itemRow = (tone, title, sub, ...end) => h("div", { class: "item" }, dot(tone), h("span", { class: "nm" }, title, sub ? h("small", null, sub) : null), h("span", { class: "end" }, end));
+  /* Everything that needs the user, each with what settles it */
+  function waiting() {
+    const late = [], rows = [], open = [], seen = new Set(), today = localDate(), p = (st.proj || {}).project || {}, active = (p.status || "active") === "active";
+    const stageOf = (id, sid) => engine.stage((((byId("run_details", id) || {}).stages || []).find((x) => x.id === sid) || {}).name || sid);
+    const addDoc = (id) => { const d = byId("artifacts", id); if (d && !seen.has(id)) { seen.add(id); rows.push(() => itemRow("amber", d.title, t("draftWaits"), btn(t("read"), () => openDoc(id)), btn(t("approve"), () => approveDoc(d)))); } };
+    for (const a of list("approvals")) {
+      if (a.run) { const r = byId("runs", a.run); rows.push(() => itemRow("amber", r ? r.title : a.run, `${stageOf(a.run, a.stage)} · ${t("stageWaits")}`, btn(t("open"), () => { st.run = { item: { id: a.run } }; setView("runs"); }), btn(t("approve"), () => approveRun(a.run, a.stage)))); }
+      else if (a.artifact) addDoc(a.artifact);
+      else { const p = byId("prompts", a.prompt); if (p) rows.push(() => itemRow("amber", p.title, t("promptWaits"), btn(t("read"), () => { st.prompt = { prompt: a.prompt, version: a.version }; setView("prompts"); }), btn(t("approve"), () => approvePrompt(p, a.version)))); }
+    }
+    const start = (st.proj && st.proj.kickoff) || { items: [] };
+    const lost = active && start.repository === "missing";
+    if (lost) late.push(() => itemRow("bad", t("repoGone"), p.repository, btn(t("editProject"), () => projectForm(p))));
+    if (active) for (const i of start.items) {
+      if (i.state !== "missing" || (lost && i.id === "repository")) continue;
+      const waits = (i.waiting || []).filter((id) => byId("artifacts", id));
+      if (waits.length) waits.forEach(addDoc);
+      else open.push(known("ko-" + i.id, i.title));
+    }
+    // what nobody has written yet is one conversation with the agent, so it is one row
+    if (open.length) {
+      const all = open.map((x) => x.charAt(0).toLowerCase() + x.slice(1)).join("; ");
+      rows.push(() => itemRow("amber", open.length > 1 ? t("basics") : open[0], open.length > 1 ? all : t("mustSettle"), btn(t("askAgent"), () => copyText(t("askAgentText", { p: st.proj.project.name, x: all })))));
+    }
+    if (active && p.target && p.target < today) late.push(() => itemRow("bad", p.name, t("projectOverdue", { d: day(p.target) }), btn(t("changeDate"), () => projectForm(p))));
+    for (const m of deliveries()) if (m.status !== "closed" && m.target && m.target < today) late.push(() => itemRow("bad", m.title, t("deliveryOverdue", { d: day(m.target) }), btn(t("changeDate"), () => deliveryForm(m)), (m.progress || {}).state === "ready_to_close" ? closeButton(m) : null));
+    for (const task of list("tasks")) {
+      if (task.archived || CLOSED.includes(task.status)) continue;
+      const review = ["in_review", "verification"].includes(task.status);
+      if (task.due && task.due < today) late.push(() => itemRow("bad", task.title, [task.id, deliveryName(task), t("overdue", { d: day(task.due) })].filter(Boolean).join(" · "), btn(t("open"), () => openTask(task.id)), review ? btn(t("finish"), () => finishTask(task.id)) : null));
+      else if (review) rows.push(() => itemRow("amber", task.title, [task.id, deliveryName(task), t("toFinish")].filter(Boolean).join(" · "), btn(t("open"), () => openTask(task.id)), btn(t("finish"), () => finishTask(task.id))));
+    }
+    return [...late, ...rows];
+  }
+  /* The next one first, those without a date after, and what is closed at the end */
+  const deliveries = () => list("milestones").slice().sort((a, b) => { const key = (m) => (m.status === "closed" ? "2" : "1") + (m.target || "9999"); return key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0; });
+  const deliveryName = (task) => (byId("milestones", task.milestone) || {}).title || null;
+  const closeButton = (m) => btn(t("closeDelivery"), () => apply({ action: "milestone.update", id: m.id, close: true }, { done: `${m.title}: ${t("closed")}`, undo: { action: "milestone.update", id: m.id, reopen: true, reason: t("undo") } }), true);
+  function taskRow(task, button) {
+    return h("div", { class: "item" + (st.task && st.task.item.id === task.id ? " sel" : "") }, dot(TASK_TONE[task.status]),
+      h("button", { class: "nm item-link", type: "button", "data-task": task.id, onclick: () => openTask(task.id) }, task.title, h("small", null, [task.id, deliveryName(task), task.status === "blocked" && t("st-blocked"), ["urgent", "high"].includes(task.priority) && t("pr-" + task.priority), task.due && day(task.due)].filter(Boolean).join(" · "))), h("span", { class: "end" }, button));
+  }
+  function deliveryRow(m) {
+    const now = m.progress || { tasks: 0, done: 0 }, closed = m.status === "closed", can = now.state === "ready_to_close", key = "m-" + m.id, late = !closed && m.target && m.target < localDate();
+    const mine = list("tasks").filter((x) => x.milestone === m.id && !x.archived && x.status !== "cancelled");
+    const tick = (x, part, flag) => h("label", { class: "check" }, h("input", { type: "checkbox", checked: Boolean(x[flag]), disabled: closed, onchange: (ev) => {
+      const op = (value) => ({ action: "milestone.update", id: m.id, [part]: x.id, [flag]: value });
+      apply(op(ev.target.checked), { undo: op(!ev.target.checked) });
+    } }), h("span", null, x.text));
+    const part = (label, rows, name, flag) => (rows && rows.length ? [h("div", { class: "h3" }, label), rows.map((x) => tick(x, name, flag))] : null);
+    return h("details", { open: Boolean(st.open[key]), ontoggle: (ev) => { st.open[key] = ev.target.open; } },
+      h("summary", { class: "item" }, dot(closed ? "ok" : late ? "bad" : can ? "amber" : ""), h("span", { class: "nm" }, m.title, h("small", null, [m.target && (late ? t("overdue", { d: day(m.target) }) : day(m.target)), closed ? t("closed") : can && t("readyToClose")].filter(Boolean).join(" · "))), h("span", { class: "end" }, ticks(now.done, now.tasks), now.tasks ? `${now.done}/${now.tasks}` : null)),
+      h("div", { class: "inside" }, part(t("deliverables"), m.deliverables, "deliverable", "done"), part(t("deliveryCriteria"), m.criteria, "criterion", "met"),
+        mine.length ? [h("div", { class: "h3" }, t("deliveryTasks")), h("div", { class: "msgs" }, mine.map((x) => h("div", { class: "own" }, dot(x.status === "done" ? "ok" : TASK_TONE[x.status]), taskLink(x.id))))] : null,
+        closed ? null : quick("task-" + m.id, t("quickDeliveryTask"), (title) => quickTask(title, { milestone: m.id })),
+        closed ? h("div", { class: "acciones" }, btn(t("reopen"), () => askReason(`${t("reopen")} · ${m.title}`, t("whyReopen"), t("reopen"), true, (reason, quiet) => apply({ action: "milestone.update", id: m.id, reopen: true, reason }, { quiet }))))
+          : h("div", { class: "acciones" }, can ? closeButton(m) : null, btn(t("editTask"), () => deliveryForm(m)), can ? null : h("span", { class: "muted" }, t("deliveryLeft")))));
+  }
+  const stageName = (r) => (r.stage ? engine.stage((((byId("run_details", r.id) || {}).stages || []).find((x) => x.id === r.stage) || {}).name || r.stage) : null);
+  function viewSummary(view) {
+    const d = st.proj, p = d.project, prog = d.progress || { tasks: 0, done: 0 }, live = list("tasks").filter((x) => !x.archived);
+    // who says that the finished tasks are right: a command that Nexo ran, the user, or only an agent
+    const by = { nexo: 0, user: 0, agent: 0 };
+    for (const x of live) if (x.status === "done") { if (x.verification === "waived") by.user++; else if (x.verification === "passed") by[x.checked_by || "user"]++; else if (x.verification === "reviewed") by.agent++; }
+    const checked = Object.entries(by).filter(([, n]) => n).map(([who, n]) => t("by_" + who, { n })).join(" · ");
+    const doing = live.filter((x) => ["in_progress", "blocked"].includes(x.status)), can = live.filter((x) => x.ready), some = st.limits.can || 5;
+    const flows = list("runs").filter((r) => !["cancelled", "completed"].includes(r.state));
+    const needs = waiting(), book = d.notebook;
+    const section = (label, ...kids) => h("section", null, h("h2", { class: "h2" }, label), kids);
+    const rows = [...doing.map((x) => taskRow(x, x.status === "blocked" ? btn(t("resume"), () => moveTask(x, "in_progress")) : btn(t("finish"), () => finishTask(x.id)))),
+      ...flows.map((r) => h("button", { class: "item", type: "button", onclick: () => { st.run = { item: { id: r.id } }; setView("runs"); } }, dot(RUN_TONE[r.state]), h("span", { class: "nm" }, r.title, h("small", null, `${t("runs")} · ${stageName(r) || t("rst-" + r.state)}`)), h("span", { class: "end" }, ticks(r.progress[0], r.progress[1]))))];
+    const wrong = (d.problems || []).map(engine.tell);
     const main = h("div", null,
-      h("section", null, h("h2", { class: "h2" }, t("needsYou")),
-        needs.length ? h("div", { class: "list" }, needs) : h("div", { class: "quiet" }, dot("ok"), t("nothingWaits"))),
-      inMotion.length ? h("section", null, h("h2", { class: "h2" }, t("inMotion")), h("div", { class: "list" }, inMotion)) : null,
-      h("section", null, h("h2", { class: "h2" }, t("milestonesH"), h("button", { class: "mini", type: "button", onclick: openMilestoneAddDialog }, icon("plus"), t("add"))),
-        milestones.length ? h("div", { class: "list" }, milestones.map(delivery)) : h("div", { class: "quiet" }, t("noMilestones"))));
-    view.append(h("div", { class: "scroll" }, h("div", { class: "sum" }, facts, main)));
+      wrong.length ? h("div", { class: "msg err", role: "alert" }, h("b", null, t("filesWrong")), h("ul", null, wrong.slice(0, 6).map((x) => h("li", null, x)))) : null,
+      section(t("needsYou"), needs.length ? h("div", { class: "list" }, needs.map((make) => make())) : h("div", { class: "quiet" }, dot("ok"), t("nothingWaits"))),
+      section(t("inMotion"), rows.length ? h("div", { class: "list" }, rows) : h("div", { class: "quiet" }, t(can.length ? "nothingMoves" : "nothingToStart"))),
+      section(t("canStart"), h("div", { class: "list" }, can.slice(0, some).map((x) => taskRow(x, btn(t("start"), () => moveTask(x, "in_progress")))), can.length > some ? h("button", { class: "item more", type: "button", onclick: () => { st.limits.can = some + 20; renderStage(); } }, t("showMore", { n: can.length - some })) : null, quick("task", t("quickTask"), quickTask))),
+      section([t("deliveries"), h("button", { class: "mini", type: "button", "aria-label": t("newDelivery"), onclick: () => deliveryForm(null) }, icon("plus"), t("add"))], list("milestones").length ? h("div", { class: "list" }, deliveries().map(deliveryRow)) : h("div", { class: "quiet" }, t("noDeliveries"))));
+    const last = (d.recent || []).slice(0, 3);
+    const side = h("div", null,
+      h("div", { class: "card brk" }, h("div", { class: "pcard-hd" }, h("h2", { class: "proj-nm" }, p.name), chip({ active: "on", completed: "ok" }[p.status], t("ps-" + (p.status || "active")))), p.purpose ? h("p", { class: "text-2 purpose" }, p.purpose) : null,
+        gauge(prog.done, prog.tasks), h("div", { class: "rows" }, kv(t("tasksDone"), t("sum", { a: prog.done, b: prog.tasks })), kv(t("target"), p.target && day(p.target)), kv(t("checkedAs"), checked)),
+        folded("project", t("details"), h("div", { class: "rows" }, kv(t("type"), known("ty-" + p.type, p.type)), kv(t("start_"), p.start && day(p.start)), kv(t("repository"), p.repository && p.repository.split(/[\\/]/).pop()), kv(t("stack"), (p.stack || []).join(", "))),
+          p.description ? h("p", { class: "text-2" }, p.description) : null, (p.objectives || []).length ? h("ul", { class: "bul" }, p.objectives.map((o) => h("li", null, o))) : null, h("div", { class: "acciones" }, btn(t("editProject"), () => projectForm(p))))),
+      h("div", { class: "card brk book" }, h("div", { class: "h3" }, t("notes")), book ? [quick("idea", t("quickIdea"), saveIdea),
+        h("div", { class: "links" }, ["IDEAS.md", "ROADMAP.md", "STATUS.md", "DECISIONS.md"].map((n) => book.notes.find((x) => x.note === n)).filter(Boolean).map((n) => h("button", { class: "row-link", type: "button", onclick: () => openNote(n.note) }, n.title, n.empty ? h("span", { class: "muted" }, t("emptyNote")) : null)), h("button", { class: "row-link muted", type: "button", onclick: () => setView("notes") }, t("seeAll")))]
+        : [h("p", { class: "text-2" }, t("noNotebook")), h("div", { class: "acciones" }, btn(t("createNotebook"), createNotebook))]),
+      last.length ? h("div", { class: "card brk book" }, h("div", { class: "h3" }, t("lastChanges")), h("div", { class: "links" }, last.map((ev) => { const x = event(ev); return h("div", { class: "row-link plain" }, h("span", null, x.what, h("small", null, [x.did, x.when].join(" · ")))); }), h("button", { class: "row-link muted", type: "button", onclick: () => setView("activity") }, t("seeAll")))) : null);
+    view.append(h("div", { class: "scroll" }, h("div", { class: "sum" }, main, side)));
   }
 
-  // what has to be delivered and what was settled before starting
-  function renderRequirementsView(view) {
-    const d = st.proj;
-    const ko = d.kickoff || { ready: true, items: [] };
-    const koTitle = (i) => (STR[LANG] && STR[LANG]["ko-" + i.id]) || i.title;
-    const cov = d.coverage || { requirements: [], total: 0, counts: {} };
-    const tone = { uncovered: "amber", implemented: "on", accepted: "ok" };
-    const rank = { uncovered: 0, planned: 1, implemented: 2, accepted: 3 };
-    const rows = cov.requirements.slice().sort((a, b) => rank[a.state] - rank[b.state]);
-    const openSpec = (id) => { st.selSpec = id; st.specFam = ""; setView("specs"); };
-    const body = h("div", { class: "scroll" });
-    if (ko.items.length) body.append(h("details", { class: "list center", open: !ko.ready && d.project.status === "active" },
-      h("summary", { class: "item" }, dot(ko.ready ? "ok" : "amber"), h("span", { class: "nm" }, t("kickoffH"), h("small", null, t("kickoffSub"))),
-        h("span", { class: "end" }, ko.ready ? t("kickoffReady") : `${ko.items.filter((i) => i.state === "done").length} / ${ko.items.length}`)),
-      ko.items.map((i) => h("div", { class: "item" }, dot(i.state === "done" ? "ok" : i.required ? "amber" : ""),
-        h("span", { class: "nm" }, koTitle(i), i.state !== "done" && (i.ask || i.detail) ? h("small", null, [i.ask, i.detail].filter(Boolean).join(" ")) : null),
-        i.state === "done" ? null : h("span", { class: "end" }, t(i.required ? "koMissing" : "koOptional"))))));
-    body.append(rows.length ? h("div", { class: "list center" }, rows.map((r) => h("div", { class: "item" }, dot(tone[r.state]),
-      h("span", { class: "id" }, r.id),
-      h("button", { class: "nm item-link", type: "button", onclick: () => openSpec(r.id) }, r.title, r.source ? h("small", null, r.source) : null),
-      h("span", { class: "end" },
-        r.tasks.slice(0, 3).map((tid) => h("button", { class: "mini", type: "button", title: (taskById(tid) || {}).title, onclick: () => loadTaskDetail(tid, false) }, tid)),
-        r.tasks.length > 3 ? `+${r.tasks.length - 3}` : null,
-        h("span", { class: "hide-narrow" }, t("cov-" + r.state))))))
-      : h("div", { class: "empty" }, t("noRequirements")));
-    view.append(body);
+  /* An entry of the history in the reader's language */
+  function event(ev) {
+    const task = byId("tasks", ev.target), other = byId("artifacts", ev.target) || byId("milestones", ev.target) || byId("prompts", ev.target) || byId("runs", ev.target) || byId("sessions", ev.target);
+    let did = known("act-" + ev.action, ev.action);
+    const move = ev.action === "task.move" && /^(\w+) -> (\w+)(?:: (.*))?$/s.exec(ev.summary || ""), status = ev.action === "artifact.status" && /^-> (\w+)(?:: (.*))?$/s.exec(ev.summary || "");
+    if (move) did = `${known("st-" + move[1], move[1])} → ${known("st-" + move[2], move[2])}${move[3] ? ": " + move[3] : ""}`;
+    if (status) did = `${known("ast-" + status[1], status[1])}${status[2] ? ": " + status[2] : ""}`;
+    if (["task.comment", "task.waive"].includes(ev.action)) did += ": " + ev.summary;
+    return { what: (task || other || {}).title || (ev.target === st.pid ? st.proj.project.name : ev.summary), did, when: moment(ev.at), who: known("by-" + ev.by, ev.by) };
+  }
+  function viewActivity(view) {
+    const rows = (st.activity || []).filter((ev) => !st.by || ev.by === st.by), max = st.limits.activity || LOTS * 2;
+    const go = (id) => (byId("tasks", id) ? () => openTask(id) : byId("artifacts", id) ? () => openDoc(id) : null);
+    view.append(h("div", { class: "tools" }, ["", "user", "agent"].map((who) => h("button", { class: "fchip", type: "button", "aria-pressed": String(st.by === who), onclick: () => { st.by = who; renderAll(); } }, who ? t("by-" + who) : t("everyone")))));
+    view.append(h("div", { class: "scroll" }, rows.length ? h("div", { class: "list" }, rows.slice(0, max).map((ev) => { const x = event(ev), open = go(ev.target); return h(open ? "button" : "div", { class: "item", type: open ? "button" : null, onclick: open }, h("span", { class: "id when" }, x.when), h("span", { class: "nm" }, x.what, h("small", null, x.did)), h("span", { class: "end" }, x.who)); })) : empty(null, t("noActivity")),
+      rows.length > max ? h("div", { class: "acciones" }, btn(t("showMore", { n: rows.length - max }), () => { st.limits.activity = max + 200; renderAll(); })) : null));
   }
 
-  function renderSessionsView(view) {
-    const rows = (st.proj.sessions || []).slice().reverse();
-    view.append(h("div", { class: "scroll" }, rows.length ? h("div", { class: "list center" }, rows.map((x) => h("div", { class: "item" },
-      dot(x.state === "open" ? "on" : ""), h("span", { class: "id" }, x.id),
-      h("span", { class: "nm" }, x.title, h("small", null, [x.kind, x.runtime, x.prompt && `${x.prompt}@v${x.version || "?"}`, x.summary].filter(Boolean).join(" · "))),
-      h("span", { class: "end" }, x.task ? h("button", { class: "mini", type: "button", onclick: () => loadTaskDetail(x.task, false) }, x.task) : null, x.state))))
-      : h("div", { class: "empty" }, h("b", null, t("noSessions")), t("noSessionsText"))));
-  }
-
-  function openMilestoneAddDialog() {
-    const titleInp = h("input", { type: "text", required: true });
-    const targetInp = h("input", { type: "date" });
-    const descInp = h("textarea");
-    const critInp = h("textarea", { placeholder: "One criterion per line" });
-    const delivInp = h("textarea", { placeholder: "One deliverable per line" });
-    openChangeDialog({
-      title: t("newMilestone"),
-      buildFields: () => h("div", { class: "msgs" },
-        h("div", { class: "two" }, field(t("colTitle"), titleInp), field(t("target"), targetInp)),
-        field(t("description"), descInp),
-        field(t("criteriaH"), critInp),
-        field("Deliverables", delivInp)),
-      buildOp: () => ({
-        action: "milestone.add",
-        title: titleInp.value.trim(),
-        target: targetInp.value || null,
-        description: descInp.value.trim(),
-        criteria: splitLines(critInp.value),
-        deliverables: splitLines(delivInp.value),
-      }),
-    });
-  }
-
-  function openMilestoneCloseDialog(m) {
-    openChangeDialog({
-      title: `${t("closeMilestone")} · ${m.id}`,
-      subtitle: m.title,
-      userApproval: true,
-      autoPreview: true,
-      buildOp: () => ({ action: "milestone.update", id: m.id, close: true }),
-    });
-  }
-
-  function openMilestoneReopenDialog(m) {
-    const reasonInp = h("input", { type: "text", required: true });
-    openChangeDialog({
-      title: `${t("reopenMilestone")} · ${m.id}`,
-      buildFields: () => field(t("reasonReq"), reasonInp),
-      buildOp: () => ({ action: "milestone.update", id: m.id, reopen: true, reason: reasonInp.value.trim() }),
-    });
-  }
-
-  function openSessionDialog() {
-    const kindSel = h("select", null, SESSION_KINDS.map((k) => h("option", { value: k }, k)));
-    const rtSel = h("select", null, RUNTIMES.map((r) => h("option", { value: r, selected: r === "orca" }, r)));
-    const titleInp = h("input", { type: "text" });
-    const tasks = (st.proj && st.proj.tasks) || [];
-    const taskSel = h("select", null, h("option", { value: "" }, t("noneL")), tasks.map((tk) => h("option", { value: tk.id }, `${tk.id} · ${tk.title}`)));
-    const prompts = (st.proj && st.proj.prompts) || [];
-    const promptSel = h("select", null, h("option", { value: "" }, t("noneL")), prompts.map((pr) => h("option", { value: pr.id }, `${pr.id} · ${pr.title}${pr.approved ? " (approved v" + pr.approved + ")" : ""}`)));
-    openChangeDialog({
-      title: t("startSession"),
-      buildFields: () => h("div", { class: "msgs" },
-        h("div", { class: "two" }, field(t("kind"), kindSel), field("Runtime", rtSel)),
-        field(t("colTitle"), titleInp),
-        h("div", { class: "two" }, field(t("taskPanel"), taskSel), field(t("linkedPrompt"), promptSel))),
-      buildOp: () => {
-        const op = { action: "session.start", kind: kindSel.value, runtime: rtSel.value };
-        if (titleInp.value.trim()) op.title = titleInp.value.trim();
-        if (taskSel.value) op.task = taskSel.value;
-        if (promptSel.value) op.prompt = promptSel.value;
-        return op;
-      },
-    });
-  }
-
-  // ---------------------------------------------------------------- Filters (Board & Table)
-  function toggleArr(arr, v) {
-    const idx = arr.indexOf(v);
-    if (idx >= 0) arr.splice(idx, 1);
-    else arr.push(v);
-  }
-  function hasActiveFilters() {
-    const f = st.flt;
-    return Boolean(f.statuses.length || f.priorities.length || f.role || f.assignee || f.milestone || f.label || f.verifs.length || st.query);
-  }
-  function clearFilterState() {
-    st.flt = { statuses: [], priorities: [], role: "", assignee: "", milestone: "", label: "", verifs: [] };
-    st.query = "";
-  }
-  function clearAllFilters() {
-    clearFilterState();
-    renderAll();
-  }
-  function filteredTasks(includeArchived) {
-    const rows = (st.proj && st.proj.tasks) || [];
-    const f = st.flt;
+  // ---------------------------------------------------------------- tasks
+  function taskRows() {
     const q = fold(st.query);
-    return rows.filter((r) => {
-      if (!includeArchived && r.archived) return false;
-      if (f.statuses.length && !f.statuses.includes(r.status)) return false;
-      if (f.priorities.length && !f.priorities.includes(r.priority)) return false;
-      if (f.role && (r.role || "") !== f.role) return false;
-      if (f.assignee && (r.assignee || "") !== f.assignee) return false;
-      if (f.milestone && (f.milestone === "__none__" ? Boolean(r.milestone) : r.milestone !== f.milestone)) return false;
-      if (f.label && !(r.labels || []).includes(f.label)) return false;
-      if (f.verifs.length && !f.verifs.includes(r.verification)) return false;
-      if (q) {
-        const hay = fold([r.id, r.title, r.role, r.assignee, r.milestone, (r.labels || []).join(" "), (r.paths || []).join(" ")].join(" "));
-        if (!hay.includes(q)) return false;
-      }
-      return true;
-    });
+    return list("tasks").filter((x) => (st.status === "archived" ? x.archived : !x.archived) && (!st.delivery || x.milestone === st.delivery) && (!st.status || st.status === "archived" || (COLUMNS.find(([n]) => n === st.status) || [0, []])[1].includes(x.status))
+      && (!q || fold([x.id, x.title, x.description, x.role, x.assignee, ...(x.labels || [])].join(" ")).includes(q)));
   }
-
-  function renderFiltersSide(show) {
-    els.side.hidden = !show;
-    if (!show || !st.proj) { els.side.replaceChildren(); return; }
-    const tasks = st.proj.tasks || [];
-    const uniq = (list) => Array.from(new Set(list.filter(Boolean))).sort();
-    const f = st.flt;
-    const had = document.activeElement === els.search;
-    const at = had ? els.search.selectionStart : 0;
-    const sInput = h("input", {
-      type: "search", value: st.query, placeholder: t("searchPh"), "aria-label": t("search"),
-      oninput: (ev) => { st.query = ev.target.value; renderStage(); },
-    });
-    els.search = sInput;
-    const chips = (label, arr, keys, prefix) => [h("div", { class: "h3" }, label), h("div", { class: "chips" }, keys.map((k) => h("button", {
-      class: "fchip", type: "button", "aria-pressed": String(arr.includes(k)), onclick: () => { toggleArr(arr, k); renderAll(); },
-    }, t(prefix + k))))];
-    const pick = (label, key, opts) => (opts.length ? field(label, h("select", { onchange: (ev) => { f[key] = ev.target.value; renderAll(); } },
-      h("option", { value: "", selected: !f[key] }, t("allL")), opts.map(([v, l]) => h("option", { value: v, selected: f[key] === v }, l)))) : null);
-    const same = (list) => list.map((x) => [x, x]);
-    els.side.replaceChildren(h("div", { class: "card brk" },
-      h("button", { class: "hide", type: "button", title: t("close"), "aria-label": t("close"), onclick: toggleSide }, icon("x")),
-      h("div", { class: "search" }, icon("search"), sInput, h("kbd", null, "/")),
-      chips(t("status"), f.statuses, taskStates(), "st-"),
-      chips(t("priority"), f.priorities, priorities(), "pr-"),
-      chips(t("colVerif"), f.verifs, ["none", "pending", "reviewed", "passed", "failed", "waived"], "vr-"),
-      pick(t("milestone"), "milestone", (st.proj.milestones || []).map((m) => [m.id, `${m.id} · ${m.title}`]).concat((st.proj.milestones || []).length ? [["__none__", t("noneL")]] : [])),
-      pick(t("role"), "role", same(uniq(tasks.map((x) => x.role)))),
-      pick(t("assignee"), "assignee", same(uniq(tasks.map((x) => x.assignee)))),
-      pick(t("labels"), "label", same(uniq(tasks.flatMap((x) => x.labels || [])))),
-      st.view === "table" ? field(t("groupBy"), h("select", { onchange: (ev) => { st.groupBy = ev.target.value; renderStage(); } },
-        h("option", { value: "", selected: !st.groupBy }, t("noGroup")),
-        GROUPS.map(([g, label]) => h("option", { value: g, selected: st.groupBy === g }, t(label))))) : null,
-      st.view === "table" ? h("label", { class: "check" },
-        h("input", { type: "checkbox", checked: st.showArchived, onchange: (ev) => { st.showArchived = ev.target.checked; renderStage(); } }), t("showArchived")) : null,
-      hasActiveFilters() ? h("div", { class: "acciones" }, h("button", { class: "act", type: "button", onclick: clearAllFilters }, t("clearFilters"))) : null));
-    if (had) { sInput.focus(); sInput.setSelectionRange(at, at); }
+  function taskTools(view, status) {
+    const some = st.query || st.delivery || (status && st.status);
+    view.append(h("div", { class: "tools" }, quick("task", t("quickTask"), quickTask),
+      h("div", { class: "search" }, icon("search"), h("input", { type: "search", "data-key": "find", value: st.query, placeholder: t("searchKey"), "aria-label": t("search"), oninput: (ev) => { st.query = ev.target.value; renderStage(); } })),
+      list("milestones").length ? h("select", { "aria-label": t("delivery"), onchange: (ev) => { st.delivery = ev.target.value; renderStage(); } }, options([["", t("anyDelivery")], ...list("milestones").map((m) => [m.id, m.title])], st.delivery)) : null,
+      status ? h("select", { "aria-label": t("status"), onchange: (ev) => { st.status = ev.target.value; renderStage(); } }, options([["", t("anyStatus")], ...COLUMNS.map(([n]) => [n, t("col-" + n)]), ["archived", t("archivedOnly")]], st.status)) : null,
+      some ? mini(t("clear"), () => { Object.assign(st, { query: "", delivery: "", status: "" }); els.stage.dataset.where = ""; renderStage(); }) : null));
   }
-
-
-  // ---------------------------------------------------------------- View 3: Board (Kanban)
-  function renderBoardCard(tk) {
-    const late = ["urgent", "high"].includes(tk.priority) && !["done", "cancelled"].includes(tk.status);
-    const waits = (tk.waiting_for || []).length && !["done", "cancelled"].includes(tk.status);
-    const note = tk.status === "blocked" ? mark1("bad", t("st-blocked"))
-      : tk.verification === "failed" ? mark1("bad", t("vr-failed"))
-        : waits ? mark1("", `${t("waitsFor")} ${tk.waiting_for.join(", ")}`)
-          : tk.verification === "passed" ? mark1("ok", t("vr-passed")) : null;
-    const card = h("button", {
-      class: `tcard${st.selTask === tk.id ? " sel" : ""}${tk.status === "cancelled" ? " off" : ""}`,
-      type: "button",
-      draggable: "true",
-      onclick: () => loadTaskDetail(tk.id, false),
-    },
-    h("span", { class: "tt" }, tk.title),
-    h("span", { class: "mt" }, tk.id, tk.milestone ? h("span", null, tk.milestone) : null,
-      late ? h("span", { class: "text-2" }, t("pr-" + tk.priority)) : null,
-      tk.due && tk.status !== "done" ? h("span", null, tk.due) : null, note));
-
-    card.addEventListener("dragstart", (ev) => {
-      st.dragTaskId = tk.id;
-      ev.dataTransfer.setData("text/plain", tk.id);
-      ev.dataTransfer.effectAllowed = "move";
-      setTimeout(() => card.classList.add("dragging"), 0);
-    });
-    card.addEventListener("dragend", () => {
-      st.dragTaskId = null;
-      card.classList.remove("dragging");
-      document.querySelectorAll(".bcol.over").forEach((c) => c.classList.remove("over"));
-    });
-    return card;
+  function dropOn(task, column) {
+    const states = COLUMNS.find(([n]) => n === column)[1];
+    if (states.includes(task.status)) return;
+    if (column === "closed") return finishTask(task.id);
+    const to = states.find((s) => canGo(task.status, s));
+    if (to) return moveTask(task, to);
+    // two steps apart: from pending to review it goes through "in progress"
+    if (column === "review" && canGo(task.status, "in_progress") && !(task.waiting_for || []).length && !CLOSED.includes(task.status)) return apply(["in_progress", "in_review"].map((s) => ({ action: "task.move", id: task.id, to: s })), { done: `${task.id}: ${t("st-in_review")}`, undo: wayBack(task, "in_review") });
+    if (CLOSED.includes(task.status)) return moveTask(task, (st.state.transitions[task.status] || [])[0]);
+    return apply(["in_progress", "ready"].filter((s) => s !== task.status).map((s) => ({ action: "task.move", id: task.id, to: s })), { done: `${task.id}: ${t("st-ready")}` });
   }
-
-  function renderBoardView(view) {
-    const rows = filteredTasks(false);
-    const board = h("div", { class: "board" });
-    for (const [name, states] of COLUMNS) {
-      const list = states.flatMap((sKey) => rows.filter((r) => r.status === sKey));
-      const limit = st.colLimits[name] || BOARD_CHUNK;
-      const col = h("section", { class: "bcol" + (list.length ? "" : " none"), "aria-label": t("col-" + name) },
-        h("div", { class: "bcol-hd" }, t("col-" + name), h("span", null, String(list.length))),
-        h("div", { class: "bcol-body" },
-          list.slice(0, limit).map(renderBoardCard),
-          list.length > limit ? h("button", { class: "act", type: "button", onclick: () => { st.colLimits[name] = limit + 100; renderStage(); } },
-            t("showMore", { n: list.length - limit })) : null));
-
-      col.addEventListener("dragover", (ev) => {
-        if (!st.dragTaskId) return;
-        ev.preventDefault();
-        ev.dataTransfer.dropEffect = "move";
-        col.classList.add("over");
-      });
-      col.addEventListener("dragleave", (ev) => {
-        if (!col.contains(ev.relatedTarget)) col.classList.remove("over");
-      });
-      col.addEventListener("drop", (ev) => {
-        if (!st.dragTaskId) return;
-        ev.preventDefault();
-        col.classList.remove("over");
-        const tk = taskById(st.dragTaskId);
-        st.dragTaskId = null;
-        if (!tk || states.includes(tk.status)) return;
-        // the first state of the column the task may move to; if none, the server explains why
-        openMoveTaskDialog(tk, states.find((x) => transitionsOf(tk.status).includes(x)) || states[0]);
-      });
-      board.append(col);
-    }
-    view.append(board);
-  }
-
-  // ---------------------------------------------------------------- View 4: Table
-  const PRIO_RANK = { urgent: 0, high: 1, medium: 2, low: 3, none: 4 };
-  const VERIF_RANK = { failed: 0, pending: 1, none: 2, waived: 3, passed: 4 };
-
-  function sortTasks(rows) {
-    const states = taskStates();
-    const dir = st.sortDir === "desc" ? -1 : 1;
-    const key = st.sortBy;
-    return rows.slice().sort((a, b) => {
-      let cmp = 0;
-      if (key === "id") cmp = numId(a.id) - numId(b.id);
-      else if (key === "title") cmp = fold(a.title).localeCompare(fold(b.title));
-      else if (key === "status") cmp = states.indexOf(a.status) - states.indexOf(b.status);
-      else if (key === "priority") cmp = (PRIO_RANK[a.priority] ?? 9) - (PRIO_RANK[b.priority] ?? 9);
-      else if (key === "due") cmp = (a.due || "9999").localeCompare(b.due || "9999");
-      else if (key === "milestone") cmp = (a.milestone || "zzzz").localeCompare(b.milestone || "zzzz");
-      else if (key === "role") cmp = (a.role || "zzzz").localeCompare(b.role || "zzzz");
-      else if (key === "verification") cmp = (VERIF_RANK[a.verification] ?? 9) - (VERIF_RANK[b.verification] ?? 9);
-      else if (key === "updated") cmp = (a.updated || "").localeCompare(b.updated || "");
-      return (cmp || (numId(a.id) - numId(b.id))) * dir;
-    });
-  }
-
-  function renderTableView(view) {
-    const filtered = sortTasks(filteredTasks(st.showArchived));
-    if (!filtered.length) {
-      view.append(h("div", { class: "empty" }, t("noTasksMatch"),
-        hasActiveFilters() ? h("div", { class: "acciones" }, h("button", { class: "act", type: "button", onclick: clearAllFilters }, t("clearFilters"))) : null));
-      return;
-    }
-    const cols = [["id", t("colId")], ["title", t("colTitle")], ["status", t("colStatus")], ["priority", t("colPriority")],
-      ["milestone", t("colMilestone")], ["due", t("colDue")], ["verification", t("colVerif")]];
-    const thead = h("thead", null, h("tr", null, cols.map(([k, label]) => {
-      const active = st.sortBy === k;
-      return h("th", { "aria-sort": active ? (st.sortDir === "asc" ? "ascending" : "descending") : "none" },
-        h("button", {
-          type: "button",
-          onclick: () => {
-            if (active) st.sortDir = st.sortDir === "asc" ? "desc" : "asc";
-            else { st.sortBy = k; st.sortDir = "asc"; }
-            renderStage();
-          },
-        }, label + (active ? (st.sortDir === "asc" ? " ↑" : " ↓") : "")));
+  function viewBoard(view) {
+    st.status = "";
+    taskTools(view, false);
+    const rows = taskRows();
+    if (!rows.length && (st.query || st.delivery)) return void view.append(empty(null, t("noMatch")));
+    view.append(h("div", { class: "board" }, COLUMNS.map(([name, states]) => {
+      const mine = states.flatMap((s) => rows.filter((x) => x.status === s)), max = st.limits[name] || LOTS;
+      const col = h("section", { class: "bcol" + (mine.length ? "" : " none"), "aria-label": t("col-" + name) }, h("div", { class: "bcol-hd" }, t("col-" + name), h("span", null, String(mine.length))),
+        h("div", { class: "bcol-body" }, mine.slice(0, max).map((task) => {
+          const waits = (task.waiting_for || []).length && !CLOSED.includes(task.status);
+          const note = task.status === "blocked" ? [dot("bad"), t("st-blocked")] : task.verification === "failed" ? [dot("bad"), t("vr-failed")] : waits ? [t("waitsFor", { x: task.waiting_for.join(", ") })] : task.criteria[1] && !CLOSED.includes(task.status) ? [`${task.criteria[0]}/${task.criteria[1]}`] : null;
+          const card = h("button", { class: `tcard${st.task && st.task.item.id === task.id ? " sel" : ""}${task.status === "cancelled" ? " off" : ""}`, type: "button", draggable: "true", "data-task": task.id, onclick: () => openTask(task.id),
+            ondragstart: (ev) => { st.drag = task.id; ev.dataTransfer.setData("text/plain", task.id); ev.dataTransfer.effectAllowed = "move"; card.classList.add("dragging"); }, ondragend: () => { st.drag = null; card.classList.remove("dragging"); } },
+          h("span", { class: "tt" }, task.title), !st.delivery && deliveryName(task) ? h("span", { class: "of" }, deliveryName(task)) : null, h("span", { class: "mt" }, h("span", null, task.id), ["urgent", "high"].includes(task.priority) && !CLOSED.includes(task.status) ? h("span", { class: "text-2" }, t("pr-" + task.priority)) : null, task.due && !CLOSED.includes(task.status) ? h("span", { class: "due" }, task.due < localDate() ? dot("bad") : null, day(task.due)) : null, note ? h("span", { class: "st" }, note) : null));
+          return card;
+        }), mine.length > max ? btn(t("showMore", { n: mine.length - max }), () => { st.limits[name] = max + 100; renderStage(); }) : null));
+      col.addEventListener("dragover", (ev) => { if (st.drag) { ev.preventDefault(); col.classList.add("over"); } });
+      col.addEventListener("dragleave", (ev) => { if (!col.contains(ev.relatedTarget)) col.classList.remove("over"); });
+      col.addEventListener("drop", (ev) => { ev.preventDefault(); col.classList.remove("over"); const task = byId("tasks", st.drag); st.drag = null; if (task) dropOn(task, name); });
+      return col;
     })));
-    const makeRow = (r) => h("tr", {
-      class: "row-click" + (st.selTask === r.id ? " sel" : ""),
-      tabindex: "0",
-      onclick: () => loadTaskDetail(r.id, false),
-      onkeydown: (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); loadTaskDetail(r.id, false); } },
-    },
-    h("td", { class: "muted nw" }, r.id),
-    h("td", null, r.title, r.archived ? h("span", { class: "muted" }, ` · ${t("archivedBadge")}`) : null),
-    h("td", null, mark1(STATUS_TONE[r.status], t("st-" + r.status))),
-    h("td", { class: "muted" }, t("pr-" + (r.priority || "medium"))),
-    h("td", { class: "muted nw" }, r.milestone || "—"),
-    h("td", { class: "muted nw" }, r.due || "—"),
-    h("td", null, mark1(VERIF_TONE[r.verification], t("vr-" + (r.verification || "none")))));
-
-    const shown = filtered.slice(0, st.tableLimit);
-    const tbody = h("tbody");
-    if (!st.groupBy) add(tbody, shown.map(makeRow));
-    else {
-      const groups = new Map();
-      for (const r of shown) {
-        const gk = r[st.groupBy] || "";
-        if (!groups.has(gk)) groups.set(gk, []);
-        groups.get(gk).push(r);
-      }
-      const prefix = { status: "st-", priority: "pr-", verification: "vr-" }[st.groupBy];
-      for (const [gk, list] of groups.entries()) {
-        const m = st.groupBy === "milestone" && (st.proj.milestones || []).find((x) => x.id === gk);
-        const label = !gk ? t("noneL") : m ? `${m.id} · ${m.title}` : prefix ? t(prefix + gk) : gk;
-        add(tbody, h("tr", { class: "grp-hd" }, h("td", { colspan: "7" }, `${label} · ${list.length}`)), list.map(makeRow));
-      }
-    }
-    view.append(h("div", { class: "tbl-wrap" }, h("table", { class: "tbl" }, thead, tbody)));
-    if (filtered.length > st.tableLimit) {
-      view.append(h("div", { class: "acciones" },
-        h("button", { class: "act", type: "button", onclick: () => { st.tableLimit += 150; renderStage(); } }, t("showMore", { n: filtered.length - st.tableLimit }))));
-    }
+  }
+  function viewList(view) {
+    taskTools(view, true);
+    const [by, way] = st.sort, rank = { status: Object.keys(st.state.transitions || {}), priority: ["urgent", "high", "medium", "low", "none"] }, title = (id) => (byId("milestones", id) || {}).title || "";
+    const value = (x) => (rank[by] ? rank[by].indexOf(x[by]) : by === "id" ? Number(x.id.split("-")[1]) : by === "milestone" ? title(x.milestone) || "zzz" : by === "due" ? x.due || "9999" : fold(x[by]));
+    const rows = taskRows().sort((a, b) => { const x = value(a), y = value(b); return (x < y ? -1 : x > y ? 1 : 0) * way; }), max = st.limits.list || LOTS * 2;
+    if (!rows.length) return void view.append(empty(null, t("noMatch")));
+    add(view, h("div", { class: "tbl-wrap" }, h("table", { class: "tbl" },
+      h("thead", null, h("tr", null, [["id", "ID"], ["title", t("title")], ["status", t("status")], ["priority", t("priority")], ["milestone", t("delivery")], ["due", t("due")]].map(([k, label]) => h("th", { "aria-sort": by === k ? (way > 0 ? "ascending" : "descending") : "none" }, h("button", { type: "button", onclick: () => { st.sort = [k, by === k ? -way : 1]; renderStage(); } }, label + (by === k ? (way > 0 ? " ↑" : " ↓") : "")))))),
+      h("tbody", null, rows.slice(0, max).map((x) => h("tr", { class: "row-click" + (st.task && st.task.item.id === x.id ? " sel" : ""), tabindex: "0", "data-task": x.id, onclick: () => openTask(x.id), onkeydown: (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); openTask(x.id); } } },
+        h("td", { class: "muted nw" }, x.id), h("td", null, x.title), h("td", null, h("span", { class: "st" }, dot(TASK_TONE[x.status]), t("st-" + x.status))), h("td", { class: "muted" }, t("pr-" + (x.priority || "medium"))), h("td", { class: "muted" }, title(x.milestone) || "—"), h("td", { class: "muted nw" }, x.due ? day(x.due) : "—")))))),
+    rows.length > max ? h("div", { class: "acciones" }, btn(t("showMore", { n: rows.length - max }), () => { st.limits.list = max + 200; renderStage(); })) : null);
+  }
+  const taskLink = (id) => h("button", { class: "tlink", type: "button", "data-task": id, onclick: () => openTask(id) }, h("b", null, id), (byId("tasks", id) || {}).title);
+  function viewPlan(view) {
+    const pl = st.plan;
+    if (!pl) return void view.append(empty(null, t("nothingHere")));
+    const card = (label, ...kids) => h("section", { class: "card brk" }, h("div", { class: "h3" }, label), kids), links = (ids) => h("div", { class: "chips" }, ids.length ? ids.map(taskLink) : h("span", { class: "muted" }, "—"));
+    const waits = list("tasks").filter((x) => !x.archived && (x.status === "blocked" || ((x.waiting_for || []).length && !CLOSED.includes(x.status))));
+    const lanes = st.lanes && st.lanes.ok !== false ? st.lanes : null, kept = lanes ? (lanes.lead.tasks || []).map((k) => k.task) : [], path = pl.critical_path || [];
+    const box = (title, who, ids) => h("div", { class: "lane" }, h("div", { class: "pcard-hd" }, h("span", null, title), h("span", { class: "muted" }, who)), links(ids));
+    view.append(h("div", { class: "scroll" }, h("div", { class: "grid-2" }, card(t("ready"), links(pl.ready || [])), card(t("blocked"), waits.length ? h("div", { class: "msgs" }, waits.map((x) => h("div", null, taskLink(x.id), h("div", { class: "muted" }, x.status === "blocked" ? t("st-blocked") : t("waitsFor", { x: x.waiting_for.join(", ") }))))) : h("span", { class: "muted" }, "—"))),
+      path.length > 1 ? card(t("critical"), links(path)) : null,
+      lanes && (lanes.lanes.length || kept.length) ? card(t("lanes"), h("p", { class: "muted" }, t("lanesSub")), h("div", { class: "msgs" }, kept.length ? box(t("laneLead"), t("laneNoBranch"), kept) : null, (lanes.rounds || []).map((ids, n) => [lanes.rounds.length > 1 ? h("div", { class: "h3" }, `${t("round")} ${n + 1}`) : null, ids.map((id) => lanes.lanes.find((x) => x.id === id)).map((x) => box(x.title, (x.decision.worker && x.decision.worker.name) || "", x.tasks))]))) : null,
+      !lanes && (pl.waves || []).length ? card(t("rounds"), h("div", { class: "msgs" }, pl.waves.map((w) => box(`${t("round")} ${w.wave}`, "", w.tasks)))) : null));
   }
 
-  // ---------------------------------------------------------------- View 5: Task Side Panel (.pin)
-  function closeTaskPin() {
-    st.selTask = null;
-    st.taskDetail = null;
-    st.taskTrace = null;
-    st.taskImpact = null;
-    renderAll();
-  }
-
-  const FORWARD = { backlog: "ready", ready: "in_progress", in_progress: "in_review", blocked: "in_progress", in_review: "done", verification: "done", cancelled: "backlog" };
-
-  function renderTaskPin(show) {
+  // ---------------------------------------------------------------- one task
+  function renderTask(show) {
     els.pin.hidden = !show;
-    if (!show || !st.taskDetail) { els.pin.replaceChildren(); return; }
-    const det = st.taskDetail;
-    const tk = det.item;
-    const ver = det.verification || { state: "none" };
-    const allowed = tk.archived ? [] : det.transitions || transitionsOf(tk.status);
-    const next = allowed.includes(FORWARD[tk.status]) ? FORWARD[tk.status] : null;
-    const others = allowed.filter((x) => x !== next);
-    const act = (label, onclick, cls) => h("button", { class: "act" + (cls ? " " + cls : ""), type: "button", onclick }, label);
-
-    const head = h("div", { class: "pin-hd" },
-      h("div", null,
-        h("div", { class: "pin-tipo" }, tk.id, h("span", { class: "chip " + (STATUS_TONE[tk.status] || "") }, t("st-" + tk.status)), tk.archived ? t("archivedBadge") : null),
-        h("b", null, tk.title)),
-      h("button", { class: "x", type: "button", title: `${t("close")} (Esc)`, "aria-label": t("close"), onclick: closeTaskPin }, icon("x")));
-
-    const criteria = tk.acceptance || [];
-    const deps = tk.depends_on || [];
-    const waiting = det.waiting_for || [];
-    const evList = ((st.proj && st.proj.evidence) || []).filter((e) => (e.tasks || []).includes(tk.id));
-    const comments = tk.comments || [];
-    const cmtTa = h("textarea", { placeholder: t("addCommentPh"), "aria-label": t("commentsH") });
-    const trace = (key, impact) => async () => {
-      if (st[key]) { st[key] = null; renderTaskPin(true); return; }
-      const res = await call("/api/trace", { op: { project: st.pid, id: tk.id, ...(impact ? { impact: true } : {}) } });
-      if (res.ok === false) return toast(res.error, "bad");
-      st[key] = res;
-      renderTaskPin(true);
-    };
-    // folded parts keep their state while the panel refreshes
-    const fold1 = (key, label, ...kids) => h("details", { open: Boolean(st.pinOpen[key]), ontoggle: (ev) => { st.pinOpen[key] = ev.target.open; } }, h("summary", { class: "h3" }, label), kids);
-
+    if (!show) return void els.pin.replaceChildren();
+    const det = st.task, task = Object.assign({ waiting_for: det.waiting_for }, det.item), check = det.verification || { state: "none" }, criteria = task.acceptance || [], waits = det.waiting_for || [];
+    const others = (task.archived ? [] : det.transitions || []).filter((to) => !["done", "verification"].includes(to) && !(to === "in_progress" && ["backlog", "ready", "blocked", "done"].includes(task.status)));
+    const main = task.archived ? btn(t("restore"), () => apply({ action: "task.archive", id: task.id, restore: true }), true) : ["backlog", "ready"].includes(task.status) ? waits.length ? null : btn(t("start"), () => moveTask(task, "in_progress"), true) : task.status === "blocked" ? btn(t("resume"), () => moveTask(task, "in_progress"), true) : task.status === "done" ? btn(t("reopen"), () => moveTask(task, "in_progress")) : task.status === "cancelled" ? null : btn(t("finish"), () => finishTask(task.id), true);
+    const proofs = list("evidence").filter((e) => (e.tasks || []).includes(task.id)), comments = task.comments || [], reqs = task.requirements || [];
+    const area = h("textarea", { placeholder: t("commentPh"), "aria-label": t("comment") });
     const body = h("div", { class: "pin-body" },
-      h("div", { class: "acciones" },
-        next ? act(`${t("moveNext")} ${t("st-" + next)}`, () => openMoveTaskDialog(tk, next), "primary") : null,
-        others.length ? h("select", {
-          "aria-label": t("moveTo"), class: "move",
-          onchange: (ev) => { const to = ev.target.value; ev.target.value = ""; if (to) openMoveTaskDialog(tk, to); },
-        }, h("option", { value: "" }, t("moveTo")), others.map((to) => h("option", { value: to }, t("st-" + to)))) : null,
-        tk.archived ? act(t("restoreBtn"), () => openTaskArchiveDialog(tk, true), "primary") : act(t("editTask"), () => openTaskForm(tk))),
-      tk.description ? h("p", { class: "prose text-2" }, tk.description) : null,
-      h("div", null,
-        h("div", { class: "h3" }, t("criteriaH"), criteria.length ? h("span", null, `${criteria.filter((c) => c.met).length} / ${criteria.length}`) : null),
-        !criteria.length ? h("span", { class: "muted" }, t("noCriteria")) : h("div", { class: "crit-list" }, criteria.map((c) => h("label", { class: "check" },
-          h("input", {
-            type: "checkbox", checked: Boolean(c.met),
-            onchange: (ev) => {
-              const nextMet = ev.target.checked;
-              ev.target.checked = Boolean(c.met);
-              openChangeDialog({ title: `${tk.id} · ${c.id}`, subtitle: c.text, autoPreview: true, buildOp: () => ({ action: "task.criteria", id: tk.id, criterion: c.id, met: nextMet }) });
-            },
-          }), h("span", null, c.text))))),
-      h("div", null,
-        h("div", { class: "h3" }, t("evidenceH"), h("span", { class: "chip " + (VERIF_TONE[ver.state] || "") }, t("vr-" + (ver.state || "none")))),
-        ver.reason ? h("p", { class: "text-2" }, `${t("waivedBy")}: ${ver.reason}`) : null,
-        (ver.missing && ver.missing.length) ? h("div", { class: "muted" }, `${t("missingChecks")}: ${ver.missing.join(", ")}`) : null,
-        evList.map((ev) => h("div", { class: "msg" },
-          h("div", { class: "pcard-hd" }, h("b", null, `${ev.id} · ${ev.name || ev.kind}`), h("span", { class: "chip " + (ev.status === "passed" ? (ev.source === "captured" && ev.agreed !== false ? "ok" : "") : ev.status === "failed" ? "bad" : "") }, ev.status)),
-          ev.summary ? h("div", { class: "text-2" }, ev.summary) : null,
-          h("div", { class: "muted" }, [ev.source === "captured" ? t("badgeCaptured") : t("badgeClaim"), ev.agreed === false && ev.status === "passed" ? t("badgeNotAgreed") : null, ev.command, fmtWhen(ev.at)].filter(Boolean).join(" · ")))),
-        h("div", { class: "acciones" },
-          h("button", { class: "mini", type: "button", onclick: () => openEvidenceAddDialog(tk.id) }, icon("plus"), t("addEvidence")),
-          ver.state !== "passed" && ver.state !== "waived" ? h("button", { class: "mini", type: "button", onclick: () => openTaskWaiveDialog(tk) }, t("waiveBtn")) : null)),
-      deps.length ? h("div", null, h("div", { class: "h3" }, t("depsH")),
-        h("div", { class: "chips" }, deps.map((id) => h("button", { class: "tlink", type: "button", title: (taskById(id) || {}).title, onclick: () => loadTaskDetail(id, false) }, dot(waiting.includes(id) ? "amber" : "ok"), id)))) : null,
-      fold1("details", t("details"), h("div", { class: "rows" },
-        rowKV(t("priority"), t("pr-" + (tk.priority || "medium"))),
-        rowKV(t("milestone"), tk.milestone),
-        (tk.requirements && tk.requirements.length) ? rowKV(t("requirements"), tk.requirements.join(", ")) : null,
-        rowKV(t("kind"), tk.kind),
-        rowKV(t("role"), tk.role),
-        rowKV(t("assignee"), tk.assignee),
-        rowKV(t("parentL"), tk.parent),
-        rowKV(t("due"), tk.due),
-        rowKV(t("estimate"), tk.estimate != null ? String(tk.estimate) : null),
-        rowKV(t("actual"), tk.actual != null ? String(tk.actual) : null),
-        (tk.labels && tk.labels.length) ? rowKV(t("labels"), tk.labels.join(", ")) : null,
-        (tk.paths && tk.paths.length) ? rowKV(t("paths"), tk.paths.join(", ")) : null,
-        (tk.checks && tk.checks.length) ? rowKV(t("checks"), tk.checks.join(", ")) : null,
-        rowKV(t("linkedRun"), tk.run),
-        rowKV(t("linkedPrompt"), tk.prompt))),
-      fold1("comments", `${t("commentsH")}${comments.length ? " · " + comments.length : ""}`, h("div", { class: "msgs" },
-        comments.map((cm) => h("div", { class: "msg" }, h("div", { class: "muted" }, `${cm.by} · ${fmtWhen(cm.at)}`), cm.text)),
-        cmtTa,
-        h("div", { class: "acciones" }, act(t("addCommentBtn"), () => {
-          const txt = cmtTa.value.trim();
-          if (!txt) return cmtTa.focus();
-          openChangeDialog({ title: `${t("addCommentBtn")} · ${tk.id}`, subtitle: txt, autoPreview: true, buildOp: () => ({ action: "task.comment", id: tk.id, text: txt }) });
-        })))),
-      fold1("history", t("historyH"),
-        h("ul", { class: "bul" }, (tk.history || []).slice().reverse().map((x) => h("li", null, `${fmtWhen(x.at).slice(0, 16)} · ${t("st-" + x.to)} (${x.by})${x.reason ? ": " + x.reason : ""}`))),
-        h("div", { class: "acciones" },
-          h("button", { class: "mini", type: "button", "aria-pressed": String(Boolean(st.taskTrace)), onclick: trace("taskTrace", false) }, t("traceBtn")),
-          h("button", { class: "mini", type: "button", "aria-pressed": String(Boolean(st.taskImpact)), onclick: trace("taskImpact", true) }, t("impactBtn")),
-          !tk.archived ? h("button", { class: "mini", type: "button", onclick: () => openTaskArchiveDialog(tk, false) }, t("archiveBtn")) : null),
-        st.taskTrace ? renderTraceBox(st.taskTrace) : null,
-        st.taskImpact ? renderImpactBox(st.taskImpact) : null));
-
-    const keep = els.pin.dataset.task === tk.id ? (els.pin.querySelector(".pin-body") || {}).scrollTop : 0;
-    els.pin.replaceChildren(head, body);
-    if (els.pin.dataset.task !== tk.id) say(`${t("detail")}: ${tk.id} ${tk.title}`);
-    els.pin.dataset.task = tk.id;
-    if (keep) body.scrollTop = keep;
+      h("div", { class: "acciones" }, main, task.archived ? null : btn(t("editTask"), () => taskForm(det.item)), others.length ? h("select", { class: "move", "aria-label": t("moveTo"), onchange: (ev) => { const to = ev.target.value; ev.target.value = ""; if (to) moveTask(task, to); } }, options([["", t("moveTo")], ...others.map((to) => [to, t("st-" + to)])], "")) : null),
+      deliveryName(task) || task.due ? h("div", { class: "rows" }, kv(t("delivery"), deliveryName(task)), kv(t("due"), task.due && day(task.due))) : null,
+      task.description ? prose(task.description) : null,
+      h("div", null, h("div", { class: "h3" }, t("criteria"), criteria.length ? h("span", null, `${criteria.filter((c) => c.met).length}/${criteria.length}`) : null),
+        criteria.length ? h("div", { class: "crit-list" }, criteria.map((c) => h("label", { class: "check" }, h("input", { type: "checkbox", checked: Boolean(c.met), disabled: Boolean(task.archived), onchange: (ev) => {
+          const op = (met) => ({ action: "task.criteria", id: task.id, criterion: c.id, met });
+          apply(op(ev.target.checked), { undo: op(!ev.target.checked) });
+        } }), h("span", null, c.text)))) : h("p", { class: "muted" }, t("noCriteria"))),
+      waits.length ? h("div", null, h("div", { class: "h3" }, t("deps")), h("div", { class: "chips" }, waits.map(taskLink))) : null,
+      proofs.length || check.state !== "none" || check.earlier ? h("div", null, h("div", { class: "h3" }, t("verification"), chip(CHECK_TONE[check.state], t("vr-" + check.state))), check.reason ? h("p", { class: "text-2" }, check.reason) : null, check.earlier ? h("p", { class: "text-2" }, t("checkedBefore")) : null,
+        proofs.map((e) => h("div", { class: "proof" }, dot(e.status === "passed" ? "ok" : e.status === "failed" ? "bad" : ""), h("span", null, e.summary || e.name || engine.check(e.kind), h("small", null, [e.source === "captured" ? t("captured") : e.by === "user" ? t("by-user") : t("claimed"), moment(e.at)].join(" · ")))))) : null,
+      folded("details", t("details"), h("div", { class: "rows" }, kv(t("priority"), t("pr-" + (task.priority || "medium"))), kv(t("kind"), known("tk-" + task.kind, task.kind)), kv(t("deps"), (task.depends_on || []).join(", ")), kv(t("labels"), (task.labels || []).join(", "))),
+        reqs.length ? h("div", { class: "chips" }, reqs.map((id) => h("button", { class: "tlink", type: "button", onclick: () => openDoc(id) }, h("b", null, id), (byId("artifacts", id) || {}).title))) : null),
+      folded("comments", `${t("comments")}${comments.length ? " · " + comments.length : ""}`, h("div", { class: "msgs" }, comments.map((c) => h("div", { class: "msg" }, h("div", { class: "muted" }, `${known("by-" + c.by, c.by)} · ${moment(c.at)}`), c.text)), area, h("div", { class: "acciones" }, btn(t("comment"), () => { const text = area.value.trim(); if (text) apply({ action: "task.comment", id: task.id, text }); else area.focus(); })))),
+      folded("history", t("history"), h("ul", { class: "bul" }, (task.history || []).slice().reverse().map((x) => h("li", null, `${moment(x.at)} · ${t("st-" + x.to)} (${known("by-" + x.by, x.by)})${x.reason ? ": " + x.reason : ""}`))), task.archived ? null : h("div", { class: "acciones" }, mini(t("archive"), () => apply({ action: "task.archive", id: task.id }, { undo: { action: "task.archive", id: task.id, restore: true } })))));
+    const same = els.pin.dataset.task === task.id, old = els.pin.querySelector(".pin-body"), at = same && old ? old.scrollTop : 0;
+    const CONTROLS = "button, input, select, textarea, summary", focused = same ? [...els.pin.querySelectorAll(CONTROLS)].indexOf(document.activeElement) : -1;
+    els.pin.replaceChildren(h("div", { class: "pin-hd" }, h("div", null, h("div", { class: "pin-tipo" }, task.id, chip(TASK_TONE[task.status], t("st-" + task.status)), task.archived ? t("archived") : null), h("b", { tabindex: "-1" }, task.title)), h("button", { class: "x", type: "button", title: `${t("close")} (Esc)`, "aria-label": t("close"), onclick: closeTask }, icon("x"))), body);
+    els.pin.dataset.task = task.id;
+    body.scrollTop = at;
+    if (focused >= 0) (els.pin.querySelectorAll(CONTROLS)[focused] || els.pin.querySelector(".pin-hd b")).focus();
   }
 
-  function renderTraceBox(tr) {
-    const reqs = (tr.why && tr.why.requirements) || [];
-    return h("div", { class: "msg" },
-      h("b", null, t("traceBtn")),
-      h("div", { class: "rows" },
-        rowKV(t("requirements"), reqs.map((r) => `${r.id} (${r.status} v${r.version})`).join(", ") || "—"),
-        rowKV(t("fam-decision"), (tr.decisions || []).map((d) => `${d.id} (${d.status})`).join(", ") || "—"),
-        rowKV(t("workflows"), tr.workflow ? `${tr.workflow.id} (${tr.workflow.state})` : "—"),
-        rowKV(t("prompts"), (tr.prompts || []).map((p) => `${p.id} (approved: ${p.approved || "no"})`).join(", ") || "—"),
-        rowKV("Sessions", (tr.sessions || []).map((ss) => `${ss.id} (${ss.kind})`).join(", ") || "—"),
-        rowKV("Files", (tr.files || []).join(", ") || "—")));
+  // ---------------------------------------------------------------- documents: a list and what it says
+  const split = (view, find, rows, ...main) => view.append(h("div", { class: "split" }, h("div", { class: "split-list" }, find ? h("div", { class: "find" }, find) : null, h("div", { class: "in" }, rows.length ? rows : h("div", { class: "empty" }, t("nothingHere")))), h("article", { class: "split-main" }, main)));
+  const entry = (on, tone, title, sub, onclick) => h("button", { class: "item" + (on ? " sel" : ""), type: "button", "aria-pressed": String(on), onclick }, tone === null ? null : dot(tone), h("span", { class: "nm" }, title, sub ? h("small", null, sub) : null));
+  const heading = (title, ...over) => h("header", null, h("div", { class: "pin-tipo" }, over), h("h2", { class: "pcard-title" }, title));
+  function docRows() {
+    const q = fold(st.docQuery), order = { draft: 0, proposed: 0, approved: 1, rejected: 2, superseded: 3 };
+    return list("artifacts").filter((a) => (!st.family || familyOf(a.kind) === st.family) && (!q || fold(`${a.id} ${a.title} ${kindName(a.kind)}`).includes(q))).sort((a, b) => (pending(b) - pending(a)) || (order[a.status] - order[b.status]));
+  }
+  function viewDocs(view) {
+    if (!list("artifacts").length) return void view.append(empty(t("noDocs"), t("noDocsText"), btn(t("addDoc"), () => docForm(null))));
+    const rows = docRows(), d = st.doc && st.doc.item, waits = list("artifacts").filter((a) => pending(a) && (!d || a.id !== d.id)), fams = ["spec", "decision", "knowledge", "risk"].filter((f) => list("artifacts").some((a) => familyOf(a.kind) === f));
+    const find = [h("div", { class: "search" }, icon("search"), h("input", { type: "search", "data-key": "docs", value: st.docQuery, placeholder: t("searchKey"), "aria-label": t("search"), oninput: (ev) => { st.docQuery = ev.target.value; renderStage(); } })),
+      h("div", { class: "find-2" }, h("select", { "aria-label": t("kind"), onchange: (ev) => { st.family = ev.target.value; renderStage(); } }, options([["", t("anyFamily")], ...fams.map((f) => [f, t("fam-" + f)])], st.family)), h("button", { class: "mini", type: "button", "aria-label": t("addDoc"), onclick: () => docForm(null) }, icon("plus"), t("add")))];
+    const asks = d && ["spec", "decision"].includes(familyOf(d.kind)), old = d ? (d.revisions || []).slice().reverse() : [], more = !d ? [] : [d.status === "approved" && asks && ["proposed", t("withdraw")], d.status === "rejected" && ["draft", t("toDraft")]].filter(Boolean);
+    split(view, find, rows.map((a) => entry(Boolean(d && d.id === a.id), DOC_TONE[pending(a) || a.status !== "draft" ? a.status : ""], a.title, [kindName(a.kind), t("ast-" + a.status), a.private && t("privateDoc")].filter(Boolean).join(" · "), () => openDocHere(a.id))),
+      !d ? empty(null, t("nothingHere")) : [heading(d.title, d.id, chip(DOC_TONE[d.status], t("ast-" + d.status)), d.private ? chip("", t("privateDoc")) : null, kindName(d.kind)),
+        h("div", { class: "acciones" }, asks && pending(d) ? [btn(t("approve"), () => approveDoc(d), true), btn(t("reject"), () => rejectDoc(d))] : null, d.status !== "superseded" ? btn(t("editDoc"), () => docForm(d)) : null, more.map(([to, label]) => btn(label, () => apply(docStatus(d, to)))), waits.length && !pending(d) ? btn(t("nextPending", { n: waits.length }), () => openDocHere(waits[0].id), true) : null),
+        prose(d.body), h("div", { class: "rows" }, kv(t("source"), (d.meta || {}).source)), old.length ? folded("doc-old", `${t("previous")} · ${old.length}`, h("div", { class: "msgs" }, old.map((r) => h("div", { class: "msg" }, h("b", null, `${t("versions")} ${r.version} · ${day(r.at)}`), prose(r.body))))) : null]);
+  }
+  async function openDocHere(id) { st.doc = { item: { id } }; await ready(); renderAll(); }
+  function viewRequirements(view) {
+    const cov = st.proj.coverage, rank = ["uncovered", "planned", "implemented", "accepted"], tone = { uncovered: "amber", implemented: "on", accepted: "ok" };
+    view.append(h("div", { class: "scroll" }, h("div", { class: "list" }, cov.requirements.slice().sort((a, b) => rank.indexOf(a.state) - rank.indexOf(b.state)).map((r) => h("div", { class: "item" }, dot(tone[r.state]), h("button", { class: "nm item-link", type: "button", onclick: () => openDoc(r.id) }, r.title, h("small", null, [t("cov-" + r.state), r.source].filter(Boolean).join(" · "))),
+      h("span", { class: "end" }, r.tasks.slice(0, 4).map((id) => h("button", { class: "mini", type: "button", title: (byId("tasks", id) || {}).title, onclick: () => openTask(id) }, id)), r.state === "uncovered" ? mini(t("toTask"), () => quickTask(r.title, { requirements: [r.id] })) : null))))));
+  }
+  function viewNotes(view) {
+    const book = st.proj.notebook, n = st.note;
+    if (!book) return void view.append(empty(t("noNotebook"), null, btn(t("createNotebook"), createNotebook, true)));
+    const inside = Object.entries(book.folders || {}).map(([name, many]) => `${name} (${many})`).join(", ");
+    const about = n && book.notes.find((x) => x.note === n.note), ideas = n && n.note === "IDEAS.md";
+    const tail = (li, text, section) => {
+      if (section !== 1) return;
+      const idea = ideaParts(text), task = list("tasks").find((x) => fold(x.title) === fold(idea.title));
+      li.append(" ", task ? taskLink(task.id) : mini(t("toTask"), () => quickTask(idea.title, idea.description ? { description: idea.description } : {})));
+    };
+    split(view, null, book.notes.map((x) => entry(Boolean(n && n.note === x.note), null, x.title, x.empty ? t("emptyNote") : null, () => openNote(x.note))).concat(inside ? h("p", { class: "muted folders" }, t("inFolders", { x: inside })) : []),
+      !n || n.text == null ? empty(null, t("nothingHere")) : [h("div", { class: "acciones note-bar" }, h("span", { class: "muted" }, n.path), HOST && HOST.open ? btn(t("openInObsidian"), () => HOST.open(n.path)) : null), add(h("div", { class: "note" }), h("h2", { class: "pcard-title" }, about ? about.title : n.note), ideas ? quick("idea", t("quickIdea"), saveIdea) : null, prose(n.text.replace(/^# .*\r?\n?/, ""), ideas ? tail : null))]);
   }
 
-  function renderImpactBox(imp) {
-    return h("div", { class: "msg" },
-      h("b", null, t("impactBtn")),
-      h("div", { class: "rows" },
-        imp.children ? rowKV("Subtasks", imp.children.join(", ") || "—") : null,
-        imp.artifacts ? rowKV("Linked artifacts", imp.artifacts.join(", ") || "—") : null,
-        imp.tasks ? rowKV("Direct tasks", imp.tasks.join(", ") || "—") : null,
-        rowKV("Downstream tasks", (imp.downstream || []).join(", ") || "—"),
-        rowKV("Done tasks to re-verify", (imp.reverify || []).join(", ") || "—", (imp.reverify || []).length ? "amber" : "")));
+  // ---------------------------------------------------------------- the agent's work: read it, approve it
+  function viewPrompts(view) {
+    const now = st.prompt, p = now && byId("prompts", now.prompt), meta = p ? p.versions.find((v) => v.n === now.version) || {} : {};
+    const notes = (label, rows) => (rows && rows.length ? h("div", { class: "msg" }, h("b", null, label), h("ul", null, rows.map((x) => h("li", null, x)))) : null);
+    split(view, null, list("prompts").map((x) => entry(Boolean(p && p.id === x.id), x.approved ? "ok" : "amber", x.title, x.task, () => { st.prompt = { prompt: x.id, version: x.versions[x.versions.length - 1].n }; setView("prompts"); })),
+      !p || now.text == null ? empty(null, t("nothingHere")) : [heading(p.title, p.id, chip({ approved: "ok", executed: "ok", superseded: "" }[now.state] ?? "amber", t("pst-" + now.state)), p.task),
+        h("div", { class: "acciones" }, ["draft", "generated", "edited"].includes(now.state) ? btn(t("approve"), () => approvePrompt(p, now.version), true) : null, btn(t("copy"), () => copyText(now.text)), p.versions.length > 1 ? h("select", { class: "move", "aria-label": t("versions"), onchange: (ev) => { st.prompt = { prompt: p.id, version: Number(ev.target.value) }; setView("prompts"); } }, options(p.versions.map((v) => [String(v.n), `${t("versions")} ${v.n}`]), String(now.version))) : null),
+        notes(t("gaps"), (meta.gaps || []).map((g) => (g.blocking ? t("blocking") + ": " : "") + engine.tell(g.text))), notes(t("assumptions"), (meta.assumptions || []).map((x) => (/^[A-Z]+-\d+: /.test(x) ? x : engine.tell(x)))), notes(t("warnings"), (meta.warnings || []).map(engine.tell)), prose(now.text)]);
+  }
+  function viewRuns(view) {
+    const rd = st.run, run = rd && rd.item, row = run && byId("run_details", run.id), stage = rd && rd.stage, gate = rd && rd.gate;
+    const go = (action, need) => () => (need ? askReason(`${t("cancelRun")} · ${run.title}`, t("reason"), t("cancelRun"), true, (note, quiet) => apply({ action, run: run.id, note }, { quiet })) : apply({ action, run: run.id }));
+    const nameOf = (sid) => engine.stage(((row && row.stages.find((s) => s.id === sid)) || {}).name || sid);
+    const open = run && !["completed", "cancelled"].includes(run.state), work = (run && run.assignments) || [], lacks = gate ? [...new Set([...(rd.needs_missing || []), ...(gate.missing || [])].map(engine.gate))] : [];
+    split(view, null, list("run_details").map((r) => entry(Boolean(run && run.id === r.id), RUN_TONE[r.state], r.title, t("rst-" + r.state), () => { st.run = { item: { id: r.id } }; setView("runs"); })),
+      !row || !run.log ? empty(null, t("nothingHere")) : [heading(run.title, run.id, chip(RUN_TONE[run.state], t("rst-" + run.state))),
+        h("div", { class: "pipeline" }, row.stages.map((s) => h("div", { class: `pstage s-${s.state}` }, h("span", null, engine.stage(s.name || s.id)), h("span", { class: "st" }, dot(STAGE_TONE[s.state]), t("sst-" + s.state), s.iterations > 1 ? ` ×${s.iterations}` : null)))),
+        open ? h("div", { class: "acciones" }, run.state === "waiting_approval" ? [btn(t("approve"), () => approveRun(run.id, stage && stage.id), true), btn(t("reject"), () => rejectRun(run.id, stage && stage.id))] : null, run.state === "paused" ? btn(t("resume"), go("run.resume"), true) : null, ["failed", "waiting_input"].includes(run.state) ? btn(t("retry"), go("run.retry"), true) : null, run.state === "running" ? btn(t("pause"), go("run.pause")) : null, btn(t("cancelRun"), go("run.cancel", true))) : null,
+        stage ? h("div", null, h("div", { class: "h3" }, `${t("runNow")}: ${engine.stage(stage.name)}`), stage.purpose ? h("p", { class: "text-2" }, engine.stage(stage.purpose)) : null) : null,
+        gate && open ? h("div", { class: "list" }, lacks.map((x) => itemRow("amber", x)), (gate.satisfied || []).map((x) => itemRow("ok", engine.gate(x))), gate.approval ? itemRow(gate.approved ? "ok" : "amber", t("needsApproval")) : null) : null,
+        lacks.length && open && run.state !== "paused" ? h("div", { class: "acciones" }, btn(t("askAgent"), () => copyText(t("askRun", { p: st.proj.project.name, r: run.title, s: engine.stage(stage.name), x: lacks.join("; ") })))) : null,
+        work.length ? h("div", null, h("div", { class: "h3" }, t("workers")), h("div", { class: "rows" }, work.map((a) => kv([a.worker || a.role, a.task].filter(Boolean).join(" · "), `${nameOf(a.stage)} · ${t("as-" + a.status)}`)))) : null,
+        folded("run-log", t("log"), h("ul", { class: "bul" }, run.log.slice().reverse().slice(0, 40).map((x) => h("li", null, `${moment(x.at)} · ${engine.event(x.event)}${x.stage ? " (" + nameOf(x.stage) + ")" : ""}${x.note ? ": " + engine.note(x.note, nameOf) : ""}`))))]);
+    requestAnimationFrame(() => { const el = els.stage && els.stage.querySelector(".pipeline"), now = el && el.querySelector(".s-active, .s-waiting_approval, .s-failed"); if (now) el.scrollLeft = now.offsetLeft - el.offsetLeft - 20; });
+  }
+  function viewSessions(view) {
+    view.append(h("div", { class: "scroll" }, h("div", { class: "list" }, list("sessions").slice().reverse().map((x) => itemRow(x.state === "open" ? "on" : "", x.title, [x.runtime, x.summary].filter(Boolean).join(" · "), x.task ? mini(x.task, () => openTask(x.task)) : null)))));
   }
 
-  function openTaskWaiveDialog(tk) {
-    const reasonInp = h("input", { type: "text", required: true, placeholder: t("reasonReq") });
-    openChangeDialog({
-      title: `${t("waiveBtn")} · ${tk.id}`,
-      subtitle: tk.title,
-      userApproval: true,
-      buildFields: () => field(t("reasonReq"), reasonInp),
-      buildOp: () => ({ action: "task.waive", id: tk.id, reason: reasonInp.value.trim() }),
-    });
-  }
-
-  function openTaskArchiveDialog(tk, restore) {
-    const reasonInp = h("input", { type: "text", placeholder: t("noteL") });
-    openChangeDialog({
-      title: `${restore ? t("restoreBtn") : t("archiveBtn")} · ${tk.id}`,
-      subtitle: tk.title,
-      autoPreview: true,
-      buildFields: () => (!restore ? field(t("reasonL"), reasonInp) : null),
-      buildOp: () => {
-        const op = { action: "task.archive", id: tk.id, restore: Boolean(restore) };
-        if (!restore && reasonInp.value.trim()) op.reason = reasonInp.value.trim();
-        return op;
-      },
-    });
-  }
-
-  function openEvidenceAddDialog(defaultTaskId) {
-    const kindSel = h("select", null, EVIDENCE_KINDS.map((k) => h("option", { value: k, selected: k === "manual" }, k)));
-    const statusSel = h("select", null, EVIDENCE_STATUSES.map((sKey) => h("option", { value: sKey }, sKey)));
-    const nameInp = h("input", { type: "text", placeholder: "Manual verification / review check" });
-    const tasksInp = h("input", { type: "text", value: defaultTaskId || "" });
-    const runs = (st.proj && st.proj.runs) || [];
-    const runSel = h("select", null, h("option", { value: "" }, t("noneL")), runs.map((r) => h("option", { value: r.id }, `${r.id} · ${r.title}`)));
-    const sumInp = h("textarea");
-    openChangeDialog({
-      title: t("addEvidence"),
-      buildFields: () => h("div", { class: "msgs" },
-        h("div", { class: "two" }, field(t("kind"), kindSel), field(t("status"), statusSel)),
-        field("Name", nameInp),
-        h("div", { class: "two" }, field("Tasks (IDs)", tasksInp), field(t("linkedRun"), runSel)),
-        field(t("colSummary"), sumInp)),
-      buildOp: () => {
-        const op = {
-          action: "evidence.add",
-          kind: kindSel.value,
-          status: statusSel.value,
-          tasks: splitList(tasksInp.value),
-          summary: sumInp.value.trim(),
-        };
-        if (nameInp.value.trim()) op.name = nameInp.value.trim();
-        if (runSel.value) op.run = runSel.value;
-        return op;
-      },
-    });
-  }
-
-  // ---------------------------------------------------------------- View 6: Plan (/api/plan)
-  function renderLanesCard(plan) {
-    if (!plan) return null;
-    const section = (...kids) => h("section", { class: "card brk" }, h("div", { class: "h3" }, t("lanesH")), h("p", { class: "muted" }, t("lanesSub")), kids);
-    if (plan.error) return section(h("div", { class: "msg" }, plan.error));
-    const lanes = plan.lanes || [];
-    const kept = plan.lead.tasks || [];
-    if (!lanes.length && !kept.length) return null;
-    const box = (title, who, tasks, ...rest) => h("div", { class: "lane" },
-      h("div", { class: "pcard-hd" }, h("span", null, title), h("span", { class: "muted" }, who)), h("div", { class: "chips" }, tasks.map(taskLinkChip)), rest);
-    return section(h("div", { class: "msgs" },
-      kept.length ? box(t("laneLead"), t("laneNoBranch"), kept.map((k) => k.task)) : null,
-      (plan.rounds || []).map((ids, n) => h("div", { class: "msgs" }, plan.rounds.length > 1 ? h("div", { class: "h3" }, `${t("laneRound")} ${n + 1}`) : null,
-        ids.map((id) => lanes.find((x) => x.id === id)).map((x) => box(x.title, (x.decision.worker && x.decision.worker.name) || x.decision.automation, x.tasks,
-          h("div", { class: "muted" }, [x.name, ...x.paths].join(" · ")),
-          x.warnings.length ? h("ul", { class: "bul" }, x.warnings.map((w) => h("li", null, w))) : null)))),
-      (plan.notes || []).map((n) => h("div", { class: "muted" }, n))));
-  }
-
-  function renderPlanView(view) {
-    const runs = (st.proj && st.proj.runs) || [];
-    const pl = st.planData;
-    const scroll = h("div", { class: "scroll" });
-    view.append(scroll);
-    if (!pl) { scroll.append(h("div", { class: "empty" }, t("loading"))); return; }
-    if (runs.length) scroll.append(field(t("planScope"), h("select", { class: "scope", onchange: async (ev) => { st.planRun = ev.target.value; await loadPlan(false); } },
-      h("option", { value: "", selected: !st.planRun }, t("wholeProject")),
-      runs.map((r) => h("option", { value: r.id, selected: st.planRun === r.id }, `${r.id} · ${r.title}`)))));
-    const waves = pl.waves || [];
-    const ready = pl.ready || [];
-    const blocked = pl.blocked || [];
-    if (!waves.length && !ready.length && !blocked.length) {
-      scroll.append(h("div", { class: "empty" }, h("b", null, t("noWaves")), t("noWavesText")));
-      return;
-    }
-    const cp = pl.critical_path || [];
-    const section = (label, ...kids) => h("section", { class: "card brk" }, h("div", { class: "h3" }, label), kids);
-    add(scroll,
-      h("div", { class: "grid-2" },
-        section(t("readyH"), ready.length ? h("div", { class: "chips" }, ready.map(taskLinkChip)) : h("span", { class: "muted" }, "—")),
-        section(t("blockedH"), blocked.length ? h("div", { class: "msgs" }, blocked.map((b) => h("div", null, taskLinkChip(b.task),
-          h("div", { class: "muted" }, [(b.waiting_for || []).length ? `${t("waitsFor")} ${b.waiting_for.join(", ")}` : null, b.reason].filter(Boolean).join(" · "))))) : h("span", { class: "muted" }, "—"))),
-      cp.length > 1 ? section(t("criticalPathH"), h("div", { class: "chips" }, cp.map((tid, n) => [n ? h("span", { class: "muted" }, "→") : null, taskLinkChip(tid)]))) : null,
-      renderLanesCard(st.lanes),
-      waves.length ? section(t("wavesH"), h("div", { class: "msgs" }, waves.map((w) => h("div", { class: "lane" },
-        h("div", { class: "pcard-hd" }, h("span", null, `${t("laneRound")} ${w.wave}`), (w.parallel_groups || []).length ? h("span", { class: "muted" }, `${t("parallelSafe")}: ${w.parallel_groups.map((g) => g.join(" + ")).join(", ")}`) : null),
-        h("div", { class: "chips" }, w.tasks.map(taskLinkChip)),
-        (w.notes || []).length ? h("ul", { class: "bul" }, w.notes.map((n) => h("li", null, n))) : null)))) : null);
-  }
-
-  // ---------------------------------------------------------------- View 7: Specs (Artifacts)
-  function openArtifactForm(existing) {
-    const isEdit = Boolean(existing);
-    const kinds = Object.keys((st.state && st.state.artifact_kinds) || { problem: "spec", requirement: "spec", decision: "decision", note: "knowledge", risk: "risk" });
-    const kindSel = h("select", { disabled: isEdit }, kinds.map((k) => h("option", { value: k, selected: (existing ? existing.kind : "requirement") === k }, `${k} (${familyOf(k)})`)));
-    const titleInp = h("input", { type: "text", required: true, value: existing ? existing.title : "" });
-    const bodyInp = h("textarea", { class: "tall" }, (existing && existing.body) || "");
-    const linksInp = h("input", { type: "text", placeholder: "SPEC-1, REQ-1", value: ((existing && existing.links) || []).join(", ") });
-    const tagsInp = h("input", { type: "text", placeholder: "api, csv", value: ((existing && existing.tags) || []).join(", ") });
-    const runs = (st.proj && st.proj.runs) || [];
-    const runSel = h("select", null, h("option", { value: "" }, t("noneL")), runs.map((r) => h("option", { value: r.id, selected: existing && existing.run === r.id }, `${r.id} · ${r.title}`)));
-    const tasks = (st.proj && st.proj.tasks) || [];
-    const taskSel = h("select", null, h("option", { value: "" }, t("noneL")), tasks.map((tk) => h("option", { value: tk.id, selected: existing && existing.task === tk.id }, `${tk.id} · ${tk.title}`)));
-    const privChk = h("input", { type: "checkbox", checked: Boolean(existing && existing.private) });
-    const noteInp = h("input", { type: "text", placeholder: t("noteL") });
-
-    openChangeDialog({
-      title: isEdit ? `${t("editArtifact")} · ${existing.id}` : t("addArtifact"),
-      buildFields: () => h("div", { class: "msgs" },
-        h("div", { class: "two" }, field(t("kind"), kindSel), field(t("colTitle"), titleInp)),
-        field(t("bodyH"), bodyInp),
-        h("div", { class: "two" }, field(t("linksH"), linksInp), field("Tags", tagsInp)),
-        h("div", { class: "two" }, field(t("linkedRun"), runSel), field(t("taskPanel"), taskSel)),
-        h("label", { class: "check" }, privChk, h("span", null, t("privateL"))),
-        isEdit ? field(t("noteL"), noteInp) : null),
-      buildOp: () => {
-        const op = {
-          action: isEdit ? "artifact.update" : "artifact.add",
-          title: titleInp.value.trim(),
-          body: bodyInp.value,
-          links: splitList(linksInp.value),
-          tags: splitList(tagsInp.value),
-          private: privChk.checked,
-        };
-        if (isEdit) {
-          op.id = existing.id;
-          op.run = runSel.value || null;
-          op.task = taskSel.value || null;
-          if (noteInp.value.trim()) op.note = noteInp.value.trim();
-        } else {
-          op.kind = kindSel.value;
-          if (runSel.value) op.run = runSel.value;
-          if (taskSel.value) op.task = taskSel.value;
-        }
-        return op;
-      },
-      onApplied: async (res) => {
-        const created = !isEdit && res.created && res.created[0];
-        if (created) await loadSpecDetail(created, false);
-      },
-    });
-  }
-
-  function openArtifactStatusDialog(art, toStatus) {
-    const fam = familyOf(art.kind);
-    const needsUser = ["approved", "rejected"].includes(toStatus) && ["spec", "decision"].includes(fam);
-    const needsSucc = toStatus === "superseded";
-    const others = ((st.proj && st.proj.artifacts) || []).filter((a) => a.id !== art.id);
-    const succSel = h("select", null, others.map((a) => h("option", { value: a.id }, `${a.id} · ${a.title}`)));
-    const reasonInp = h("input", { type: "text", placeholder: t("reasonL") });
-
-    openChangeDialog({
-      title: `${art.id} · ${art.status} → ${toStatus}`,
-      subtitle: art.title || "",
-      userApproval: needsUser,
-      autoPreview: !needsSucc,
-      buildFields: () => h("div", { class: "msgs" },
-        needsSucc ? field(t("supersededByL"), succSel) : null,
-        field(t("reasonL"), reasonInp)),
-      buildOp: () => {
-        const op = { action: "artifact.status", id: art.id, to: toStatus };
-        if (needsSucc) op.superseded_by = succSel.value;
-        if (reasonInp.value.trim()) op.reason = reasonInp.value.trim();
-        return op;
-      },
-    });
-  }
-
-  function specRows() {
-    const q = fold(st.specQuery);
-    return ((st.proj && st.proj.artifacts) || []).filter((a) => (!st.specFam || familyOf(a.kind) === st.specFam)
-      && (!st.specStatus || a.status === st.specStatus)
-      && (!q || fold(`${a.id} ${a.kind} ${a.title} ${(a.tags || []).join(" ")}`).includes(q)));
-  }
-  async function pickSpec() {
-    const rows = specRows();
-    if (rows.length && !rows.some((a) => a.id === st.selSpec)) await loadSpecDetail(rows[0].id, true);
-    renderAll();
-  }
-
-  function renderSpecsView(view) {
-    const rows = specRows();
-    const qInp = h("input", {
-      type: "search", "data-search-key": "specs", value: st.specQuery, placeholder: t("specSearchPh"), "aria-label": t("specSearchPh"),
-      oninput: (ev) => { st.specQuery = ev.target.value; renderStage(); },
-    });
-    els.search = qInp;
-    const listEl = h("div", { class: "split-list" },
-      h("div", { class: "find" }, h("div", { class: "search" }, icon("search"), qInp, h("kbd", null, "/")),
-        h("select", { "aria-label": t("status"), onchange: (ev) => { st.specStatus = ev.target.value; pickSpec(); } },
-          h("option", { value: "", selected: !st.specStatus }, t("anyStatus")),
-          ["draft", "proposed", "approved", "superseded", "rejected"].map((k) => h("option", { value: k, selected: st.specStatus === k }, t("ast-" + k))))),
-      h("div", { class: "in" }, rows.length ? rows.map((a) => h("button", {
-        class: "item" + (st.selSpec === a.id ? " sel" : ""), type: "button", title: t("ast-" + a.status), onclick: () => loadSpecDetail(a.id, false),
-      }, dot(ART_TONE[a.status]), h("span", { class: "nm" }, a.title, h("small", null, [a.id, a.kind].join(" · ")))))
-        : h("div", { class: "empty" }, t("nothingHere"))));
-
-    const mainEl = h("article", { class: "split-main" });
-    const det = st.specDetail && st.specDetail.item;
-    if (!det || !rows.length) mainEl.append(h("div", { class: "empty" }, t("nothingHere")));
-    else {
-      const allowed = ARTIFACT_TRANSITIONS[det.status] || [];
-      const labels = { proposed: t("proposeBtn"), approved: t("approveBtn"), rejected: t("rejectBtn"), superseded: t("supersedeBtn"), draft: t("toDraftBtn") };
-      const meta = det.meta || {};
-      const revisions = det.revisions || [];
-      add(mainEl,
-        h("header", null,
-          h("div", { class: "pin-tipo" }, det.id, h("span", { class: "chip " + (ART_TONE[det.status] || "") }, t("ast-" + det.status)), [det.kind, det.version > 1 && `v${det.version}`, det.private && t("privateShort")].filter(Boolean).join(" · ")),
-          h("h2", { class: "pcard-title" }, det.title)),
-        h("div", { class: "acciones" },
-          allowed.includes("approved") ? h("button", { class: "act primary", type: "button", onclick: () => openArtifactStatusDialog(det, "approved") }, labels.approved) : null,
-          det.status !== "superseded" ? h("button", { class: "act", type: "button", onclick: () => openArtifactForm(det) }, t("editArtifact")) : null,
-          allowed.filter((x) => x !== "approved").map((to) => h("button", { class: "act", type: "button", onclick: () => openArtifactStatusDialog(det, to) }, labels[to]))),
-        h("div", { class: "prose" }, det.body || "—"),
-        h("div", { class: "rows" },
-          Object.entries(meta).map(([k, v]) => rowKV({ source: t("sourceL"), milestone: t("milestone"), likelihood: t("likelihoodL"), impact: t("impactL"), mitigation: t("mitigationL") }[k] || k, String(v))),
-          (det.tags && det.tags.length) ? rowKV(t("labels"), det.tags.join(", ")) : null,
-          rowKV(t("linkedRun"), det.run),
-          rowKV(t("taskPanel"), det.task),
-          rowKV(t("supersededBy"), det.superseded_by),
-          rowKV(t("colUpdated"), fmtWhen(det.updated).slice(0, 16))),
-        (det.links && det.links.length) ? h("div", null, h("div", { class: "h3" }, t("linksH")), h("div", { class: "chips" }, det.links.map((lid) => {
-          const art = (st.proj.artifacts || []).find((x) => x.id === lid);
-          return h("button", { class: "tlink", type: "button", onclick: () => { st.specFam = ""; loadSpecDetail(lid, false); } }, h("b", null, lid), art ? art.title : null);
-        }))) : null,
-        h("div", { class: "acciones" }, h("button", {
-          class: "mini", type: "button",
-          onclick: async () => {
-            const res = await call("/api/trace", { op: { project: st.pid, id: det.id, impact: true } });
-            if (res.ok === false) return toast(res.error, "bad");
-            st.specImpact = res; renderStage();
-          },
-        }, t("impactBtn"))),
-        st.specImpact ? renderImpactBox(st.specImpact) : null,
-        revisions.length ? h("details", null, h("summary", { class: "h3" }, `${t("revisionsH")} · ${revisions.length}`), h("div", { class: "msgs" }, revisions.slice().reverse().map((rv) => h("div", { class: "msg" },
-          h("b", null, `v${rv.version} · ${t("ast-" + rv.status)} · ${fmtWhen(rv.at)}`),
-          rv.note ? h("div", { class: "muted" }, rv.note) : null, h("div", { class: "prose" }, rv.body || ""))))) : null);
-    }
-    view.append(h("div", { class: "split" }, listEl, mainEl));
-  }
-
-  // ---------------------------------------------------------------- View 8: Prompts
-  function openPromptGenerateDialog(existingPrompt) {
-    const ptypes = (st.state && st.state.prompt_types) || [{ id: "feature", name: "Feature implementation" }];
-    const tasks = (st.proj && st.proj.tasks) || [];
-    const runs = (st.proj && st.proj.runs) || [];
-    const typeSel = h("select", null, ptypes.map((pt) => h("option", { value: pt.id, selected: existingPrompt && existingPrompt.type === pt.id }, `${pt.id} — ${pt.name}`)));
-    const taskSel = h("select", null, h("option", { value: "" }, t("noneL")), tasks.map((tk) => h("option", { value: tk.id, selected: existingPrompt && existingPrompt.task === tk.id }, `${tk.id} · ${tk.title}`)));
-    const runSel = h("select", null, h("option", { value: "" }, t("noneL")), runs.map((r) => h("option", { value: r.id, selected: existingPrompt && existingPrompt.run === r.id }, `${r.id} · ${r.title}`)));
-    const titleInp = h("input", { type: "text", value: existingPrompt ? existingPrompt.title : "" });
-    const intentInp = h("textarea", { placeholder: t("intentL") });
-    const repoChk = h("input", { type: "checkbox", checked: true });
-    const privChk = h("input", { type: "checkbox", checked: false });
-
-    openChangeDialog({
-      title: existingPrompt ? `${t("regenBtn")} · ${existingPrompt.id}` : t("genPrompt"),
-      buildFields: () => h("div", { class: "msgs" },
-        h("div", { class: "two" }, field(t("type"), typeSel), field(t("taskPanel"), taskSel)),
-        h("div", { class: "two" }, field(t("linkedRun"), runSel), field(t("colTitle"), titleInp)),
-        field(t("intentL"), intentInp),
-        h("label", { class: "check" }, repoChk, h("span", null, t("includeRepoL"))),
-        h("label", { class: "check" }, privChk, h("span", null, "Include private artifacts"))),
-      buildOp: () => {
-        const op = {
-          action: "prompt.generate",
-          type: typeSel.value,
-          include_repo: repoChk.checked,
-          include_private: privChk.checked,
-        };
-        if (existingPrompt) op.id = existingPrompt.id;
-        if (taskSel.value) op.task = taskSel.value;
-        if (runSel.value) op.run = runSel.value;
-        if (titleInp.value.trim()) op.title = titleInp.value.trim();
-        if (intentInp.value.trim()) op.intent = intentInp.value.trim();
-        return op;
-      },
-      onApplied: async (res) => {
-        if (res.prompt) await loadPromptVersion(res.prompt.id, res.prompt.version, false);
-      },
-    });
-  }
-
-  function openPromptEditDialog(promptId, fromVersion, currentText) {
-    const textTa = h("textarea", { class: "tall", required: true }, currentText || "");
-    const noteInp = h("input", { type: "text", placeholder: t("noteL") });
-    openChangeDialog({
-      title: `${t("editVersionBtn")} · ${promptId} (from v${fromVersion})`,
-      buildFields: () => h("div", { class: "msgs" },
-        field(t("promptTextH"), textTa),
-        field(t("noteL"), noteInp)),
-      buildOp: () => {
-        const op = { action: "prompt.edit", id: promptId, from: fromVersion, text: textTa.value };
-        if (noteInp.value.trim()) op.note = noteInp.value.trim();
-        return op;
-      },
-      onApplied: async () => {
-        const pr = (st.proj.prompts || []).find((x) => x.id === promptId);
-        const latest = pr && pr.versions && pr.versions[pr.versions.length - 1];
-        if (latest) await loadPromptVersion(promptId, latest.n, false);
-      },
-    });
-  }
-
-  function openPromptApproveDialog(promptId, versionN, gaps) {
-    const blocking = (gaps || []).filter((g) => g.blocking);
-    const acceptChk = h("input", { type: "checkbox", checked: false });
-    const noteInp = h("input", { type: "text", placeholder: t("noteL") });
-    openChangeDialog({
-      title: `${t("approveBtn")} · ${promptId}@v${versionN}`,
-      userApproval: true,
-      autoPreview: !blocking.length,
-      buildFields: () => h("div", { class: "msgs" },
-        blocking.length ? h("div", { class: "msg warn" },
-          h("b", null, `${t("gapsH")} (${blocking.length} blocking)`),
-          h("ul", null, blocking.map((g) => h("li", null, g.text)))) : null,
-        blocking.length ? h("label", { class: "check" }, acceptChk, h("span", null, t("acceptGapsL"))) : null,
-        field(t("noteL"), noteInp)),
-      buildOp: () => {
-        const op = { action: "prompt.approve", id: promptId, version: versionN };
-        if (blocking.length && acceptChk.checked) op.accept_gaps = true;
-        if (noteInp.value.trim()) op.note = noteInp.value.trim();
-        return op;
-      },
-    });
-  }
-
-  function openPromptSupersedeDialog(promptId, versionN) {
-    const reasonInp = h("input", { type: "text", required: true });
-    openChangeDialog({
-      title: `${t("supersedeVerBtn")} · ${promptId}@v${versionN}`,
-      buildFields: () => field(t("reasonReq"), reasonInp),
-      buildOp: () => ({ action: "prompt.supersede", id: promptId, version: versionN, reason: reasonInp.value.trim() }),
-    });
-  }
-
-  function renderDiffPre(diffText) {
-    const pre = h("pre", { class: "pre-body" });
-    const lines = String(diffText || "").split("\n");
-    if (!diffText) { pre.textContent = "(no differences)"; return pre; }
-    for (const line of lines) {
-      let cls = "";
-      if (line.startsWith("+") && !line.startsWith("+++")) cls = "diff-add";
-      else if (line.startsWith("-") && !line.startsWith("---")) cls = "diff-del";
-      else if (line.startsWith("@@")) cls = "diff-hunk";
-      pre.append(cls ? h("span", { class: cls }, line + "\n") : line + "\n");
-    }
-    return pre;
-  }
-
-  function renderPromptsView(view) {
-    const prompts = (st.proj && st.proj.prompts) || [];
-    if (!prompts.length) {
-      view.append(h("div", { class: "empty" }, h("b", null, t("noPrompts")), t("noPromptsText")));
-      return;
-    }
-    const listEl = h("div", { class: "split-list" }, h("div", { class: "in" }, prompts.map((pr) => {
-      const vers = pr.versions || [];
-      return h("button", { class: "item" + (st.selPrompt === pr.id ? " sel" : ""), type: "button", onclick: () => loadPromptVersion(pr.id, vers.length ? vers[vers.length - 1].n : null, false) },
-        dot(pr.approved ? "ok" : "amber"), h("span", { class: "nm" }, pr.title, h("small", null, [pr.id, pr.type, pr.task, pr.approved ? t("approvedV", { n: pr.approved }) : t("unapproved")].filter(Boolean).join(" · "))));
-    })));
-
-    const mainEl = h("article", { class: "split-main" });
-    const cur = prompts.find((x) => x.id === st.selPrompt);
-    const pd = st.promptData;
-    if (!cur || !pd) mainEl.append(h("div", { class: "empty" }, t("nothingHere")));
-    else {
-      const vers = cur.versions || [];
-      const vMeta = vers.find((x) => x.n === pd.version) || {};
-      const gaps = pd.gaps || vMeta.gaps || [];
-      const assumptions = pd.assumptions || vMeta.assumptions || [];
-      const warnings = vMeta.warnings || [];
-      const context = pd.context || vMeta.context || [];
-      const canApprove = ["draft", "generated", "edited"].includes(pd.state);
-      const act = (label, onclick, cls) => h("button", { class: "act" + (cls ? " " + cls : ""), type: "button", onclick }, label);
-      const notes = (label, rows) => (rows.length ? h("div", { class: "msg" }, h("b", null, label), h("ul", null, rows.map((x) => h("li", null, x)))) : null);
-      add(mainEl,
-        h("header", null,
-          h("div", { class: "pin-tipo" }, cur.id, h("span", { class: "chip " + ({ approved: "ok", executed: "ok", superseded: "" }[pd.state] ?? "amber") }, t("pst-" + pd.state)), [cur.type, cur.task, cur.run].filter(Boolean).join(" · ")),
-          h("h2", { class: "pcard-title" }, cur.title)),
-        h("div", { class: "acciones" },
-          canApprove ? act(t("approveBtn"), () => openPromptApproveDialog(cur.id, pd.version, gaps), "primary") : null,
-          act(t("copy"), () => copyText(pd.text || "")),
-          act(t("editVersionBtn"), () => openPromptEditDialog(cur.id, pd.version, pd.text)),
-          act(t("regenBtn"), () => openPromptGenerateDialog(cur))),
-        notes(t("gapsH"), gaps.map((g) => (g.blocking ? `${t("blockingBadge")}: ` : "") + g.text)),
-        notes(t("assumptionsH"), assumptions),
-        notes(t("warningsH"), warnings),
-        h("details", { open: Boolean(st.promptDiffData || st.promptFresh || st.promptTools), ontoggle: (ev) => { st.promptTools = ev.target.open; } }, h("summary", { class: "h3" }, `${t("versionsH")} · ${vers.length}`),
-          h("div", { class: "msgs" },
-            h("div", { class: "two" },
-              field(t("showVersion"), h("select", { onchange: (ev) => loadPromptVersion(cur.id, Number(ev.target.value), false) },
-                vers.map((v) => h("option", { value: v.n, selected: v.n === pd.version }, `v${v.n} · ${t("pst-" + v.state)}`)))),
-              vers.length > 1 ? field(t("diffWithL"), h("select", {
-                onchange: async (ev) => {
-                  st.promptDiffFrom = ev.target.value;
-                  if (!st.promptDiffFrom) { st.promptDiffData = null; renderStage(); return; }
-                  const res = await call("/api/prompt", { op: { project: st.pid, id: cur.id, diff: Number(st.promptDiffFrom), version: pd.version } });
-                  if (res.ok === false) return toast(res.error, "bad");
-                  st.promptDiffData = res;
-                  renderStage();
-                },
-              }, h("option", { value: "", selected: !st.promptDiffData }, t("noDiff")),
-              vers.filter((v) => v.n !== pd.version).map((v) => h("option", { value: v.n, selected: Boolean(st.promptDiffData) && Number(st.promptDiffFrom) === v.n }, `v${v.n}`)))) : null),
-            h("div", { class: "acciones" },
-              h("button", {
-                class: "mini", type: "button",
-                onclick: async () => {
-                  const res = await call("/api/prompt", { op: { project: st.pid, id: cur.id, version: pd.version, check: true } });
-                  if (res.ok === false) return toast(res.error, "bad");
-                  st.promptFresh = res;
-                  renderStage();
-                },
-              }, t("checkFreshBtn")),
-              !["executed", "superseded"].includes(pd.state) ? h("button", { class: "mini", type: "button", onclick: () => openPromptSupersedeDialog(cur.id, pd.version) }, t("supersedeVerBtn")) : null),
-            st.promptFresh ? h("div", { class: "msg" }, h("b", null, st.promptFresh.fresh ? t("freshOk") : t("freshStale")),
-              (st.promptFresh.stale || []).length ? h("ul", null, st.promptFresh.stale.map((x) => h("li", null, `${x.ref}: ${x.why}`))) : null,
-              st.promptFresh.next || null) : null)),
-        st.promptDiffData ? renderDiffPre(st.promptDiffData.diff) : h("div", { class: "prose" }, pd.text || ""),
-        context.length ? h("details", null, h("summary", { class: "h3" }, `${t("contextManifestH")} · ${context.length}`),
-          h("div", { class: "rows" }, context.map((c) => rowKV(`${c.source}: ${c.ref}`, [c.version && `v${c.version}`, c.status, c.bytes != null && `${c.bytes} B`].filter(Boolean).join(" · ") || "—")))) : null);
-    }
-    view.append(h("div", { class: "split" }, listEl, mainEl));
-  }
-
-  // ---------------------------------------------------------------- View 9: Workflows
-  function openStartWorkflowDialog() {
-    const templates = (st.state && st.state.templates) || [];
-    const tasks = (st.proj && st.proj.tasks) || [];
-    const tplSel = h("select", null, templates.map((tp) => h("option", { value: tp.id, selected: tp.id === "feature" }, `${tp.id} — ${tp.name} (${tp.rigor})`)));
-    const taskSel = h("select", null, h("option", { value: "" }, t("noneL")), tasks.map((tk) => h("option", { value: tk.id }, `${tk.id} · ${tk.title}`)));
-    const titleInp = h("input", { type: "text" });
-    const riskSel = h("select", null, RISKS.map((r) => h("option", { value: r, selected: r === "medium" }, r)));
-    const sizeSel = h("select", null, SIZES.map((sz) => h("option", { value: sz, selected: sz === "medium" }, sz)));
-    const defRigor = (st.proj && st.proj.project && st.proj.project.rigor) || "standard";
-    const rigorSel = h("select", null, RIGORS.map((rg) => h("option", { value: rg, selected: rg === defRigor }, rg)));
-    const stagesBox = h("div", { class: "msg" }, "Loading template stages…");
-
-    async function refreshTemplateStages() {
-      if (!tplSel.value) return;
-      const res = await call("/api/templates", { op: { id: tplSel.value } });
-      if (res.ok === false || !res.template) {
-        stagesBox.replaceChildren(h("span", { class: "muted" }, (res && res.error) || "—"));
-        return;
-      }
-      const stages = res.template.stages || [];
-      stagesBox.replaceChildren(
-        h("b", null, `${t("templateStagesH")} (${stages.length}) — ${res.template.summary || ""}`),
-        h("ul", null, stages.map((sg) => h("li", null,
-          `${sg.name} (${sg.id}) · role: ${sg.role}`,
-          (sg.produces && sg.produces.length) ? ` · produces: ${sg.produces.join(", ")}` : "",
-          (sg.evidence && sg.evidence.length) ? ` · evidence: ${sg.evidence.join(", ")}` : "",
-          sg.approval ? " · [user approval]" : ""))));
-    }
-    tplSel.addEventListener("change", refreshTemplateStages);
-    refreshTemplateStages();
-
-    openChangeDialog({
-      title: t("startWorkflow"),
-      buildFields: () => h("div", { class: "msgs" },
-        h("div", { class: "two" }, field("Template", tplSel), field(t("taskPanel"), taskSel)),
-        field(t("colTitle"), titleInp),
-        h("div", { class: "three" }, field("Risk", riskSel), field("Size", sizeSel), field(t("rigor"), rigorSel)),
-        stagesBox),
-      buildOp: () => {
-        const op = {
-          action: "run.start",
-          template: tplSel.value,
-          risk: riskSel.value,
-          size: sizeSel.value,
-          rigor: rigorSel.value,
-        };
-        if (taskSel.value) op.task = taskSel.value;
-        if (titleInp.value.trim()) op.title = titleInp.value.trim();
-        return op;
-      },
-      onApplied: async (res) => {
-        if (res.run && res.run.id) await loadRunDetail(res.run.id, false);
-      },
-    });
-  }
-
-  function openRunCompleteDialog(run, stageDef) {
-    const arts = ((st.proj && st.proj.artifacts) || []).filter((a) => a.status !== "rejected");
-    const wantedKinds = new Set((stageDef && stageDef.produces) || []);
-    const checks = new Map();
-    const noteInp = h("input", { type: "text", placeholder: t("noteL") });
-
-    openChangeDialog({
-      title: `${t("completeStageBtn")} · ${run.id} (${stageDef ? stageDef.name : ""})`,
-      autoPreview: true,
-      buildFields: (invalidate) => h("div", { class: "msgs" },
-        arts.length ? h("div", null,
-          h("div", { class: "h3" }, t("outputsL")),
-          h("div", { class: "crit-list" }, arts.map((a) => {
-            const cb = h("input", { type: "checkbox", onchange: invalidate });
-            checks.set(a.id, cb);
-            const matches = wantedKinds.has(a.kind);
-            return h("label", { class: "crit-item" + (matches ? " met" : "") },
-              cb,
-              h("span", null, `${a.id} (${a.kind}, ${a.status}) · ${a.title}`),
-              matches ? h("span", { class: "chip ok" }, "produces") : null);
-          }))) : null,
-        field(t("noteL"), noteInp)),
-      buildOp: () => {
-        const outputs = [];
-        for (const [aid, cb] of checks.entries()) if (cb.checked) outputs.push(aid);
-        const op = { action: "run.complete", run: run.id };
-        if (stageDef && stageDef.id) op.stage = stageDef.id;
-        if (outputs.length) op.outputs = outputs;
-        if (noteInp.value.trim()) op.note = noteInp.value.trim();
-        return op;
-      },
-    });
-  }
-
-  function openRunApprovalDialog(runId, stageId, actionName) {
-    const isReject = actionName === "run.reject";
-    const noteInp = h("input", { type: "text", placeholder: isReject ? t("reasonL") : t("noteL") });
-    openChangeDialog({
-      title: `${isReject ? t("rejectBtn") : t("approveBtn")} · ${runId} (${stageId || ""})`,
-      userApproval: true,
-      autoPreview: true,
-      buildFields: () => field(isReject ? t("reasonL") : t("noteL"), noteInp),
-      buildOp: () => {
-        const op = { action: actionName, run: runId };
-        if (stageId) op.stage = stageId;
-        if (noteInp.value.trim()) op.note = noteInp.value.trim();
-        return op;
-      },
-    });
-  }
-
-  function openRunSimpleOpDialog(run, actionName, label, requireNote, pickStage) {
-    const noteInp = h("input", { type: "text", required: Boolean(requireNote), placeholder: requireNote ? t("reasonReq") : t("noteL") });
-    const stageSel = h("select", null, (run.stages || []).map((sg) => h("option", { value: sg.id }, `${sg.id} (${sg.state})`)));
-    openChangeDialog({
-      title: `${label} · ${run.id}`,
-      autoPreview: !requireNote,
-      buildFields: () => h("div", { class: "msgs" },
-        pickStage ? field(t("stage"), stageSel) : null,
-        field(requireNote ? t("reasonReq") : t("noteL"), noteInp)),
-      buildOp: () => {
-        const op = { action: actionName, run: run.id };
-        if (pickStage) op.stage = stageSel.value;
-        if (noteInp.value.trim()) op.note = noteInp.value.trim();
-        return op;
-      },
-    });
-  }
-
-  function openAssignmentDialog(run, curStageId) {
-    const stages = run.definition || [];
-    const roles = (st.state && st.state.roles) || [];
-    const tasks = (st.proj && st.proj.tasks) || [];
-    const stageSel = h("select", null, stages.map((sg) => h("option", { value: sg.id, selected: sg.id === curStageId }, `${sg.id} — ${sg.name}`)));
-    const roleSel = h("select", null, roles.map((r) => h("option", { value: r.id }, `${r.id} — ${r.name}`)));
-    const taskSel = h("select", null, h("option", { value: "" }, t("noneL")), tasks.map((tk) => h("option", { value: tk.id, selected: tk.id === run.task }, `${tk.id} · ${tk.title}`)));
-    const workerInp = h("input", { type: "text", placeholder: "worker name or primary" });
-    const noteInp = h("input", { type: "text", placeholder: t("noteL") });
-    openChangeDialog({
-      title: `${t("addAssignBtn")} · ${run.id}`,
-      buildFields: () => h("div", { class: "msgs" },
-        h("div", { class: "two" }, field(t("stage"), stageSel), field(t("role"), roleSel)),
-        h("div", { class: "two" }, field(t("taskPanel"), taskSel), field("Worker", workerInp)),
-        field(t("noteL"), noteInp)),
-      buildOp: () => {
-        const op = { action: "assignment", run: run.id, stage: stageSel.value, role: roleSel.value };
-        if (taskSel.value) op.task = taskSel.value;
-        if (workerInp.value.trim()) op.worker = workerInp.value.trim();
-        if (noteInp.value.trim()) op.note = noteInp.value.trim();
-        return op;
-      },
-    });
-  }
-
-  const STAGE_TONE = { passed: "ok", active: "on", waiting_approval: "amber", failed: "bad" };
-  const RUN_TONE = { completed: "ok", running: "on", waiting_approval: "amber", waiting_input: "amber", failed: "bad" };
-  function renderPipeline(stages) {
-    const el = h("div", { class: "pipeline" }, (stages || []).map((sg) => h("div", { class: `pstage s-${sg.state}` },
-      h("span", null, sg.name || sg.id),
-      h("span", { class: "st" }, dot(STAGE_TONE[sg.state]), t("sst-" + sg.state), sg.iterations > 1 ? ` ×${sg.iterations}` : null))));
-    requestAnimationFrame(() => {   // in a narrow pane the current stage may start out of sight
-      const now = el.querySelector(".s-active, .s-waiting_approval, .s-failed");
-      if (now) el.scrollLeft = now.offsetLeft - el.offsetLeft - 20;
-    });
-    return el;
-  }
-
-  function runActions(run, stageDef) {
-    const s0 = run.state;
-    const act = (label, onclick, cls) => h("button", { class: "act" + (cls ? " " + cls : ""), type: "button", onclick }, label);
-    const op = (action, label, note, pick) => () => openRunSimpleOpDialog(run, action, label, note, pick);
-    const any = (...states) => states.includes(s0);
-    const main = [
-      any("running") ? act(t("completeStageBtn"), () => openRunCompleteDialog(run, stageDef), "primary") : null,
-      any("waiting_approval") ? act(t("approveBtn"), () => openRunApprovalDialog(run.id, stageDef && stageDef.id, "run.approve"), "primary") : null,
-      any("waiting_approval") ? act(t("rejectBtn"), () => openRunApprovalDialog(run.id, stageDef && stageDef.id, "run.reject")) : null,
-      any("paused", "waiting_input") ? act(t("resumeBtn"), op("run.resume", t("resumeBtn"), false, false), "primary") : null,
-      any("failed", "waiting_input") ? act(t("retryBtn"), op("run.retry", t("retryBtn"), false, false), any("failed") ? "primary" : "") : null,
-    ].filter(Boolean);
-    const more = [
-      any("running", "waiting_approval") ? ["run.fail", t("failStageBtn"), true, false] : null,
-      any("running") && stageDef && stageDef.optional ? ["run.skip", t("skipStageBtn"), true, false] : null,
-      any("running") ? ["run.input", t("reqInputBtn"), true, false] : null,
-      any("running", "waiting_approval", "waiting_input") ? ["run.pause", t("pauseBtn"), false, false] : null,
-      any("running", "waiting_input", "paused", "failed", "completed") ? ["run.rerun", t("rerunBtn"), true, true] : null,
-      !any("cancelled", "completed") ? ["run.cancel", t("cancelRunBtn"), true, false] : null,
-    ].filter(Boolean);
-    return h("div", { class: "acciones" }, main, more.length ? h("select", {
-      class: "move", "aria-label": t("moreActions"),
-      onchange: (ev) => { const x = more[Number(ev.target.value)]; ev.target.value = ""; if (x) op(...x)(); },
-    }, h("option", { value: "" }, t("moreActions")), more.map((x, n) => h("option", { value: String(n) }, x[1]))) : null);
-  }
-
-  function renderWorkflowsView(view) {
-    const runs = (st.proj && st.proj.run_details) || [];
-    if (!runs.length) {
-      view.append(h("div", { class: "empty" }, h("b", null, t("noRuns")), t("noRunsText")));
-      return;
-    }
-    const listEl = h("div", { class: "split-list" }, h("div", { class: "in" }, runs.map((r) => h("button", {
-      class: "item" + (st.selRun === r.id ? " sel" : ""), type: "button", onclick: () => loadRunDetail(r.id, false),
-    }, dot(RUN_TONE[r.state]), h("span", { class: "nm" }, r.title, h("small", null, `${r.id} · ${r.template} · ${t("rst-" + r.state)}`)), h("span", { class: "end" }, ticks(r.progress[0], r.progress[1]))))));
-
-    const mainEl = h("article", { class: "split-main" });
-    const rd = st.runDetail;
-    if (!rd || !rd.item) mainEl.append(h("div", { class: "empty" }, t("nothingHere")));
-    else {
-      const run = rd.item;
-      const row = runs.find((r) => r.id === run.id) || { stages: [], params: {} };
-      const params = row.params || {};
-      const stage = rd.stage || null;
-      const gate = rd.gate || null;
-      const assigns = run.assignments || [];
-      const log = (run.log || []).slice().reverse();
-      const list = (x) => (x && x.length ? x.join(", ") : null);
-      add(mainEl,
-        h("header", null,
-          h("div", { class: "pin-tipo" }, run.id, h("span", { class: "chip " + (RUN_TONE[run.state] || "") }, t("rst-" + run.state)), row.template),
-          h("h2", { class: "pcard-title" }, run.title)),
-        renderPipeline(row.stages),
-        runActions(run, stage),
-        stage ? h("div", null, h("div", { class: "h3" }, `${t("contractH")}: ${stage.name}`),
-          stage.purpose ? h("p", { class: "text-2" }, stage.purpose) : null) : null,
-        gate ? h("div", { class: "list" },
-          (rd.needs_missing || []).map((m) => h("div", { class: "item" }, dot("bad"), h("span", { class: "nm" }, m))),
-          (gate.missing || []).map((m) => h("div", { class: "item" }, dot("amber"), h("span", { class: "nm" }, m))),
-          (gate.satisfied || []).map((m) => h("div", { class: "item" }, dot("ok"), h("span", { class: "nm text-2" }, m))),
-          gate.approval ? h("div", { class: "item" }, dot(gate.approved ? "ok" : "amber"), h("span", { class: "nm" }, t("approvalReqL"))) : null) : null,
-        h("details", null, h("summary", { class: "h3" }, t("details")), h("div", { class: "rows" },
-          rowKV(t("taskPanel"), row.task),
-          params.risk ? rowKV(t("riskL"), t("lv-" + params.risk)) : null,
-          params.size ? rowKV(t("sizeL"), t("lv-" + params.size)) : null,
-          rowKV(t("rigor"), params.rigor),
-          stage ? [rowKV(t("role"), stage.role), rowKV(t("needsL"), list(stage.needs)), rowKV(t("producesL"), list(stage.produces)), rowKV(t("evidenceReqL"), list(stage.evidence)),
-            rowKV(t("forbiddenL"), list(stage.forbidden)), stage.on_fail ? rowKV(t("onFailL"), `${stage.on_fail} (max ${stage.max_iterations})`) : null] : null)),
-        h("details", { open: assigns.some((x) => !["accepted", "rejected"].includes(x.status)) }, h("summary", { class: "h3" }, `${t("assignmentsH")} · ${assigns.length}`),
-          h("div", { class: "msgs" }, assigns.map((as) => h("div", { class: "msg" },
-            h("div", { class: "pcard-hd" }, h("span", null, `${as.id} · ${as.stage} (${as.role})`), h("span", { class: "chip" }, as.status)),
-            h("div", { class: "muted" }, [as.worker, as.runtime, as.task].filter(Boolean).join(" · ")),
-            !["accepted", "rejected"].includes(as.status) ? h("div", { class: "acciones" },
-              ["started", "reported", "accepted", "rejected"].filter((x) => x !== as.status).map((x) => h("button", {
-                class: "mini", type: "button",
-                onclick: () => {
-                  const needNote = x === "rejected";
-                  const nInp = h("input", { type: "text", required: needNote });
-                  openChangeDialog({
-                    title: `${as.id} → ${x}`,
-                    autoPreview: !needNote,
-                    buildFields: () => field(needNote ? t("reasonReq") : t("noteL"), nInp),
-                    buildOp: () => ({ action: "assignment", run: run.id, id: as.id, status: x, note: nInp.value.trim() || undefined }),
-                  });
-                },
-              }, x))) : null)),
-          h("div", { class: "acciones" }, h("button", { class: "mini", type: "button", onclick: () => openAssignmentDialog(run, stage && stage.id) }, icon("plus"), t("addAssignBtn"))))),
-        h("details", null, h("summary", { class: "h3" }, t("runLogH")), h("ul", { class: "bul" }, log.slice(0, 40).map((x) => h("li", null,
-          `${fmtWhen(x.at).slice(0, 16)} · ${x.event}${x.stage ? " (" + x.stage + ")" : ""}${x.note ? ": " + x.note : ""}`)))));
-    }
-    view.append(h("div", { class: "split" }, listEl, mainEl));
-  }
-
-  // ---------------------------------------------------------------- View 10: Activity (/api/activity)
-  function jumpToTarget(target) {
-    if (!target || !st.proj) return;
-    if (/^T-\d+$/.test(target)) loadTaskDetail(target, false);
-    else if (/^W-\d+$/.test(target)) { st.selRun = target; setView("workflows"); }
-    else if (/^P-\d+$/.test(target)) { st.selPrompt = target; setView("prompts"); }
-    else if (/^(SPEC|REQ|ADR|K|RISK)-\d+$/.test(target)) { st.selSpec = target; st.specFam = ""; setView("specs"); }
-  }
-
-  function renderActivityView(view) {
-    const q = fold(st.actQuery);
-    const rows = (st.activity || []).filter((ev) => (!st.actBy || ev.by === st.actBy)
-      && (!q || fold(`${ev.action} ${ev.target} ${ev.by} ${ev.summary} ${ev.at}`).includes(q)));
-    const qInp = h("input", {
-      type: "search", "data-search-key": "activity", value: st.actQuery, placeholder: t("actSearchPh"), "aria-label": t("actSearchPh"),
-      oninput: (ev) => { st.actQuery = ev.target.value; renderStage(); },
-    });
-    els.search = qInp;
-    view.append(h("div", { class: "find-row center" },
-      h("div", { class: "search" }, icon("search"), qInp, h("kbd", null, "/")),
-      h("select", { "aria-label": t("colBy"), onchange: (ev) => { st.actBy = ev.target.value; renderStage(); } },
-        ["", "user", "agent", "nexo"].map((x) => h("option", { value: x, selected: st.actBy === x }, t("by-" + (x || "all")))))));
-    if (!rows.length) { view.append(h("div", { class: "empty" }, t("noActivity"))); return; }
-    view.append(h("div", { class: "scroll" },
-      h("div", { class: "list center" }, rows.slice(0, st.actLimit).map((ev) => {
-        const known = /^(T|W|P|SPEC|REQ|ADR|K|RISK)-\d+$/.test(ev.target || "");
-        return h(known ? "button" : "div", { class: "item", type: known ? "button" : null, onclick: known ? () => jumpToTarget(ev.target) : null },
-          h("span", { class: "id when" }, fmtWhen(ev.at).slice(5, 16)),
-          h("span", { class: "nm" }, ev.summary || ev.action, h("small", null, `${ev.action} · ${t("by-" + ev.by)}`)),
-          h("span", { class: "end" }, ev.target));
-      })),
-      rows.length > st.actLimit ? h("div", { class: "acciones center" }, h("button", { class: "act", type: "button", onclick: () => { st.actLimit += 150; renderStage(); } },
-        t("showMore", { n: rows.length - st.actLimit }))) : null));
-  }
-
-  // ---------------------------------------------------------------- keyboard shortcuts
   document.addEventListener("keydown", (ev) => {
-    const tag = (ev.target && ev.target.tagName) || "";
-    const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(tag);
-    if (ev.key === "Escape") {
-      if (dialog.open) return;
-      if (typing) { ev.target.blur(); return; }
-      if (st.selTask) { closeTaskPin(); ev.preventDefault(); return; }
-      if (st.side) { st.side = false; renderAll(); ev.preventDefault(); }
-      return;
-    }
-    if (typing || ev.ctrlKey || ev.metaKey || ev.altKey || dialog.open) return;
-    if (ev.key === "/") {
+    const typing = ["INPUT", "TEXTAREA", "SELECT"].includes((ev.target && ev.target.tagName) || "");
+    if (dialog.open || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    if (ev.key === "Escape") { if (typing) ev.target.blur(); else if (st.task) { ev.preventDefault(); closeTask(); } }
+    else if (ev.key === "/" && !typing && st.proj && st.view !== "projects") {
       ev.preventDefault();
-      if (["specs", "activity"].includes(st.view) && els.search) els.search.focus();
-      else if (st.pid) {
-        st.side = true;
-        if (canFilter()) renderAll();
-        else setView("board");
-        if (els.search) els.search.focus();
-      }
+      const go = () => { const x = els.stage.querySelector(".search input"); if (x) x.focus(); };
+      if (["board", "list", "docs"].includes(st.view)) go(); else setView("board").then(go);
     }
   });
 
-  // ---------------------------------------------------------------- boot
-  if (HOST) HOST.reload = () => loadAll(true);
-  loadAll(false);
+  if (HOST) HOST.reload = load;
+  load();
 })();
