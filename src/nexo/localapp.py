@@ -44,9 +44,10 @@ class App:
 
     def static(self, name):
         """A file of the page. Its stylesheet and its script come after the base that every page shares; a page may keep
-        what it says of the engine's answers in ``engine.js``, between them."""
+        what it says of the engine's answers in ``engine.js`` and what it draws with ``towers.js``, between them."""
         data = resources.files("nexo").joinpath("data")
-        parts = {"app.css": [data.joinpath("page-base.css")], "app.js": [data.joinpath("page-base.js"), data.joinpath(self.folder, "engine.js")]}.get(name, [])
+        parts = {"app.css": [data.joinpath("page-base.css")], "app.js": [data.joinpath("page-base.js"), data.joinpath(self.folder, "engine.js"),
+                 data.joinpath(self.folder, "towers.js")]}.get(name, [])
         return b"\n".join(part.read_bytes() for part in [*parts, data.joinpath(self.folder, name)] if part.is_file())
 
     def page(self):

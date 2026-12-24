@@ -43,10 +43,21 @@ def status(vault=None):
         p = data["project"]
         projects.append({"id": pid, "name": p["name"], "type": p.get("type"), "stage": p.get("stage"),
                          "status": p.get("status"), "waits": bool(waits) and p.get("status", "active") == "active", "priority": p.get("priority"), "target": p.get("target"),
-                         "tasks": counts, "open": sum(counts.get(s, 0) for s in OPEN_STATES),
+                         "tasks": counts, **by_delivery(data), "open": sum(counts.get(s, 0) for s in OPEN_STATES),
                          "active_runs": active_runs, "notebook": p.get("notebook"), "next_due": next_due(data, 3), "updated": p.get("updated")})
     return {"ok": True, "set_up": True, "vault": str(ws.root), "folder": ws.folder, "projects": projects,
             "templates": len(ws.load().library["templates"]), "roles": len(ws.library["roles"])}
+
+
+def by_delivery(data):
+    """The states of the tasks of each delivery, in the order of the building of the page: what is closed first, then by date."""
+    known = {m["id"] for m in data["milestones"]}
+    states = lambda belongs: [t["status"] for t in data["tasks"]  # noqa: E731
+                              if not t.get("archived") and t["status"] != "cancelled" and belongs(t.get("milestone"))]
+    order = sorted(data["milestones"], key=lambda m: (m.get("status") != "closed", m.get("target") or "9999"))
+    return {"deliveries": [{"id": m["id"], "title": m["title"], "closed": m.get("status") == "closed",
+                            "tasks": states(lambda own, i=m["id"]: own == i)} for m in order],
+            "loose": states(lambda own: own not in known)}
 
 
 def next_due(data, limit=5):

@@ -42,13 +42,13 @@ class PageCase(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.dir = Path(tmp.name).resolve()
 
-    def run_page(self, app, vault, scenario, served=None, lang="en"):
+    def run_page(self, app, vault, scenario, served=None, lang="en", before=""):
         """Load the page, run the JavaScript ``scenario`` and return the requests it sent. With ``served`` (a token) the
-        page runs as in a browser, over HTTP, instead of inside Obsidian."""
+        page runs as in a browser, over HTTP, instead of inside Obsidian. ``before`` runs before the page does."""
         script = self.dir / "page.js"
         parts = ["" if RUNNER == JSC else NODE, "const SERVED = {}, PAGE_LANG = {};".format(json.dumps(served), json.dumps(lang)), (PAGES / "dom.js").read_text(encoding="utf-8"),
                  (PAGES / "run.js").read_text(encoding="utf-8"),
-                 "(async () => { try {\n" + app.APP.page()["js"] + "\nawait settle();\ncheck(!$('#app').hidden, 'the page never opened');\n"
+                 before + "\n(async () => { try {\n" + app.APP.page()["js"] + "\nawait settle();\ncheck(!$('#app').hidden, 'the page never opened');\n"
                  + scenario + "\n} catch (err) { failures.push(String(err && err.message) + ' ' + String(err && err.stack).slice(0, 600)); }\n"
                  "say({ done: failures }); })();"]
         script.write_text("\n".join(parts), encoding="utf-8")
@@ -160,7 +160,29 @@ class CalendarPageTests(PageCase):
         self.assertEqual((len(records), records[-1]["status"]), (before + 1, "completed"))
 
 
+    def test_the_time_studied_is_shown_by_subject(self):
+        self.run_page(calendar_app, self.vault, """
+            await click('Time'); await settle();
+            check($$('.tday').length === 28 && $$('.tbar i').length > 5, 'a bar for each day');
+            const rows = $$('.ttable tbody tr').map((r) => r.textContent); check(rows.length >= 3 && rows[0].includes('Calculus I'), 'a row for each subject: ' + rows.join(' | '));
+            check($$('.tday').find((d) => d.getAttribute('tabindex')).getAttribute('aria-label').includes('min'), 'a day says its time');
+            check(!text().includes('Study this now'), 'without a timer to start in a browser');
+        """)
+
+
 class SharedPageTests(PageCase):
+    def test_every_page_offers_the_other_parts_and_the_timer(self):
+        parts = "const parts = (open) => ['degree', 'calendar', 'timer'].map((id) => ({ id, label: 'Go ' + id, icon: 'M0 0', open: id === open })), went = [];" \
+                "Object.assign(window.NEXO_HOST, { parts: parts(OPEN), go: (id, target) => went.push([id, target]) });"
+        vault = demo("calendar_demo").build(self.dir / "vault")
+        self.run_page(calendar_app, vault, """
+            check($$('.rail .ic').slice(0, 3).map((b) => b.getAttribute('aria-label')).join() === 'Go degree,Go calendar,Go timer', 'the same group, first');
+            check($('.rail [aria-current="page"]').getAttribute('aria-label') === 'Go calendar', 'where the reader is');
+            await click('Go degree'); check(went[0][0] === 'degree', 'and the others are one click away');
+            await click('Agenda'); await click($$('.ev').find((x) => !x.classList.contains('fixed'))); await click('Study this now');
+            check(went[1][0] === 'timer' && went[1][1].session && went[1][1].label, 'a session goes to the timer: ' + JSON.stringify(went[1]));
+        """, before=parts.replace("OPEN", "'calendar'"))
+
     def test_the_day_is_the_one_of_the_user(self):
         """Late in the evening the day in Greenwich is already another one."""
         base = (Path(degree_app.__file__).parent / "data/page-base.js").read_text(encoding="utf-8")
@@ -238,6 +260,7 @@ class WorkPageTests(PageCase):
 
     def test_a_task_without_criteria_can_be_written_and_finished(self):
         self.open_demo("""
+            await click('Can start');
             const line = $('[data-key="task"]'); line.value = 'Buy a domain'; await submit(line.closest('form'));
             check($('[data-key="task"]').value === '', 'the line is ready for another one');
             await click($$('.toast button')[0]); check($('.of-task').getAttribute('aria-label').includes('Buy a domain'), 'it can be opened');
@@ -283,26 +306,29 @@ class WorkPageTests(PageCase):
                                 {"action": "milestone.add", "title": "First demo", "target": "2020-01-01", "criteria": ["ok"]})
         self.change({"action": "task.add", "title": "Slides", "milestone": soon})
         self.open_demo("""
-            const first = $('.sum .item'); check(first.textContent.includes('First demo') && first.textContent.includes('was due on'), 'it is the first thing: ' + first.textContent);
-            const rows = $$('.sum .item').filter((x) => x.querySelector('[data-spot]') && x.querySelector('[data-spot]').dataset.spot.startsWith('m-')).map((x) => x.textContent), at = (name) => rows.findIndex((x) => x.includes(name));
+            await click('Waiting for you'); const first = $('.dbody .item'); check(first.textContent.includes('First demo') && first.textContent.includes('was due on'), 'it is the first thing: ' + first.textContent);
+            await click('Deliveries');
+            const rows = $$('.dbody .item').filter((x) => x.querySelector('[data-spot]') && x.querySelector('[data-spot]').dataset.spot.startsWith('m-')).map((x) => x.textContent), at = (name) => rows.findIndex((x) => x.includes(name));
             check(at('First demo') === 0 && at('First demo') < at('Far away'), 'and the deliveries go by date: ' + rows.join(' | '));
             await click($$('.item-link').find((x) => x.dataset.task === '%s'));
             check($('.detail').textContent.includes('Slides'), 'with their tasks');
-            await click($$('.item button').find((b) => b.textContent === 'Change the date'));
+            await click('Waiting for you'); await click($$('.item button').find((b) => b.textContent === 'Change the date'));
             const form = $('#dialog form'); form.querySelector('[name="target"]').value = '2999-06-01'; await submit(form);
-            check(!$('#dialog').open && !$('.sum .item').textContent.includes('First demo'), 'it waits no more: ' + $('.sum .item').textContent);
+            check(!$('#dialog').open && !$('.dbody').textContent.includes('First demo'), 'it waits no more: ' + $('.dbody').textContent);
+            await click('Deliveries'); await click($$('.item-link').find((x) => x.dataset.task === '%s'));
             await click($$('.detail button').find((b) => b.textContent === 'Edit'));
             await click($$('#dialog button').find((b) => b.textContent === 'Delete')); await submit($('#dialog form'));
             check(!$$('.item-link').some((x) => x.dataset.task === '%s'), 'and it can be deleted');
-        """ % (soon, soon))
+        """ % (soon, soon, soon))
         self.assertIsNone(next(t for t in work_views.tasks("notes-api", self.vault)["tasks"] if t["title"] == "Slides")["milestone"])
 
     def test_a_task_opens_under_the_row_that_was_pressed(self):
         self.change({"action": "milestone.add", "title": "Bug fixes", "tasks": ["T-6"]})
         self.open_demo("""
             const link = (spot) => $$('.item-link').find((x) => x.dataset.task === 'T-6' && x.dataset.spot.startsWith(spot)), below = (spot) => link(spot).closest('.item').nextSibling;
+            await click('In progress'); await click(link('doing')); check(below('doing').classList.contains('of-task') && $$('.of-task').length === 1, 'under its row, once');
+            await click('Deliveries'); check(!$('.of-task'), 'another part of the dock starts closed');
             await click($$('.item-link').find((x) => x.dataset.spot.startsWith('m-') && x.textContent.includes('Bug fixes')));
-            await click(link('doing')); check(below('doing').classList.contains('of-task') && $$('.of-task').length === 1, 'under its row, once');
             await click(link('m-')); check(below('m-').classList.contains('of-task') && $$('.of-task').length === 1, 'and in the delivery, where it was pressed');
             check(!$$('.detail button').some((b) => b.textContent.includes('Minimize')), 'the row has the only button to minimize');
             await click(link('m-').closest('.item').querySelector('.tg'));
@@ -321,7 +347,7 @@ class WorkPageTests(PageCase):
             form.querySelector('[name="title"]').value = 'Version 0.6.0'; await submit(form);
             check(!$('#dialog').open && !$('.picked'), 'saved: ' + $('#dialog').textContent);
             await tick('THREE'); const to = $('.picked select'); to.value = to.querySelectorAll('option').find((o) => o.textContent === 'Version 0.6.0').value; fire(to, 'change'); await settle();
-            await click('Overview'); check($$('.item').some((x) => x.textContent.includes('Version 0.6.0') && x.textContent.includes('0/3')), 'the overview counts them: ' + text());
+            await click('Overview'); await click('Deliveries'); check($$('.item').some((x) => x.textContent.includes('Version 0.6.0') && x.textContent.includes('0/3')), 'the overview counts them: ' + text());
         """.replace("ONE", one).replace("TWO", two).replace("THREE", three))
         self.assertEqual([t["id"] for t in work_views.get("notes-api", "version 0.6.0", self.vault)["tasks"]], [one, two, three])
 
@@ -329,7 +355,7 @@ class WorkPageTests(PageCase):
         self.change({"action": "milestone.add", "title": "First", "tasks": ["T-6"]})
         before = work_views.show("notes-api", self.vault)["milestones"]
         self.open_demo("""
-            await click('New delivery'); const form = $('#dialog form'); form.querySelector('[name="title"]').value = 'Second';
+            await click('Deliveries'); await click('New delivery'); const form = $('#dialog form'); form.querySelector('[name="title"]').value = 'Second';
             const box = form.querySelectorAll('.pick input').find((x) => x.value === 'T-6'); box.checked = true; await submit(form);
             check($('.detail').textContent.includes('T-6'), 'it opens with its task');
             await click($$('.toast button').find((b) => b.textContent === 'Undo'));
@@ -358,9 +384,50 @@ class WorkPageTests(PageCase):
     def test_everything_that_can_start_is_reachable(self):
         self.change(*[{"action": "task.add", "title": "Extra {}".format(n)} for n in range(8)])
         self.open_demo("""
-            const shown = () => $$('.sum .item-link').some((x) => x.textContent.includes('Extra 7'));
+            await click('Can start'); const shown = () => $$('.dbody .item-link').some((x) => x.textContent.includes('Extra 7'));
             check(!shown(), 'only some at first'); await click($('.item.more')); check(shown(), 'and the rest on demand');
         """)
+
+    def test_the_building_has_floors_for_each_delivery_that_open_it(self):
+        self.open_demo("""
+            const floors = () => $$('.floor'), names = floors().map((x) => x.querySelector('b').textContent + ' ' + x.querySelector('.floor-n').textContent);
+            check(names.length === 3 && names[1].startsWith('Export released 1/3') && names[2].startsWith('Without a delivery 0/2'), 'from the top down: the last delivery, the first one, and the podium: ' + names);
+            check($('[data-tab="deliveries"]').getAttribute('aria-selected') === 'true' && !$('.home').classList.contains('near'), 'the deliveries come first, under the card of the project');
+            const building = $('.build'), ids = $$('.floor[data-delivery]').map((x) => x.dataset.delivery);
+            for (const id of ids) {
+              await click($$('.floor').find((x) => x.dataset.delivery === id));
+              check($$('.item.sel').length === 1 && $('.item.sel').querySelector('[data-spot]').dataset.spot === 'm-' + id, id + ' opens in the list, and only it');
+              check(document.activeElement.dataset.spot === 'm-' + id, 'and takes the focus');
+              check($('.home').classList.contains('near') && $('.build') === building, 'the card makes room and the building is the same one');
+            }
+            fire(document.activeElement, 'keydown', { key: 'Escape' }); await settle();
+            check(!$('.item.sel') && !$('.home').classList.contains('near') && document.activeElement.dataset.spot === 'm-' + ids[ids.length - 1], 'Escape goes back to the whole building');
+            await click($$('.floor[data-delivery]')[0]); await click('Can start');
+            check(!$('.home').classList.contains('near'), 'and so does another part of the list');
+        """)
+
+    def test_the_list_of_projects_shows_the_same_building(self):
+        self.change({"action": "milestone.add", "title": "Old one", "target": "2020-01-01", "tasks": ["T-6"]})
+        one = next(p for p in work_views.status(self.vault)["projects"] if p["id"] == "notes-api")
+        self.assertEqual(one["deliveries"][0]["title"], "Old one", "by date")
+        self.assertEqual(sum(len(d["tasks"]) for d in one["deliveries"]) + len(one["loose"]), sum(n for state, n in one["tasks"].items() if state != "cancelled"))
+        self.run_page(work_app, self.vault, """
+            const spec = $$('.pcard').find((c) => c.textContent.includes('Notes API')).querySelector('.tower-view').spec;
+            check(spec.sections.length === 3 && spec.sections[1].tasks.join() === 'doing,done,todo', 'a group of floors for each delivery: ' + JSON.stringify(spec));
+        """)
+
+    def test_finished_projects_can_be_hidden_and_archived(self):
+        work.change({"action": "project.create", "id": "old-app", "name": "Old App"}, None, self.vault, True)
+        work.change({"action": "project.update", "status": "completed", "by": "user"}, "old-app", self.vault, True)
+        self.run_page(work_app, self.vault, """
+            const names = () => $$('.pcard .proj-nm').map((x) => x.textContent).join(' ');
+            check(names() === 'Notes API Campus Shuttle Old App', 'a finished one is in sight: ' + names());
+            await click('Active'); check(names() === 'Notes API Campus Shuttle', 'unless it is hidden: ' + names());
+            await click('Finished'); check(names() === 'Old App', 'or looked for: ' + names());
+            await click('All'); await click('Archive'); check(names() === 'Notes API Campus Shuttle', 'archived, it is out of the way: ' + names());
+            await click('Archived'); await click('Restore'); await click('All'); check(names().includes('Old App'), 'and it comes back');
+        """)
+        self.assertEqual(work_views.show("old-app", self.vault)["project"]["status"], "completed")
 
     def test_a_stage_says_what_it_lacks_and_how_to_go_on(self):
         self.open_demo("""
@@ -374,7 +441,7 @@ class WorkPageTests(PageCase):
             await click($$('.pcard').find((c) => c.textContent.includes('Notes API')));
             await click('Tasks'); await click($$('.tcard').find((c) => c.textContent.includes('T-6')));
             history.back(); await settle(); await settle(); check(!$('.detail') && $('.board'), 'the board without the task');
-            history.back(); await settle(); await settle(); check($('.sum'), 'the overview');
+            history.back(); await settle(); await settle(); check($('.home'), 'the overview');
             history.back(); await settle(); await settle(); check($('.grid-cards'), 'the projects');
         """, served="abc")
 
@@ -458,7 +525,7 @@ class NotebookPageTests(PageCase):
 
     def test_an_idea_is_noted_and_becomes_a_task(self):
         self.run_page(work_app, self.vault, """
-            await click($$('.pcard')[0]);
+            await click($$('.pcard')[0]); await click('Notebook');
             const line = $('[data-key="idea"]'); line.value = 'Export to PDF'; await submit(line.closest('form'));
             await click('Open');
             check($('.prose').textContent.includes('Export to PDF'), 'the note shows it: ' + $('.split-main').textContent);
@@ -476,7 +543,7 @@ class NotebookPageTests(PageCase):
         self.assertRegex(text, r"Con detalle\.\n- Tres \(\d{4}-\d\d-\d\d\)\n\n## Descartadas\n\n- Dos\n$")
         self.assertTrue(text.startswith("---\naudience: private\n---\n\n# Ideas\n"))
         self.run_page(work_app, self.vault, """
-            await click($$('.pcard')[0]); await click('Ideas');
+            await click($$('.pcard')[0]); await click('Notebook'); await click('Ideas');
             check($$('.prose .mini').length === 2, 'only what is not discarded can become a task: ' + $$('.prose .mini').length);
             await click($$('.prose .mini')[0]); """)
         task = work_views.get("thesis", "T-1", self.vault)["item"]

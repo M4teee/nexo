@@ -1686,6 +1686,17 @@ class SharedPageBaseTest(unittest.TestCase):
         for name in ("page-base.css", "page-base.js"):
             self.assertNotRegex((self.DATA / name).read_text(encoding="utf-8"), r"https?://|@import|url\(", name)
 
+    def test_the_rail_is_the_same_in_the_city_and_in_the_pages(self):
+        """Going from one part to another must not move it: same rules, same measures."""
+        def rail(path, scope):
+            css = path.read_text(encoding="utf-8").split("/* end of the rail */")[0]
+            rules = [line.replace(".nexo .", ".") if scope else line for line in css.splitlines() if line.startswith(scope + ".rail")]
+            measures = [re.search(r"--{}: [^;]+".format(name), css).group(0) for name in ("gap", "rail", "line", "line-2", "panel", "panel-2", "hover", "text-2", "brk")]
+            return rules, measures
+        page, city = rail(self.DATA / "page-base.css", ""), rail(REPO / "city" / "src" / "styles.css", ".nexo ")
+        self.assertGreater(len(page[0]), 8)
+        self.assertEqual(page, city)
+
     def test_workspace_page_adds_no_colours(self):
         css = (self.DATA / "work-app" / "app.css").read_text(encoding="utf-8")
         self.assertNotRegex(css, r"#[0-9a-fA-F]{3,8}\b(?=[^{}]*[;}])")

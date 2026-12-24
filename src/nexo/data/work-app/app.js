@@ -21,7 +21,7 @@
       "hint-runs": "The stages your agent is following. It stops at the ones that need your approval.",
       "hint-prompts": "The instructions an agent receives before it writes code. Read them and approve them.",
       "hint-sessions": "Which conversation produced what.",
-      theme: "Theme", tools: "Tools", reload: "Reload", close: "Close", search: "Search", searchKey: "Search ( / )", allProjects: "All projects", closedProjects: "Finished and archived", waitsForYou: "waits for you",
+      theme: "Theme", tools: "Tools", reload: "Reload", close: "Close", search: "Search", searchKey: "Search ( / )", allProjects: "All projects", "only-all": "All", "only-active": "Active", "only-completed": "Finished", "only-archived": "Archived", showWhich: "Which projects to show", allArchived: "Everything is archived.", searchTasks: "Search tasks", workNow: "Work on this now", noDelivery: "Without a delivery", building: "The building of the project: a group of floors for each delivery, lit as far as its tasks got", wholeBuilding: "Whole building", noDate: "No date", openDelivery: "Open {x}", waitsForYou: "waits for you",
       pickProject: "Choose project", contextPack: "Copy context for another AI", copied: "Copied", copy: "Copy", cancel: "Cancel", save: "Save",
       undo: "Undo", undone: "Undone", saved: "Saved", noRes: "Could not load", add: "Add", more: "More fields",
       conflict: "The project changed meanwhile. It is up to date now: try again.",
@@ -31,7 +31,7 @@
       quickTask: "New task, then Enter", quickIdea: "Note an idea, then Enter", addDoc: "Add document", editDoc: "Edit",
       needsYou: "Waiting for you", nothingWaits: "Nothing waits for you.", inMotion: "In progress", canStart: "Can start",
       nothingMoves: "Nothing in progress. Start one of these, or write a new task.", nothingToStart: "Nothing in progress. Write a task below.",
-      deliveries: "Deliveries", noDeliveries: "No deliveries. Group tasks under a name, such as \"Version 0.6.0\" or \"Bug fixes\".", lastChanges: "Latest changes", seeAll: "See all",
+      deliveries: "Deliveries", noDeliveries: "No deliveries. Group tasks under a name, such as \"Version 0.6.0\" or \"Bug fixes\".", seeAll: "See all",
       read: "Read", approve: "Approve", reject: "Reject", approved: "Approved", rejected: "Rejected", nextPending: "Next one waiting ({n})",
       draftWaits: "written, waits for your approval", promptWaits: "instructions for an agent", stageWaits: "stage that needs your approval",
       mustSettle: "to settle before starting", repoGone: "The code folder is not there", filesWrong: "Something is wrong in this project's files", basics: "Settle the basics with your agent", askAgent: "Copy the request", askAgentText: "In the project {p}, help me settle this: {x}.", copyForAgent: "Copy for my agent", askTask: "In the project {p}, work on the task {id}: \"{x}\". Read it first: nexo work get {id} --project {pid}", askDelivery: "In the project {p}, work on the delivery {id}: \"{x}\". Read it first, with its tasks: nexo work get {id} --project {pid}",
@@ -97,7 +97,7 @@
       "hint-runs": "Las etapas que sigue tu agente. Se detiene en las que necesitan tu aprobación.",
       "hint-prompts": "Las instrucciones que recibe un agente antes de programar. Leelas y aprobalas.",
       "hint-sessions": "Qué conversación produjo qué.",
-      theme: "Tema", tools: "Herramientas", reload: "Recargar", close: "Cerrar", search: "Buscar", searchKey: "Buscar ( / )", allProjects: "Todos los proyectos", closedProjects: "Terminados y archivados", waitsForYou: "te espera",
+      theme: "Tema", tools: "Herramientas", reload: "Recargar", close: "Cerrar", search: "Buscar", searchKey: "Buscar ( / )", allProjects: "Todos los proyectos", "only-all": "Todos", "only-active": "Activos", "only-completed": "Terminados", "only-archived": "Archivados", showWhich: "Qué proyectos mostrar", allArchived: "Está todo archivado.", searchTasks: "Buscar tareas", workNow: "Trabajar en esto ahora", noDelivery: "Sin entrega", building: "El edificio del proyecto: un conjunto de pisos por entrega, encendido hasta donde llegaron sus tareas", wholeBuilding: "Ver el edificio", noDate: "Sin fecha", openDelivery: "Abrir {x}", waitsForYou: "te espera",
       pickProject: "Elegir proyecto", contextPack: "Copiar contexto para otra IA", copied: "Copiado", copy: "Copiar", cancel: "Cancelar", save: "Guardar",
       undo: "Deshacer", undone: "Deshecho", saved: "Guardado", noRes: "No se pudo cargar", add: "Agregar", more: "Más campos",
       conflict: "El proyecto cambió mientras tanto. Ya está actualizado: probá de nuevo.",
@@ -107,7 +107,7 @@
       quickTask: "Nueva tarea y Enter", quickIdea: "Anotá una idea y Enter", addDoc: "Agregar documento", editDoc: "Editar",
       needsYou: "Te espera a vos", nothingWaits: "No hay nada esperándote.", inMotion: "En curso", canStart: "Se puede empezar",
       nothingMoves: "No hay nada en curso. Empezá una de estas o escribí una tarea nueva.", nothingToStart: "No hay nada en curso. Escribí una tarea acá abajo.",
-      deliveries: "Entregas", noDeliveries: "No hay entregas. Juntá tareas bajo un nombre, como «Versión 0.6.0» o «Corrección de errores».", lastChanges: "Últimos cambios", seeAll: "Ver todo",
+      deliveries: "Entregas", noDeliveries: "No hay entregas. Juntá tareas bajo un nombre, como «Versión 0.6.0» o «Corrección de errores».", seeAll: "Ver todo",
       read: "Leer", approve: "Aprobar", reject: "Rechazar", approved: "Aprobado", rejected: "Rechazado", nextPending: "Siguiente en espera ({n})",
       draftWaits: "está escrito, falta que lo apruebes", promptWaits: "instrucciones para un agente", stageWaits: "etapa que necesita tu aprobación",
       mustSettle: "hay que definirlo antes de empezar", repoGone: "La carpeta del código no está", filesWrong: "Algo está mal en los archivos de este proyecto", basics: "Definir lo básico con tu agente", askAgent: "Copiar el pedido", askAgentText: "En el proyecto {p}, ayudame a definir esto: {x}.", copyForAgent: "Copiar para mi agente", askTask: "En el proyecto {p}, trabajá en la tarea {id}: «{x}». Leela primero: nexo work get {id} --project {pid}", askDelivery: "En el proyecto {p}, trabajá en la entrega {id}: «{x}». Leela primero, con sus tareas: nexo work get {id} --project {pid}",
@@ -160,7 +160,7 @@
     },
   };
 
-  const { HOST, LANG, t, h, add, put, shape, mark, showDialog, say, fold, localDate, session, toggleTheme, call } = nexoPage("work", STR);
+  const { HOST, LANG, t, h, s, add, put, shape, mark, showDialog, say, fold, localDate, store, session, toggleTheme, railButton, railOf, hasPart, call } = nexoPage("work", STR);
   const known = (key, fallback) => (key in STR.en ? t(key) : fallback);
   const engine = nexoEngine(LANG, known);
 
@@ -170,8 +170,7 @@
     theme: "M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4M12 7.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9",
   };
   const RAIL = {
-    projects: "M3 4h7v6H3zM12 4h5v6h-5zM3 12h5v5H3zM10 12h7v5h-7z", context: "M7 3h9v11H7zM7 6H4v11h9v-3M9.5 6.5h4M9.5 9.5h4",
-    theme: "M10 2.5v1.5M10 16v1.5M2.5 10H4M16 10h1.5M4.7 4.7l1 1M14.3 14.3l1 1M4.7 15.3l1-1M14.3 5.7l1-1M10 6.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7",
+    projects: "M3 4h7v6H3zM12 4h5v6h-5zM3 12h5v5H3zM10 12h7v5h-7z", add: "M10 4v12M4 10h12", search: "M9 3.5a5.5 5.5 0 1 0 0 11a5.5 5.5 0 1 0 0-11M13 13l4 4", context: "M7 3h9v11H7zM7 6H4v11h9v-3M9.5 6.5h4M9.5 9.5h4",
   };
   const icon = (name) => shape(24, ICONS[name]);
 
@@ -189,7 +188,7 @@
   const st = {
     state: null, pid: session.get("nexo-work-pid") || null, proj: null, view: session.get("nexo-work-view") || "summary",
     last: {}, task: null, spot: null, picked: new Set(), doc: null, note: null, prompt: null, run: null, plan: null, lanes: null, activity: null,
-    query: "", delivery: "", status: "", sort: ["status", 1], limits: {}, family: "", docQuery: "", by: "", open: {},
+    query: "", delivery: "", status: "", sort: ["status", 1], limits: {}, family: "", docQuery: "", by: "", open: {}, dock: null, at: null, shown: store.get("nexo-work-shown") || "all",
   };
   const app = document.getElementById("app"), dialog = document.getElementById("dialog"), els = {};
   dialog.addEventListener("close", () => { if (!dialog.open) dialog.replaceChildren(); });  // the event may come after another form opened
@@ -358,8 +357,8 @@
   }
   async function setView(view) {
     document.querySelectorAll(".toast").forEach((n) => n.remove());
-    if (view === "projects") { st.view = view; session.set("nexo-work-view", view); st.task = null; return load(); }
-    if (tabOf(view) !== tabOf(st.view)) st.task = null;  // the detail of a task belongs to where it was opened
+    if (view === "projects") { st.view = view; session.set("nexo-work-view", view); st.task = st.at = null; return load(); }
+    if (tabOf(view) !== tabOf(st.view)) st.task = st.at = null;  // what is open belongs to where it was opened
     st.view = view;
     st.last[tabOf(view)] = view;
     session.set("nexo-work-view", view);
@@ -368,7 +367,7 @@
   }
   async function openProject(pid) {
     if (!pid) return setView("projects");
-    Object.assign(st, { pid, proj: null, view: "summary", task: null, doc: null, note: null, prompt: null, run: null, plan: null, activity: null, query: "", delivery: "", status: "", limits: {}, last: {}, picked: new Set() });
+    Object.assign(st, { pid, proj: null, view: "summary", task: null, doc: null, note: null, prompt: null, run: null, plan: null, activity: null, query: "", delivery: "", status: "", limits: {}, last: {}, picked: new Set(), dock: null, at: null });
     session.set("nexo-work-pid", pid); session.set("nexo-work-view", "summary");
     await load();
   }
@@ -637,7 +636,7 @@
         if (!Object.keys(changed).length) return true;
         const undo = m ? null : (res) => [{ action: "milestone.delete", id: res.created[0] }, ...next.tasks.filter((id) => had[id]).map((id) => ({ action: "task.update", id, milestone: had[id] }))];
         const res = await apply(Object.assign({ action: m ? "milestone.update" : "milestone.add" }, m ? { id: m.id } : {}, changed), { quiet: problem, undo });
-        if (res && !m) { st.picked.clear(); st.open["m-" + res.created[0]] = true; renderStage(); }
+        if (res && !m) { st.picked.clear(); if (st.view === "summary") goTo(res.created[0]); else renderStage(); }
         return Boolean(res);
       } });
   }
@@ -711,14 +710,19 @@
     els.bar = h("div", { class: "scale", role: "group" });
     els.stage = h("main", { class: "stage", tabindex: "-1" });
     app.append(els.stage, els.rail, els.top, els.bar);
+    if (window.ResizeObserver) new ResizeObserver(() => { drawTowers(); building.fit(); }).observe(els.stage);
   }
   const copyContext = async () => { const res = await read("/api/context"); if (res.ok === false) toast(engine.tell(res.error), { bad: true }); else await copyText(res.text || ""); };
 
+  function searchTasks() {
+    const go = () => { const x = els.stage.querySelector(".search input"); if (x) x.focus(); };
+    if (["board", "list", "docs"].includes(st.view)) go(); else setView("board").then(go);
+  }
+
   function renderChrome() {
     const inside = st.view !== "projects" && Boolean(st.proj);
-    const railBtn = (name, label, on, onclick) => h("button", { class: "ic" + (on ? " brk" : ""), type: "button", "aria-label": label, "aria-pressed": String(on), onclick }, shape(20, RAIL[name]), h("span", { class: "tip" }, label));
-    put(els.rail, railBtn("projects", t("projects"), !inside, () => setView("projects")), inside ? railBtn("context", t("contextPack"), false, copyContext) : null,
-      h("div", { class: "grow" }), h("hr"), railBtn("theme", t("theme"), false, toggleTheme));
+    put(els.rail, railOf(railButton(RAIL.projects, t("allProjects"), () => setView("projects"), !inside), railButton(RAIL.add, t(inside ? "newTask" : "newProject"), () => (inside ? taskForm(null) : projectForm(null))),
+      inside ? [railButton(RAIL.search, t("searchTasks"), searchTasks), railButton(RAIL.context, t("contextPack"), copyContext)] : null));
     const now = inside ? tabOf(st.view) : null;
     const waits = { overview: inside && waiting().length, agent: inside && list("approvals").some((a) => a.run || a.prompt) };
     const projects = (st.state.projects || []).filter((p) => !p.error);
@@ -752,7 +756,7 @@
   function remember() {
     if (HOST) return;
     const id = (key, name) => (st[key] && (name ? st[key].item && st[key].item.id : st[key])) || null;
-    const now = { pid: st.pid, view: st.view, task: id("task", true), doc: st.view === "docs" ? id("doc", true) : null, run: st.view === "runs" ? id("run", true) : null, note: st.view === "notes" && st.note ? st.note.note : null };
+    const now = { pid: st.pid, view: st.view, task: id("task", true), doc: st.view === "docs" ? id("doc", true) : null, run: st.view === "runs" ? id("run", true) : null, note: st.view === "notes" && st.note ? st.note.note : null, at: st.view === "summary" ? st.at : null };
     if (JSON.stringify(now) === JSON.stringify(place)) return;
     history[place ? "pushState" : "replaceState"](now, "");
     place = now;
@@ -760,14 +764,14 @@
   window.addEventListener("popstate", async (ev) => {
     if (!ev.state || HOST) return;
     if (dialog.open) dialog.close();
-    const { pid, view, task, doc, run, note } = place = ev.state, item = (id) => (id ? { item: { id } } : null);
+    const { pid, view, task, doc, run, note, at } = place = ev.state, item = (id) => (id ? { item: { id } } : null);
     if (pid !== st.pid) st.proj = null;
-    Object.assign(st, { pid, view, task: item(task), doc: item(doc), run: item(run), note: note ? { note } : null });
+    Object.assign(st, { pid, view, task: item(task), doc: item(doc), run: item(run), note: note ? { note } : null, at: at || null, dock: at ? "deliveries" : st.dock });
     await load();
   });
   const VIEWS = { projects: viewProjects, summary: viewSummary, activity: viewActivity, board: viewBoard, list: viewList, plan: viewPlan, docs: viewDocs, requirements: viewRequirements, notes: viewNotes, runs: viewRuns, prompts: viewPrompts, sessions: viewSessions };
   const HALF = "input[data-key], textarea[data-key]", CONTROLS = "button, input, select, textarea, summary";
-  const SCROLLS = ".scroll, .in, .tbl-wrap, .bcol-body, .split-main";
+  const SCROLLS = ".home, .scroll, .in, .tbl-wrap, .bcol-body, .split-main";
   /* Draw the view again where the reader was: same scroll, same field, same words half written */
   function renderStage() {
     const active = document.activeElement, field1 = active && els.stage.contains(active) ? active : null, key = field1 && field1.dataset.key;
@@ -782,6 +786,9 @@
     VIEWS[st.view](view);
     if (st.task && st.view !== "projects") unfold(view);
     els.stage.replaceChildren(view);
+    const home = view.querySelector(".home");
+    if (home) { if (same) void home.offsetHeight; home.classList.toggle("near", els.near = Boolean(st.at)); building.fit(); }  // from how it was to how it is, so that it moves
+    drawTowers();
     els.stage.dataset.where = where;
     els.stage.querySelectorAll(SCROLLS).forEach((e, n) => { if (old[n]) e.scrollTop = old[n]; });
     els.stage.querySelectorAll(HALF).forEach((x) => { if (same && half[x.dataset.key]) x.value = half[x.dataset.key]; });
@@ -796,16 +803,30 @@
   function viewProjects(view) {
     const projects = st.state.projects || [], shut = (p) => ["completed", "archived"].includes(p.status);
     if (!projects.length) return void view.append(empty(t("noProjects"), t("noProjectsText"), btn(t("newProject"), () => projectForm(null), true)));
+    // from here no project is open, so the change names its own
+    const file = async (p, status) => {
+      const res = await call("/api/change", { op: { action: "project.update", status, by: "user" }, project: p.id, yes: true });
+      if (res.ok === false) return void toast(engine.tell(res.error), { bad: true });
+      await load();
+      toast(`${p.name}: ${t("ps-" + status)}`, { action: [t("undo"), () => file({ ...p, status }, p.status)] });
+    };
     const card = (p) => {
       if (p.error) return h("div", { class: "pcard brk" }, h("b", null, p.id), h("div", { class: "msg err" }, engine.tell(p.error)));
       const counts = p.tasks || {}, total = Object.entries(counts).reduce((n, [k, v]) => (k === "cancelled" ? n : n + v), 0), next = (p.next_due || [])[0];
-      return h("button", { class: "pcard brk", type: "button", onclick: () => openProject(p.id) },
+      const main = h("button", { class: "pcard has-tower brk", type: "button", onclick: () => openProject(p.id) }, towerOf(p), h("div", { class: "pcard-in" },
         h("div", { class: "pcard-hd" }, h("div", { class: "proj-nm" }, p.name), p.waits ? chip("amber", t("waitsForYou")) : chip({ active: "on", completed: "ok" }[p.status], t("ps-" + (p.status || "active")))),
-        gauge(counts.done || 0, total), h("div", { class: "rows" }, kv(t("tasksDone"), t("sum", { a: counts.done || 0, b: total })), p.status === "active" && next ? kv(t("nextDate"), [day(next.due), next.due < localDate() ? h("span", { class: "late" }, dot("bad")) : null]) : null));
+        gauge(counts.done || 0, total), h("div", { class: "rows" }, kv(t("tasksDone"), t("sum", { a: counts.done || 0, b: total })), p.status === "active" && next ? kv(t("nextDate"), [day(next.due), next.due < localDate() ? h("span", { class: "late" }, dot("bad")) : null]) : null)));
+      return h("div", { class: "pcard-box" }, main, shut(p) ? mini(t(p.status === "archived" ? "restore" : "archive"), () => file(p, p.status === "archived" ? "completed" : "archived")) : null);
     };
-    const rank = (p) => (p.waits ? 0 : p.status === "active" ? 1 : 2), open = projects.filter((p) => !shut(p)).sort((a, b) => rank(a) - rank(b)), closed = projects.filter(shut);
-    view.append(h("div", { class: "scroll" }, open.length ? h("div", { class: "grid-cards" }, open.map(card)) : null,
-      closed.length ? folded("closed", `${t("closedProjects")} · ${closed.length}`, h("div", { class: "grid-cards" }, closed.map(card))) : null));
+    const towerOf = (p) => towerView(specOf(p, (p.deliveries || []).map((x) => x.tasks), p.loose || []));
+    const rank = (p) => (p.waits ? 0 : p.status === "active" ? 1 : p.status === "completed" ? 3 : p.status === "archived" ? 4 : 2);
+    // what is archived is out of sight until it is asked for; what is finished can be hidden with "Active"
+    const FILTERS = { all: (p) => p.status !== "archived", active: (p) => !shut(p), completed: (p) => p.status === "completed", archived: (p) => p.status === "archived" };
+    const found = (key) => projects.filter((p) => p.error || FILTERS[key](p)), offered = Object.keys(FILTERS).filter((key) => key === "all" || found(key).some((p) => !p.error)), now = offered.includes(st.shown) ? st.shown : "all";
+    const chips = offered.map((key) => h("button", { class: "fchip", type: "button", "aria-pressed": String(key === now), onclick: () => { st.shown = key; store.set("nexo-work-shown", key); renderStage(); } }, t("only-" + key), h("span", { class: "muted" }, String(found(key).length))));
+    const rows = found(now).sort((a, b) => rank(a) - rank(b));
+    if (offered.length > 1) view.append(h("div", { class: "tools", role: "group", "aria-label": t("showWhich") }, chips));
+    view.append(h("div", { class: "scroll" }, rows.length ? h("div", { class: "grid-cards" }, rows.map(card)) : empty(null, t("allArchived"))));
   }
 
   // ---------------------------------------------------------------- overview
@@ -865,7 +886,7 @@
       apply(op(ev.target.checked), { undo: op(!ev.target.checked) });
     } }), h("span", null, x.text));
     const part = (label, rows, name, flag) => (rows && rows.length ? h("div", { class: "crit-list" }, h("div", { class: "h3" }, label), rows.map((x) => tick(x, name, flag))) : null);
-    const open = Boolean(st.open[key]), toggle = () => { st.open[key] = !open; renderStage(); };
+    const open = st.at === m.id, toggle = () => goTo(open ? null : m.id);
     const row = openRow(m.id, key, open, toggle, closed ? "ok" : late ? "bad" : can ? "amber" : "", m.title, [m.id, m.target && (late ? t("overdue", { d: day(m.target) }) : day(m.target)), closed ? t("closed") : can && t("readyToClose")], ticks(now.done, now.tasks), now.tasks ? `${now.done}/${now.tasks}` : null);
     if (!open) return row;
     return [row, h("div", { class: "detail" },
@@ -887,27 +908,186 @@
     const doing = live.filter((x) => ["in_progress", "blocked"].includes(x.status)), can = live.filter((x) => x.ready), some = st.limits.can || 5;
     const flows = list("runs").filter((r) => !["cancelled", "completed"].includes(r.state));
     const needs = waiting(), book = d.notebook;
-    const section = (label, ...kids) => h("section", null, h("h2", { class: "h2" }, label), kids);
     const rows = [...doing.map((x) => taskRow("doing", x, nextStep(x))),
       ...flows.map((r) => h("button", { class: "item", type: "button", onclick: () => { st.run = { item: { id: r.id } }; setView("runs"); } }, dot(RUN_TONE[r.state]), h("span", { class: "nm" }, r.title, h("small", null, `${t("runs")} · ${stageName(r) || t("rst-" + r.state)}`)), h("span", { class: "end" }, ticks(r.progress[0], r.progress[1]))))];
     const wrong = (d.problems || []).map(engine.tell);
-    const main = h("div", null,
-      wrong.length ? h("div", { class: "msg err", role: "alert" }, h("b", null, t("filesWrong")), h("ul", null, wrong.slice(0, 6).map((x) => h("li", null, x)))) : null,
-      section(t("needsYou"), needs.length ? h("div", { class: "list" }, needs.map((make) => make())) : h("div", { class: "quiet" }, dot("ok"), t("nothingWaits"))),
-      section(t("inMotion"), rows.length ? h("div", { class: "list" }, rows) : h("div", { class: "quiet" }, t(can.length ? "nothingMoves" : "nothingToStart"))),
-      section(t("canStart"), h("div", { class: "list" }, can.slice(0, some).map((x) => taskRow("can", x, nextStep(x))), can.length > some ? h("button", { class: "item more", type: "button", onclick: () => { st.limits.can = some + 20; renderStage(); } }, t("showMore", { n: can.length - some })) : null, quick("task", t("quickTask"), quickTask))),
-      section([t("deliveries"), h("button", { class: "mini", type: "button", onclick: () => deliveryForm(null) }, icon("plus"), t("newDelivery"))], list("milestones").length ? h("div", { class: "list" }, deliveries().map(deliveryRow)) : h("div", { class: "quiet" }, t("noDeliveries"))));
-    const last = (d.recent || []).slice(0, 3);
-    const side = h("div", null,
-      h("div", { class: "card brk" }, h("div", { class: "pcard-hd" }, h("h2", { class: "proj-nm" }, p.name), chip({ active: "on", completed: "ok" }[p.status], t("ps-" + (p.status || "active")))), p.purpose ? h("p", { class: "text-2 purpose" }, p.purpose) : null,
-        gauge(prog.done, prog.tasks), h("div", { class: "rows" }, kv(t("tasksDone"), t("sum", { a: prog.done, b: prog.tasks })), kv(t("target"), p.target && day(p.target)), kv(t("checkedAs"), checked)),
-        folded("project", t("details"), h("div", { class: "rows" }, kv(t("type"), known("ty-" + p.type, p.type)), kv(t("start_"), p.start && day(p.start)), kv(t("repository"), p.repository && p.repository.split(/[\\/]/).pop()), kv(t("stack"), (p.stack || []).join(", "))),
-          p.description ? h("p", { class: "text-2" }, p.description) : null, (p.objectives || []).length ? h("ul", { class: "bul" }, p.objectives.map((o) => h("li", null, o))) : null, h("div", { class: "acciones" }, btn(t("editProject"), () => projectForm(p))))),
-      h("div", { class: "card brk book" }, h("div", { class: "h3" }, t("notes")), book ? [quick("idea", t("quickIdea"), saveIdea),
-        h("div", { class: "links" }, ["IDEAS.md", "ROADMAP.md", "STATUS.md", "DECISIONS.md"].map((n) => book.notes.find((x) => x.note === n)).filter(Boolean).map((n) => h("button", { class: "row-link", type: "button", onclick: () => openNote(n.note) }, n.title, n.empty ? h("span", { class: "muted" }, t("emptyNote")) : null)), h("button", { class: "row-link muted", type: "button", onclick: () => setView("notes") }, t("seeAll")))]
-        : [h("p", { class: "text-2" }, t("noNotebook")), h("div", { class: "acciones" }, btn(t("createNotebook"), createNotebook))]),
-      last.length ? h("div", { class: "card brk book" }, h("div", { class: "h3" }, t("lastChanges")), h("div", { class: "links" }, last.map((ev) => { const x = event(ev); return h("div", { class: "row-link plain" }, h("span", null, x.what, h("small", null, [x.did, x.when].join(" · ")))); }), h("button", { class: "row-link muted", type: "button", onclick: () => setView("activity") }, t("seeAll")))) : null);
-    view.append(h("div", { class: "scroll" }, h("div", { class: "sum" }, main, side)));
+    // the parts of the dock: each with how many it holds and what it shows
+    const PARTS = {
+      needs: [t("needsYou"), needs.length, () => (needs.length ? h("div", { class: "list" }, needs.map((make) => make())) : h("div", { class: "quiet" }, dot("ok"), t("nothingWaits")))],
+      doing: [t("inMotion"), rows.length, () => (rows.length ? h("div", { class: "list" }, rows) : h("div", { class: "quiet" }, t(can.length ? "nothingMoves" : "nothingToStart")))],
+      can: [t("canStart"), can.length, () => h("div", { class: "list" }, can.slice(0, some).map((x) => taskRow("can", x, nextStep(x))), can.length > some ? h("button", { class: "item more", type: "button", onclick: () => { st.limits.can = some + 20; renderStage(); } }, t("showMore", { n: can.length - some })) : null, quick("task", t("quickTask"), quickTask))],
+      deliveries: [t("deliveries"), list("milestones").length, () => [list("milestones").length ? h("div", { class: "list" }, deliveries().map(deliveryRow)) : h("div", { class: "quiet" }, t("noDeliveries")), h("div", { class: "acciones" }, h("button", { class: "mini", type: "button", onclick: () => deliveryForm(null) }, icon("plus"), t("newDelivery")))]],
+      book: [t("notes"), 0, () => (book ? h("div", { class: "list" }, quick("idea", t("quickIdea"), saveIdea), ["IDEAS.md", "ROADMAP.md", "STATUS.md", "DECISIONS.md"].map((n) => book.notes.find((x) => x.note === n)).filter(Boolean).map((n) => h("button", { class: "item", type: "button", onclick: () => openNote(n.note) }, dot(""), h("span", { class: "nm" }, n.title), n.empty ? h("span", { class: "end" }, t("emptyNote")) : null)), h("button", { class: "item more", type: "button", onclick: () => setView("notes") }, t("seeAll")))
+        : h("div", { class: "quiet" }, t("noNotebook"), btn(t("createNotebook"), createNotebook)))],
+    };
+    // an open task that moved to another part takes the dock with it
+    if (st.task && st.dock) { const now = byId("tasks", st.task.item.id), home = now && homeOf(now); if (home && st.spot === st.dock && home !== st.dock && ["needs", "doing", "can"].includes(st.dock)) { st.dock = home.startsWith("m-") ? "deliveries" : home; st.spot = home; if (home.startsWith("m-")) st.at = home.slice(2); } }
+    if (st.at && !byId("milestones", st.at)) st.at = null;
+    const shown = st.at ? "deliveries" : st.dock || ["deliveries", "needs", "doing", "can"].find((k) => PARTS[k][1]) || "can";
+    const tabsOf = Object.entries(PARTS).map(([key, [label, n]]) => h("button", { type: "button", role: "tab", "data-tab": key, "aria-selected": String(key === shown), onclick: () => { st.dock = key; st.task = st.at = null; renderStage(); remember(); const again = els.stage.querySelector(`[data-tab="${key}"]`); if (again) again.focus(); } }, key === "needs" && n ? dot("amber") : null, label, n ? h("span", { class: "n" }, String(n)) : null));
+    const more = [kv(t("type"), known("ty-" + p.type, p.type)), kv(t("start_"), p.start && day(p.start)), kv(t("repository"), p.repository && p.repository.split(/[\\/]/).pop()), kv(t("stack"), (p.stack || []).join(", "))];
+    const unit = h("div", { class: "unit card brk" }, h("div", { class: "pcard-hd" }, h("h2", { class: "proj-title" }, p.name), chip({ active: "on", completed: "ok" }[p.status], t("ps-" + (p.status || "active")))), p.purpose ? h("p", { class: "text-2 purpose" }, p.purpose) : null,
+      gauge(prog.done, prog.tasks), h("div", { class: "facts" }, kv(t("tasksDone"), t("sum", { a: prog.done, b: prog.tasks })), kv(t("target"), p.target && day(p.target)), kv(t("checkedAs"), checked)),
+      folded("project", t("details"), h("div", { class: "facts" }, more), p.description ? h("p", { class: "text-2" }, p.description) : null, (p.objectives || []).length ? h("ul", { class: "bul" }, p.objectives.map((o) => h("li", null, o))) : null, h("div", { class: "acciones" }, btn(t("editProject"), () => projectForm(p)))),
+      hasPart("timer") && (p.status || "active") === "active" ? h("div", { class: "acciones" }, btn(t("workNow"), () => HOST.go("timer", { project: st.pid, label: p.name }))) : null);
+    view.append(h("div", { class: "home" + (els.near ? " near" : "") }, building.show(p, live), h("div", { class: "side" }, h("div", { class: "hero" }, h("div", null, unit)),
+      h("div", { class: "dock" }, wrong.length ? h("div", { class: "msg err", role: "alert" }, h("b", null, t("filesWrong")), h("ul", null, wrong.slice(0, 6).map((x) => h("li", null, x)))) : null,
+        h("div", { class: "dtabs", role: "tablist", "aria-label": t("overview") }, tabsOf), h("div", { class: "dbody scroll", role: "tabpanel" }, PARTS[shown][2]())))));
+  }
+  /* The part of the dock where a task is listed; one that is nowhere there is in the list of tasks */
+  function homeOf(x) {
+    const late = x.due && x.due < localDate();
+    if (["in_review", "verification"].includes(x.status) || (late && !CLOSED.includes(x.status))) return "needs";
+    if (["in_progress", "blocked"].includes(x.status)) return "doing";
+    if (x.ready) return "can";
+    return x.milestone && byId("milestones", x.milestone) ? "m-" + x.milestone : null;
+  }
+  // ---------------------------------------------------------------- towers
+  /* The building of a project is a central tower of Nexo City, drawn by the city's own code (towers.js), with a group of
+     floors for each delivery. What belongs to no delivery is in the podium, or is the whole tower if there is none. */
+  const STEP = { done: "done", in_progress: "doing", blocked: "doing", in_review: "doing", verification: "doing" };
+  const drawn = new Map(), STILL = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function specOf(p, deliveries, loose) {
+    const states = (tasks) => ({ tasks: tasks.map((x) => STEP[x] || "todo").sort() });
+    return { shape: [...p.id].reduce((n, c) => n + c.charCodeAt(0), 0), name: p.name, sections: (deliveries.length ? deliveries : [loose]).map(states), base: deliveries.length ? states(loose).tasks : [] };
+  }
+  /* A building that stays still, in the list of projects: drawn once it has a size, and kept for the next time */
+  function towerView(spec) {
+    const el = h("canvas", { class: "tower-view", "aria-hidden": "true" });
+    el.spec = spec;
+    return el;
+  }
+  const sizeOf = (el) => { const box = el.getBoundingClientRect(), k = Math.min(window.devicePixelRatio || 1, 2); return [Math.round(box.width * k), Math.round(box.height * k)]; };
+  function drawTowers() {
+    for (const el of els.stage ? els.stage.querySelectorAll(".tower-view") : []) {
+      const [w, hi] = sizeOf(el), key = JSON.stringify([el.spec, w, hi]);
+      if (w < 8 || hi < 8 || el.shown === key) continue;
+      let ready = drawn.get(key);
+      if (!ready) {
+        const tower = nexoTowers.openTower(el.spec);
+        if (!tower) return;                                  // no WebGL: the names and the numbers say it all
+        ready = document.createElement("canvas");
+        tower.draw(ready, w, hi); tower.close();
+        if (drawn.size > 40) drawn.delete(drawn.keys().next().value);
+        drawn.set(key, ready);
+      }
+      el.width = w; el.height = hi;
+      el.getContext("2d").drawImage(ready, 0, 0);
+      el.shown = key;
+    }
+  }
+
+  /* The building of the open project. It is the same element while the page refreshes, so it can move from what it showed to
+     what it has to show: the camera and the lights go to their place with a spring, which can change its mind half way. */
+  const building = (() => {
+    const canvas = h("canvas", { "aria-hidden": "true" }), floors = h("div", { class: "floors" }), cap = h("div", { class: "build-cap" });
+    const el = h("div", { class: "build night", role: "group", "aria-label": t("building") }, canvas, floors, cap);
+    const view = { y: null, zoom: 0, theta: 0, shift: 0, near: 0 }, speed = {}, EDGE = 27;
+    let tower = null, made = null, key = "", pid = null, rows = [], goal = [], levels = [], shades = [], wake = [], over = null, turn = 0, frame = 0, last = 0;
+    /* Where everything has to be */
+    function aim() {
+      const n = rows.findIndex((x) => x.m && x.m.id === st.at), whole = made.top + 36;
+      if (n < 0) return { y: made.top / 2 - 11, zoom: Math.log(whole), theta: .42 + turn * .5, shift: .15, near: 0 };
+      const [low, high] = made.ranges[n], span = Math.max(80, (high - low) * 1.7);
+      return { y: (low + high) / 2 - span * .05, zoom: Math.log(Math.min(whole, span)), theta: (n % 2 ? -.5 : .66) + turn * .35, shift: 0, near: 1 };
+    }
+    const shadeOf = (section) => { const chosen = st.at ? rows.findIndex((x) => x.m && x.m.id === st.at) : over; return chosen === null || chosen < 0 || section === chosen || section === null && !st.at ? 1 : st.at ? .38 : .5; };
+    function step() {
+      const now = performance.now(), still = STILL || !tower;   // without WebGL there is nothing to move
+      frame = 0;
+      if (!el.isConnected || !made) { last = 0; return; }
+      const dt = last ? Math.min(.05, (now - last) / 1000) : 1 / 60, to = aim();
+      let moves = false;
+      last = now;
+      for (const k in to) {
+        if (view.y === null || still) continue;
+        // a critically damped spring: it leaves slowly, arrives slowly and never goes past its place
+        const w = k === "theta" && !st.at ? 5 : 5.6, x = view[k] - to[k], v = speed[k] || 0, e = Math.exp(-w * dt), c = v + w * x;
+        view[k] = to[k] + (x + c * dt) * e; speed[k] = (v - w * c * dt) * e;
+        if (Math.abs(view[k] - to[k]) > .0008 * (k === "y" ? 60 : 1) || Math.abs(speed[k]) > .002 * (k === "y" ? 60 : 1)) moves = true;
+      }
+      if (view.y === null || still || !moves) { Object.assign(view, to); for (const k in speed) speed[k] = 0; }
+      const ease = 1 - Math.exp(-dt / .22);
+      made.buildings.forEach((e, k) => {
+        const f = shadeOf(e.section), waits = now < wake[k];
+        for (const [of, target] of [[levels, waits ? levels[k] : goal[k]], [shades, f]]) { const d = target - of[k]; if (still || Math.abs(d) < .004) of[k] = target; else { of[k] += d * ease; moves = true; } }
+        if (waits && !still) moves = true;
+      });
+      paint();
+      if (moves) again(); else last = 0;
+    }
+    const again = () => { if (!frame) frame = requestAnimationFrame(step); };
+    function paint() {
+      const [w, hi] = sizeOf(canvas), box = el.getBoundingClientRect(), span = Math.exp(view.zoom);
+      if (tower) { tower.light(levels, shades); tower.draw(canvas, w, hi, { ...view, span }); }
+      const at = (y) => (tower ? tower.project(y) : .5 - (y - view.y) / span) * box.height;
+      el.style.setProperty("--near", view.near.toFixed(3));
+      el.style.setProperty("--edge", `${Math.round(box.width * (.5 - view.shift) + EDGE * box.height / span)}px`);
+      rows.forEach((x, n) => {
+        const [low, high] = x.base ? made.base : made.ranges[n], top = at(high), size = at(low) - top;
+        x.el.style.transform = `translateY(${top.toFixed(1)}px)`; x.el.style.height = `${size.toFixed(1)}px`;
+        x.el.classList.toggle("low", size < 78); x.el.classList.toggle("small", size < 60); x.el.classList.toggle("tiny", size < 20);
+      });
+    }
+    /* The groups of floors with what each one says */
+    function show(p, live) {
+      const tasks = live.filter((x) => x.status !== "cancelled"), of = (m) => tasks.filter((x) => (m ? x.milestone === m.id : !byId("milestones", x.milestone)));
+      const order = list("milestones").slice().sort((a, b) => { const by = (m) => (m.status === "closed" ? "0" : "1") + (m.target || "9999"); return by(a) < by(b) ? -1 : by(a) > by(b) ? 1 : 0; });
+      const states = (m) => of(m).map((x) => (m && m.status === "closed" ? "done" : x.status)), spec = specOf(p, order.map(states), states(null));
+      const shape1 = JSON.stringify([spec.name, spec.shape, spec.sections.map((x) => x.tasks.length), spec.base.length]), fresh = pid !== p.id;
+      if (fresh || shape1 !== key) {
+        if (tower) tower.close();
+        tower = nexoTowers.openTower(spec);
+        made = nexoTowers.towerBuildings(spec);
+        goal = made.buildings.map((e) => e.level);
+        // the lights of a project that has just been opened go on from the ground up
+        levels = fresh && !STILL ? goal.map((x, k) => (made.buildings[k].section === null ? x : 0)) : goal.slice();
+        wake = goal.map((_, k) => (fresh ? performance.now() + 250 + made.buildings[k].top * 5 : 0));
+        shades = goal.map(() => 1);
+        if (fresh) { view.y = null; turn = 0; over = null; for (const k in speed) speed[k] = 0; }
+        key = shape1; pid = p.id;
+      } else goal = nexoTowers.towerBuildings(spec).buildings.map((e) => e.level);
+      const row = (m, own, base) => {
+        const done = own.filter((x) => x.status === "done").length, closed = m && m.status === "closed", late = m && !closed && m.target && m.target < localDate(), stuck = own.some((x) => x.status === "blocked"), n = rows.length;
+        const when = m && (closed ? t("closed") : m.target ? day(m.target) : t("noDate")), title = m ? m.title : order.length ? t("noDelivery") : t("tasks"), hover = (on) => () => { over = on ? n : null; again(); };
+        rows.push({ m, base, title, done, total: own.length, when, el: h(m ? "button" : "div", { class: "floor", type: m ? "button" : null, "data-delivery": m ? m.id : null, "aria-pressed": m ? String(st.at === m.id) : null, title: m ? t("openDelivery", { x: title }) : null, onclick: m ? () => goTo(st.at === m.id ? null : m.id) : null, onpointerenter: m ? hover(true) : null, onpointerleave: m ? hover(false) : null, onfocus: m ? hover(true) : null, onblur: m ? hover(false) : null },
+          h("span", { class: "floor-in" }, h("b", null, title), h("span", { class: "floor-n" }, late ? dot("bad") : closed ? dot("ok") : null, ticks(done, own.length), `${done}/${own.length}`, stuck ? h("span", { class: "late" }, dot("bad"), t("st-blocked")) : null), when ? h("small", null, when) : null)) });
+      };
+      rows = []; over = null;
+      order.forEach((m) => row(m, of(m)));
+      if (!order.length) row(null, of(null)); else if (of(null).length) row(null, of(null), true);
+      floors.replaceChildren(...[...rows.filter((x) => !x.base).reverse(), ...rows.filter((x) => x.base)].map((x) => x.el));   // from the top down, as they are read
+      const open = rows.find((x) => x.m && x.m.id === st.at);
+      if (open) cap.replaceChildren(h("div", null, h("b", null, open.title), h("span", { class: "floor-n" }, ticks(open.done, open.total), `${open.done}/${open.total}`, h("small", null, open.when))), h("button", { class: "act", type: "button", onclick: () => goTo(null) }, t("wholeBuilding")));
+      el.classList.toggle("close", Boolean(open));
+      return el;
+    }
+    el.addEventListener("pointermove", (ev) => { if (STILL || ev.pointerType === "touch") return; const box = el.getBoundingClientRect(); turn = (ev.clientX - box.left) / box.width - .5; again(); });
+    el.addEventListener("pointerleave", () => { turn = 0; again(); });
+    return {
+      show,
+      /* After it is in the page: draw it at once as it was, and move from there */
+      fit() { if (!made || !el.isConnected) return; if (view.y === null || STILL || !tower) Object.assign(view, aim()); paint(); again(); },
+    };
+  })();
+
+  /* Open a delivery, or none: the building goes to its floors, the card of the project makes room and the rows slide */
+  const SLIDE = { duration: 620, easing: "cubic-bezier(.22, .8, .24, 1)" };
+  function goTo(id) {
+    const from = st.at, places = () => new Map([...els.stage.querySelectorAll(".dock .item-link")].filter((x) => x.dataset.spot === "m-" + x.dataset.task).map((x) => [x.dataset.spot, x.closest(".item")]));
+    const dock = () => els.stage.querySelector(".dock").getBoundingClientRect().top, was = new Map();
+    if (els.stage.querySelector(".dock")) places().forEach((row, spot) => was.set(spot, row.getBoundingClientRect().top - dock()));
+    Object.assign(st, { at: id, dock: "deliveries", task: null });
+    renderStage();
+    remember();
+    const now = places(), row = now.get("m-" + (id || from)), body = els.stage.querySelector(".dbody");
+    if (!row) return;
+    row.querySelector(".item-link").focus({ preventScroll: true });
+    body.scrollTop = id ? row.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop - 1 : 0;
+    if (STILL || !row.animate) return;
+    now.forEach((x, spot) => { const by = was.has(spot) ? was.get(spot) - (x.getBoundingClientRect().top - dock()) : 0; if (by) x.animate([{ transform: `translateY(${by}px)` }, { transform: "none" }], SLIDE); });
+    const detail = id && row.nextElementSibling;
+    if (detail) detail.animate([{ opacity: 0, transform: "translateY(-14px)" }, { opacity: 0, transform: "translateY(-10px)", offset: .2 }, { opacity: 1, transform: "none" }], SLIDE);
   }
 
   /* An entry of the history in the reader's language */
@@ -1114,11 +1294,10 @@
   document.addEventListener("keydown", (ev) => {
     const typing = ["INPUT", "TEXTAREA", "SELECT"].includes((ev.target && ev.target.tagName) || "");
     if (dialog.open || ev.ctrlKey || ev.metaKey || ev.altKey) return;
-    if (ev.key === "Escape") { if (typing) ev.target.blur(); else if (st.task) { ev.preventDefault(); closeTask(); } }
+    if (ev.key === "Escape") { if (typing) ev.target.blur(); else if (st.task) { ev.preventDefault(); closeTask(); } else if (st.at && st.view === "summary") { ev.preventDefault(); goTo(null); } }
     else if (ev.key === "/" && !typing && st.proj && st.view !== "projects") {
       ev.preventDefault();
-      const go = () => { const x = els.stage.querySelector(".search input"); if (x) x.focus(); };
-      if (["board", "list", "docs"].includes(st.view)) go(); else setView("board").then(go);
+      searchTasks();
     }
   });
 
