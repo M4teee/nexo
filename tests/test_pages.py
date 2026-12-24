@@ -304,9 +304,10 @@ class WorkPageTests(PageCase):
             await click($$('.item-link').find((x) => x.dataset.spot.startsWith('m-') && x.textContent.includes('Bug fixes')));
             await click(link('doing')); check(below('doing').classList.contains('of-task') && $$('.of-task').length === 1, 'under its row, once');
             await click(link('m-')); check(below('m-').classList.contains('of-task') && $$('.of-task').length === 1, 'and in the delivery, where it was pressed');
-            await click($$('.of-task button').find((b) => b.textContent.includes('Minimize')));
+            check(!$$('.detail button').some((b) => b.textContent.includes('Minimize')), 'the row has the only button to minimize');
+            await click(link('m-').closest('.item').querySelector('.tg'));
             check(!$('.of-task') && $('.detail') && document.activeElement === link('m-'), 'minimizing it leaves the delivery open');
-            await click($$('.detail button').find((b) => b.textContent.includes('Minimize'))); check(!$('.detail'), 'which has the same button');
+            await click($$('.item.sel .tg')[0]); check(!$('.detail'), 'which has the same button');
         """)
 
     def test_several_tasks_are_grouped_in_a_delivery(self):

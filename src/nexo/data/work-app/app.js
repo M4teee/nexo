@@ -851,12 +851,11 @@
   /* A row that opens under itself, the same for a task and for a delivery. The one of a task is filled in by unfold(). */
   const openRow = (id, spot, open, toggle, tone, title, sub, ...end) => h("div", { class: "item opens" + (open ? " sel" : "") }, dot(tone),
     h("button", { class: "nm item-link", type: "button", "data-task": id, "data-spot": spot, "aria-expanded": String(open), onclick: toggle }, title, h("small", null, sub.filter(Boolean).join(" · "))),
-    h("span", { class: "end" }, end), h("button", { class: "tg", type: "button", tabindex: "-1", "aria-hidden": "true", onclick: toggle }));
+    h("span", { class: "end" }, end), h("button", { class: "tg", type: "button", tabindex: "-1", "aria-hidden": "true", title: t(open ? "minimize" : "open"), onclick: toggle }, h("span")));
   const taskLine = (place, task, tone, sub, ...end) => openRow(task.id, place, isOpen(task.id, place), () => toggleTask(task.id, place), tone, task.title, sub, end);
   const taskRow = (place, task, button) => taskLine(place, task, task.status === "done" ? "ok" : TASK_TONE[task.status], [task.id, !place.startsWith("m-") && deliveryName(task), task.status === "blocked" && t("st-blocked"), ["urgent", "high"].includes(task.priority) && t("pr-" + task.priority), task.due && day(task.due)], button);
   /* The step that comes next for a task */
   const nextStep = (x) => (CLOSED.includes(x.status) || (x.ready === false && ["backlog", "ready"].includes(x.status)) ? null : ["backlog", "ready"].includes(x.status) ? btn(t("start"), () => moveTask(x, "in_progress")) : x.status === "blocked" ? btn(t("resume"), () => moveTask(x, "in_progress")) : btn(t("finish"), () => finishTask(x.id)));
-  const minimize = (close) => h("button", { class: "act min", type: "button", onclick: close }, "−", h("span", null, t("minimize")));
   const toAgent = (text, item) => btn(t("copyForAgent"), () => copyText(t(text, { p: st.proj.project.name, pid: st.pid, id: item.id, x: item.title })));
   function deliveryRow(m) {
     const now = m.progress || { tasks: 0, done: 0 }, closed = m.status === "closed", can = now.state === "ready_to_close", key = "m-" + m.id, late = !closed && m.target && m.target < localDate();
@@ -871,7 +870,7 @@
     if (!open) return row;
     return [row, h("div", { class: "detail" },
       h("div", { class: "acciones" }, closed ? btn(t("reopen"), () => askReason(`${t("reopen")} · ${m.title}`, t("whyReopen"), t("reopen"), true, (reason, quiet) => apply({ action: "milestone.update", id: m.id, reopen: true, reason }, { quiet })))
-        : [can ? closeButton(m) : null, btn(t("editTask"), () => deliveryForm(m)), toAgent("askDelivery", m)], minimize(toggle)),
+        : [can ? closeButton(m) : null, btn(t("editTask"), () => deliveryForm(m)), toAgent("askDelivery", m)]),
       m.description ? prose(m.description) : null,
       mine.length ? h("div", null, h("div", { class: "h3" }, t("deliveryTasks")), h("div", { class: "list" }, mine.map((x) => taskRow(key, x, nextStep(x))))) : null,
       closed ? null : quick("task-" + m.id, t("quickDeliveryTask"), (title) => quickTask(title, { milestone: m.id })),
@@ -1014,20 +1013,21 @@
     const rows = rowsOf(view, st.task.item.id), row = rows.find((x) => x.dataset.spot === st.spot) || rows[0];
     if (!row) { st.task = null; return; }  // it is not in this view any more
     st.spot = row.dataset.spot;
-    const box = row.closest(".item") || row, detail = taskDetail(st.task);
+    const box = row.closest(".item") || row, detail = taskDetail(st.task, !row.closest(".item"));
     row.setAttribute("aria-expanded", "true");
     box.classList.add("sel");
     if (box.classList.contains("item")) box.querySelectorAll(".act").forEach((x) => x.remove());  // the open task has its own
     box.after(box.localName === "tr" ? h("tr", { class: "open-row" }, h("td", { colspan: 7 }, detail)) : detail);
   }
-  function taskDetail(det) {
+  /* A row has its own button to minimize; a card and a line of the table do not, so the detail brings it */
+  function taskDetail(det, closes) {
     const task = Object.assign({ waiting_for: det.waiting_for }, det.item), check = det.verification || { state: "none" }, criteria = task.acceptance || [], waits = det.waiting_for || [];
     const others = (task.archived ? [] : det.transitions || []).filter((to) => !["done", "verification"].includes(to) && !(to === "in_progress" && ["backlog", "ready", "blocked", "done"].includes(task.status)));
     const main = task.archived ? btn(t("restore"), () => apply({ action: "task.archive", id: task.id, restore: true }), true) : ["backlog", "ready"].includes(task.status) ? waits.length ? null : btn(t("start"), () => moveTask(task, "in_progress"), true) : task.status === "blocked" ? btn(t("resume"), () => moveTask(task, "in_progress"), true) : task.status === "done" ? btn(t("reopen"), () => moveTask(task, "in_progress")) : task.status === "cancelled" ? null : btn(t("finish"), () => finishTask(task.id), true);
     const proofs = list("evidence").filter((e) => (e.tasks || []).includes(task.id)), comments = task.comments || [], reqs = task.requirements || [];
     const area = h("textarea", { "data-key": "comment-" + task.id, placeholder: t("commentPh"), "aria-label": t("comment") });
     return h("div", { class: "detail of-task", "data-of": task.id, role: "group", "aria-label": `${task.id} ${task.title}` },
-      h("div", { class: "acciones" }, main, task.archived ? null : btn(t("editTask"), () => taskForm(det.item)), others.length ? h("select", { class: "move", "aria-label": t("moveTo"), onchange: (ev) => { const to = ev.target.value; ev.target.value = ""; if (to) moveTask(task, to); } }, options([["", t("moveTo")], ...others.map((to) => [to, t("st-" + to)])], "")) : null, task.archived || CLOSED.includes(task.status) ? null : toAgent("askTask", task), minimize(closeTask)),
+      h("div", { class: "acciones" }, main, task.archived ? null : btn(t("editTask"), () => taskForm(det.item)), others.length ? h("select", { class: "move", "aria-label": t("moveTo"), onchange: (ev) => { const to = ev.target.value; ev.target.value = ""; if (to) moveTask(task, to); } }, options([["", t("moveTo")], ...others.map((to) => [to, t("st-" + to)])], "")) : null, task.archived || CLOSED.includes(task.status) ? null : toAgent("askTask", task), closes ? h("button", { class: "act min", type: "button", onclick: closeTask }, "−", h("span", null, t("minimize"))) : null),
       h("div", { class: "facts" }, kv(t("status"), t(task.archived ? "archived" : "st-" + task.status)), kv(t("delivery"), deliveryName(task)), kv(t("due"), task.due && day(task.due)), kv(t("priority"), t("pr-" + (task.priority || "medium"))), kv(t("kind"), known("tk-" + task.kind, task.kind)), kv(t("labels"), (task.labels || []).join(", "))),
       task.description ? prose(task.description) : null,
       h("div", null, h("div", { class: "h3" }, t("criteria"), criteria.length ? h("span", null, `${criteria.filter((c) => c.met).length}/${criteria.length}`) : null),
