@@ -960,7 +960,7 @@
     showDialog(dialog, form);
     sub.focus();
   }
-  dialog.addEventListener("close", () => dialog.replaceChildren());
+  dialog.addEventListener("close", () => { if (!dialog.open) dialog.replaceChildren(); });  // the event may come after another form opened
 
   // ---------------------------------------------------------------- keyboard
   document.addEventListener("keydown", (ev) => {

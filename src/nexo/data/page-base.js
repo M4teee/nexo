@@ -108,10 +108,14 @@ function nexoPage(name, STR) {
     const res = await fetch(path, body ? { method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "application/json", ...headers } } : { headers });
     return res.json();
   }
+  const GONE = LANG === "es" ? "Nexo no responde. Si cerraste el panel, pedile a tu agente que lo abra otra vez." : "Nexo does not answer. If you closed the panel, ask your agent to open it again.";
   /* Like api, but a failure is an answer too: { ok: false, error } */
   async function call(path, body) {
     try { return (await api(path, body)) || { ok: false, error: "No answer" }; }
-    catch (err) { return { ok: false, error: String((err && err.message) || err) }; }
+    catch (err) {
+      if (err instanceof TypeError && !HOST) return { ok: false, error: GONE };
+      return { ok: false, error: String((err && err.message) || err) };
+    }
   }
   return { HOST, LANG, t, h, s, add, put, shape, mark, showDialog, say, localDate, fold, store, session, setTheme, toggleTheme, api, call };
 }

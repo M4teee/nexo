@@ -20,6 +20,7 @@ import webbrowser
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
+from pathlib import Path
 
 from .errors import NexoError, ValidationError
 
@@ -42,11 +43,11 @@ class App:
         self.dispatch, self.get_paths, self.post_paths = dispatch, tuple(get_paths), tuple(post_paths)
 
     def static(self, name):
-        """A file of the page. Its stylesheet and its script come after the base that every page shares."""
+        """A file of the page. Its stylesheet and its script come after the base that every page shares; a page may keep
+        what it says of the engine's answers in ``engine.js``, between them."""
         data = resources.files("nexo").joinpath("data")
-        own = data.joinpath(self.folder, name).read_bytes()
-        base = {"app.css": "page-base.css", "app.js": "page-base.js"}.get(name)
-        return data.joinpath(base).read_bytes() + b"\n" + own if base else own
+        parts = {"app.css": [data.joinpath("page-base.css")], "app.js": [data.joinpath("page-base.js"), data.joinpath(self.folder, "engine.js")]}.get(name, [])
+        return b"\n".join(part.read_bytes() for part in [*parts, data.joinpath(self.folder, name)] if part.is_file())
 
     def page(self):
         """The page for a host without a server: the HTML with its style inline and without its script, plus the
@@ -159,6 +160,9 @@ class _Handler(BaseHTTPRequestHandler):
             result = call()
         except NexoError as exc:
             return self._json(HTTPStatus.OK, {"ok": False, "error": str(exc), "exit_code": exc.exit_code})
+        except OSError as exc:
+            return self._json(HTTPStatus.INTERNAL_SERVER_ERROR, {"ok": False, "error": "Nexo could not read or write a file of the vault ({}{}). "
+                              "Nothing was changed.".format(exc.strerror or type(exc).__name__, ": " + Path(exc.filename).name if exc.filename else "")})
         except Exception as exc:  # keep serving; report like the CLI does
             if os.environ.get("NEXO_DEBUG"):
                 traceback.print_exc()
