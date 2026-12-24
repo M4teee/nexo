@@ -17,6 +17,13 @@ DEFAULT_SETTINGS = {
                         "project": 360, "custom": 60},
 }
 
+# How the study timer runs. Only what the user changed is stored, and a change never asks for a new plan.
+POMODORO = {"focus": 25, "short_break": 5, "long_break": 15, "rounds": 4, "auto": False, "sound": True}
+
+
+def pomodoro(settings):
+    return dict(POMODORO, **(settings.get("pomodoro") or {}))
+
 
 # ---------------------------------------------------------------- time helpers
 

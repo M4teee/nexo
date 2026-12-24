@@ -1,6 +1,6 @@
 ---
 name: nexo-calendar
-description: Plan study time - classes, exams, deadlines and availability, and a daily plan made by Nexo's scheduler that adapts when things change. Use for "set up my study calendar", "what do I study today?", "I missed yesterday's session", "I finished unit 3", "my exam moved", "I can't study on Fridays", "why is Physics on Tuesday?", or "plan my study for the midterm".
+description: Plan study time - classes, exams, deadlines and availability, and a daily plan made by Nexo's scheduler that adapts when things change. Use for "set up my study calendar", "what do I study today?", "I missed yesterday's session", "I finished unit 3", "my exam moved", "I can't study on Fridays", "why is Physics on Tuesday?", "how much did I study this week?", "make my pomodoros 50 minutes", or "plan my study for the midterm".
 ---
 
 # Study calendar
@@ -57,19 +57,33 @@ Preview `nexo calendar plan --json`. Present: the summary per subject and week, 
 | "I can't study on Fridays any more", "holidays next week" | `change` with `availability` or `exception` |
 | "Pause Physics", "Calculus first" | `change '{"action": "subject", "id": "phys", "auto": false}'` / `"priority": 5` |
 | "I want it on my phone" | `nexo calendar export --output <file>.ics` outside the vault's notes, then tell the user to import it into a calendar of its own; repeat it when the plan changes |
+| "I did three pomodoros of Physics" | `change '{"action": "pomodoro", "subject": "phys", "count": 3}'`; with `session` when it was a planned one |
+| "How much did I study?", "am I behind?" | `nexo calendar focus --json` (read-only) |
+| "Pomodoros of 50 and 10" | `change '{"action": "settings", "pomodoro": {"focus": 50, "short_break": 10}}'` |
 | "Why is this on Tuesday?" | `nexo calendar explain <session> --json` (its `why`, deadline, progress) |
 
 `status --json` also lists the `unrecorded` sessions of past days, without a record or left in progress (ask what happened with each one; never assume), work that does not fit in an accepted plan, and `suggestions`: subjects in progress in the degree roadmap or due dates of projects that the calendar does not have. Offer them; add them only if the user wants.
 
 Session ids come from `agenda --json`. After changes that affect the plan, `status` shows `replan.suggested` with reasons: preview `nexo calendar plan --json` (it keeps every still-valid session and explains what moves and why), show the differences, accept with `--yes`. Use `--full` only when the user wants everything rebuilt. If the user turned on `auto_replan`, revisions without conflicts are applied with the change.
 
-### 5. Corrections
+### 5. Count the pomodoros and spread what is left
+
+The user's timer in Obsidian records its pomodoros by itself; do not record them again. When you review the week, at the start of a study day, or when `status` suggests a revision:
+
+1. `nexo calendar focus --json` gives, for each subject, the pomodoros of the week (`week.pomodoros`) against the plan (`planned_week`), how many it is `behind`, how many are `left` in all and its `next_date`; `projects` gives the time of each project.
+2. Say it by subject, the one with the nearest date and the most left first: "Calculus: 5 of 8, 1 behind, 31 left, midterm in 8 days".
+3. Preview `nexo calendar plan --json`: the scheduler spreads what is left over the days before each date, by deadline and priority. Show which days change and accept with `--yes` when the user agrees. Never spread the pomodoros by hand.
+4. If a subject falls behind every week, propose what changes that: its `priority`, more availability, a longer `focus`, or a smaller estimate.
+
+A pomodoro without a session or an item is time, not progress: ask whether something was finished before you mark it. A pomodoro recorded by mistake is taken back with `void` and its id.
+
+### 6. Corrections
 
 History is append-only. A wrong record is corrected with `{"action": "amend", "record": "<id>", "reason": "...", ...}` or voided with `{"action": "void", "record": "<id>", "reason": "..."}`, only when the user asks. Content with history is archived (`archive`), never removed. To undo the last change as a whole ("undo that"), `nexo vault rollback <vault> --json` lists what can be undone, each with a `summary`; show the user which one, then repeat it with its id. One request may be several changes (an exception and the plan that followed): undo them from the newest back to the one that started it.
 
-### 6. Open the calendar
+### 7. Open the calendar and the timer
 
-With Obsidian and Nexo Navigator: tell the user to run **Nexo: Study calendar** (or the calendar icon in the ribbon). Otherwise `nexo calendar open` (local page; `--no-browser` prints the address; Ctrl-C stops it). Month, week and agenda views, filters, completing, rescheduling (drag and drop), the plan preview and the version history are all there and use the same validation.
+With Obsidian and Nexo Navigator: tell the user to run **Nexo: Study calendar** (or the calendar icon in the ribbon). Otherwise `nexo calendar open` (local page; `--no-browser` prints the address; Ctrl-C stops it). The timer is **Nexo: Study timer** (only in Obsidian on the desktop): a small card in the right sidebar. Month, week, agenda and time views, filters, completing, rescheduling (drag and drop), the plan preview and the version history are all there and use the same validation.
 
 ## Outputs
 

@@ -3,7 +3,7 @@
 import re
 from datetime import date
 
-from . import records, study_load, study_time, timetable
+from . import focus_time, records, study_load, study_time, timetable
 from .calendar_model import (
     CHANGE_ACTIONS, COLLECTIONS, FINAL_STATUSES, INPUT_ACTIONS, LOG_ACTIONS, LOG_STATUSES, SESSION_TYPES, _Check,
     active_version, all_sessions, latest_records, normalize_inputs, session_lookup)
@@ -37,6 +37,8 @@ def _apply_input(inputs, plan, log, op, result):
     action = op["action"]
     if action == "settings":
         fields = {k: v for k, v in op.items() if k != "action"}
+        if isinstance(fields.get("pomodoro"), dict):
+            fields["pomodoro"] = dict(inputs["settings"].get("pomodoro") or {}, **fields["pomodoro"])
         merged = dict(inputs["settings"], **fields)
         inputs["settings"] = merged
         result["changed"] = sorted(fields)
@@ -107,9 +109,9 @@ def _apply_input(inputs, plan, log, op, result):
         result["updated"] = ident
 
 
-def _next_record_id(log):
-    numbers = [int(m.group(1)) for r in log["records"] for m in [re.match(r"^l(\d+)$", r["id"])] if m]
-    return "l{:05d}".format(max(numbers, default=0) + 1)
+def _next_id(rows, letter):
+    numbers = [int(m.group(1)) for r in rows for m in [re.match("^" + letter + r"(\d+)$", r["id"])] if m]
+    return "{}{:05d}".format(letter, max(numbers, default=0) + 1)
 
 
 LOG_FIELDS = ("action", "session", "item", "status", "minutes", "remaining", "item_done", "understanding",
@@ -119,6 +121,15 @@ LOG_FIELDS = ("action", "session", "item", "status", "minutes", "remaining", "it
 def _apply_log(inputs, plan, log, op, today, result):
     check = _Check()
     action = op["action"]
+    if action == "pomodoro":
+        focus_time.record(inputs, plan, log, op, today, check, _next_id, result)
+        return
+    if action == "void" and any(p["id"] == op.get("record") for p in log.get("pomodoros", ())):
+        reason = check.text(op.get("reason"), "reason", True, 300)
+        if check.errors:
+            raise ValidationError("; ".join(check.errors))
+        focus_time.void(inputs, plan, log, op, today, reason, _next_id, result)
+        return
     if action in ("amend", "void"):
         target = next((r for r in log["records"] if r["id"] == op.get("record")), None)
         if target is None:
@@ -144,6 +155,7 @@ def _apply_log(inputs, plan, log, op, today, result):
             raise ValidationError("; ".join(check.errors))
         previous = {k: target.get(k) for k in fields}
         target.update(fields)
+        target.pop("timer", None)  # from here on it says what the user said
         target.setdefault("amended", []).append({"date": today.isoformat(), "reason": reason, "previous": previous})
         result["record"] = target
         return
@@ -175,13 +187,15 @@ def _apply_log(inputs, plan, log, op, today, result):
                "date": op.get("date") or sess["date"]}
         if sess.get("pace"):
             rec["pace"] = sess["pace"]
+        if status == "partial" and previous is not None and op.get("minutes") is None and op.get("remaining") is None and previous.get("minutes"):
+            rec["minutes"] = previous["minutes"]  # the timer knows how long it was
     for key in ("minutes", "remaining", "item_done", "understanding", "difficulty", "note", "topics", "exercises", "until"):
         if op.get(key) is not None:
             rec[key] = op[key]
     _check_record(rec, check, today, op.get("session"))
     if check.errors:
         raise ValidationError("; ".join(check.errors))
-    rec = dict({"id": _next_record_id(log)}, **rec, recorded=today.isoformat())
+    rec = dict({"id": _next_id(log["records"], "l")}, **rec, recorded=today.isoformat())
     log["records"].append(rec)
     result["record"] = rec
 

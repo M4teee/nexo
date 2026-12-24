@@ -4,9 +4,10 @@ import hashlib
 from datetime import date, timedelta
 from pathlib import Path
 
-from . import ics, study_load, study_time
+from . import focus_time, ics, study_load, study_time
 from .calendar_model import (
-    AGENDA, Workspace, active_version, all_sessions, as_date, inputs_revision, latest_records, session_lookup)
+    AGENDA, Workspace, active_version, all_sessions, as_date, inputs_revision, latest_records, planning_settings,
+    session_lookup)
 from .errors import ConflictError, ValidationError
 from .osfiles import is_link
 from .paths import checked_target
@@ -50,6 +51,8 @@ def _status(sess, rec, today, replaced):
     if rec is not None:
         if rec["status"] in ("missed", "cancelled", "deferred") and sess["id"] in replaced:
             return "rescheduled"
+        if rec["status"] == "in-progress" and rec.get("minutes") and sess["date"] < today:
+            return "partial"  # the day is over and the timer says how much of it was done
         return rec["status"]
     if sess["date"] < today:
         return "rescheduled" if sess["id"] in replaced else "overdue"
@@ -142,7 +145,7 @@ def snapshot_of(inputs):
             "auto": sorted(s["id"] for s in inputs["subjects"] if s["auto"] and not s["archived"]),
             "items": sorted(i["id"] for i in inputs["items"] if not i["archived"]),
             "availability": hashlib.sha256(dump_json([inputs["availability"], inputs["exceptions"], inputs["classes"],
-                                                  inputs["settings"]])).hexdigest()[:12]}
+                                                  planning_settings(inputs)])).hexdigest()[:12]}
 
 
 def input_changes(old, new):
@@ -204,8 +207,10 @@ def replan_reasons(ws, today):
 
 
 def log_state(records):
-    """What the first records of the log say, to notice later that one was corrected."""
-    said = [[r.get(key) for key in ("id", "status", "minutes", "remaining", "item_done", "date")] + [bool(r.get("voided"))] for r in records]
+    """What the first records of the log say, to notice later that one was corrected. The one that the timer keeps for a
+    session grows while it is studied, and the plan already counts with it."""
+    said = [[r.get("id"), "timer"] if r.get("timer") and r.get("session") else
+            [r.get(key) for key in ("id", "status", "minutes", "remaining", "item_done", "date")] + [bool(r.get("voided"))] for r in records]
     return {"records": len(records), "hash": hashlib.sha256(dump_json(said)).hexdigest()[:12]}
 
 
@@ -231,14 +236,10 @@ def _elsewhere(ws, today):
             elif state["state"] == "passed" and subject in active:
                 out.append({"message": "{} is passed in your degree; archive it here if you finished with it.".format(subject["name"]),
                             "change": {"action": "archive", "what": "subject", "id": subject["id"]}})
-    if ws.config.get("work"):
-        from . import work_views
-        try:
-            projects = work_views.status(ws.root).get("projects", ())
-        except Exception:  # `nexo work status` says why
-            projects = ()
+    found = projects(ws)
+    if found:
         dates = {i["due"] for i in inputs["items"]} | {e["date"] for e in inputs["events"]}
-        for project in projects:
+        for project in found:
             target = project.get("target")
             if target and target >= today.isoformat() and project.get("status") == "active" and target not in dates:
                 out.append({"message": "Project {} is due on {} and nothing in the calendar has that date.".format(project["name"], target),
@@ -364,6 +365,35 @@ def history(vault=None):
         entry["minutes"] = sum(s["minutes"] for s in version["sessions"])
         versions.append(entry)
     return {"ok": True, "active": ws.plan["active"], "versions": versions, "records": len(ws.log["records"])}
+
+
+def focus(vault=None, days=None, today=None):
+    """The time studied with the timer, by subject and project, and what the timer can be set to (read-only)."""
+    today = today or date.today()
+    if days is not None and not 1 <= days <= 400:
+        raise ValidationError("--days must be from 1 to 400.")
+    ws = Workspace(vault, required=False)
+    if ws.folder is None:
+        return {"ok": True, "set_up": False, "next": "Set it up with `nexo calendar init` (preview), then --yes."}
+    ws.load()
+    result = dict(focus_time.summary(ws.inputs, ws.plan, ws.log, today, projects(ws), days or 28), set_up=True, folder=ws.folder,
+                  revision=ws.revision())
+    reasons = replan_reasons(ws, today)
+    if reasons and ws.plan["active"] is not None:
+        result.update(replan=reasons, next="Preview a revised plan with `nexo calendar plan`: it spreads what is left over the days before "
+                                           "each date.")
+    return result
+
+
+def projects(ws):
+    """[{id, name, status, target}] of the vault's projects, or nothing: the calendar works without them."""
+    if not ws.config.get("work"):
+        return []
+    from . import work_views
+    try:
+        return [p for p in work_views.status(ws.root).get("projects", ()) if not p.get("error")]
+    except Exception:  # `nexo work status` says why
+        return []
 
 
 def explain(session_id, vault=None, today=None):

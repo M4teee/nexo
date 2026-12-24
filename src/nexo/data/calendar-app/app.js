@@ -15,6 +15,9 @@
       notSetUp: "No study calendar yet", notSetUpText: "Ask your agent: \"set up my study calendar\". It creates the calendar, adds your subjects, classes and exams, and plans your study time. It shows up here once it exists.",
       noSubjects: "No subjects yet", noSubjectsText: "Ask your agent to add your subjects, classes, exams and content (\"add my subjects to the study calendar\").",
       noPlan: "No plan yet", noPlanText: "Your subjects are in, but there is no study plan. Generate a preview and accept it when it looks right.", generate: "Generate preview",
+      time: "Time", studyNow: "Study this now", study: "Study", noTime: "No time counted yet", noTimeText: "Start the study timer, or tell your agent how long you studied. It is counted by subject here.", noSubject: "Without a subject",
+      pomodoro1: "1 pomodoro", pomodorosN: "{n} pomodoros", thisWeek: "This week", ofPlanned: "{a} of {b} planned pomodoros", allTime: "Total", streak: "In a row", dayN: "{n} day", daysN: "{n} days", lastDays: "Last {n} days", nextUp: "Next", behindN: "{n} behind",
+      colWeek: "This week", colLeft: "Pomodoros left", colNextDate: "Next date", timeReplan: "What you studied is not what was planned. A new plan spreads what is left over the days before each date.",
       nothing: "Nothing in this range", nothingText: "No entries match here. Check the filters or move to another period.", moreN: "+{n} more", allDay: "All day", noRes: "Could not load",
       replan: "Replan suggested", reviewPlan: "Review plan", viewing: "Viewing version {n} (read-only)", viewingText: "Not your current plan. Nothing here can be changed.", backCurrent: "Back to current",
       subjects: "Subjects", allSubjects: "All", autoOnly: "Auto-planned only", types: "Type", statuses: "Status", highPri: "High priority only (4-5)", clear: "Clear filters", legend: "Legend",
@@ -24,7 +27,7 @@
       "s-planned": "Planned", "s-in-progress": "In progress", "s-completed": "Completed", "s-partial": "Partial", "s-missed": "Missed", "s-cancelled": "Cancelled", "s-deferred": "Deferred", "s-overdue": "Overdue", "s-rescheduled": "Rescheduled", "s-past": "Past",
       "ty-class": "Class", "ty-exam": "Exam", "ty-final": "Final exam", "ty-deadline": "Deadline", "ty-personal": "Personal", "ty-milestone": "Milestone", "ty-other": "Event",
       "ty-theory": "Theory", "ty-reading": "Reading", "ty-practice": "Practice", "ty-exercises": "Exercises", "ty-assignment": "Assignment", "ty-project": "Project", "ty-custom": "Study", "ty-review": "Review", "ty-exam-prep": "Exam prep",
-      subject: "Subject", unit: "Unit", type: "Type", dateL: "Date", time: "Time", minutes: "Minutes", planned: "Planned", deadline: "Deadline", exam: "Related exam", priority: "Priority", status: "Status", locked: "Locked", version: "Version", location: "Location", kind: "Kind", covers: "Covers", topics: "Topics", source: "Source",
+      subject: "Subject", unit: "Unit", type: "Type", dateL: "Date", timeL: "Time", minutes: "Minutes", planned: "Planned", deadline: "Deadline", exam: "Related exam", priority: "Priority", status: "Status", locked: "Locked", version: "Version", location: "Location", kind: "Kind", covers: "Covers", topics: "Topics", source: "Source",
       yes: "Yes", no: "No", moved: "Moved from", catchUp: "Catch-up", manual: "Added by you", optional: "Optional", why: "Why here", record: "Record", fixedNote: "A fixed commitment: it comes from your classes, exams or events and cannot be changed here.",
       understanding: "Understanding", note: "Note", remaining: "Remaining", until: "Until",
       doneL: "Done", partialL: "Partial", missedL: "Missed", cancelL: "Cancel", deferL: "Defer", moveL: "Move", lockL: "Lock", unlockL: "Unlock", explainL: "Explain", apply: "Apply", cancelBtn: "Cancel",
@@ -45,6 +48,9 @@
       notSetUp: "Todavía no hay calendario de estudio", notSetUpText: "Pedile a tu agente: \"configurá mi calendario de estudio\". Crea el calendario, carga tus materias, clases y exámenes, y planifica tu tiempo de estudio. Aparece acá cuando exista.",
       noSubjects: "Todavía no hay materias", noSubjectsText: "Pedile a tu agente que cargue tus materias, clases, exámenes y contenidos (\"agregá mis materias al calendario de estudio\").",
       noPlan: "Todavía no hay plan", noPlanText: "Las materias están cargadas, pero no hay un plan de estudio. Generá una vista previa y aceptala cuando te cierre.", generate: "Generar vista previa",
+      time: "Tiempo", studyNow: "Estudiar esto ahora", study: "Estudiar", noTime: "Todavía no hay tiempo contado", noTimeText: "Usá el temporizador, o contale a tu agente cuánto estudiaste. Acá se cuenta por materia.", noSubject: "Sin materia",
+      pomodoro1: "1 pomodoro", pomodorosN: "{n} pomodoros", thisWeek: "Esta semana", ofPlanned: "{a} de {b} pomodoros previstos", allTime: "Total", streak: "Seguidos", dayN: "{n} día", daysN: "{n} días", lastDays: "Últimos {n} días", nextUp: "Sigue", behindN: "{n} de atraso",
+      colWeek: "Esta semana", colLeft: "Pomodoros que faltan", colNextDate: "Próxima fecha", timeReplan: "Lo que estudiaste no es lo previsto. Un plan nuevo reparte lo que falta en los días que quedan antes de cada fecha.",
       nothing: "No hay nada en este período", nothingText: "Ninguna entrada coincide. Revisá los filtros o pasá a otro período.", moreN: "+{n} más", allDay: "Todo el día", noRes: "No se pudo cargar",
       replan: "Se sugiere replanificar", reviewPlan: "Revisar plan", viewing: "Viendo la versión {n} (solo lectura)", viewingText: "No es tu plan actual. Acá no se puede cambiar nada.", backCurrent: "Volver al actual",
       subjects: "Materias", allSubjects: "Todas", autoOnly: "Solo planificadas automáticamente", types: "Tipo", statuses: "Estado", highPri: "Solo prioridad alta (4-5)", clear: "Limpiar filtros", legend: "Referencias",
@@ -54,7 +60,7 @@
       "s-planned": "Planificada", "s-in-progress": "En curso", "s-completed": "Completada", "s-partial": "Parcial", "s-missed": "Perdida", "s-cancelled": "Cancelada", "s-deferred": "Postergada", "s-overdue": "Atrasada", "s-rescheduled": "Reprogramada", "s-past": "Pasado",
       "ty-class": "Clase", "ty-exam": "Examen", "ty-final": "Examen final", "ty-deadline": "Entrega", "ty-personal": "Personal", "ty-milestone": "Hito", "ty-other": "Evento",
       "ty-theory": "Teoría", "ty-reading": "Lectura", "ty-practice": "Práctica", "ty-exercises": "Ejercicios", "ty-assignment": "Trabajo", "ty-project": "Proyecto", "ty-custom": "Estudio", "ty-review": "Repaso", "ty-exam-prep": "Preparación de examen",
-      subject: "Materia", unit: "Unidad", type: "Tipo", dateL: "Fecha", time: "Horario", minutes: "Minutos", planned: "Planificados", deadline: "Entrega", exam: "Examen relacionado", priority: "Prioridad", status: "Estado", locked: "Fijada", version: "Versión", location: "Lugar", kind: "Clase de examen", covers: "Incluye", topics: "Temas", source: "Fuente",
+      subject: "Materia", unit: "Unidad", type: "Tipo", dateL: "Fecha", timeL: "Horario", minutes: "Minutos", planned: "Planificados", deadline: "Entrega", exam: "Examen relacionado", priority: "Prioridad", status: "Estado", locked: "Fijada", version: "Versión", location: "Lugar", kind: "Clase de examen", covers: "Incluye", topics: "Temas", source: "Fuente",
       yes: "Sí", no: "No", moved: "Movida desde", catchUp: "Recuperación", manual: "Agregada por vos", optional: "Opcional", why: "Por qué acá", record: "Registro", fixedNote: "Es un compromiso fijo: viene de tus clases, exámenes o eventos y no se cambia desde acá.",
       understanding: "Comprensión", note: "Nota", remaining: "Falta", until: "Hasta",
       doneL: "Hecha", partialL: "Parcial", missedL: "Perdida", cancelL: "Cancelar", deferL: "Postergar", moveL: "Mover", lockL: "Fijar", unlockL: "Soltar", explainL: "Explicar", apply: "Aplicar", cancelBtn: "Cancelar",
@@ -70,7 +76,7 @@
       keysHint: "t hoy · m mes · w semana · d agenda · / buscar · esc cerrar",
     },
   };
-  const { HOST, LANG, t, h, s, shape, mark, showDialog, fold, store, toggleTheme, call } = nexoPage("calendar", STR);
+  const { HOST, LANG, t, h, s, shape, mark, showDialog, fold, store, session, toggleTheme, railButton, railOf, hasPart, call } = nexoPage("calendar", STR);
 
   // ---------------------------------------------------------------- icons
   const ICONS = {
@@ -80,14 +86,9 @@
   };
   const icon = (name) => shape(24, ICONS[name]);
   const RAIL = {
-    cal: "M4 5h12v11H4zM4 8.5h12M7 3v3M13 3v3",
     filter: "M3.5 5h13l-5 6v5l-3-1.5V11z",
     plan: "M4 6h12M4 10h12M4 14h12M7 4v4M13 8v4M9 12v4",
-    history: "M3.5 10a6.5 6.5 0 1 0 2-4.6M3.5 3.5v3h3M10 6.5V10l2.5 1.5",
-    theme: "M10 2.5v1.5M10 16v1.5M2.5 10H4M16 10h1.5M4.7 4.7l1 1M14.3 14.3l1 1M4.7 15.3l1-1M14.3 5.7l1-1M10 6.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7",
-    add: "M10 4v12M4 10h12",
   };
-  const railIcon = (name) => shape(20, RAIL[name]);
   const META = {
     reload: "M12 7a5 5 0 1 1-1.5-3.6M12 2v3h-3", menu: "M2 3.5h10M2 7h10M2 10.5h10", minus: "M2 5h6", plan: "M1.5 4h11M1.5 7h11M1.5 10h11M4 2.5v3M9 5.5v3M6 9.5v3",
   };
@@ -113,7 +114,7 @@
   const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 
   // ---------------------------------------------------------------- state
-  const VIEWS = ["month", "week", "agenda", "upcoming", "history"];
+  const VIEWS = ["month", "week", "agenda", "upcoming", "time", "history"];
   const prefs = (() => { try { return JSON.parse(store.get("nexo-calendar-prefs") || "{}") || {}; } catch (e) { return {}; } })();
   const wide = () => window.innerWidth >= 760;
   const st = {
@@ -218,6 +219,13 @@
     if (v.revision) st.revision = v.revision;
     if (st.sel && !selected()) { st.sel = null; if (st.pin === "entry") st.pin = null; }
     renderAll();
+    if (st.view === "time" && state.set_up) loadTime();
+  }
+  async function loadTime() {
+    const res = await call("/api/focus");
+    if (res.ok === false) return void toast(res.error || t("noRes"), "bad");
+    st.focus = res;
+    if (st.view === "time") renderStage();
   }
   async function loadView() {
     const my = ++seq;
@@ -260,18 +268,15 @@
   }
 
   // ---------------------------------------------------------------- shell
-  function railButton(name, label, onclick, pressed, pip) {
-    return h("button", { class: "ic" + (pressed ? " brk" : ""), "aria-label": label, "aria-pressed": pressed == null ? null : String(!!pressed), onclick },
-      railIcon(name), pip ? h("span", { class: "pip" }) : null, h("span", { class: "tip" }, label));
-  }
   function setView(v) {
     if (v === st.view) return;
     st.view = v; savePrefs();
     if (["month", "week", "agenda"].includes(v)) st.lastCal = v;
-    if (v === "history") { st.pin = st.pin === "plan" ? "plan" : null; renderAll(); return; }
+    if (v === "history" || v === "time") { st.pin = st.pin === "plan" ? "plan" : null; renderAll(); if (v === "time") loadTime(); return; }
     st.entries = []; renderAll();
     loadView();
   }
+  const sideOn = () => st.side && st.view !== "time";   // the time studied is not filtered
   function toggleSide(force) { st.side = force ?? !st.side; savePrefs(); renderAll(); }
   function togglePlan(force) {
     const on = force ?? st.pin !== "plan";
@@ -285,7 +290,7 @@
     st.entries = []; renderAll(); loadView();
   }
   function goToday() {
-    if (st.view === "upcoming" || st.view === "history") return;
+    if (["upcoming", "time", "history"].includes(st.view)) return;
     st.cursor = st.today; st.entries = []; renderAll(); loadView();
   }
   function navLabel() {
@@ -311,12 +316,7 @@
   function renderChrome() {
     const replan = st.state.replan && st.state.replan.suggested;
     els.rail.replaceChildren(
-      h("hr"),
-      railButton("filter", t("filters"), () => toggleSide(), st.side),
-      h("hr", { class: "s" }),
-      railButton("plan", t("plan"), () => togglePlan(), st.pin === "plan", replan),
-      h("div", { class: "grow" }), h("hr"),
-      railButton("theme", t("theme"), toggleTheme));
+      ...railOf(st.view === "time" ? null : railButton(RAIL.filter, t("filters"), () => toggleSide(), st.side), railButton(RAIL.plan, t("plan"), () => togglePlan(), st.pin === "plan", replan)));
     const tabs = VIEWS.map((v) => h("button", { "aria-current": st.view === v ? "page" : null, onclick: () => setView(v) }, t(v)));
     const refresh = h("button", { class: "sq", title: t("reload"), "aria-label": t("reload"), onclick: async () => { refresh.classList.add("girando"); await loadAll(); } }, metaIcon("reload"));
     const status = st.state.plan ? `v${st.state.plan.id}` : "";
@@ -341,7 +341,7 @@
     app.hidden = false;
     if (!st.state.set_up) return welcome();
     if (!els.stage || !els.stage.isConnected) build();
-    app.className = "app" + (st.side ? " side-open" : "") + (st.pin ? " pin-open" : "") + (st.pin === "plan" ? " pin-wide" : "");
+    app.className = "app" + (sideOn() ? " side-open" : "") + (st.pin ? " pin-open" : "") + (st.pin === "plan" ? " pin-wide" : "");
     renderChrome();
     renderSide();
     renderPin();
@@ -364,8 +364,8 @@
   function refilter() { savePrefs(); renderSide(); renderStage(); }
   function renderSide() {
     const side = els.side;
-    side.hidden = !st.side;
-    if (!st.side) return;
+    side.hidden = !sideOn();
+    if (!sideOn()) return;
     const f = st.flt;
     const input = h("input", { type: "search", placeholder: t("searchPh"), value: st.query, "aria-label": t("search"),
       oninput: (e) => { st.query = e.target.value; renderStage(); },
@@ -480,6 +480,7 @@
     else if (st.view === "week") weekView(view);
     else if (st.view === "agenda") agendaView(view);
     else if (st.view === "upcoming") upcomingView(view);
+    else if (st.view === "time") timeView(view);
     else historyView(view);
     stage.replaceChildren(view);
     if (st.view === "month") fitMonth();
@@ -662,6 +663,50 @@
     view.append(list);
   }
 
+  // ---- the time studied with the timer
+  const spoken = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? " " + pad(m % 60) : ""}`);
+  const startTimer = (target, label) => h("button", { class: "act", onclick: () => HOST.go("timer", target) }, icon("play"), t(label || "studyNow"));
+  function timeView(view) {
+    const f = st.focus;
+    if (!f) return void view.append(h("div", { class: "empty" }, "…"));
+    if (!f.total.minutes && !f.subjects.length) return void view.append(h("div", { class: "empty" }, h("b", null, t("noTime")), t("noTimeText")));
+    const names = new Map([...f.subjects.map((x) => [x.id, x.name]), ...f.projects.map((x) => ["project:" + x.id, x.name]), ["", t("noSubject")]]);
+    const tone = (id) => (names.has(id) && subjectBy(id) ? colorOf(id) : id ? "var(--text-2)" : "var(--off)");
+    const planned = f.subjects.reduce((n, x) => n + x.planned_week, 0);
+    const fact = (label, value, more) => h("div", null, h("span", { class: "k" }, label), h("b", null, value), h("small", null, more || "\u00a0"));
+    const poms = (n) => (n === 1 ? t("pomodoro1") : t("pomodorosN", { n }));
+    const facts = h("div", { class: "tfacts brk" }, fact(t("today"), spoken(f.today.minutes), poms(f.today.pomodoros)),
+      fact(t("thisWeek"), spoken(f.week.minutes), planned ? t("ofPlanned", { a: f.week.pomodoros, b: planned }) : poms(f.week.pomodoros)),
+      fact(t("allTime"), spoken(f.total.minutes), poms(f.total.pomodoros)), fact(t("streak"), t(f.streak === 1 ? "dayN" : "daysN", { n: f.streak })));
+    // one bar per day, in the order of the subjects of the table below, which is also its legend
+    const order = [...f.subjects.map((x) => x.id), ...f.projects.map((x) => "project:" + x.id), ""], most = Math.max(60, ...f.days.map((d) => d.minutes)), step = most > 360 ? 120 : most > 150 ? 60 : 30, top = Math.ceil(most / step) * step;
+    const bars = f.days.map((d) => {
+      const by = order.filter((id) => (d.by || {})[id]), said = `${dayLong(d.date)}: ${spoken(d.minutes)}${by.length ? " · " + by.map((id) => `${names.get(id)} ${spoken(d.by[id])}`).join(" · ") : ""}`;
+      return h("div", { class: "tday" + (d.date === f.days[f.days.length - 1].date ? " now" : ""), tabindex: d.minutes ? "0" : null, role: "img", "aria-label": said },
+        h("div", { class: "tbar", style: `height:${(d.minutes / top) * 100}%` }, by.map((id) => h("i", { style: `flex-grow:${d.by[id]};background:${tone(id)}` }))),
+        h("span", { class: "tday-l" }, dow(d.date) === 0 || f.days.length < 15 ? dayShort(d.date) : ""),
+        d.minutes ? h("div", { class: "ttip" }, h("b", null, `${dayShort(d.date)} · ${spoken(d.minutes)}`), by.map((id) => h("span", null, h("i", { style: `background:${tone(id)}` }), names.get(id), h("em", null, spoken(d.by[id]))))) : null);
+    });
+    const marks = Array.from({ length: top / step }, (_, n) => (n + 1) * step);
+    const chart = h("section", { class: "tcard-l brk" }, h("div", { class: "h3" }, t("lastDays", { n: f.days.length })),
+      h("div", { class: "tchart" }, marks.map((m) => h("div", { class: "tgrid", style: `bottom:calc(20px + (100% - 20px) * ${m / top})` }, h("span", null, spoken(m)))), h("div", { class: "tdays" }, bars)));
+    const tr = (x, id, target) => {
+      const need = x.planned_week || 0, got = x.week.pomodoros, n = Math.min(Math.max(need, got), 20), on = n ? Math.round((got / Math.max(need, got)) * n) : 0;
+      return h("tr", null, h("td", null, h("span", { class: "tname" }, h("i", { style: `background:${tone(id)}` }), h("span", null, x.name, x.next ? h("small", null, `${t("nextUp")}: ${x.next.title}`) : null))),
+        h("td", { class: "num" }, x.today.minutes ? spoken(x.today.minutes) : "—"),
+        h("td", null, h("span", { class: "tweek" }, need || got ? h("span", null, need ? `${got}/${need}` : String(got)) : "—", h("span", { class: "tticks", "aria-hidden": "true" }, Array.from({ length: n }, (_, k) => h("i", { class: k < on ? "" : "off" }))), x.behind ? h("span", { class: "tlate" }, t("behindN", { n: x.behind })) : null)),
+        h("td", { class: "num" }, x.left ? x.left : "—"),
+        h("td", { class: "muted" }, x.next_date ? `${x.next_date.title} · ${x.next_date.days === 0 ? t("daysLeft0") : x.next_date.days === 1 ? t("daysLeft1") : t("daysLeftN", { n: x.next_date.days })}` : "—"),
+        h("td", { class: "num" }, spoken(x.total.minutes)), hasPart("timer") ? h("td", null, startTimer(target, "study")) : null);
+    };
+    const subs = f.subjects.filter((x) => !x.archived || x.total.minutes), works = f.projects.filter((x) => x.total.minutes);
+    const table = h("table", { class: "tbl brk ttable" }, h("thead", null, h("tr", null, ["subject", "today", "colWeek", "colLeft", "colNextDate", "allTime"].map((k) => h("th", null, t(k))), hasPart("timer") ? h("th") : null)),
+      h("tbody", null, subs.map((x) => tr(x, x.id, Object.assign({ subject: x.id, label: x.next ? `${x.name} · ${x.next.title}` : x.name }, x.next ? (x.next.session ? { session: x.next.session } : { item: x.next.item }) : {}))),
+        works.map((x) => tr(x, "project:" + x.id, { project: x.id, label: x.name }))));
+    view.append(h("div", { class: "list time" }, facts, f.replan && f.replan.length ? notice(t("replan"), t("timeReplan"), h("button", { class: "act primary", onclick: () => { togglePlan(true); runPreview(); } }, t("reviewPlan"))) : null,
+      chart, subs.length || works.length ? h("div", { class: "tscroll" }, table) : null));
+  }
+
   // ---- history of plan versions
   function historyView(view) {
     const list = h("div", { class: "list" });
@@ -713,7 +758,7 @@
     const rec = e.record;
     body.append(h("div", { class: "rows" },
       row(t("subject"), subjName(e)), row(t("unit"), e.unit), row(t("type"), typeLabel(e.type)),
-      row(t("dateL"), dayLong(e.date)), row(t("time"), e.start ? range(e) : ""),
+      row(t("dateL"), dayLong(e.date)), row(t("timeL"), e.start ? range(e) : ""),
       e.fixed ? row(t("location"), e.location) : row(t("planned"), e.minutes ? `${e.minutes} min` : ""),
       e.fixed && e.kind ? row(t("kind"), e.kind) : null,
       e.covers && e.covers.length ? row(t("covers"), e.covers.join(", ")) : null,
@@ -753,6 +798,7 @@
     const tog = (k, label) => h("button", { class: "act", "data-act": k, "aria-pressed": String(st.act === k), onclick: toggle(k) }, label);
     const num = (inp) => (inp.value === "" ? undefined : Number(inp.value));
     const recordOp = (status, extra) => Object.assign({ action: "log", session: e.id, status }, extra || {});
+    if (hasPart("timer")) sec.append(h("div", { class: "acciones" }, startTimer({ session: e.id, subject: e.subject || undefined, label: `${subjName(e)} · ${e.title}` })));
     sec.append(h("div", { class: "acciones" },
       h("button", { class: "act primary", onclick: () => write(recordOp("completed", { minutes: num(minutes), understanding: num(und) })) }, icon("check"), t("doneL")),
       tog("partial", t("partialL")),
@@ -974,7 +1020,7 @@
     }
     if (typing || ev.ctrlKey || ev.metaKey || ev.altKey || dialog.open || !st.state || !st.state.set_up) return;
     const k = ev.key.toLowerCase();
-    if (k === "/") { ev.preventDefault(); if (!st.side) toggleSide(true); if (els.search) els.search.focus(); }
+    if (k === "/" && st.view !== "time") { ev.preventDefault(); if (!st.side) toggleSide(true); if (els.search) els.search.focus(); }
     else if (k === "t") goToday();
     else if (k === "m") setView("month");
     else if (k === "w") setView("week");
@@ -986,6 +1032,12 @@
   window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { if (st.state && st.state.set_up && els.stage) renderStage(); }, 150); });
 
   // ---------------------------------------------------------------- start
-  if (HOST) HOST.reload = () => loadAll();
+  /* The timer asks for a view: once when the page opens, or while it is open */
+  const wanted = session.get("nexo-calendar-go");
+  if (VIEWS.includes(wanted)) { st.view = wanted; session.set("nexo-calendar-go", ""); }
+  if (HOST) {
+    HOST.reload = () => loadAll();
+    HOST.told = (key, value) => { if (key === "nexo-calendar-go" && VIEWS.includes(value)) { session.set(key, ""); if (st.state && st.state.set_up) setView(value); } };
+  }
   loadAll();
 })();

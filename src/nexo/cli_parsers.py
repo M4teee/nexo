@@ -401,7 +401,7 @@ def _calendar_parser(commands):
     cexport.add_argument("--to", dest="last", help="last day, YYYY-MM-DD")
     cexport.add_argument("--days", type=int, help="number of days when --to is not given (default 60)")
     cchange = cal_commands.add_parser("change", help="one change as JSON: subject, item, class, exam, event, availability, "
-                                      "exception, settings, remove, archive, log, study, amend, void, move, lock, unlock, add")
+                                      "exception, settings, remove, archive, log, study, amend, void, pomodoro, move, lock, unlock, add")
     cchange.add_argument("op", help="the change, for example '{\"action\": \"exam\", \"id\": ...}' (see docs/calendar.md)")
     cchange.add_argument("--expected", help="the calendar's revision as last read; refuses if it changed")
     cbatch = cal_commands.add_parser("batch", help="many changes at once, all or nothing (a syllabus, a term's classes "
@@ -434,6 +434,9 @@ def _calendar_parser(commands):
     chistory = cal_commands.add_parser("history", help="plan versions: when, why and what changed (read-only)")
     cexplain = cal_commands.add_parser("explain", help="why a session is where it is (read-only)")
     cexplain.add_argument("session")
+    cfocus = cal_commands.add_parser("focus", help="time studied with the timer, by subject and project, next to what the plan "
+                                     "expected (read-only)")
+    cfocus.add_argument("--days", type=int, help="days of detail (default 28)")
     csources = cal_commands.add_parser("sources", help="academic data already in the vault: degree subjects, course folders "
                                        "(read-only)")
     capi = cal_commands.add_parser("api", help="answer one request of the calendar page as JSON, read from stdin "
@@ -443,7 +446,7 @@ def _calendar_parser(commands):
     copen.add_argument("--no-browser", action="store_true", help="print the address instead of opening a browser")
     for sub in (cinit, cchange, cbatch, cplan, clog, cmove):
         sub.add_argument("--yes", action="store_true", help="write the change (preview it without --yes first)")
-    for sub in (cinit, cstatus, cagenda, cexport, cchange, cbatch, cplan, clog, cmove, chistory, cexplain, csources, capi, copen):
+    for sub in (cinit, cstatus, cagenda, cexport, cchange, cbatch, cplan, clog, cmove, chistory, cexplain, cfocus, csources, capi, copen):
         sub.add_argument("--vault", type=Path, help="vault (default: the one in your user configuration)")
         _json_flag(sub)
 

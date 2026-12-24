@@ -128,6 +128,7 @@ nexo calendar log [--minutes MINUTES] [--remaining REMAINING] [--done] [--unders
 nexo calendar move --date DATE [--start START] [--minutes MINUTES] [--yes] [--vault VAULT] SESSION
 nexo calendar history [--vault VAULT]
 nexo calendar explain [--vault VAULT] SESSION
+nexo calendar focus [--days DAYS] [--vault VAULT]
 nexo calendar sources [--vault VAULT]
 nexo calendar api [--vault VAULT]
 nexo calendar open [--port PORT] [--no-browser] [--vault VAULT]

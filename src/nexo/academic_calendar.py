@@ -34,7 +34,7 @@ from .calendar_model import (
     normalize_log, normalize_plan, revision_of)
 from .calendar_ops import apply_change
 from .calendar_views import (
-    agenda_note_state, input_changes, log_state, render_agenda_note, replan_reasons, snapshot_of, visible_sessions)
+    agenda_note_state, input_changes, log_state, projects, render_agenda_note, replan_reasons, snapshot_of, visible_sessions)
 from .config import is_custom
 from .errors import ConflictError, ValidationError
 from .extensions import resolve_vault
@@ -174,9 +174,17 @@ def _clock(today, now):
     return current.date(), current.hour * 60 + current.minute
 
 
+def _check_project(ws, op):
+    """A pomodoro may be for a project, which only the workspace knows."""
+    if isinstance(op, dict) and op.get("action") == "pomodoro" and op.get("project") is not None:
+        known = [p["id"] for p in projects(ws)]
+        if op["project"] not in known:
+            raise ValidationError("No project {!r} (projects: {}).".format(op["project"], ", ".join(known) or "none yet"))
+
+
 def change(op, vault=None, yes=False, expected=None, today=None):
     """One change: inputs (subjects, items, classes, exams, events, availability, exceptions, settings, remove,
-    archive), the log (log, study, amend, void) or the active plan (move, lock, unlock, add). Preview without yes."""
+    archive), the log (log, study, amend, void, pomodoro) or the active plan (move, lock, unlock, add). Preview without yes."""
     return change_batch([op], vault, yes, expected, today, single=True)
 
 
@@ -194,6 +202,7 @@ def change_batch(ops, vault=None, yes=False, expected=None, today=None, single=F
         for index, op in enumerate(ops):
             item = {"index": index, "action": op.get("action") if isinstance(op, dict) else None, "warnings": []}
             try:
+                _check_project(ws, op)
                 apply_change(inputs, plan, log, op, today, item)
                 item["ok"] = True
             except ValidationError as exc:

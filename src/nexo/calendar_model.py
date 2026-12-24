@@ -31,7 +31,7 @@ FINAL_STATUSES = ("completed", "partial", "missed", "cancelled", "deferred")
 SESSION_TYPES = study_load.ITEM_KINDS + ("review", "exam-prep")
 SESSION_CORE = ("id", "item", "subject", "type", "title", "date", "start", "end", "minutes", "exam", "locked", "catch_up")
 INPUT_ACTIONS = ("settings", "availability", "exception", "subject", "item", "class", "exam", "event", "remove", "archive")
-LOG_ACTIONS = ("log", "study", "amend", "void")
+LOG_ACTIONS = ("log", "study", "amend", "void", "pomodoro")
 EDIT_ACTIONS = ("move", "lock", "unlock", "add")
 CHANGE_ACTIONS = INPUT_ACTIONS + LOG_ACTIONS + EDIT_ACTIONS
 COLLECTIONS = {"subject": "subjects", "item": "items", "class": "classes", "exam": "exams", "event": "events",
@@ -160,7 +160,7 @@ SETTING_RULES = {
 
 def _settings(raw, check):
     raw = raw if isinstance(raw, dict) else {}
-    check.unknown(raw, study_time.DEFAULT_SETTINGS, "settings")
+    check.unknown(raw, (*study_time.DEFAULT_SETTINGS, "pomodoro"), "settings")
     out = json.loads(json.dumps(study_time.DEFAULT_SETTINGS))
     for key, (low, high) in SETTING_RULES.items():
         if key in raw:
@@ -206,10 +206,28 @@ def _settings(raw, check):
                     value = check.integer(given[kind], "settings.default_minutes." + kind, 5, 10000, False)
                     if value is not None:
                         out["default_minutes"][kind] = value
+    if raw.get("pomodoro"):
+        out["pomodoro"] = _pomodoro(raw["pomodoro"], check)
     if not out["min_session_minutes"] <= out["session_minutes"] <= out["max_session_minutes"]:
         check.fail("settings", "min_session_minutes <= session_minutes <= max_session_minutes is required")
     if out["min_session_minutes"] > out["max_consecutive_minutes"]:
         check.fail("settings", "min_session_minutes must not exceed max_consecutive_minutes")
+    return out
+
+
+def _pomodoro(raw, check):
+    """The timer's settings that the user chose."""
+    if not isinstance(raw, dict):
+        check.fail("settings.pomodoro", "must be an object")
+        return {}
+    check.unknown(raw, study_time.POMODORO, "settings.pomodoro")
+    out = {}
+    for key, (low, high) in {"focus": (1, 180), "short_break": (0, 60), "long_break": (0, 120), "rounds": (1, 12)}.items():
+        if key in raw:
+            out[key] = check.integer(raw[key], "settings.pomodoro." + key, low, high, nullable=False)
+    for key in ("auto", "sound"):
+        if key in raw:
+            out[key] = check.flag(raw[key], "settings.pomodoro." + key, study_time.POMODORO[key])
     return out
 
 
@@ -467,6 +485,10 @@ def normalize_log(raw):
         if rec["id"] in seen:
             raise ValidationError("Log.json lists record {} twice.".format(rec["id"]))
         seen.add(rec["id"])
+    timed = raw.get("pomodoros", [])
+    if not isinstance(timed, list) or not all(isinstance(p, dict) and type(p.get("id")) is str and type(p.get("minutes")) is int
+                                              and type(p.get("date")) is str and type(p.get("complete")) is bool for p in timed):
+        raise ValidationError("Log.json has a malformed pomodoro.")
     return raw
 
 
@@ -538,8 +560,13 @@ def revision_of(inputs, plan, log):
     return digest.hexdigest()[:16]
 
 
+def planning_settings(inputs):
+    """The settings that a plan depends on: how the timer runs is not one of them."""
+    return {k: v for k, v in inputs["settings"].items() if k != "pomodoro"}
+
+
 def inputs_revision(inputs):
-    return hashlib.sha256(dump_json(inputs)).hexdigest()[:16]
+    return hashlib.sha256(dump_json(dict(inputs, settings=planning_settings(inputs)))).hexdigest()[:16]
 
 
 def active_version(plan):

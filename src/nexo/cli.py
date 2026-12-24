@@ -435,7 +435,7 @@ def _json_list(source):
 
 def _calendar(args):
     from . import academic_calendar as cal
-    from . import calendar_views
+    from . import calendar_views, focus_time
     action = args.calendar_command
     if action == "init":
         return _with_skill_note(cal.init(args.vault, args.folder, args.yes), "calendar")
@@ -480,6 +480,9 @@ def _calendar(args):
         return calendar_views.history(args.vault)
     if action == "explain":
         return calendar_views.explain(args.session, args.vault)
+    if action == "focus":
+        result = calendar_views.focus(args.vault, args.days)
+        return result if args.json else _Report(focus_time.render(result), True)
     if action == "sources":
         return calendar_views.sources(args.vault)
     from . import calendar_app

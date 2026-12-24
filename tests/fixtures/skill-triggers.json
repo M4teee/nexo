@@ -43,6 +43,7 @@
     {"ask": "what do I study today?", "expect": ["nexo-calendar"]},
     {"ask": "me cambiaron la fecha del parcial al jueves", "expect": ["nexo-calendar"]},
     {"ask": "no puedo estudiar los viernes", "expect": ["nexo-calendar"]},
+    {"ask": "how many pomodoros did I do this week?", "expect": ["nexo-calendar"]},
     {"ask": "let's think through this feature before writing code", "expect": ["nexo-work"]},
     {"ask": "tengo que hacer una aplicación para una materia, acá está la consigna", "expect": ["nexo-work"]},
     {"ask": "what's blocked in the project and what comes next on the board?", "expect": ["nexo-work"]},

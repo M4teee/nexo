@@ -35,7 +35,7 @@ import math
 from datetime import date, timedelta
 from typing import NamedTuple
 
-from .study_load import ITEM_KINDS, THEORY, Task, deadline_of, exam_limit, limit_of, studied_minutes
+from .study_load import ITEM_KINDS, THEORY, Task, counted, deadline_of, exam_limit, limit_of, studied_minutes
 from .study_time import (
     DAY_END, STEP, blocked_intervals, ceil_step, daily_limit, day_windows, floor_step, subtract, to_hhmm, to_minutes,
     weekday)
@@ -394,7 +394,7 @@ class _Planner(Timetable):
 
     def count_studied(self):
         """Study already recorded counts for the subject's caps (keep_sessions adds the planned sessions from today on)."""
-        for rec in self.log["records"]:
+        for rec in counted(self.log):
             planned = self.prev_by_id.get(rec.get("session"))
             minutes = studied_minutes(rec, self.prev_by_id)
             if minutes and not (planned and planned["date"] >= self.iso_start and not self.studied_another_day(rec, planned)):
@@ -406,7 +406,8 @@ class _Planner(Timetable):
     @staticmethod
     def studied_another_day(rec, planned):
         """A session planned for one day and studied on another: its time counts on the day it was studied."""
-        return rec["status"] in ("completed", "partial") and rec["date"] != planned["date"]
+        studied = rec["status"] in ("completed", "partial") or rec["status"] == "in-progress" and rec.get("timer")
+        return studied and rec["date"] != planned["date"]
 
     def keep_sessions(self):
         """Sessions that stay: logged ones occupy their time, locked ones stay, and a repair keeps the valid ones."""
@@ -426,7 +427,8 @@ class _Planner(Timetable):
                     self.occupy(day, s, e, sess["subject"], sess["minutes"], kept=True)
                     task = self.by_item.get(sess.get("item")) if sess.get("type") not in ("review", "exam-prep") else None
                     if rec["status"] == "in-progress" and task is not None:
-                        self.credit(task, day, e, sess["minutes"])  # being studied now: it is not planned twice
+                        # being studied now: it is not planned twice, and what the timer counted is already off its item
+                        self.credit(task, day, e, max(0, sess["minutes"] - studied_minutes(rec, self.prev_by_id)))
                 elif day is not None:
                     day.free = subtract(day.free, s, e)  # the user could not study at that time: not offered again
                 continue  # logged sessions are history: they stay in their version and are not copied

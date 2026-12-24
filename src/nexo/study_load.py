@@ -52,10 +52,18 @@ def item_estimate(item, subject, settings, factors, started=None):
     return ceil_step(base), source, 1
 
 
+def counted(log):
+    """The records that say what was studied: without the voided ones, nor "in progress" once the session has a later one."""
+    last = {r["session"]: r.get("id") for r in log["records"] if r.get("session") and not r.get("voided")}
+    return [r for r in log["records"] if not r.get("voided") and (r.get("status") != "in-progress" or last.get(r.get("session")) == r.get("id"))]
+
+
 def studied_minutes(rec, sessions_by_id):
     """Minutes that a record credits: the ones it states, or the planned ones (half of them when it was partial)."""
-    if rec.get("voided") or rec.get("status") not in ("completed", "partial"):
+    if rec.get("voided") or rec.get("status") not in ("completed", "partial", "in-progress"):
         return 0
+    if rec["status"] == "in-progress":
+        return rec.get("minutes") or 0  # what the timer counted so far
     if rec.get("minutes") is not None:
         return rec["minutes"]
     planned = rec.get("planned") or (sessions_by_id.get(rec.get("session")) or {}).get("minutes") or 0
@@ -80,13 +88,11 @@ def item_progress(inputs, log, sessions_by_id, factors=None):
     for item in inputs["items"]:
         out[item["id"]] = {"estimate": 0, "estimate_source": "", "pace": None, "credited": 0, "remaining": 0, "done": False,
                            "unfinished": False, "reported": None, "last": None, "sessions": 0, "done_date": None}
-    for rec in sorted(log["records"], key=lambda r: r.get("date") or ""):  # as it happened: a day can be recorded late
-        if rec.get("voided"):
-            continue
+    for rec in sorted(counted(log), key=lambda r: r.get("date") or ""):  # as it happened: a day can be recorded late
         state = out.get(rec.get("item"))
         if state is None:
             continue
-        if rec.get("status") not in ("completed", "partial"):
+        if rec.get("status") not in ("completed", "partial") and not (rec.get("status") == "in-progress" and rec.get("minutes")):
             continue  # nothing was studied, also when the record said something else before it was corrected
         if rec.get("type") != "review":  # going over it again is not new content
             minutes = _credited(rec, sessions_by_id)

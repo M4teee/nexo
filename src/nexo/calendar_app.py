@@ -11,6 +11,7 @@ Requests
   POST /api/change    {"op": change, "yes", "expected"}: ``academic_calendar.change``
   POST /api/plan      {"op": {"from"?, "full"?, "reason"?, "allow_conflicts"?}, "yes", "expected"}: preview or accept
   POST /api/explain   {"op": {"session"}}: why a session is where it is
+  GET  /api/focus     the study timer: its settings, what it can be set to and the time studied
 """
 
 from . import academic_calendar as cal
@@ -46,6 +47,8 @@ def dispatch(vault, path, body=None, today=None):
     """Answer one API request of the page: the server and `nexo calendar api` both go through here."""
     if path == "/api/state":
         return state(vault, today)
+    if path == "/api/focus":
+        return calendar_views.focus(vault, today=today)
     op = _op(body)
     if path == "/api/view":
         version = op.get("version")
@@ -65,13 +68,13 @@ def dispatch(vault, path, body=None, today=None):
     raise ValidationError("Unknown request: {}".format(path))
 
 
-APP = localapp.App("calendar", "calendar-app", "Study calendar", dispatch, ("/api/state",),
+APP = localapp.App("calendar", "calendar-app", "Study calendar", dispatch, ("/api/state", "/api/focus"),
                    ("/api/view", "/api/change", "/api/plan", "/api/explain"))
 
 
 def api(request, vault=None):
     """`nexo calendar api`: one request from the Obsidian plugin."""
-    return APP.api(request, calendar_model.Workspace(vault).root)
+    return APP.api(request, calendar_model.Workspace(vault, required=False).root)
 
 
 def page():

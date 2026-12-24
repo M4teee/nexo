@@ -17,7 +17,7 @@ Creating and updating are the same action: an existing id is updated with the fi
 | `event` | **`id`**, **`title`**, **`date`**, `kind` (`personal`, `milestone`, `deadline`, `other`), `start`, `end`, `subject`, `blocks` (default true: no study during it), `notes` |
 | `availability` | `day` + `windows` (`[["18:00", "21:00"]]`), or `week` (`{"mon": [...], ...}`) |
 | `exception` | **`id`**, **`from`**, `to`, `windows` (`[]` = unavailable), `note` — holidays and temporary changes |
-| `settings` | any of `session_minutes`, `min_session_minutes`, `max_session_minutes`, `break_minutes`, `max_consecutive_minutes`, `long_break_minutes`, `max_daily_minutes` (number or per weekday), `max_subject_minutes_per_day`, `buffer` (0–1), `horizon_days`, `deadline_margin_days`, `exam_prep_days`, `exam_prep_ratio`, `review` (`none`, `light`, `spaced`), `class_buffer_minutes`, `default_minutes` (per kind), `adapt_estimates`, `auto_replan` |
+| `settings` | any of `session_minutes`, `min_session_minutes`, `max_session_minutes`, `break_minutes`, `max_consecutive_minutes`, `long_break_minutes`, `max_daily_minutes` (number or per weekday), `max_subject_minutes_per_day`, `buffer` (0–1), `horizon_days`, `deadline_margin_days`, `exam_prep_days`, `exam_prep_ratio`, `review` (`none`, `light`, `spaced`), `class_buffer_minutes`, `default_minutes` (per kind), `adapt_estimates`, `auto_replan`, and `pomodoro`: any of `focus`, `short_break`, `long_break` (minutes), `rounds` (until the long break), `auto` (go on by itself), `sound` |
 | `remove` | **`what`** (`subject`, `item`, `class`, `exam`, `event`, `exception`), **`id`** — refused for anything with history or references |
 | `archive` | **`what`** (`subject`, `item`), **`id`**, `archived` (default true) |
 
@@ -27,13 +27,19 @@ Creating and updating are the same action: an existing id is updated with the fi
 |---|---|
 | `log` | **`session`**, **`status`** (`completed`, `partial`, `missed`, `cancelled`, `deferred`, `in-progress`), `minutes` (actual), `remaining` (minutes left of the item), `item_done` (`true` closes the item, `false` says that it needs more time), `understanding` 1–5, `difficulty` 1–5, `topics`, `exercises`, `note`, `until` (deferred), `date` |
 | `study` | **`item`**, `minutes`, `date`, … — study done outside any planned session |
+| `pomodoro` | at most one of `session`, `item`, `subject`, `project`; `count` 1–24 (1), `minutes` of each one (default: the `focus` setting), `complete` (default true; false for one that was left early), `date`, `start`, `note`, `key` (sent twice with the same key, it counts once) |
 | `amend` | **`record`**, **`reason`**, and the fields to correct (previous values are kept) |
-| `void` | **`record`**, **`reason`** (the record stays, marked void) |
+| `void` | **`record`** (or the id of a pomodoro), **`reason`** (the record stays, marked void) |
 
 A partial needs `minutes` or `remaining`. A completed session credits the minutes that were planned for it, whatever
 it took: the actual `minutes` only measure the pace. If the user finished the session but not the content, add
 `item_done: false` or use `partial` with `remaining`. Completed, partial and missed sessions must be today or earlier. A session
 recorded as completed, partial, missed, cancelled or deferred is corrected with `amend`, not logged again.
+
+The pomodoros of a session write one record of it, `in-progress` until they reach what was planned and `completed` then.
+Each credits its minutes and its share of the short break. If the user or you already recorded the session, that record
+stays and only the time is added. Those of an `item` credit it like `study`; those of a `subject` or a `project` count
+time and nothing else.
 
 ## The active plan
 

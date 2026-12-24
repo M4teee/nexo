@@ -117,6 +117,9 @@ def build_calendar(folder, today=None, match_degree=False):
             extra = {"minutes": sess["minutes"] + 20, "understanding": 3}
         cal.change(dict({"action": "log", "session": sess["id"], "status": status}, **extra), folder, yes=True,
                    today=date.fromisoformat(sess["date"]))
+        if status != "missed" and n % 3:   # some of it was counted with the study timer
+            cal.change({"action": "pomodoro", "session": sess["id"], "count": max(1, round(sess["minutes"] / 30)), "date": sess["date"]},
+                       folder, yes=True, today=date.fromisoformat(sess["date"]))
     cal.plan(folder, yes=True, today=today, reason="weekly revision")
 
 
